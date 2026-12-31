@@ -195,8 +195,7 @@ async def _taken_up(
                     return _not_taken_up(runner, ctx, target, body, _why_not(runner, ctx, target))
                 started = True
                 status, result = await _turn(runner, ctx, target, kind, body, note)
-            if status == "stopped":  # (its own Stop, the user's, as it took it up)
-                runner._message_went(ctx.agent_id, target, body, note, UNKNOWN)
+            if status == "stopped":  # (its own Stop, as it took it up: told there)
                 return target.name, "", note
             return await _replied(runner, ctx, call_id, target, status, result)
     except asyncio.CancelledError:
@@ -261,6 +260,8 @@ async def _turn(
     """Its turn on the note, as `_message_turn`'s but its sender going on: a task of its own,
     on record as one its opener did not wait for (`_later_work`: Stop ends it, the turn's end
     waits for it), its sender's place lent and taken back once it is over (`_lend_slot`)."""
+    from app.agent.at_work_mixin import LEADS_STOP  # (it imports this module)
+
     runner._notes.pop(note, None)  # (its last words are its reply: not told to send one, `_from`)
     work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, left=note))
     entry = (ctx.agent_id, target.agent_id, ctx.cid, work)
@@ -275,6 +276,8 @@ async def _turn(
         if task is None or task.cancelling() or not work.cancelled():
             raise
         await runner._stopped_later([entry])  # (its row: cancelled, its calls closed)
+        if runner._stop_of(target.agent_id) != LEADS_STOP:  # (its stop_agent said so already)
+            runner._message_went(ctx.agent_id, target, body, note, UNKNOWN)
         return "stopped", ""
     finally:
         if runner._own_work.get(target.agent_id) is work:

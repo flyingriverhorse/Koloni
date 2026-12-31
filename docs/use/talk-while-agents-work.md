@@ -113,8 +113,8 @@ plan you approved.
   word meanwhile, and each reply comes to it as a report does, while the others work on. A check sent off beside a mend
   reads the files as they were before it, so the Orchestrator is told to send it once the mend is in. In a folder where [git
   can hold no branch](workspace.md#no-git-branch-here), CLIs run **Native** that write files still take turns.
-- **A message to an agent still at work is not lost.** The agent reads it at its next step. If its work ends first, it goes
-  on with the message then, and the Orchestrator hears its reply.
+- **What a CLI Orchestrator writes to an agent still at work is not lost.** The agent reads it at its next step. If its
+  work ends first, it goes on with the message then, and the Orchestrator hears its reply.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.

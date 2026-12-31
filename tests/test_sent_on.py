@@ -3,10 +3,14 @@ it is never lost, it can be stopped alone, a check opened beside it is told, and
 Orchestrator as it comes. (An independent review of the calls answered at once, 31 Dec 2026.)
 Stand-in CLIs and models only."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from app.agent.message_modes import LEFT_AT_WORK
+from app.agent import AgentRunner
+from app.agent.message_modes import LEFT_AT_WORK, sent_as
 from app.agent.spawn_mixin import CHECK_BESIDE
+from app.checked import ledger
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, write
@@ -75,20 +79,25 @@ def test_a_message_to_one_on_its_last_step_is_taken_up_once_its_work_ends(
     assert message["delivered_at"] and "MENDTWO" in str(model.calls_of["Coder"][-1])
 
 
-def test_two_messages_in_one_reply_to_a_coder_on_the_same_cli_both_reach_it(
+@pytest.mark.parametrize("role", ["Reviewer", pytest.param("Coder", marks=needs_git)])
+def test_two_messages_in_one_reply_to_one_on_the_same_cli_both_reach_it(
     native_app,  # noqa: F811
     project_dir,
     tmp_path,
+    monkeypatch,
+    role,
 ):
     """Its CLI, just started, takes no message yet: the second was refused, "cannot be messaged by
     you now"."""
+    if role == "Coder":  # (on its branch: with no git it is waited for)
+        git_project(project_dir, monkeypatch)
     done = tmp_path / "done"
     client, provider, _model = native_app(
         [
-            asks("koloni", "spawn_agent", role="Reviewer", task="FIRSTTASK"),
+            asks("koloni", "spawn_agent", role=role, task="FIRSTTASK"),
             {"wait_for": str(done)},
-            asks("koloni", "message_agent", to="Reviewer", message="MENDONE"),
-            asks("koloni", "message_agent", to="Reviewer", message="MENDTWO"),
+            asks("koloni", "message_agent", to=role, message="MENDONE"),
+            asks("koloni", "message_agent", to=role, message="MENDTWO"),
             {"say": "Asked."},
         ],
         task_scripts={
@@ -99,7 +108,7 @@ def test_two_messages_in_one_reply_to_a_coder_on_the_same_cli_both_reach_it(
     )
     changed(client, f"/api/providers/{provider['id']}", for_agents=True)
     cid, _run = native_start(client, project_dir, provider)
-    until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed", timeout=LONG)
+    until(client, cid, lambda s: statuses(s).get(role) == "completed", timeout=LONG)
     done.touch()
     snap = until(client, cid, lambda s: "Asked." in str(said(s)), timeout=LONG)
     assert [one["status"] for one in sent(snap)] == ["succeeded"] * 2, sent(snap)
@@ -164,6 +173,7 @@ def test_one_sent_on_can_be_stopped_alone(
     if who == "orchestrator":
         (told,) = [t for t in snap["tool_calls"] if t["name"] == "stop_agent"]
         assert told["status"] == "succeeded" and "Coder" in told["result"], told
+        assert "may not have" not in str(snap["messages"])  # (it stopped it: no run more to say so)
 
 
 def _project(client, cid):
@@ -239,7 +249,8 @@ def test_a_file_its_command_made_beside_a_checker_stays_the_orchestrators(
     monkeypatch,
 ):
     """The Reviewer's look at the same folder saw it too, and it became nobody's. What the user saves
-    while only the Reviewer looks is still not the Orchestrator's."""
+    while only the Reviewer looks is not the Orchestrator's; what they save as its own CLI works is
+    told as with no Reviewer there: on its record, only seen to change."""
     git_project(project_dir, monkeypatch)
     on, go = tmp_path / "on", tmp_path / "go"
     client, provider, _model = native_app(
@@ -261,8 +272,9 @@ def test_a_file_its_command_made_beside_a_checker_stays_the_orchestrators(
         later_when="It holds.",
     )
     changed(client, f"/api/providers/{provider['id']}", for_agents=True)
-    cid, _run = native_start(client, project_dir, provider)
+    cid, run_id = native_start(client, project_dir, provider)
     until(client, cid, lambda s: "Looking." in str(s["messages"]), timeout=LONG)
+    (project_dir / "early.txt").write_text("my own\n", encoding="utf-8")
     on.touch()
     until(client, cid, lambda s: statuses(s)["Lead"] == "waiting", timeout=LONG)  # (its turn over)
     (project_dir / "mine.txt").write_text("my own\n", encoding="utf-8")
@@ -271,7 +283,26 @@ def test_a_file_its_command_made_beside_a_checker_stays_the_orchestrators(
     snap = client.get(f"/api/conversations/{cid}").json()
     by = {a["id"]: a["name"] for a in snap["agents"]}
     rows = {(by[c["agent_id"]], c["path"], c["origin"]) for c in snap["file_changes"]}
-    assert rows == {("Lead", "built.txt", "cli"), ("Reviewer", "mine.txt", "beside")}
+    ours = {("Lead", "built.txt", "cli"), ("Lead", "early.txt", "cli")}
+    assert rows == {*ours, ("Reviewer", "mine.txt", "beside")}
+    with client.app.state.session_factory() as session:
+        told = ledger.of_turn(session, run_id)
+    assert f'"early.txt" (+1 -0; {ledger.ONLY_SEEN})' in told, told
     (landed,) = [m["content"] for m in snap["messages"] if m["role"] == "landed"]
-    assert landed.startswith("In the project: built.txt"), landed
-    assert "by whom is not known: mine.txt" in landed, landed
+    assert "built.txt" in landed.split("by whom is not known: mine.txt")[0], landed
+
+
+@pytest.mark.parametrize("writes", [True, False])
+def test_a_message_waits_where_the_two_clis_work_in_one_place(writes):
+    """Asked as the turns there are taken: an Orchestrator whose write tools are off still works in
+    the project with its commands (its message was answered "started" while its agent waited)."""
+
+    def one(depth, tools):
+        model = SimpleNamespace(native=True)
+        who = SimpleNamespace(depth=depth, answering=False, discussion=False, model=model)
+        return SimpleNamespace(**vars(who), tools=tools, cid="c", agent_id=f"a{depth}")
+
+    runner = SimpleNamespace(_place_of=AgentRunner._place_of, _copy_place=lambda _target: None)
+    lead, worker = one(0, ("run_command",)), one(1, ("write_file",) if writes else ("run_command",))
+    way = sent_as(runner, lead, worker, "continue", "reply")
+    assert way == ("reply" if writes else "leave")
