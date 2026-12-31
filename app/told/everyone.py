@@ -1,5 +1,6 @@
 """What every agent is told, the Orchestrator and a sub-agent alike."""
 
+import sys
 from collections.abc import Collection
 
 # --- Who it is and where it works -----------------------------------------------------------------
@@ -31,6 +32,13 @@ SHELL_REFUSED = (
     " What your shell is refused, such as a write outside the project, may well work for the "
     "user: do not change the product for it, say what could not be tried."
 )
+# (Measured, 31 Dec 2026: Python tries ::1 first and Windows takes 2.04 s to refuse it; every request
+# of a Tester's script waited so. curl, node and the browser do not.)
+if sys.platform == "win32":
+    SHELL_REFUSED += (
+        " In a Python script reach your own page by 127.0.0.1, not localhost: here each request "
+        "to that name waits two seconds."
+    )
 
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
