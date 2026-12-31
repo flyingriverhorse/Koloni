@@ -17,6 +17,7 @@ TO_USER = frozenset(
         "start_plan",
         "update_plan",
         "note_decision",
+        "tell_user",
         "suggest_preference",
         "note_model",
         "learn_source",

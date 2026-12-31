@@ -52,12 +52,18 @@ TALK_PROMPT = (
 # once left its last try and commit behind the five minutes.
 ASKED_IN_WORDS = (
     "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
-    "decision of the user's, write them the question in a message the moment you see it, before "
+    "decision of the user's, write them the question with tell_user the moment you see it, before "
     "you go on with the rest. Ask with ask_user once nothing else is left to do without the "
     "answer: at once, or after the rest is finished, tried and saved. Until they answer, do "
     "nothing that hangs on it, and never tell another agent they approved or chose what they did "
     "not say."
 )
+
+
+def asked_in_words(tells: bool) -> str:
+    """`ASKED_IN_WORDS`; `tells`: whether it has tell_user."""
+    return ASKED_IN_WORDS if tells else ASKED_IN_WORDS.replace(" with tell_user", "")
+
 
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
 # main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).

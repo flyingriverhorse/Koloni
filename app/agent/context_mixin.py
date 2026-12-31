@@ -37,7 +37,7 @@ from app.agent.summary import (
 )
 from app.agent.words import FROM, IMAGE_HERE, IMAGE_MIME, IMAGE_SHOWN, UNFINISHED, true_for
 from app.checked import ledger
-from app.checked.proof import LISTED_CALL, UNSAID_CALLS
+from app.checked.proof import LISTED_CALL, TOLD_USER, UNSAID_CALLS
 from app.db.models import (
     Agent,
     BoardPost,
@@ -89,7 +89,6 @@ from app.told.everyone import (
 from app.told.orchestrator import (
     AGAIN_PROMPT,
     AS_UNDERSTOOD,
-    ASKED_IN_WORDS,
     FAULTS_YOURS,
     KEEP_PROMPT,
     LANGUAGE_PROMPT,
@@ -99,6 +98,7 @@ from app.told.orchestrator import (
     TALK_PROMPT,
     TESTS_YOURS,
     USER_AWAY,
+    asked_in_words,
     steps_prompt,
 )
 from app.told.sub_agents import (
@@ -1061,7 +1061,7 @@ class ContextMixin:
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
-            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
+            system += f" {asked_in_words('tell_user' in has)} {away}" if ctx.depth == 0 else ""
         system += "" if ctx.depth or (turn and turn.plan_turn) else f"\n\n{AS_UNDERSTOOD}"
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
@@ -1452,8 +1452,8 @@ class ContextMixin:
             if row.role == "agent":
                 self._history_note(h, row)
                 continue
-            if row.role in ("git", "koloni", "landed", "checked"):
-                continue  # (KOLONİ's line in the chat: the user's to read)
+            if row.role in ("git", "koloni", "landed", "checked") or row.id.startswith(TOLD_USER):
+                continue  # (KOLONİ's line, the user's to read; or its tell_user call has it)
             if row.role == "trigger":
                 # What started an unattended turn: the trigger's message, said to be one.
                 head = STARTED_BY.format(trigger=quoted(started_by.get(row.run_id) or ""))
