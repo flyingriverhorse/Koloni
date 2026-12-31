@@ -45,6 +45,8 @@ does it itself, or tells you that it was not checked.
 
 A Tester is told to number its cases first, as many as the work needs: what you asked for, used from start to end, then the few ways it
 would most likely break. At the end of each it looks at a picture of the whole screen, wide and narrow.
+What comes only after a while, such as a lock that ends, it is told to try with that time made short in a copy, or to say that
+it was not tried, never to wait it out.
 
 What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
 so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only

@@ -2,7 +2,8 @@
 
 It was given a long list of things to try whatever the size of the work, and to look at the whole
 screen after each step: one look took 410 browser calls and 111 pictures. It numbers a few cases
-first now and looks at the picture at each one's end. The Security reviewer marked missing hardening
+first now and looks at the picture at each one's end. It also sat a sign-in lock out (`sleep 480`);
+it is told to make such a time short in a copy. The Security reviewer marked missing hardening
 and floods of requests as blocking; it leaves out what opens nothing now, and floods. Only where KOLONİ's own words still
 stand: the user's stay. Going back gives the old words where the new ones still stand.
 
@@ -65,9 +66,11 @@ WORDS = {
                 "the few ways it would most likely break for them. Send all the clicks, typing "
                 "and reads of a case in one reply, with one picture at the end, wide and narrow, "
                 "and look at the whole of it with your own eyes, not only whether a thing is "
-                "there. What does not work or comes out wrong, or looks done and does nothing, is"
-                " blocking; what would really trip them up is a finding too, no wish and no "
-                "matter of taste, each with the steps that show it."
+                "there. What comes only after a while (a lock that ends, the next day) try with "
+                "that time made short in a copy, or say it was not tried; never sit it out. What "
+                "does not work or comes out wrong, or looks done and does nothing, is blocking; "
+                "what would really trip them up is a finding too, no wish and no matter of taste, "
+                "each with the steps that show it."
             )
         ),
     ),
