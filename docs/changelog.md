@@ -74,6 +74,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat**: the line under an answer no longer says files in the project's `.koloni` folder "changed back" when they were only the Orchestrator's own working files, made and taken away again.
 - **First steps** no longer offers a provider that cannot be used as the way out.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
