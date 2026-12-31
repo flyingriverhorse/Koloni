@@ -4362,7 +4362,7 @@ def _search_scopes(  # noqa: C901
     """The scope of each search of the whole folder a command makes (`searches_folder`), against
     `root` where given, from `cwd` (the folder's own path to where it runs): [] for none."""
     # (A search's own pattern first - its `(` is no case's -, then a case's patterns out.)
-    command = _QUOTED_VALUE.sub(read_edges.seen_in, command)
+    command = _QUOTED_VALUE.sub(read_edges.seen_in, read_edges.reads_each(command))
     if cased and (bare := _uncased(command)) != command:
         return _search_scopes(bare, root, cwd, False) + _search_scopes(command, root, cwd, False)
     # (A variable `_known_values` reads is its path; any other a wildcard - `gc $f` may read

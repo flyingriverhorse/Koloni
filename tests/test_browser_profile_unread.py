@@ -94,6 +94,12 @@ def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
         ("grep -r KEYWORD . --include='Login*'", True),
         ("rg KEYWORD -g 'Web*'", True),
         ("grep -r KEYWORD . --include='His*'", True),
+        # (31 Dec 2026, live: the tests alone were read, and it was refused as the whole folder)
+        ('gci tests -Recurse -File | % { "== $($_.Name)"; Get-Content $_.FullName }', False),
+        ("Get-ChildItem tests -Recurse | ForEach-Object { gc $_ }", False),
+        ("Get-ChildItem -Recurse -File | ForEach-Object { Get-Content $_.FullName }", True),
+        ("gci -Path tests,. -Recurse | % { gc $_ }", True),
+        ("gci tests -Recurse | % { gc $_.FullName; gc $env:X }", True),
         ("rg KEYWORD -g '*.log'", False),  # (known limit: its binary site storage, by extension)
     ],
 )

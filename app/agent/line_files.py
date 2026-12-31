@@ -584,6 +584,12 @@ def _agents(factory, cid: str, root: Path, path: Path) -> bool:
     return bool(planted.still_written(root, found))
 
 
+# The calls looked through for a file's text, newest first. (31 Dec 2026, live: the copy of a .bat
+# written nine calls before was not shown, so "contents nobody can read": the user's own starter
+# was never tried.)
+MOST_HANDED = 200
+
+
 def _told(factory, ctx: Ctx, path: Path) -> bool:
     """Whether a file outside the project is as this agent wrote it in the turn: all its text stands
     in what one of its calls was handed (a here-string, a here-document, a file tool's text) - no
@@ -606,7 +612,7 @@ def _told(factory, ctx: Ctx, path: Path) -> bool:
                 func.length(ToolCall.arguments) >= len(text),
             )
             .order_by(literal_column("tool_calls.rowid").desc())
-            .limit(risk_judge.EARLIER)
+            .limit(MOST_HANDED)
         ).all()
     given = [one for said in handed for one in _texts(said)]
     return bool(text) and any(text in one.replace("\r\n", "\n") for one in given)
