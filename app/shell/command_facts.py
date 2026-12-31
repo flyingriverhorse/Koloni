@@ -560,28 +560,39 @@ def temp_known(line: str) -> str:
     return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
-# What takes a text that stands on the line as Python or JavaScript: its program, or its file.
+# What takes a text that stands on the line as Python or JavaScript: its program, or its file...
 _TAKES_CODE = re.compile(
     r"(?i)(?<![\w-])(?:python[\d.]*|py|node)(?:\.exe)?(?=\s|$)|\.(?:py|m?js|ts)\b"
 )
-# There a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`), no drive.
+# ...and what runs one as a shell does.
+_TAKES_LINES = re.compile(r"(?i)(?<![\w-])(?:\w*sh|cmd|powershell|iex|invoke-expression)\b")
+_STATEMENT_ENDS = re.compile(r"\|\||;|(?<!>)&+")
+# In code a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`).
 _NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")
 
 
 def _names_apart(line: str) -> str:
-    """`line` with those names taken out of the code that stands on it as a text of its own (a
-    here-document, PowerShell's here-string)."""
-    spans = [(one.start, one.end) for one in heredocs(line)]
-    spans = spans or [found.span() for found in own_data.HERE_TEXT.finditer(line)]
-    frame, texts, at = [], [], 0
-    for start, end in spans:
-        frame.append(line[at:start])
-        texts.append(line[start:end])
-        at = end
-    frame.append(line[at:])
-    if not _TAKES_CODE.search("\n".join(frame)):
+    """`line` with those names taken out of each text of its own on it (a here-document, a
+    here-string of PowerShell's) that its own statement hands to Python or JavaScript."""
+    if not _NAME_COLON.search(line) or not _TAKES_CODE.search(line):
         return line
-    return "".join(a + _NAME_COLON.sub(" ", b) for a, b in zip(frame, [*texts, ""], strict=True))
+    texts = [
+        (one.start, one.end, one.head[: one.mark[0]], one.head[one.mark[1] :])
+        for one in heredocs(line)
+    ]
+    for found in own_data.HERE_TEXT.finditer(line):
+        before = line[line.rfind("\n", 0, found.start()) + 1 : found.start()]
+        texts.append((*found.span(), before, line[found.end() :].partition("\n")[0]))
+    said, at = "", 0
+    for start, end, before, after in sorted(texts):
+        if start < at:  # (it stands in the one before)
+            continue
+        taker = _STATEMENT_ENDS.split(before)[-1] + " " + _STATEMENT_ENDS.split(after)[0]
+        code = _TAKES_CODE.search(taker) and not _TAKES_LINES.search(taker)
+        text = line[start:end]
+        said += line[at:start] + (_NAME_COLON.sub(" ", text) if code else text)
+        at = end
+    return said + line[at:]
 
 
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:

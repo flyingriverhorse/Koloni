@@ -87,6 +87,13 @@ NAMES = "if l: l += [1]\nwith open(p) as f:\n    d = {k: 1}\nfor x in c: print(x
         (f"python - <<'E'\n{NAMES}\nE\ncopy a.txt D:", True),
         (f"python - <<'E'\n{NAMES}\nE\nrm -rf D:", True),
         ("bash <<'E'\ncd d:\nls\nE", True),
+        # (what runs the text is read, not what else the line names)
+        ("sh <<'F'\nmv build D:\nF\npython a.py", True),
+        ("python a.py && sh <<'F'\ncp -r build D:\nF", True),
+        ("python x.py; Invoke-Expression @'\nCopy-Item a.txt D: \n'@", True),
+        ("@'\nCopy-Item a.txt D:\n'@ | Set-Content run.ps1; python x.py", True),
+        ("bash <<'A'\ncp -r dist D:\ncat > t.py <<'B'\nprint(1)\nB\npython t.py\nA", True),
+        ("cat <<'E' | python -\nif l: x\nE", False),
         ("copy a.txt D:", True),
     ],
 )
@@ -107,11 +114,21 @@ def test_a_name_and_a_colon_in_code_is_no_drive(line, told):
         ("run(['git', '-C', '..', 'show', 'HEAD'])", False),
         ("run(['git', 'show', '--', '../x'])", False),
         ("run(['git', 'show'] + more)", False),
+        ("run(['ssh', 'host'] + ['git', 'log'])", False),
+        ("@'\nrun([\n'git'\n,'status'])\nrun(['git', 'push'])\n'@ | python -", False),
         ("run(' '.join(['git', 'log']) + '; git push', shell=True)", False),
         ("words = ['git', 'show']; words += more; run(words)", False),
     ],
 )
 def test_a_git_that_only_looks_from_a_script_is_its_own_work(line, own):
     assert (
-        reaches_shared_git(f"python - <<'E'\n{line}\nE" if "run(" in line else line) == ""
+        reaches_shared_git(f"python - <<'E'\n{line}\nE" if line[:4] in ("run(", "word") else line)
+        == ""
     ) == own
+
+
+def test_a_text_in_a_text_is_said_once():
+    nested = "bash <<'A'\npython - <<'B'\nif l: pass\nB\nA\npython t.py"
+    assert command_facts._names_apart(nested) == nested
+    many = "python " + "<<'E'\n" * 300 + "if l:"  # (it grew by the square of them)
+    assert len(command_facts._names_apart(many)) <= len(many)

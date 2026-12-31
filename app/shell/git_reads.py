@@ -42,10 +42,12 @@ LISTS = frozenset(
     {"--others", "--exclude-standard", "--cached", "--modified", "--deleted", "-z"}
     | {"--eol", "--stage", "-s"}
 )
-# A git a script starts by a whole list of its words (`run(["git", "show", "a1b2:x.py"], ...)`): no
-# shell reads them again. One added to (`[...] + more`) or kept under a name is none.
+# A git a script starts by a whole list of its words, a call's first argument on one line
+# (`run(["git", "show", "a1b2:x.py"], ...)`): no shell reads them again. None is one of a sum of
+# lists, one kept under a name, or one over several lines (a `'git'` alone on one is read already).
 _LISTED = re.compile(
-    r"""\[\s*(['"])git\1((?:\s*,\s*(?:'[^'"\\\n]*'|"[^'"\\\n]*"))+)\s*,?\s*\](?=\s*[,)])"""
+    r"""\([ \t]*\[[ \t]*(['"])git\1"""
+    r"""((?:[ \t]*,[ \t]*(?:'[^'"\\\n]*'|"[^'"\\\n]*"))+)[ \t]*,?[ \t]*\](?=[ \t]*[,)])"""
 )
 
 
