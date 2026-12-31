@@ -712,6 +712,24 @@ def test_a_sub_agent_takes_the_computer_from_its_opener(
     assert [one["did"] for one in computer.did("forget", "press")] == ["forget", "press"] * 2
 
 
+def test_its_opener_does_not_wait_for_it():
+    """31 Dec 2026, live: it stood still for its Tester, and the user's word was not read."""
+    from types import SimpleNamespace
+
+    from app.agent import computer_mixin
+    from app.toolbox.tools import ToolError
+
+    lead, tester = SimpleNamespace(agent_id="l"), SimpleNamespace(agent_id="t")
+    runner = SimpleNamespace(
+        _desk=SimpleNamespace(line=["t"]),
+        _ctxs={"l": lead, "t": tester},
+        _line=lambda ctx: ("l",) if ctx is tester else (),
+        _name_of=lambda _id: "Tester",
+    )
+    with pytest.raises(ToolError, match="Tester, who works for you, is at it"):
+        asyncio.run(computer_mixin.ComputerMixin._at_computer(runner, lead).__aenter__())
+
+
 def test_stop_on_the_bar_ends_the_answer_and_no_key_stays_down(
     make_client,
     project_dir,

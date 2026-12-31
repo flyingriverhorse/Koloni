@@ -53,6 +53,12 @@ STILL_USED = (
     "not done: one agent at a time uses the computer, and {name} was still at it after "
     "{minutes} minutes. Go on with something else, and try again later"
 )
+# ...and where the holder works for the one that asks, at once. (31 Dec 2026, live: an Orchestrator
+# stood still for its own Tester, and what the user wrote meanwhile was not even read.)
+YOURS_AT_IT = (
+    "not done: one agent at a time uses the computer, and {name}, who works for you, is at it. Do "
+    "not wait for it: go on with what needs no window, and try again once {name} is back"
+)
 # What an agent that waits for the user to pause waits for: a wait as one for a file, held by "you".
 YOU = {"agent_id": "", "agent_name": "you", "path": "the mouse and keyboard"}
 UNSHOWN = (
@@ -870,8 +876,8 @@ class ComputerMixin:
     async def _at_computer(self: "AgentRunner", ctx: Ctx) -> AsyncGenerator[None]:
         """A step at the computer. It is this agent's till its work ends (`_computer_over`) or no
         step came for `FREE_AFTER`: one uses it at a time in all of KOLONİ. A sub-agent takes it
-        from one above it, and hands it back so. Any other waits, its row saying for whom; ToolError
-        after `WAIT_MOST`."""
+        from one above it, and hands it back so; one above it is told so at once (`YOURS_AT_IT`).
+        Any other waits, its row saying for whom; ToolError after `WAIT_MOST`."""
         desk, above = self._desk, (ctx.agent_id, *self._line(ctx))
 
         def free() -> bool:
@@ -879,6 +885,8 @@ class ComputerMixin:
 
         if not free():
             holder = desk.line[-1]
+            if (at_it := self._ctxs.get(holder)) and ctx.agent_id in self._line(at_it):
+                raise ToolError(YOURS_AT_IT.format(name=self._name_of(holder)))
             self._held_up[ctx.agent_id] = self._held_up.get(ctx.agent_id, 0) + 1
             try:
                 self._set_agent(

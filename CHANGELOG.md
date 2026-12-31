@@ -93,6 +93,8 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat**: what you write while the Orchestrator works is answered before its next step, and the work goes on. In a trial a question had reached it in 14 seconds and was never answered.
+- **Computer**: the Orchestrator no longer stands still, up to 10 minutes, while an agent it opened uses the computer: it goes on with something else, and hears you.
 - **Chat** and **Canvas**: "take that back" no longer stops in a folder where git knows no name: the revert is KOLONİ's there, as its commit was. And a step on the map whose work was undone says **Undone since** ([docs](docs/use/chat-and-canvas.md#taking-work-back)).
 - **Full auto**: reading each file of one folder in PowerShell (`Get-ChildItem tests -Recurse | ForEach-Object { Get-Content $_.FullName }`) is no longer told to the judge as a search of the whole folder, and a script that an agent of the chat wrote is shown to it, also after many steps, and also one a command wrote only a moment ago. It is told, too, which folders in the temporary folder the chat's agents made, so that a checker may run the trial put there for it. All were refused in a trial, two after a question to the user.
 - **Full auto**: a script an agent wrote in the temporary folder is shown to the judge also where the line lists that folder first. It was refused as "a script whose contents I cannot see".

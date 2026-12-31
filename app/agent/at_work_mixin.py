@@ -22,7 +22,7 @@ from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY, on_a_cli
-from app.agent.questions_mixin import USER_TOLD
+from app.agent.questions_mixin import ANSWER_NOW, USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.summary import _ById
 from app.agent.words import (
@@ -770,7 +770,7 @@ class AtWorkMixin:
         unheard."""
         while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
             await asyncio.sleep(0.05)
-        told = USER_TOLD.format(words=quoted(words)) + self._how_said(lead, message_id)
+        told = USER_TOLD.format(words=quoted(words)) + self._how_said(lead, message_id) + ANSWER_NOW
         sent = await self._steer_sent(lead, told, kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
