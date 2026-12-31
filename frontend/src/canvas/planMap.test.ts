@@ -1044,6 +1044,23 @@ test('a step whose agents are back says where its work stands, from the record a
   expect(back({ runs: over }, { status: 'failed', error: 'boom' })).toContain('Not said to be done')
 })
 
+test('one stopped after it was sent on is not said to have its work in the project, though its first went in', () => {
+  const said = (...coders: Agent[]) =>
+    mapOf(
+      planWork([shows([row(1, 'inProgress'), row(2)])], coders, {
+        fileChanges: [fileChange('f', 'w', { agent_id: 'Coder', status: 'merged' })],
+        merges: [taken('Coder', 'applied')],
+      }),
+    ).box(1).line
+  const first = (status: Agent['status']) => worker('Coder', 1, 1, 3, { status })
+  const on = (status: Agent['status']) => worker('Coder b', 1, 4, 5, { status, continues_id: 'Coder' })
+  expect(said(first('completed'))).toContain('Its work is in the project')
+  expect(said(first('completed'), on('completed'))).toContain('Its work is in the project')
+  // (Sent on in the same answer it is the same record, else one that goes on from it.)
+  for (const line of [said(first('cancelled')), said(first('completed'), on('cancelled'))])
+    expect(line).toBe('Stopped. The Orchestrator reads it')
+})
+
 test('one sent on with another step leaves what it found where it found it, and that stands as it does everywhere', () => {
   const call = (name: string, minute: number, args: object, id: string) =>
     toolCall(id, 'w', name, 'succeeded', JSON.stringify(args), { started_at: at(minute) })
