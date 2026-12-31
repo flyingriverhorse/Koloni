@@ -1,5 +1,6 @@
 """An agent a CLI Orchestrator sent back to work, and what comes while it works: a second message to
-it is never lost, it can be stopped alone, and a check opened beside it is told. (An independent review of the calls answered at once, 31 Dec 2026.)
+it is never lost, it can be stopped alone, a check opened beside it is told, and each reply wakes the
+Orchestrator as it comes. (An independent review of the calls answered at once, 31 Dec 2026.)
 Stand-in CLIs and models only."""
 
 import pytest
@@ -15,7 +16,7 @@ from tests.test_native_agent import start as native_start
 from tests.test_parallel import statuses, until
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
-from tests.test_side_by_side import LONG, asks, cli, over, replies, sent  # noqa: F401
+from tests.test_side_by_side import LONG, asks, cli, over, replies, sent, sent_on  # noqa: F401
 from tests.test_spawn import step
 from tests.test_stop_agent import stop
 from tests.test_take_in_scenarios import needs_git
@@ -167,6 +168,23 @@ def test_one_sent_on_can_be_stopped_alone(
 
 def _project(client, cid):
     return client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+
+
+def test_each_reply_wakes_the_orchestrator_while_another_still_works(
+    cli,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    client, cid, _run, coder, reviewer = sent_on(cli, project_dir, tmp_path)
+    until(client, cid, lambda s: statuses(s).get("Lead") == "waiting", timeout=LONG)
+    cli[0].rescript([{"say": "Read the first."}])
+    coder.release()
+    snap = until(client, cid, lambda s: "Read the first." in str(said(s)), timeout=LONG)
+    assert "A mended" in replies(snap) and statuses(snap)["Reviewer"] == "running"
+    cli[0].rescript([{"say": "Read the second."}])
+    reviewer.release()
+    snap = until(client, cid, lambda s: "Read the second." in str(said(s)), timeout=LONG)
+    until(client, cid, all_over, timeout=LONG)
 
 
 @needs_git

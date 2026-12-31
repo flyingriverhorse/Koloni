@@ -110,7 +110,7 @@ plan you approved.
   them".
 - **Agents it sends back to work go side by side.** With a CLI as the Orchestrator, two messages in one reply (two
   Coders, each with something to mend) start both agents at once. The Orchestrator does not wait for either: it reads your
-  word meanwhile, and each reply comes to it as a report does. A check sent off beside a mend
+  word meanwhile, and each reply comes to it as a report does, while the others work on. A check sent off beside a mend
   reads the files as they were before it, so the Orchestrator is told to send it once the mend is in. In a folder where [git
   can hold no branch](workspace.md#no-git-branch-here), CLIs run **Native** that write files still take turns.
 - **A message to an agent still at work is not lost.** The agent reads it at its next step. If its work ends first, it goes

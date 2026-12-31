@@ -1120,7 +1120,7 @@ class AtWorkMixin:
         it may start - and the CLI goes on;
         what came of it comes later as a note, as a request not waited for does
         (`answers_out`): with the CLI's next tool result (`_deliver`), or - its turn over -
-        in one step more, which `answers_out.woken` holds the turn open for until every one
+        in one step more, which `answers_out.woken` holds the turn open for, till every one
         is back. The call's own record still ends with the report. One refused before it is
         opened, or one its opener waits for (`_see_through`), is answered as it ends - so is,
         `unless`, a default spawn's (`_background`) agent that may not outlive the answer.
