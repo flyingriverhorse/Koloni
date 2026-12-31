@@ -75,7 +75,7 @@ import type { CategoryActions } from '../agents/RoleHive'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
 import type { SettingsPlace } from '../shell/Settings'
-import { startsNewTurn } from '../canvas/turns'
+import { openWays, startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closedAll, closing, kept, opened, remember, remembered, tabOf, tabsWith } from '../shell/openTabs'
@@ -1426,16 +1426,12 @@ export const useApp = create<AppStore>()((set, get) => {
             if (!s.conv || s.conv.conversation.id !== id) return s
             const conv = applyEvent(s.conv, eventId, type, payload)
             // A turn of the user's that starts is the one to look at, whatever was picked;
-            // a turn a trigger starts never takes the canvas from what the user is looking at.
+            // a turn a trigger starts never takes the canvas from what the user is looking at, nor
+            // does one written while a Best way was open.
             if ((type === 'run.started' || type === 'run.updated') && conv !== s.conv && s.turnId !== null) {
               const run = payload as Run
-              if (
-                startsNewTurn(
-                  s.conv.runs.find(r => r.id === run.id),
-                  run,
-                )
-              )
-                return { conv, turnId: null }
+              const before = s.conv.runs.find(r => r.id === run.id)
+              if (startsNewTurn(before, run) && !openWays(conv, run.created_at)) return { conv, turnId: null }
             }
             return { conv }
           })

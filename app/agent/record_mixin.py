@@ -503,8 +503,9 @@ class RecordMixin:
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
         of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
-        since it began, with the one the start of `/best` is measured in (beside a way's), and the
-        branches it merged in the conversation (`merged_branches`), each with its commit."""
+        since it began, with the one the start of `/best` is measured in (beside a way's), those its
+        chat's cards wait in (take_in's way back opens an old agent's), and the branches it merged
+        in the conversation (`merged_branches`), each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
@@ -528,6 +529,12 @@ class RecordMixin:
                     for own in [Path(copy["tree"])]
                     for tree in (own, own.parents[1] / (START_IN + one) / own.name)
                 ]
+                waits = select(Merge.kept_in).join(Run, Run.id == Merge.run_id)
+                trees += session.scalars(
+                    waits.where(
+                        Run.conversation_id == run.conversation_id, Merge.kept_in.is_not(None)
+                    )
+                )
                 merged = merged_branches(session, Run.conversation_id == run.conversation_id)
         except Exception as exc:  # (none of it then: the turn's git line is said all the same)
             log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)

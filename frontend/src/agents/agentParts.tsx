@@ -462,7 +462,7 @@ export function AgentChanges({
       <CopyNote state={state} agent={agent} />
       <AgentFiles state={state} agent={agent} />
       {unapplied.map(m => (
-        <NotApplied key={m.id} merge={m} name={titleOf(agent.name || agent.role_name)} />
+        <NotApplied key={m.id} merge={m} name={titleOf(agent.name || agent.role_name)} way={!!agent.try_round} />
       ))}
       {changes.length === 0 && unapplied.length === 0 && <p className="muted">No changes by this agent.</p>}
       {/* shortcut: a file changed twice has two lines, each with its own diff; make it one line per file if that reads as noise. */}

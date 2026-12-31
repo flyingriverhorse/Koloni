@@ -202,7 +202,7 @@ def test_two_agents_add_one_new_file_and_both_go_in(make_client, wait_run, proje
     def notes(words, id):
         return step(call("write_file", {"path": "NOTES.md", "content": words}, id))
 
-    up = {"to": "Coder 2", "message": "bring your branch up to date"}
+    up = {"to": "Coder 2", "message": "bring your branch up to date", "bring_up": True}
     lead = [step(bg("one", "s1"), bg("two", "s2")), text("at work"), text("one is back")]
     lead += [take(id="t1"), take(agent="Coder 2", id="t2"), step(call("message_agent", up, "m"))]
     lead += [take(agent="Coder 2", id="t3"), text("both are in")]
@@ -274,10 +274,78 @@ def test_only_a_file_git_does_not_track_there_is_held_back(
     if git_has == "neither" and name == "NOTES.md":  # the user has git track it; its agent goes on
         git(project_dir, "add", "NOTES.md")
         git(project_dir, "commit", "-q", "-m", "the user's notes")
-        up = {"to": "Coder", "message": "bring your branch up to date"}
+        up = {"to": "Coder", "message": "bring your branch up to date", "bring_up": True}
         model.by_agent["Lead"] += [step(call("message_agent", up, "m")), take(id="t2"), text("ok")]
         again(client, cid, "git has my notes now, put the two together", wait_run)
         assert result_of(model, "t2") == WAITS.format(why=clash), result_of(model, "t2")
+
+
+@pytest.mark.parametrize("how", ["deleted", "renamed", "the user has it tracked"])
+def test_a_file_held_back_is_looked_at_again_though_its_agent_wrote_nothing(
+    make_client, wait_run, project_dir, how
+):
+    held, gate, theirs = Gate(), Gate(), project_dir / "NOTES.md"
+    notes = step(call("write_file", {"path": "NOTES.md", "content": "agent's\n"}, "w"))
+    coder = [step(edit("two", "TWO-agent")), notes, held.step(text("ok")), gate.step(text("done"))]
+    lead = [SPAWN, take(id="t"), text("said")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    held.wait_partial()
+    theirs.write_text("the user's\n")
+    held.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    why = HELD_THEIRS.format(n=1, files=HELD_NAMED.format(files="NOTES.md"))
+    assert result_of(model, "t") == WAITS.format(why=why)
+    if how == "the user has it tracked":
+        git(project_dir, "add", "NOTES.md")
+        git(project_dir, "commit", "-q", "-m", "the user's notes")
+    right = step(call("message_agent", {"to": "Coder", "message": "put your NOTES.md right"}, "m"))
+    model.by_agent["Lead"] += [right, take(id="t2"), text("ok")]
+    run_id = say(client, cid, "its NOTES.md is in the way")
+    gate.wait_partial()
+    (copy,) = [one for one in client.app.state.runner._copies.values() if one is not None]
+    if how == "deleted":
+        (copy.root / "NOTES.md").unlink()
+    elif how == "renamed":
+        (copy.root / "NOTES.md").rename(copy.root / "AGENT_NOTES.md")
+    gate.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    if how == "the user has it tracked":
+        clash = CONFLICTED.format(files="NOTES.md", name="Coder", into="main")
+        assert result_of(model, "t2") == WAITS.format(why=clash)
+        return
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (project_dir / "AGENT_NOTES.md").exists() == (how == "renamed")
+    assert theirs.read_text() == "the user's\n"
+
+
+def test_an_agent_is_told_why_git_would_not_merge_and_can_settle_it(
+    make_client, wait_run, project_dir
+):
+    """The user deleted the file it changed: git marks no lines of that, so bring_up merges nothing.
+    Its branch made as the project's there, the rest of its work goes in."""
+    held, gate = Gate(), Gate()
+    more = step(call("write_file", {"path": "more.txt", "content": "new\n"}, "w"))
+    coder = [step(edit("two", "TWO-agent")), more, held.step(text("ok")), gate.step(text("done"))]
+    settle = {"to": "Coder", "message": "settle it", "bring_up": True}
+    lead = [SPAWN, take(id="t"), step(call("message_agent", settle, "m")), take(id="t2")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=[*lead, text("in")])
+    held.wait_partial()
+    git(project_dir, "rm", "-q", "lines.txt")
+    git(project_dir, "commit", "-q", "-m", "the user deletes it")
+    held.release()
+    gate.wait_partial()
+    (copy,) = [one for one in client.app.state.runner._copies.values() if one is not None]
+    assert "TWO-agent" in (copy.root / "lines.txt").read_text()
+    (copy.root / "lines.txt").unlink()
+    gate.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    said = " ".join(str(m.get("content")) for m in model.calls_of["Coder"][-1])
+    assert f"KOLONİ could not merge the project's main into your branch {copy.branch}: " in said
+    assert "lines.txt clashes in no text lines (deleted on one side" in said, said[-900:]
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (project_dir / "more.txt").exists() and not (project_dir / "lines.txt").exists()
 
 
 # --- A: an agent told to go on is no card to take ------------------------------------------
@@ -365,7 +433,7 @@ def test_the_tool_offers_nothing_it_refuses():
     assert "the recipe" not in said and "this turn" not in said
     # (0.2.1: a pull request and a discard are its own ways now - what it offers, it does)
     way = TAKE_IN_SCHEMA["function"]["parameters"]["properties"]["way"]
-    assert way["enum"] == ["merge", "uncommitted", "pull_request", "discard"]
+    assert way["enum"] == ["merge", "uncommitted", "pull_request", "discard", "back"]
 
 
 # --- 4: take_in in every turn but a plan's (K1) --------------------------------------------

@@ -24,10 +24,10 @@ TAKE_IN_SCHEMA = _fn(
     "discard. pull_request: its branch pushed to origin as one commit, and a pull request opened; "
     "only where the user's words in this chat ask for that or for a push of this work. discard: "
     "left out of the project; its branch stays in git, its folder goes with what git ignores "
-    "there.\n"
+    "there. back: work you discarded waits on its card again as it was; its agent is not opened.\n"
     "The result, for you and not for the user, begins with MERGED, PUT IN, PULL REQUEST, PUSHED "
-    "(no pull request yet), DISCARDED, ALREADY IN, ALREADY DONE, DECIDED, or WAITS: <why> - then "
-    "nothing was done with it: tell the user so.",
+    "(no pull request yet), DISCARDED, BACK ON ITS CARD, ALREADY IN, ALREADY DONE, DECIDED, or "
+    "WAITS: <why> or NOT BACK: <why> - then nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -41,7 +41,7 @@ TAKE_IN_SCHEMA = _fn(
         },
         "way": {
             "type": "string",
-            "enum": ["merge", "uncommitted", "pull_request", "discard"],
+            "enum": ["merge", "uncommitted", "pull_request", "discard", "back"],
             "description": "merge if left out.",
         },
         "message": {
@@ -255,22 +255,38 @@ PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
 LEFT_ON_BRANCH = (
     "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
-    "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
-    "works on that branch again."
+    "removed, with what git ignores there. take_in with way back puts it on its card again as it "
+    "was; if you tell its agent to go on (message_agent), it works on that branch again."
+)
+# ...where its folder stays: git does not check the branch out a second time.
+LEFT_ANEW = (
+    "While that folder is there, its agent told to go on (message_agent) begins on a new branch, "
+    "without this work."
 )
 # ...where that folder could not be deleted (`WORKTREE_STAYS`).
-LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}."
+LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}. " + LEFT_ANEW
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
 LEFT_OFF_BRANCH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
     "was - its HEAD is a commit the branch does not hold: {folder}"
 )
+# ...its agent opened again, which changed nothing of it (`_still_left`: a question is no decision).
+STAYS_LEFT = (
+    "{name}'s work stays discarded: nothing of it changed. take_in with way back puts it on its "
+    "card again."
+)
+# way back (`_way_back`).
+BACK = "BACK ON ITS CARD. {facts}"
+NOT_BACK = "NOT BACK: {why}. Nothing was done."
+NONE_LEFT = 'no work you discarded in this chat goes by "{name}"'
+MORE_LEFT = '"{name}" names more than one discarded piece: {handles} - call take_in with one'
 # ...where the user decided its card meanwhile, by their own click (`_not_decided`).
 DECIDED = "DECIDED: {name}'s work was {how} on its card meanwhile; nothing more to do."
 LEFT_BOTH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
-    "was - it holds files not committed: {folder}"
+    "was, in {folder}: it holds files not committed. " + LEFT_ANEW + " take_in with way back puts "
+    "it on its card again as it was: its agent goes on in that folder then."
 )
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
@@ -320,7 +336,7 @@ NAMES_EARLIER = (
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
-# Told an agent that goes on in a branch that clashes while it holds what is not committed:
+# Told an agent asked to settle its branch's clash while it holds what is not committed:
 # KOLONİ merges nothing over that (`_bring_up`).
 COMMIT_FIRST = (
     "Your branch {branch} does not merge cleanly into the project's {into}, and your working copy "
@@ -328,8 +344,12 @@ COMMIT_FIRST = (
     "branch up to date (git merge {into})."
 )
 CONFLICTED = (
-    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "does not merge cleanly ({files}): message {name} with bring_up true to settle it with {into}, "
     "then take it in"
+)
+# ...to the user, who clicked its card.
+CONFLICTED_CARD = (
+    "does not merge cleanly ({files}): ask the Orchestrator to have {name} settle it with {into}"
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
 # Discard all (Settings): a turn may still take the work in; the card does not show all it holds.

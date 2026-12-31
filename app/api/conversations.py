@@ -692,7 +692,7 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
     if why := outlived(session, Run.conversation_id == conversation.id):
         return why
     if _copy_waits(session, runs):
-        return "it has changes that are still yours to take in or discard"
+        return "it has changes that are still yours to put in or throw away"
     return None
 
 

@@ -514,7 +514,7 @@ FROM_HEAD = (
     "{branch} started from your last commit, not your folder as it was: {why}. Your "
     "uncommitted changes were not in it."
 )
-# A go-on's branch brought up to date where it clashed, for its agent to put together
+# A go-on's branch brought up to date where it clashed and that was asked, for its agent to settle
 # (`_bring_up`); the branch kept after its merge (`_keep_branch`); a pull request in place of the
 # merge (`_pull_request`).
 RESOLVE_WORDS = (
@@ -900,6 +900,7 @@ class AgentRunner(
         self._kept_apart: dict[str, list[str]] = {}
         # ... and the owners whose copy was given back: Stop keeps it for the user again.
         self._given_back: set[str] = set()
+        self._withdrawn: dict[str, tuple] = {}  # (its card, and its worktree: `_withdraw`, `_same`)
         self._copying: dict[str, asyncio.Lock] = {}
         # Agent id -> the short name of the git branch its copy is to be on (the
         # Orchestrator's `on_branch`) - or the whole name of the one it stopped on, `koloni/x`, to
@@ -1467,11 +1468,11 @@ class AgentRunner(
                 if branch
                 else set()
             )
-            # (Where it is told it is not on it: after where it stopped - one opened from an
-            # earlier turn has no message of its own yet for `_nudge` to put it after.)
+            # (Told it is not on it after where it stopped: its own words, or of the one before it.)
+            told = (target.agent_id, target.continues_id or earlier)
             at = session.scalar(
                 select(Message.id)
-                .where(Message.agent_id == earlier, Message.role == "assistant")
+                .where(Message.agent_id.in_(told), Message.role == "assistant")
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
@@ -1633,7 +1634,7 @@ class AgentRunner(
         if late is not None:
             self._drop_branch(late, force=not again)
 
-    def _give_back(self, owner: str) -> copies.Copy | None:
+    def _give_back(self, owner: str, bring_up: bool) -> copies.Copy | None:
         """An agent that stopped unfinished goes on - its kept copy, if its card is
         still undecided and none of it applied, is its copy again: what it read and wrote
         there holds, and its card is withdrawn (its work comes to the user again when the
@@ -1668,8 +1669,7 @@ class AgentRunner(
                 copies.relink(copy)
                 # Withdrawn, not turned down: no files, so no card and no "not applied".
                 card = mine.branch or {}
-                mine.status, mine.files, mine.kept_in = "discarded", [], None
-                mine.decided_at = now()
+                self._withdraw(owner, mine)
                 session.commit()
                 payload = merge_out(mine)
             # (What of them is in the project is as the agent last saw it.)
@@ -1679,7 +1679,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
-            self._bring_up(owner, copy, card)  # (its branch's clash: brought up to date)
+            self._bring_up(owner, copy, card, bring_up)
             return copy
         if paths:
             folder = self._ctxs[owner].folder

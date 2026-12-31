@@ -42,7 +42,7 @@ const PARTS: Elsewhere[] = [
   part('data', 'Export everything', 'backup zip save copy secrets keys move computer'),
   part('data', 'Restore from a file', 'backup import zip'),
   part('data', 'The link to KOLONİ', 'key browser copy new address phone'),
-  part('data', 'Work kept for your word', 'copies discard all delete disk space'),
+  part('data', 'Work kept for your word', 'copies throw away discard all delete disk space'),
   part('data', 'Always blocked', 'places never open secret folders files', true),
   COMMANDS,
   part('voice', 'What it needs', 'download voice speech model reads aloud writes down'),

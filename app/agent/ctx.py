@@ -83,6 +83,7 @@ class Ctx:
     # A turn taken on another agent's message (to answer it, or to carry on): the sender
     # holds this agent's turn for as long as it lasts.
     in_turn: bool = False
+    bring_up: bool = False  # (that message's `bring_up`, for its waiting branch: `_bring_up`)
     # Speaking in a discussion: which one, and the messages written in this speech (they
     # belong to the shared place, not to the agent's own conversation).
     discussion: str | None = None

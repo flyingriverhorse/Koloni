@@ -1,18 +1,16 @@
 """What a chat's /best found out stays in the project's memory (0.2.3): the
-Orchestrator is asked once, with the last order, for one sentence of its own, and KOLONİ puts what it
-measured of each way under it (`best_way.tried`, `around.Around.ways`)."""
+Orchestrator is asked once, with the last order, for one sentence of its own."""
 
 import json
 
 from app import memory as kept
 from app.agent import best_way
-from app.db.models import Project
+from app.db.models import Message, Project
 from app.told.best_way import KEEP, KEEP_IF_OVER
 from tests.conftest import Gate, set_settings
 from tests.test_best_way import (
     OWN,
     back,
-    cards,
     chat,
     coder,
     lead_saw,
@@ -27,7 +25,7 @@ from tests.test_chat_flow import text
 from tests.test_learned import memory, remember
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outlive_scenarios import until_true
-from tests.test_spawn import begin, role_id, step
+from tests.test_spawn import role_id, step
 from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import settled
 from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
@@ -41,11 +39,7 @@ def keeps(id="k", said=SAID, about="length of a.py", kind="tried"):
     return step(remember(id, said, about, kind=kind))
 
 
-def short(ways):
-    return [(one["round"], one["name"], *one["values"]) for one in ways]
-
-
-def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
+def test_the_sentence_is_asked_for_once_and_stands_as_it_was_said(
     make_client, wait_run, project_dir
 ):
     also = keeps("w", "a.py holds one line.", "a.py", "works")
@@ -55,32 +49,23 @@ def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
     saw = lead_saw(model)
     assert saw.count(f"{KEEP_IF_OVER} {ASKED}") == 1
     assert not any(ASKED in line for line in said(client, cid))  # (the user is not told of it)
-    assert "KOLONİ put what it knows of each way under it" in saw
     pid = client.get("/api/projects").json()[0]["id"]
     works, note = sorted(memory(client, pid)["journal"], key=lambda one: one["kind"], reverse=True)
-    assert works["ways"] == [] and note["text"] == SAID
-    assert short(note["ways"]) == [
-        (1, "Coder", 'Length "5", "1" before'),
-        (1, "Coder 2", 'Length "30", "1" before'),
-        (1, "Coder 3", 'Length "12", "1" before'),
-    ]
-    first = note["ways"][0]
-    assert first["branch"] == cards(client, cid)["Coder"].branch["name"]
-    assert (first["why"], first["change"]) == (None, "1 file, +1 −1")
-    # corrected by the user it is theirs, over the same facts
-    fixed = client.patch(f"/api/memory/{note['id']}", json={"about": "a.py size"}, headers=OWN)
-    assert fixed.status_code == 200, fixed.text
-    assert fixed.json()["ways"] == note["ways"]
-    words = {"text": "a.py's length: the longest of three came out first."}
-    fixed = client.patch(f"/api/memory/{fixed.json()['id']}", json=words, headers=OWN).json()
-    assert (fixed["ways"], fixed["kind"], fixed["origin"]) == (note["ways"], "tried", "user")
+    assert (works["kind"], note["kind"], note["text"]) == ("works", "tried", SAID)
     # the next chat is given the sentence as any other
     with client.app.state.session_factory() as session:
         given, _ids = kept.briefing(session, session.get_one(Project, pid), "x", lead=True)
-    assert words["text"] in given
+        # A line kept before 0.2.5 has the ways under its sentence on record: it opens as any.
+        line = next(one for one in session.query(Message) if note["id"] in str(one.blocks))
+        assert line.blocks == {"memory": [note["id"]]}
+        line.blocks = {**line.blocks, "ways": [{"round": 1, "name": "Coder", "score": 78}]}
+        session.commit()
+    assert SAID in given
+    assert "ways" not in str([one.keys() for one in memory(client, pid)["journal"]])
+    assert client.get(f"/api/conversations/{cid}").status_code == 200
 
 
-def test_a_cli_orchestrator_is_asked_too_and_its_sentence_has_the_facts(
+def test_a_cli_orchestrator_is_asked_too(
     native_app,  # noqa: F811
     wait_run,
     project_dir,
@@ -106,7 +91,7 @@ def test_a_cli_orchestrator_is_asked_too_and_its_sentence_has_the_facts(
     assert json.dumps(ASKED)[1:-1] in native_app.record()["stdin"]
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
-    assert short(note["ways"]) == [(1, "Coder"), (1, "Coder 2")]
+    assert note["text"] == SAID
 
 
 def test_a_cli_candidate_has_no_remember_either_and_is_told_so(
@@ -130,23 +115,7 @@ def test_a_cli_candidate_has_no_remember_either_and_is_told_so(
     assert memory(client, pid)["journal"] == []
 
 
-def test_a_later_sentence_on_the_subject_does_not_take_the_facts_with_it(
-    make_client, wait_run, project_dir
-):
-    later = [keeps("l", "a.py was tried once more: 40 characters did."), text("kept")]
-    client, _model, _cid, _run = three(
-        make_client, wait_run, project_dir, [keeps(), text("kept"), *later]
-    )
-    pid = client.get("/api/projects").json()[0]["id"]
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="once more")
-    wait_run(client, cid, run_id, 30)
-    page = memory(client, pid)
-    ((now,), (before,)) = page["journal"], page["past"]
-    assert now["supersedes_id"] == before["id"]
-    assert (now["ways"], len(before["ways"])) == ([], 3)
-
-
-def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
+def test_the_orchestrator_keeps_a_sentence_and_the_ways_keep_none(
     make_client, wait_run, project_dir
 ):
     gates = [Gate() for _ in range(4)]
@@ -180,16 +149,9 @@ def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
         gate.wait_partial()
         back(client, cid, gate, at)
     pid = client.get("/api/projects").json()[0]["id"]
-    notes = {one["text"]: one["ways"] for one in memory(client, pid)["journal"]}
-    assert short(notes[SAID]) == [
-        (1, "Coder", 'Length "12", "1" before'),
-        (1, "Coder 2", 'Length "5", "1" before'),
-        (2, "Coder", 'Length "30", "1" before'),
-        (2, "Coder 2", 'Length "20", "1" before'),
-    ]
-    assert short(notes["a.py: 12 characters came out first."]) == short(notes[SAID])[:2]
     # A candidate keeps nothing itself: it is told to end its report with what it learned.
-    assert len(notes) == 2
+    notes = {one["text"] for one in memory(client, pid)["journal"]}
+    assert notes == {SAID, "a.py: 12 characters came out first."}
     for name in ("Coder", "Coder 2"):
         for sent in model.calls_of[name]:
             at = next(at for at, one in enumerate(model.calls) if one == sent)

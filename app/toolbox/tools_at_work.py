@@ -200,6 +200,12 @@ PLAN_OPEN = (
 )
 # spawn_agent's and message_agent's, for the one that has update_plan (`Agent.step`).
 STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan step this is for."}
+# The Orchestrator's message_agent's, the way out of take_in's CONFLICTED (`Ctx.bring_up`).
+BRING_UP_PROPERTY = {
+    "type": "boolean",
+    "description": "Optional, true, to one not at work: the project's branch is merged into its "
+    "own first, for it to settle a clash.",
+}
 
 
 # Agreeing on the work first, by the user's own words (`app.agent.planning_mixin`).

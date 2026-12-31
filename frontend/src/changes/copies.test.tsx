@@ -530,8 +530,8 @@ test('an agent that went on on a new branch says so under it', () => {
   expect(screen.getByText(said)).toBeInTheDocument()
 })
 
-test('a change thrown away with its copy is discarded; rejected is what you said no to', () => {
-  expect(CHANGE_LABEL.discarded[0]).toBe('Discarded')
+test('a change thrown away with its copy was never made; rejected is what you said no to', () => {
+  expect(CHANGE_LABEL.discarded[0]).toBe('Never made')
   expect(CHANGE_LABEL.rejected[0]).toBe('Rejected')
 })
 
@@ -548,15 +548,15 @@ test('once it is settled, each file that did not reach the project is a line tha
   expect(within(lines).queryByText('a.txt')).not.toBeInTheDocument()
   // what you turned down says so; after a restart it says where the files are
   rerender(<NotApplied merge={merge({ status: 'rejected' })} name="Coder" />)
-  expect(screen.getByText('a.txt').parentElement).toHaveTextContent('a.txt — you discarded it')
+  expect(screen.getByText('a.txt').parentElement).toHaveTextContent('a.txt — you threw it away')
   // also for a file that had changed in the project meanwhile: the reason it is not there is your no
   const turnedDown = merge({
     status: 'rejected',
     files: [file('hello.py', { state: 'conflict' }), file('c.txt', { note: 'could not be written' })],
   })
   rerender(<NotApplied merge={turnedDown} name="Coder" />)
-  expect(screen.getByText('hello.py').parentElement).toHaveTextContent('hello.py — you discarded it')
-  expect(screen.getByText('c.txt').parentElement).toHaveTextContent('c.txt — you discarded it')
+  expect(screen.getByText('hello.py').parentElement).toHaveTextContent('hello.py — you threw it away')
+  expect(screen.getByText('c.txt').parentElement).toHaveTextContent('c.txt — you threw it away')
   const kept = 'interrupted by a restart: its files are kept in C:\\runtime\\copies\\coder'
   rerender(
     <NotApplied
@@ -602,7 +602,7 @@ test('a card discarded on a branch that a later card merged no longer says its f
   const quiet = { ...state, runs: [run('r', 'completed', { unattended: true })], fileChanges: [], merges: [dropped] }
   const { rerender } = render(<MessageList {...handlers} state={quiet} />)
   expect(screen.getByRole('group', { name: "Not all of Coder's work reached the project" })).toHaveTextContent(
-    'the Orchestrator discarded it',
+    'the Orchestrator threw it away',
   )
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, later] }} />)
   expect(screen.queryByRole('group', { name: /reached the project/ })).not.toBeInTheDocument()
@@ -613,7 +613,35 @@ test('a card discarded on a branch that a later card merged no longer says its f
   // ...nor does one of its name after you turned it down: your Throw it away deleted that branch
   const turnedDown = merge({ ...dropped, status: 'rejected', taken: null })
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [turnedDown, later] }} />)
-  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you discarded it')
+  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you threw it away')
+})
+
+test('a way of a Best way the Orchestrator discarded is not said to miss the project; what a taken one left out is', () => {
+  const box = () => screen.queryByRole('group', { name: "Not all of Coder's work reached the project" })
+  const [lead, coder] = state.agents
+  const chat = (card: Merge, try_round: number | null) => (
+    <MessageList
+      {...handlers}
+      state={{ ...state, runs: [run('r', 'completed')], agents: [lead, { ...coder, try_round }], merges: [card] }}
+    />
+  )
+  const branch = { name: 'koloni/coder', into: 'main' }
+  const tried = { round: 1, rounds: 2, values: [] }
+  const dropped = merge({ ...settled, status: 'discarded', branch, taken: { by: 'orchestrator', waits: false } })
+  const { rerender } = render(chat(dropped, 1))
+  expect(box()).toBeNull()
+  // (the row above it says where its work is)
+  expect(screen.getByRole('note', { name: 'Taken in' })).toHaveTextContent(/Thrown away by the Orchestrator.*koloni/)
+  // brought back in a later answer and discarded again: its card is a way's, its agent of no round
+  rerender(chat({ ...dropped, taken: { by: 'orchestrator', waits: false, tried } }, null))
+  expect(box()).toBeNull()
+  // another agent's work; a way taken in but for a file; one you turned down: as ever
+  rerender(chat(dropped, null))
+  expect(box()).toHaveTextContent('the Orchestrator threw it away')
+  rerender(chat({ ...settled, taken: { by: 'orchestrator', waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('hello.py — changed in the project meanwhile')
+  rerender(chat({ ...dropped, status: 'rejected', taken: { waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('you threw it away')
 })
 
 test('a file that could not be written says why on the card that asks again', () => {

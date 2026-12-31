@@ -86,7 +86,7 @@ as it opens the agent:
   `.venv`) and caches never go in.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
-  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
+  when the work is put in or thrown away, so save it elsewhere first if you want it, a trained model say. The card says it too:
   "Coder also made models/ - it does not go into your folder, and is deleted when you press Put it in or Throw it away." The
   worktree's folder, to copy it from, is under **Details**. If the agent made nothing else, the card has only **Throw it
   away** and says where the worktree is. An agent that only checks, such
@@ -162,7 +162,8 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 ### Two agents and one file
 
 Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
-the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.
+the merge. Where git cannot put the two together, the Orchestrator sends the second one's agent on to settle it: KOLONİ
+merges your branch into the agent's then, and only then. A question to that agent merges nothing.
 
 An agent with no tool that writes files (a Reviewer, a Tester, a Researcher) waits for nobody: several look at the project at
 the same time. If a file changes there while a CLI run **Native** looks, and no CLI says it wrote it, KOLONİ may record
@@ -233,7 +234,7 @@ Each button acts only on what the card showed. Where the branch moved since, not
 shown again as it is now, and your next click decides.
 
 **The Orchestrator has the same ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
-you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
+you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, so you can ask for the work back, and its pull request
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 
@@ -241,17 +242,18 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
 when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
-looks again when another agent's work goes into the project, which may now be in its way. What the card leaves out, where
-the branch is and what the buttons do with it, is behind its ⓘ.
+looks again when another agent's work goes into the project, which may now be in its way, or is taken
+back out with **Undo**. What the card leaves out, where the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
 |---|---|
-| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
+| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to have the agent settle it. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
-| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to have the agent settle it. |
 | The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
-| The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
+| The agent is at work again | Wait for its next card. |
+| The branch still holds git's conflict marks | Ask the Orchestrator to have the agent take them out. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
 ### Put in uncommitted { #put-in-uncommitted }
@@ -418,6 +420,7 @@ stopped before it was done. **Look at it** stands out there, not **Put it in**; 
 
 - **Told to go on**, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
   is done, and the line under the earlier answer says so: "Coder went on with this work in a later answer."
+  Where you only asked it something and it changed nothing, its card is back as it was.
 - **Stopped before it wrote anything**, it leaves no card and no branch.
 - **Stop while a branch is being merged** waits for git to finish. The merge is on its card.
 

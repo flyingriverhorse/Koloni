@@ -155,8 +155,7 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
 - KOLONİ adds its own record of that answer: the last test run before it and how it ended, and the files changed. The
   agent does not write that part. A long command stands on one line; press it to see the whole.
 - After a [Best way](use/best-way.md) the Orchestrator writes one sentence on what was tried and what came
-  out. Under it stand the ways, from KOLONİ's own record: what was measured of each, what it changed and its branch. A
-  way that was stopped, failed or changed nothing says so.
+  out, with what was measured before and after. What each way changed and its value stay in the chat and on the Canvas.
 - A newer sentence of an agent on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
   beside it.
 - When a new sentence is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's

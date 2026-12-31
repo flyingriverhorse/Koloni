@@ -355,7 +355,7 @@ export function SubtreeRequests({
       {state.merges
         .filter(m => inside.has(m.agent_id) && !takenInLater(m, state.merges))
         .map(m => (
-          <NotApplied key={m.id} merge={m} name={who(m.agent_id)} />
+          <NotApplied key={m.id} merge={m} name={who(m.agent_id)} way={!!inside.get(m.agent_id)?.try_round} />
         ))}
     </>
   )

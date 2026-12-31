@@ -1007,7 +1007,8 @@ class SpawnMixin(OpenHereMixin):
         )
         self._on_step(ctx, child, args, opened=True)
         ran: list[bool] = []
-        self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
+        asked = replace(child, bring_up=args.get("bring_up") is True)
+        self._goes_on_branch(asked, earlier.agent_id)  # (on its branch, or a new one)
         try:
             if let := self._may_bring.get(earlier.agent_id):
                 if child.agent_id in self._copies:

@@ -193,6 +193,19 @@ GIT_BEGAN = (
     "you take out of it goes from the user's folder too, so leave in what your task does not name."
 )
 
+# To one sent on whose waiting branch clashes with the project's (`_bring_up`).
+BRANCH_CLASHES = (
+    "Your branch {branch} clashes with the project's {into} in {files}. KOLONİ merged nothing. For "
+    "a question, touch no file. If the clash is to be settled, say so in your report: the "
+    "Orchestrator then sends you on again with {into} merged into your branch."
+)
+# ...and where git would not merge it, though asked ({why}: git's reason).
+NOT_BROUGHT_IN = (
+    "KOLONİ could not merge the project's {into} into your branch {branch}: {why}. To settle it, "
+    "make the files named there the same as in {into}: deleted, where they are deleted there. If "
+    "that would lose what should stay, change nothing and say so in your report."
+)
+
 # Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
 ASKED_OUTSIDE = (
     " A file your task itself asks for outside the project, by its path, is the exception: write "

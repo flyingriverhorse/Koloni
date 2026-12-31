@@ -17,14 +17,14 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 2. **Read what the Orchestrator will look for**, a short list in the chat. To add or change one, write it in the chat
    ([below](#what-it-looks-for)).
 3. **Go on with your work.** The ways are worked on in the background, each with its own card and its own **Stop**.
-4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. The others wait on their cards: put
-   one in or press **Throw it away**.
+4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. Once one is in, it throws the others away and
+   says so. Git keeps their branches, so you can ask for one back ([below](#the-others)).
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
-![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, the two ways, and KOLONİ's facts on them with the value before and of each](../images/best-way-chat.png)
+![One round in the chat: KOLONİ's lines on Coder 2's and Coder 3's work with the value measured, its facts on all three ways side by side with the value before, and the Orchestrator's answer: it took in Coder 2's and threw the other two away. Under it, that search.py went into the folder, with Open and Undo](../images/best-way-chat.png)
 
-*One round in the chat: what is looked for, the two ways, and KOLONİ's facts. The Orchestrator's answer below it says which one was
-taken and why.*
+*One round in the chat: KOLONİ's facts on the three ways, then the Orchestrator's answer, which says which one was taken, why, and
+that the others were thrown away. **Undo** under it takes the work back out.*
 
 | Limit | Default | Where to change it |
 |---|---|---|
@@ -109,10 +109,12 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
-5. **The others wait on their cards.** Once one is in, the cards of the others, also those of an earlier round, say first that another way was taken in, and that
-   you can throw them away. Their branches are deleted only by **Throw it away**.
-6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
-   the next chats are given it. KOLONİ puts what was measured, what each one changed and the branches under it. The chat says
+   The Canvas stays on them when you write something else meanwhile; that other work is under **Recent**. Once the Best way is over, the Canvas goes to it
+   where it is still at work or waits for you, and otherwise stays on the ways until your next message.
+5. **It throws the others away** once one is in, also those of an earlier round, and says which
+   ([what stays, and how to get one back](#the-others)).
+6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, with
+   what was measured, and the next chats are given it. The chat says
    **Learned: …**, with **Undo**. Where there is nothing worth keeping, it keeps nothing. The agents write nothing into Memory
    themselves, so the same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next
    agent needs.
@@ -123,6 +125,22 @@ record of each run.
 other is ahead only where several searches run in one go.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
+
+### The ways that were not taken { #the-others }
+
+- **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch,
+  so its card waits for you again with the work as it was. If something in it should change, say that too: its agent goes on with
+  it, and a card waits when it is done. A question about it changes nothing: the work stays thrown away.
+- **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
+  throw it away.
+- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
+  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
+  finished says so first, and that you can throw it away. The card of one that never finished does not.
+- **Throw it away** on a card deletes the branch too. What the Orchestrator throws away keeps its branch.
+  Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.
+
+The Orchestrator is told to throw them away; KOLONİ itself throws none away. The Canvas and the chat go on showing what was measured of
+each, and the Canvas says of one not taken that it still waits on its card.
 
 ## Another round { #another-round }
 
@@ -154,7 +172,9 @@ instead, that Best way is over: your yes starts a new one.
       your tests: it ends once they are done and no other round was opened.
     - Where only one was opened and is done, one opened later in that answer still joins the round. If none does, the round ends with that
       one, compared with your project alone.
-    - One the Orchestrator sends on with a message is looked at again when it is done, and what was measured of it before no longer counts. While the
+    - One the Orchestrator sends on with a message is looked at again when it is done, and what was measured of it before no longer counts -
+      unless it changed nothing, as when it was only asked something: then its card stays as it was, also where it clashes with what is in
+      your project. Where its folder held changes not committed yet, such as a file you corrected there, a new card has them. While the
       round goes on, the round waits for it. After it, its card and the Canvas show the new value, and the round's line is not said again.
       If your message sent it on, another agent opened in the same answer is not one of the ways.
     - One stopped before its end counts as one that did not finish. The facts on the others still come, and another round may follow. After **Stop everything** it ends.
@@ -208,7 +228,8 @@ In a chat with [Plan first](plan-first.md) on, the agents of `/best` write **pla
 2. The chat says who reported: "2 of 2 plans reported: Coder, Coder 2". KOLONİ does not rank plans.
 3. The Orchestrator tells you the plans and takes one, saying why. That one waits on the usual plan card: **Approve**, **Edit** or
    **Reject**, or [your yes in the chat](plan-first.md#approve-in-words).
-4. To have another one, say so in the chat, such as "use the second one".
+4. To have another one, say so in the chat, such as "use the second one". The one you ask for is then on the card, where it waits.
+   If it is the one on the card already, that is taken as your yes: the work starts, and the chat says so.
 
 Nothing is changed or measured meanwhile, so the project need not be a git repository. There is one round of plans.
 

@@ -308,16 +308,12 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
-                # (KOLONİ's own facts of the ways it speaks of, by code: `around.Around.ways`)
-                ways = best_way.tried(self, session, ctx, asked.kind, asked.about_key)
-                told += best_way.KEPT_TOLD if ways else ""
                 # (its words as they are written: one line already, `kept.check_text`)
                 line = f'Learned: "{note.text}"'
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
-        said = {"memory": [note_id], **({"ways": ways} if ways else {})}
-        self._koloni_line(ctx.cid, ctx.run_id, line, said)
+        self._koloni_line(ctx.cid, ctx.run_id, line, {"memory": [note_id]})
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
         announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
         return told
@@ -545,7 +541,7 @@ class MemoryMixin:
             # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id
             if owner == target.agent_id and owner not in self._copies:
-                if back := self._give_back(owner):
+                if back := self._give_back(owner, target.bring_up):
                     self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:

@@ -2,21 +2,22 @@
 and Discard do, as the Orchestrator's decision - `TakeInWaysMixin`, of `TakeInMixin`. Its pull
 request is looked at first, by every hold that reaches nothing outside (`_pr_way`), then goes on
 the push question as the git tool's push and pull request do (`_pr_asked`: no rule of its own); its
-discard destroys nothing that holds work (`_left_waiting`). The record of a card take_in decided
-(`_by_lead`)."""
+discard destroys nothing that holds work (`_left_waiting`), and is taken back by its way `back`
+(`_way_back`). The record of a card take_in decided (`_by_lead`)."""
 
 import asyncio
 import contextlib
 import os
 import re
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app import git
-from app.agent import push_words, waiting
+from app.agent import best_way, push_words, waiting
 from app.agent.chain import busy_runs, plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.on_top import UNCOMMITTED, OnTopMixin
@@ -25,29 +26,38 @@ from app.agent.take_in_texts import (
     ALREADY_IN,
     ALREADY_SENT,
     AT_WORK,
+    BACK,
     CHAT_AT_WORK,
     DECIDED,
     DECIDING,
     DISCARDED,
+    HELD_NAMED,
+    HELD_THEIRS,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
     LEFT_STAYS,
+    MORE_LEFT,
     NAMED_TOLD,
+    NONE_LEFT,
     NOT_ALONE,
+    NOT_BACK,
     NOT_THEIRS,
     PR_SHOWN,
     PUSHED_ONLY,
     PUSHED_ROW,
+    SECRET_THEIRS,
+    STAYS_LEFT,
     WAITS,
     WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Command, Merge, Run, ToolCall, now
+from app.db.models import Agent, Command, FileChange, Merge, Run, ToolCall, now
 from app.judge import masking
-from app.shapes.serialize import merge_out
+from app.shapes.serialize import file_change_out, merge_out
+from app.teams.roles import title_of
 from app.told.orchestrator import PLAN_GO
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_push, standing_names
@@ -55,8 +65,13 @@ from app.workspace import copies, secret_in_push, standing_names
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+# Why a waiting piece's copy is kept (`_keep_live`'s `why`).
+WAITS_KEPT = "it waits for the Orchestrator's take_in or for you"
+HANDLE_LEN = 6
+# "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
+HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 # take_in's ways (its `way`): what the card's own buttons do.
-WAYS = ("merge", "uncommitted", "pull_request", "discard")
+WAYS = ("merge", "uncommitted", "pull_request", "discard", "back")
 # A command of take_in's pull request that was allowed, closed where the step did not run it.
 NOT_SENT = "not run: the pull request was not opened"
 # GitHub's "owner/name" in origin's address, as git's config says it (no gh asked).
@@ -83,10 +98,11 @@ class TakeInWaysMixin(OnTopMixin):
             return call.message_id if call is not None else None
 
     def _waiting_gone(
-        self: "AgentRunner", session, merge: Merge, project: Path, record: dict
+        self: "AgentRunner", session, owner: str, merge: Merge, project: Path, record: dict
     ) -> None:
         """A waiting branch whose worktree folder is gone (deleted by hand): its card is withdrawn
-        and git's record of the worktree dropped, the branch kept - it is the work."""
+        and git's record of the worktree dropped, the branch kept - it is the work. One whose folder
+        went as its work went in, which the user undid, may be back (`_still_left` of `owner`)."""
         if os.path.lexists(merge.kept_in or ""):
             return  # (there, but not to be read: left as it is, only to discard)
         with contextlib.suppress(git.Refused, OSError):
@@ -97,6 +113,8 @@ class TakeInWaysMixin(OnTopMixin):
                 self.settings.runtime_root / "no-hooks",
                 keep=True,
             )
+        if (merge.branch or {}).get("taken_out"):
+            self._withdraw(owner, merge)
         merge.status, merge.kept_in, merge.decided_at = "discarded", None, now()
         cid = session.get_one(Run, merge.run_id).conversation_id
         session.commit()  # (`_waiting_back` goes on with no card of its own to save)
@@ -357,7 +375,8 @@ class TakeInWaysMixin(OnTopMixin):
             merge = session.get_one(Merge, merge_id)
             kept = (merge.taken or {}).get("left")  # (as `_left_waiting` decided it)
             off = (merge.taken or {}).get("left_off")
-            merge.taken = {**_by_lead(session, ctx, merge, said, []), "left": kept}
+            why = (merge.taken or {}).get("why")  # (what its card waited for: back's too)
+            merge.taken = {**_by_lead(session, ctx, merge, said, []), "left": kept, "why": why}
             session.commit()
             payload = merge_out(merge)
         self.bus.emit(ctx.cid, merge.run_id, "merge.updated", payload)
@@ -373,6 +392,172 @@ class TakeInWaysMixin(OnTopMixin):
             said_where = LEFT_STAYS
             on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
         return DISCARDED.format(name=name, where=said_where.format(**on))
+
+    def _withdraw(self: "AgentRunner", owner: str, merge: Merge) -> None:
+        """A waiting card withdrawn as `owner` goes on with its work - not turned down: no files, no
+        card. How it was is kept, for one that changes nothing (`_still_left`)."""
+        row = ("status", "files", "kept_in", "branch", "decided_at")
+        self._withdrawn[owner] = merge.id, {one: getattr(merge, one) for one in row}, None
+        merge.status, merge.files, merge.kept_in = "discarded", [], None
+        merge.decided_at = now()
+
+    async def _same(
+        self: "AgentRunner", me: str, copy: copies.Copy, tip: str | None
+    ) -> tuple | None:
+        """The worktree (`waiting.picture`) of an agent sent on that left it as it was: as its
+        waiting work's was pictured (`_bring_up`), else with nothing beside its branch's `tip`.
+        None: it changed something."""
+        was = self._withdrawn.get(me, (None, {}, None))[2] or (tip, [], [], [])
+
+        def same() -> tuple | None:
+            off = _off_branch(copy.project, copy.root, copy.branch or "")
+            return was if not off and waiting.picture(copy) == was else None
+
+        with contextlib.suppress(git.Refused):
+            return await to_its_end(asyncio.to_thread(same))
+        return None
+
+    async def _still_left(
+        self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended: Callable[[], None], status: str
+    ) -> str | None:
+        """An agent sent on that changed nothing - a question: that decides nothing, and leaves all
+        as it was. Its waiting card is back (`_withdraw`), or the work take_in discarded stays so,
+        its worktree gone and its branch not; its agent's, what was seen of it on it
+        (`best_way.stands`). What its opener is told. None: it changed something, or has a new
+        branch, which goes as any with nothing on it - or its card may not hold now: files lay there
+        not committed (held back, or the user's since), its agent had not finished, or git refused
+        KOLONİ's commit, which is tried again."""
+        cid, me = owner.cid, owner.agent_id
+        merge_id, row = self._withdrawn.get(me, (None, {}))[:2]
+        with self._factory() as session:
+            merge = session.get(Merge, merge_id) if merge_id else None
+            if merge is None:
+                merge, _agent = _discarded(session, cid).get(copy.branch or "", (None, None))
+            whose = session.get_one(Agent, merge.agent_id) if merge is not None else None
+            state = merge.branch or {} if merge is not None else {}
+            why = (merge.taken or {}).get("why") if merge is not None else None
+        # (The user's Undo stands whatever its agent says.)
+        cut = status == "completed" and not state.get("taken_out") and waiting.stopped(state)
+        past = merge_id and (cut or why != _users_why(state))
+        tip = state.get("tip") or copy.snapshot_sha or (copy.start and copy.start[1])
+        asked = merge is not None or me in best_way._again(self)
+        same = await self._same(me, copy, tip) if asked else None
+        left = same is not None and not past and same[:3] == (tip, [], [])
+        gone = await to_its_end(self._secret_branch_gone(owner, copy)) if left else None
+        if gone or left and merge is not None:  # (gone: a secret given since)
+            ended()  # (raises where it was gone on with since: the card is that one's to put back)
+        self._withdrawn.pop(me, None)
+        if gone:
+            return gone
+        if left:
+            best_way.stands(self, owner)
+        if not left or merge is None or whose is None:
+            return None
+        if merge_id:
+            self._given_back.discard(me)
+            with self._factory() as session:
+                merge = session.get_one(Merge, merge_id)
+                for one, was in row.items():
+                    setattr(merge, one, was)
+                merge.kept_in = str(copy.root)  # (a new folder, where its own was gone)
+                session.commit()
+            self._keep_live(me, copy, WAITS_KEPT, {one["path"]: one for one in row["files"]})
+            self._say_landed(cid, merge.run_id, True, again=True)
+        else:
+            self._keep_branches.add(copy.branch or "")
+            self._drop_copy(me)
+        if me != whose.id:  # (a later go-on finds the work with its own agent: `work_of`)
+            # (Its tip: one stopped is gone on with only where its work is kept, `continuable`.)
+            self._set_agent(cid, me, copy={"state": "own", "tip": tip})
+        if merge_id:
+            return await self._waits_again(owner, merge_id)
+        return STAYS_LEFT.format(name=_handle_of(merge, whose))
+
+    async def _waits_again(self: "AgentRunner", ctx: Ctx, merge_id: str) -> str:
+        """The facts of a card that waits again, looked at as git has it now."""
+        await self._card_look(merge_id, clear=True)
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            whose = session.get_one(Agent, merge.agent_id)
+            state, why = merge.branch or {}, (merge.taken or {}).get("why")
+            may = waiting.clause_of(merge.files, ctx.root, why, state)
+            says = (_handle_of(merge, whose), merge.files, state.get("name"), may)
+            at = merge.kept_in if state.get("in_folder") else None
+            return waiting.facts_line(*says, state.get("conflicts"), waiting.stopped(state), at)
+
+    async def _way_back(self: "AgentRunner", ctx: Ctx, named: str) -> str:
+        """take_in's back: the card of work it discarded waits again as it was, with its own agent,
+        none opened - in its folder where that stayed, else in a new worktree of its branch."""
+        runtime, match = self.settings.runtime_root, HANDLE.match(named)
+        name, handle = match.groups() if match else (named, "")
+        with self._factory() as session:
+            found = [
+                (merge, agent)
+                for merge, agent in _discarded(session, ctx.cid).values()
+                if _is(agent, name.casefold()) and merge.id.startswith(handle)
+            ]
+            if len(found) != 1:
+                handles = ", ".join(_handle_of(*one) for one in found)
+                why = MORE_LEFT if found else NONE_LEFT
+                return NOT_BACK.format(why=why.format(name=named, handles=handles))
+            ((merge, whose),) = found
+            state, taken = merge.branch or {}, merge.taken or {}
+            merge_id, agent_id, left = merge.id, whose.id, taken.get("left")
+            on_it = {*self._on_branch.values()} | {
+                copy.branch for copy in self._copies.values() if copy is not None
+            }
+            if state["name"] in on_it or whose.status not in AGENT_TERMINAL:
+                return NOT_BACK.format(why=AT_WORK.format(name=whose.name))
+
+        def opened_again() -> str:
+            if left and os.path.lexists(left):
+                return left
+            at = copies.free(runtime, agent_id)
+            on = (state["name"], state["start"], state["tip"], state.get("snapshot"))
+            copy = copies.make_branch(Path(ctx.root or ""), runtime, at, *on)
+            copies.unlink(runtime, at)  # (as every card's folder waits)
+            copy.save()
+            return str(copy.root)
+
+        try:
+            async with self._way_in(ctx.root or ""):
+                folder = await asyncio.to_thread(opened_again)
+        except (git.Refused, copies.TooBig, OSError, ValueError) as exc:
+            return NOT_BACK.format(why=str(exc))
+        with self._factory() as session:
+            merge, whose = session.get_one(Merge, merge_id), session.get_one(Agent, agent_id)
+            merge.status, merge.kept_in, merge.decided_at = "interrupted", folder, None
+            merge.taken = {"waits": True, "why": taken.get("why"), **_measured(merge)}
+            record = {key: said for key, said in (whose.copy or {}).items() if key != "left"}
+            # (Its branch too: it may have gone on on a new one since, in the same answer.)
+            record |= {"on_branch": state["name"], "start": state["start"]}
+            record |= {"snapshot": state.get("snapshot"), "tip": state["tip"]}
+            whose.copy = {**record, "state": "own", "tree": folder}
+            its = select(FileChange).where(
+                FileChange.agent_id == agent_id, FileChange.status == "discarded"
+            )
+            if merge.files:  # (none on the card of a commit git refused)
+                its = its.where(FileChange.path.in_([one["path"] for one in merge.files]))
+            changes = session.scalars(its).all()
+            for change in changes:
+                change.status, change.decided_at = "in_copy", None
+            session.commit()
+            payloads = [("merge.updated", merge_out(merge))] + [
+                ("file_change.updated", file_change_out(change)) for change in changes
+            ]
+            on = (merge.run_id, ctx.cid, ctx.root, agent_id, whose.role_name, (), whose.depth)
+        self._kept_said(Ctx(*on), payloads)
+        return BACK.format(facts=await self._waits_again(ctx, merge_id))
+
+
+def _handle_of(merge: Merge, agent: Agent) -> str:
+    """A card's name in the list and in a take_in: its agent's, and its id's first characters."""
+    return f"{title_of(agent.name)} #{merge.id[:HANDLE_LEN]}"
+
+
+def _is(agent: Agent, key: str) -> bool:
+    """Whether an agent bears a name (`key`, casefolded): compared in Python, never in SQL."""
+    return key in (agent.name.casefold(), title_of(agent.name).casefold())
 
 
 def _by_lead(
@@ -396,6 +581,33 @@ def _by_lead(
         "files": files,
         **_measured(merge),
     }
+
+
+def _discarded(session, cid: str) -> dict[str, tuple[Merge, Agent]]:
+    """The chat's work take_in discarded, by its branch: where the newest card of that branch is
+    such a one."""
+    rows = session.execute(
+        select(Merge, Agent)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(Run.conversation_id == cid)
+        .order_by(Merge.created_at, literal_column("merges.rowid"))
+    ).tuples()
+    newest = {(m.branch or {}).get("name"): (m, agent) for m, agent in rows}
+    return {
+        name: (merge, agent)
+        for name, (merge, agent) in newest.items()
+        if name and merge.status == "discarded" and (merge.taken or {}).get("by") == "orchestrator"
+    }
+
+
+def _users_why(state: dict) -> str | None:
+    """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
+    if held := state.get("held") or {}:
+        theirs = state.get("theirs")
+        named = HELD_NAMED.format(files=waiting.paths_said(theirs)) if theirs else ""
+        return HELD_THEIRS.format(n=len(held), files=named)
+    return SECRET_THEIRS if state.get("secrets") else None
 
 
 def _measured(merge: Merge) -> dict:
@@ -469,7 +681,7 @@ def _message(message: object, way: str) -> str | None:
     (`TITLE_MOST`)."""
     from app.agent.git_tool_mixin import MESSAGE_MOST, TITLE_MOST  # (it imports this module's)
 
-    if way in ("discard", UNCOMMITTED):  # (not read at all)
+    if way in ("discard", "back", UNCOMMITTED):  # (not read at all)
         return None
     if message is not None and not isinstance(message, str) or len(message or "") > MESSAGE_MOST:
         raise ToolError(f"message: the commit's or pull request's words, at most {MESSAGE_MOST}")
@@ -492,8 +704,11 @@ def _holds_work(project: Path, folder: Path, branch: str) -> list[str] | bool:
     """Whether a waiting branch's worktree holds what its branch does not: files git does not
     hold (`_unsaved_names`), or a HEAD that is not the branch's tip - a commit made on no branch
     (detached) or another; git did not say: it holds."""
-    if unsaved := _unsaved_names(folder):
-        return unsaved
+    return _unsaved_names(folder) or _off_branch(project, folder, branch)
+
+
+def _off_branch(project: Path, folder: Path, branch: str) -> bool:
+    """`_holds_work`'s look at a worktree's HEAD: whether it is not its branch's tip."""
     tip, _known = git.branch_tip(project, branch)
     try:
         exe, _top = git.repository(folder)
