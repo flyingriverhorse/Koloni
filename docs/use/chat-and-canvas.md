@@ -123,8 +123,9 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
   skill letters", in an agent's window too. A command opens by itself while
-  its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
-  Code or Codex, run Native or as a session.
+  its output comes, or when it failed. Twenty files or more made at one go are one line too, such as "made 130
+  files in check.tmp/prof", which opens to their names. So are those deleted. What an agent says between its steps
+  stands where it said it, also with Claude Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s", with the skills it used. It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the

@@ -8,6 +8,7 @@ import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { foundUnder } from './foundUnder'
+import { HeapRows } from './HeapRows'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -898,7 +899,9 @@ export function MessageList({
     if (line) {
       const node = (
         <ToolRun calls={line} state={state} live={liveLine(line)}>
-          {line.map(inner => views.get(inner.id)?.node)}
+          <HeapRows calls={line} fileChanges={state.fileChanges}>
+            {inner => views.get(inner.id)?.node}
+          </HeapRows>
         </ToolRun>
       )
       return [{ key: call.id, node, folds: line.every(inner => views.get(inner.id)?.folds), calls: line }]

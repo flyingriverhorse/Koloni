@@ -1332,6 +1332,7 @@ def test_a_name_in_kolonis_own_folder_is_the_pictures(
             step(call("browser_screenshot", {"path": named}, "s0")),
             step(call("browser_screenshot", {"path": named}, "s1")),
             step(call("browser_screenshot", {"path": whole}, "s2")),
+            step(call("show", {"path": named}, "w1")),
             text("done"),
         ]
     )
@@ -1348,7 +1349,10 @@ def test_a_name_in_kolonis_own_folder_is_the_pictures(
     # Another answer may show that one: it is never written over, and the call fails.
     assert again[0] == "failed" and f"{named} is already there - name another" in again[1]
     assert last[1].startswith("screenshot saved: .koloni/browser/shots/after.png ")
-    shown = [v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()]
+    # Its tab stays behind: the Orchestrator is told what brings it forward, and that does.
+    assert "(for the user on a tab beside the chat - show brings it to the front); " in first[1]
+    assert _calls(client, cid)["show"]["result"].startswith(f"shown: {named} is in the view")
+    shown = {v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()}
     assert sorted(shown) == [".koloni/browser/shots/after.png", named]
 
 

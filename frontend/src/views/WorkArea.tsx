@@ -37,16 +37,20 @@ const rowClass = (width: number, files: number, phone: boolean, recent: boolean)
 /** The tab a view opens on. */
 const tabOf = (view: Item) => (view.kind === 'server' ? `preview:${view.id}` : view.path)
 
+const byShow = (view: Item, conv: ConvState | null) => shownIn(conv).some(path => keyOf(path) === keyOf(view.path))
 /** Whether an agent put it before the user: a server once its address is known, a file by `show` - not one it only wrote. */
 function isShown(view: Item, conv: ConvState | null): boolean {
   if (view.kind === 'server') return Boolean(view.command.preview_url)
-  return view.status === 'shown' || shownIn(conv).some(path => keyOf(path) === keyOf(view.path))
+  return view.status === 'shown' || byShow(view, conv)
 }
+/** A picture an agent took or opened to look at itself: its tab never comes to the front, unless `show` put it there. */
+const itsLook = (view: Item, conv: ConvState | null) =>
+  /^\.koloni\/(browser|images)\//.test(view.path) && !byShow(view, conv)
 
 /**
  * What an agent shows comes on its tab, the focus left where it is - in front of the Canvas or the Workspace; where the
  * user reads a file, or on a phone the chat, only marked on its tab; so too on the
- * Canvas they went to themselves during this answer (`stays`).
+ * Canvas they went to themselves during this answer (`stays`), and a picture an agent took to look (`itsLook`).
  */
 function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string, phone: boolean) {
   const brought = useRef(new Set<string>())
@@ -60,7 +64,7 @@ function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at:
     const { middles, projectId, bringFile } = useApp.getState()
     const stays = middles[projectId ?? '']?.stays
     const onCanvas = (at === MAP || (at === CANVAS && !phone)) && (!stays || stays !== lastAsked(conv))
-    bringFile(arrivedAt, at === SPACE || onCanvas)
+    bringFile(arrivedAt, (at === SPACE || onCanvas) && !itsLook(arrived, conv))
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [once, arrivedAt])

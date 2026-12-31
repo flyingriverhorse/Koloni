@@ -152,12 +152,13 @@ def tools_off(session: Session) -> frozenset[str]:
 
 
 # Told to an agent whose role has a tool that is switched off: its role's own words may name it, and
-# a file is written with a command where no tool writes.
+# a file is written with a command where no tool writes. (With only the computer's off, luna said
+# the browser's were, and tried none: 30 Dec 2026.)
 OFF_TOLD = (
     "\n\nThe user switched these KOLONİ tools off on the Tools page, for every agent in every "
-    "project: {tools}. Do the work with what you still have, but never get round a switch with a "
-    "command. If the task needed one that is off, say in your answer which, and that the Tools "
-    "page switches it on. Write nothing of it into Memory: it may be on again tomorrow."
+    "project: {tools}. No other tool of yours is off: use them for the work, but never get round a "
+    "switch with a command. If the task needed one that is off, say in your answer which, and that "
+    "the Tools page switches it on. Write nothing of it into Memory: it may be on again tomorrow."
 )
 OFF_ASKING = " What you would have asked, decide yourself and say what you decided."
 

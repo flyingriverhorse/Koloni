@@ -153,6 +153,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
+- **Tools**: an agent told which tools you switched off is told that no other is. With only **Use this computer** off, a small model had said that the browser was off too.
+- **Agents**: when an agent's own shell may not do something, such as write outside the project, the agent is told that it may well work for you: it should say what it could not try, not change the program for it. The Orchestrator had moved a program's data for such a refusal.
+- **Memory**: agents are told not to keep what KOLONİ or their own tools refused them as something learned about your project. A Tester had kept one refused command as a rule for all.
+- **Chat**: when an agent makes or deletes many files at one go, such as a browser's profile with one command, they are one line among its steps, "made 130 files in check.tmp/prof", which opens to their names. Before, each file had a row of its own ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
+- **Canvas**: a screenshot an agent takes to look at a page itself no longer comes in front of the Canvas. It waits in its tab, with a mark. What an agent shows you still comes to the front ([docs](use/workspace.md)).
+- **Source Control**: a branch that had come into your project and been deleted is no longer listed as "said, not seen in git" when its agent names it again in a later answer, nor its worktree. The chat's git line says "seen: merged", and says it once.
 
 ### Removed
 
