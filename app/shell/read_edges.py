@@ -101,17 +101,19 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
     ]
 
 
-# PowerShell's block that only reads each file the pipe hands it, after a heading or none. (31 Dec
-# 2026, live: `gci tests -Recurse | % { gc $_.FullName }` was told as a search of the whole folder.)
+# PowerShell's block that only reads each file of a folder its lister names, after a heading or
+# none (`gci | % ..`, which names none, is read as before). (31 Dec 2026, live: `gci tests -Recurse
+# | % { gc $_.FullName }` was told as a search of the whole folder.)
 _READS_EACH = re.compile(
-    r"(?i)\|\s*(?:foreach-object|foreach|%)\s*\{\s*(?:\"(?:[^\"`$]|\$\(\$_\.\w+\))*\"\s*;\s*)?"
+    r"(?i)(?<![\w-])((?:get-childitem|gci|ls|dir)\s+(?:-path\s+)?[\"']?[\w.][^|;&\r\n]*)"
+    r"\|\s*(?:foreach-object|foreach|%)\s*\{\s*(?:\"(?:[^\"`$]|\$\(\$_\.\w+\))*\"\s*;\s*)?"
     r"(?:get-content|gc)\s+(?:-(?:literal)?path\s+)?\$_(?:\.fullname)?\s*\}"
 )
 
 
 def reads_each(command: str) -> str:
     """`command` with such a block as the reader alone, which is handed what the lister lists."""
-    return _READS_EACH.sub("| Get-Content", command)
+    return _READS_EACH.sub(r"\1| Get-Content", command)
 
 
 # A value set, as PowerShell writes one at a command's start - a cast, `${x}`, a member or an

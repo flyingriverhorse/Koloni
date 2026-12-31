@@ -389,7 +389,8 @@ TELL_USER_SCHEMA = _fn(
         "words": {
             "type": "string",
             "description": "What they read, in Markdown: one message for all they said since you "
-            "last wrote, each answer under a short quote (`> `) of the words of theirs it is to.",
+            "last wrote, each answer under a quote (`> `) of the words of theirs it is to: a "
+            "few of them, copied as they typed them.",
         },
     },
     ["words"],
