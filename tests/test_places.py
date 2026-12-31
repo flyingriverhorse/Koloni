@@ -318,7 +318,7 @@ def _counted(runner, too_many: list[tuple[int, int]], in_line: list[int], at_onc
                 for allowed, under in (
                     (most, len(at_work)),  # (KOLONİ's: every agent at work counts)
                     (
-                        running.get(ctx.provider_id),
+                        running.get((ctx.provider_id, not ctx.depth)),
                         sum(one.provider_id == ctx.provider_id for one in at_work),
                     ),
                 ):
