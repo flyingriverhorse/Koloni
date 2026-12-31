@@ -78,6 +78,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Full auto**: reading each file of one folder in PowerShell (`Get-ChildItem tests -Recurse | ForEach-Object { Get-Content $_.FullName }`) is no longer told to the judge as a search of the whole folder, and a copy of a script that an agent wrote earlier in the turn is shown to it, also after many steps. Both were refused in a trial.
 - **Full auto**: a script an agent wrote in the temporary folder is shown to the judge also where the line lists that folder first. It was refused as "a script whose contents I cannot see".
 - **Full auto**: an agent may delete the file its own trial just made, such as a database with one test member. The judge is told now that the file came to be while an agent's command ran; it had taken it for yours. One that a command brought back from a stash is still kept. It may clear the folders its own trials made in the temporary folder the same way: such a line was refused and you were left to delete them.
 - **Full auto**: an agent's own small measurement is no longer refused over a harm it does not hold. The judge was told that Python's `if l:` names a drive, and that `git ls-files --eol`, or a `git show` a script starts, reaches your project's shared git.

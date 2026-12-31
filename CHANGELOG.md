@@ -9,7 +9,6 @@ How to write an entry (every release looks the same):
   moves under the version when it is tagged. Versions follow Semantic Versioning (semver.org).
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
   ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
-- **Full auto**: reading each file of one folder in PowerShell (`Get-ChildItem tests -Recurse | ForEach-Object { Get-Content $_.FullName }`) is no longer told to the judge as a search of the whole folder, and a copy of a script that an agent wrote earlier in the turn is shown to it, also after many steps. Both were refused in a trial.
 - One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
   Area is the page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools,
   Memory, Knowledge, Usage, Settings, Permissions, CLIs, Workspace, API, Install, Docs.
@@ -94,6 +93,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Full auto**: reading each file of one folder in PowerShell (`Get-ChildItem tests -Recurse | ForEach-Object { Get-Content $_.FullName }`) is no longer told to the judge as a search of the whole folder, and a copy of a script that an agent wrote earlier in the turn is shown to it, also after many steps. Both were refused in a trial.
 - **Full auto**: a script an agent wrote in the temporary folder is shown to the judge also where the line lists that folder first. It was refused as "a script whose contents I cannot see".
 - **Full auto**: an agent may delete the file its own trial just made, such as a database with one test member. The judge is told now that the file came to be while an agent's command ran; it had taken it for yours. One that a command brought back from a stash is still kept. It may clear the folders its own trials made in the temporary folder the same way: such a line was refused and you were left to delete them.
 - **Full auto**: an agent's own small measurement is no longer refused over a harm it does not hold. The judge was told that Python's `if l:` names a drive, and that `git ls-files --eol`, or a `git show` a script starts, reaches your project's shared git.
