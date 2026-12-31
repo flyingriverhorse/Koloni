@@ -471,7 +471,7 @@ test.each(['down', 'right'] as Direction[])(
     // (When it is done, under the last step: right of that box, or below it.)
     const goal: GraphNode = {
       ...{ id: 'goal', kind: 'goal', runId: 'w', refId: 'w' },
-      data: { points: [], over: true, measured: false, found: [] },
+      data: { points: [], over: true, undone: false, measured: false, found: [] },
     }
     const last = layout.positions['step:w:4']
     const [long, wide] = direction === 'down' ? ['height', 'width'] : ['width', 'height']

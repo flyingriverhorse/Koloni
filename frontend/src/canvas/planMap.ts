@@ -100,6 +100,8 @@ export interface GoalData {
   points: PlanPoint[]
   /** Every step is done: a point not met was not shown. */
   over: boolean
+  /** Work of one of its steps was undone since. */
+  undone: boolean
   /** KOLONİ measured something of the job's ways. */
   measured: boolean
   /** What was found on the way and what became of it, once the answer is over. */
@@ -886,7 +888,8 @@ function withMap(graph: Graph, of: Reading): Graph {
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
   const measured = [...of.ways.values()].some(way => stood(way.tried, 'now').length)
-  const data: GoalData = { points, over: isOver(of, boxes), measured, found: foundFor(of.state, of.runs) }
+  const undone = [...of.on.values()].some(agents => lastCard(of, agents)?.commit?.undone)
+  const data: GoalData = { points, over: isOver(of, boxes), undone, measured, found: foundFor(of.state, of.runs) }
   const goal: GraphNode[] = points.length ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data }] : []
   const inCrew = boxInCrew(of, placed)
   const loose = nested(

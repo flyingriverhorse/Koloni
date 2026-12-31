@@ -228,12 +228,13 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
 
 /** When all of it is done, as the Orchestrator said it, and what it says showed each. */
 export function GoalNode({
-  data: { points, over, measured, found },
+  data: { points, over, undone, measured, found },
 }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
   return (
     <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
       <Doors />
       <b>{over ? 'Done: what you asked for, and how it is known' : 'It is done when'}</b>
+      {over && undone && <small>Some of this work was undone since.</small>}
       <ul>
         {points.map(({ point, met, shown_by: shown }, i) => (
           <li key={i} className={met ? 'plan-met' : over ? 'plan-unmet' : undefined}>
