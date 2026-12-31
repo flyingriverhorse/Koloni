@@ -420,14 +420,16 @@ REVIEW_TESTS_WHERE = (
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
-# jobs, and none of that day's six found anything that blocks.
+# jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
+# had it look at all four mends of a small script, two of them small (169 s of 516, Session).
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
-    "pass: spawn_agent with the role Security reviewer, small work and your own too, once, and "
-    "again only after a hole was mended that let someone in, or read, change or run what is not "
-    "theirs; any smaller mend you try yourself. An offline page or a script on one's own files "
-    "with none of that needs none. Have any other big change read by a Reviewer, and "
+    "pass: spawn_agent with the role Security reviewer, small work and your own too, once. "
+    "What was mended after it you try yourself, by the very way in it gave; it looks again only at "
+    "a hole that let someone in, or read, change or run what is not theirs, and only where you "
+    "cannot try that. An offline page or a script on one's own files with none of that needs none. "
+    "Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
     "each only what was asked for, in the user's words, who will use it for what, and what is "
