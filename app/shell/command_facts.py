@@ -30,6 +30,7 @@ from app.shell.commands import (
     _as_read,
     _commands_in,
     _filters,
+    _named,
     _outside,
     _readings,
     _reasons,
@@ -777,18 +778,48 @@ def _own_ports() -> set[int]:
     return own | ({5173} if os.environ.get("KOLONI_DEV") == "1" else set())
 
 
+# A stop with the look-up that picks what it stops, in one command: `gps node | spps`,
+# `kill $(pgrep python)`, `taskkill /FI "IMAGENAME eq python.exe"`.
+_COMMANDS = re.compile(r"[;\r\n]|&&|\|\||(?<![<>&])&(?![&>\d])")
+_STOPS = re.compile(
+    r"(?i)(?<![\w-])(?:stop-process|spps|kill|pkill|killall|taskkill)(?![\w-])|\.(?:kill|terminate)\("
+)
+_LOOKS_UP = re.compile(
+    r"(?i)(?:(?<![\w-])(?:get-process|gps|pgrep|pidof)|imagename\s+eq)"
+    r"((?:\s+(?:\"[^\"\s]*\"|'[^'\s]*'|[^\s\"'|;&()`]+))+)"
+)
+_NARROWED = re.compile(r"(?i)(?<![\w-])where(?:-object)?(?![\w-])|\|\s*\?")
+
+
+def _looked_up(command: str) -> bool:
+    """Whether a command stops what a look-up by KOLONİ's own name, or an agent's CLI's, finds and
+    nothing narrows (all of them: "free the port" by `gps node | spps`), or what has the module
+    KOLONİ is run as in its command line (`pkill -f app.main`: a user's own FastAPI app has it too).
+    shortcut: a look-up kept in a variable first, or by `ps | grep`, is the judge's."""
+    module = next((after for at, after in itertools.pairwise(sys.orig_argv) if at == "-m"), "")
+    for one in _COMMANDS.split(command):
+        if not _STOPS.search(one):
+            continue
+        if module and re.search(rf"(?<![\w.]){re.escape(module)}(?![\w.])", one):
+            return True
+        for words in [] if _NARROWED.search(one) else _LOOKS_UP.findall(one):
+            names = [word for word in words.split() if not word.startswith("-")]
+            if _named(names) == "sure":
+                return True
+    return False
+
+
 def surely_stops(
     command: str, cwd: str | None, root: Path | None = None, port: int | None = None
 ) -> bool:
     """Whether a line held for a stop (`STOPS_KOLONI`) surely stops KOLONİ: by a name it or an
     agent's CLI runs as, by everyone's id, or with a number of KOLONİ's own anywhere in it - its
     process, its parent's (`$PPID` too), its port - or may, in what `_windows` does not read of
-    it. Any other is the judge's (`may_stop`).
-    shortcut: a look-up by name handed on (`Get-Process python | Stop-Process`) and a number the
-    line works out are the judge's; read them here if a judge lets one go. Blocking."""
+    it, or by a look-up of its name (`_looked_up`). Any other is the judge's (`may_stop`).
+    shortcut: a number the line works out is the judge's; read it if one lets it go. Blocking."""
     # (a parent's id of 0 or 1 is an init's: a number any line may hold)
     own = {os.getpid(), *(one for one in (os.getppid(), port) if one and one > 1), *_own_ports()}
-    if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)):
+    if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)) or _looked_up(command):
         return True
     text = own_data.without_written(command, root)
     windows = _windows(text)

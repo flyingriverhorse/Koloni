@@ -47,11 +47,12 @@ NOT_SURE = [
     "kill -- -$S",
     "kill $(cat server.pid)",
     "Stop-Process -Name $n",
-    # (the judge's too, told what KOLONİ runs as: a look-up is not followed to its stop)
-    "Get-Process python | Stop-Process",
-    "kill $(pgrep python)",
     "pkill -u alice",
-    'taskkill /F /FI "IMAGENAME eq python.exe"',
+    # (looked at, not stopped; or narrowed to what the judge can read)
+    "Get-Process python; Stop-Process -Id $s.Id",
+    "Get-Process python | ? { $_.Path -like '*my-trial*' } | Stop-Process",
+    "kill $(pgrep -f 'node server.js')",
+    "uvicorn app.main:app --port 8022 & S=$!; echo $S; kill $S",
 ]
 SURE = [
     "taskkill /IM python.exe /F",
@@ -69,6 +70,14 @@ SURE = [
     "kill -9 -1",
     "kill $PPID",
     "P=$PPID; kill $P",
+    # (all a look-up by such a name finds)
+    "Get-Process python | Stop-Process",
+    "Get-Process node,python -ErrorAction SilentlyContinue | Stop-Process -Force",
+    "(Get-Process node).Kill()",
+    "Stop-Process -Id (Get-Process python).Id",
+    "kill $(pgrep python)",
+    "pgrep -f uvicorn | xargs kill -9",
+    'taskkill /F /FI "IMAGENAME eq python.exe"',
     "npx kill-port 8790",
     "lsof -ti:8790 | xargs kill",
     f"P={os.getpid()}; kill $P",
@@ -95,6 +104,14 @@ def test_what_the_code_cannot_tell_is_not_sure(line):
 def test_what_stops_koloni_by_its_name_its_id_or_its_port_is_sure(line):
     assert command_facts.limit_at(line, ".") == STOPS
     assert command_facts.surely_stops(line, ".", port=8790)
+
+
+def test_so_is_what_has_the_module_koloni_runs_as_in_its_command_line(monkeypatch):
+    monkeypatch.setattr(command_facts.sys, "orig_argv", ["python", "-m", "app.main"])
+    by_cim = "Get-CimInstance Win32_Process | ? CommandLine -like '*app.main*' | % { spps $_.Id }"
+    for line in ("pkill -f app.main", "pkill -f 'python -m app.main'", by_cim):
+        assert command_facts.surely_stops(line, ".", port=8790), line
+    assert not command_facts.surely_stops("uvicorn app.main:app & S=$!; echo $S; kill $S", ".")
 
 
 @pytest.mark.parametrize("line", MET)
