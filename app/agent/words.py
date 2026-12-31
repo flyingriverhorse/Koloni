@@ -97,7 +97,7 @@ class ByVoice(str):
 # Told after it to a sub-agent whose role's kind of work is "check": its findings
 # are read from the report, each to be handed to the role it names (`_findings`).
 FINDING_KINDS = ("code", "ui", "security", "docs", "test", "data")
-MAX_FINDINGS, MAX_WHAT = 50, 500
+MAX_FINDINGS, MAX_WHAT = 50, 2000
 
 # A card of KOLONİ's own; an agent's question may not
 # start so (`_agents_question`), or the page would draw it as that card.

@@ -78,6 +78,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: what a Tester or a Reviewer found reaches the Orchestrator whole, up to 2,000 characters each. It was cut at 500, and the Orchestrator had to ask for the rest ([docs](use/chat-and-canvas.md#what-an-agent-found)).
 - **First steps** no longer offers a provider that cannot be used as the way out.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
