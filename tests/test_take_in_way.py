@@ -32,6 +32,7 @@ from app.agent.take_in_texts import (
     STAYS_LEFT,
     WAITS,
 )
+from app.agent.words import YOU_STOPPED_BRANCH, YOU_STOPPED_NOTHING
 from app.judge import masking
 from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.judge.push_ask import Leave
@@ -39,6 +40,7 @@ from app.judge.push_judge import PR_NO
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
+from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, finished, line, worktrees
 from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
@@ -170,6 +172,29 @@ def test_a_question_to_its_agent_leaves_a_waiting_card_as_it_was(
     snap = wait_run(client, cid, said_later(client, cid, "put it in"), timeout=LONG)
     assert result_of(model_of(client), "in").startswith("MERGED")
     assert line(project_dir) == "TWO-agent" and card(snap)["status"] == "applied"
+
+
+@pytest.mark.parametrize("waits", [True, False])
+def test_an_agent_you_stop_at_a_question_is_said_as_its_work_stands(
+    make_client, wait_run, project_dir, waits
+):
+    if waits:
+        client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    else:
+        client, cid, _tip = discarded(make_client, wait_run, project_dir)
+    gate = Gate()
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
+    model_of(client).by_agent["Lead"] += [asks, text("ok")]
+    model_of(client).by_agent["Coder"] += [gate.step(text("because"))]
+    run_id = said_later(client, cid, "ask Coder why")
+    gate.wait_partial()
+    snap = client.get(f"/api/conversations/{cid}").json()
+    (asked,) = [a for a in snap["agents"] if a["name"] == "Coder" and a["status"] == "running"]
+    assert client.post(f"/api/agents/{asked['id']}/stop").status_code == 204
+    wait_run(client, cid, run_id, timeout=LONG)
+    line = YOU_STOPPED_BRANCH if waits else YOU_STOPPED_NOTHING
+    line = line.format(name="Coder", branch="koloni/two")
+    until(client, cid, lambda s: line in [m["content"] for m in s["messages"]])
 
 
 @pytest.mark.parametrize("how", ["stopped", "closed"])
