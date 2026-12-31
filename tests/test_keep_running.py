@@ -4,6 +4,7 @@ command that keeps running may not do, and a real server on this machine stopped
 import asyncio
 import json
 import sys
+import threading
 import time
 import urllib.request
 from types import SimpleNamespace
@@ -13,11 +14,14 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Command
+from app.executors.host import ProcessCommand
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.main import create_app
+from app.shell import command_runner
 from app.shell.command_runner import CommandRunner, port_of, preview_url
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import start_in_mode, text
@@ -139,6 +143,41 @@ def test_a_real_server_is_shown_asked_whether_it_may_be_framed_and_stopped(
         return False
 
     until(gone, 10)
+
+
+def test_a_server_stays_on_when_the_launcher_that_started_it_ends(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    ended, wait = threading.Event(), ProcessCommand.wait
+
+    async def seen(self):
+        code = await wait(self)
+        ended.set()
+        return code
+
+    monkeypatch.setattr(ProcessCommand, "wait", seen)
+    monkeypatch.setattr(command_runner, "DRAIN_GRACE_SECONDS", 0.1)
+    # (it ends by itself too, were it never stopped)
+    itself = "import os, threading\nthreading.Timer(60, os._exit, [0]).start()\n"
+    (project_dir / "serve.py").write_text(itself + SERVER)
+    if sys.platform == "win32":
+        (project_dir / "up.bat").write_text(f'@start /b "" "{sys.executable}" -u serve.py\n')
+        launcher = "& .\\up.bat"
+    else:
+        launcher = f'"{sys.executable}" -u serve.py &'
+    client, _model = make_client([serve(launcher), text("up")])
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    (served,) = wait_run(client, cid, run_id, timeout=30)["commands"]
+    try:
+        assert ended.wait(scaled(10))
+        time.sleep(1)  # (well past the grace a command that is waited for gets)
+        assert snap(client, cid)["commands"][0]["status"] == "running"
+        assert urllib.request.urlopen(served["preview_url"], timeout=5).read() == b"served"
+    finally:
+        client.post(f"/api/commands/{served['id']}/stop", headers=ORIGIN)
+    until(lambda: snap(client, cid)["commands"][0]["status"] == "killed", scaled(10))
+    with pytest.raises(OSError):
+        urllib.request.urlopen(served["preview_url"], timeout=5)
 
 
 def test_the_frame_check_follows_redirects_on_this_machine_only(

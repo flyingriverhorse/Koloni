@@ -165,6 +165,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: when an agent makes or deletes many files at one go, such as a browser's profile with one command, they are one line among its steps, "made 130 files in check.tmp/prof", which opens to their names. Before, each file had a row of its own ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Canvas**: a screenshot an agent takes to look at a page itself no longer comes in front of the Canvas. It waits in its tab, with a mark. What an agent shows you still comes to the front ([docs](use/workspace.md)).
 - **Source Control**: a branch that had come into your project and been deleted is no longer listed as "said, not seen in git" when its agent names it again in a later answer, nor its worktree. The chat's git line says "seen: merged", and says it once.
+- **Chat**: a command ends when its own work ends, also where it left a program running behind it. Before, such a command could show as running until you pressed **Stop**. What it left running is ended with it, as after any command. A server started to keep running stays on when the script that started it ends.
+- **Permissions**: an agent that starts a program and stops it in the same command may print its process id in between, such as `"STARTED PID $($p.Id)"`. Before, that line was refused as one that may stop KOLONİ itself.
 
 ### Removed
 

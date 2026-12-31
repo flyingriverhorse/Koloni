@@ -300,6 +300,30 @@ async def test_kill_takes_the_whole_process_tree(tmp_path):
     await running.kill()  # a second kill is harmless
 
 
+async def test_a_command_ends_with_its_shell_though_a_program_it_left_holds_its_output(tmp_path):
+    # (measured: a call "running" 7 minutes after its shell had ended, till a person pressed Stop)
+    (tmp_path / "left.py").write_text("import time; time.sleep(60)", encoding="utf-8")
+    if sys.platform == "win32":
+        # (redirected, it holds the shell's own output open all the same)
+        leaves = (
+            f"$p = Start-Process -FilePath '{sys.executable}' -ArgumentList 'left.py' -PassThru "
+            "-WindowStyle Hidden -RedirectStandardOutput out.txt; $p.Id"
+        )
+    else:
+        leaves = f"'{sys.executable}' left.py & echo $!"
+    running = await HostExecutor().start("cmd1", leaves, tmp_path)
+    try:
+        left = int((await asyncio.wait_for(anext(aiter(running)), scaled(15))).split()[0])
+        assert await asyncio.wait_for(running.wait(), scaled(15)) == 0
+        assert alive(left)  # (it ended with its shell, not with what the shell left)
+    finally:
+        await running.close()
+    deadline = time.monotonic() + scaled(5)
+    while alive(left) and time.monotonic() < deadline:
+        await asyncio.sleep(0.1)
+    assert not alive(left)  # (and nothing it left runs on)
+
+
 async def test_a_flood_of_output_is_drained_not_blocked(tmp_path):
     output, code = await run(
         py("import sys; sys.stdout.write('x' * 5_000_000)", tmp_path), tmp_path, 30

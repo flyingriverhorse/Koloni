@@ -681,11 +681,24 @@ _SELECTS_LONG = (
 )
 
 
+def _ids_said(command: str, name: str) -> str:
+    """A line without the id of a started process (`name`: `$p.id`) where a double-quoted string on
+    one line says it as `$($p.Id)` and holds no other `$` and no backtick (`"STARTED PID
+    $($p.Id)"`): it is only read there. Those letters alone are taken out: whatever else names the
+    variable, in the string too, is still found. sh's names (`$pid`): as it is."""
+    if not name.endswith(".id"):
+        return command
+    said = rf"\$\({re.escape(name)}\)"
+    whole = re.compile(rf'(?i)"(?:[^"`$\r\n]|{said})*"')
+    return whole.sub(lambda found: re.sub(rf"(?i){said}", " ", found[0]), command)
+
+
 def _started(command: str) -> set[str]:
     """How a line names the processes it starts: `$p.id` of `$p = Start-Process x -PassThru`,
     `$pid` of sh's `PID=$!` - a variable set to nothing else on the line (`$p = Get-Process x`
     after it, `foreach ($p in ...)`), named nowhere else on it but where a stop takes it
-    (`_named_elsewhere`), and not one the shell keeps (`_SHELLS_NAMES`, PowerShell's `$PID`)."""
+    (`_named_elsewhere`) or a string says PowerShell's id (`_ids_said`), and not one the shell
+    keeps (`_SHELLS_NAMES`, PowerShell's `$PID`)."""
     sets: dict[str, list[str]] = {}
     for name, value in _PS_SETS.findall(command):
         sets.setdefault(f"${name.casefold()}.id", []).append(
@@ -701,7 +714,7 @@ def _started(command: str) -> set[str]:
         name
         for name, values in sets.items()
         if all(_STARTS.fullmatch(value) or value.strip() == "$!" for value in values)
-        and not _named_elsewhere(command, name[1:].removesuffix(".id"))
+        and not _named_elsewhere(_ids_said(command, name), name[1:].removesuffix(".id"))
     }
 
 
