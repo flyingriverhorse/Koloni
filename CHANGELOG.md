@@ -139,6 +139,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 - **Chat**: a command ends when its own work ends, also where it left a program running behind it. Before, such a command could show as running until you pressed **Stop**. What it left running is ended with it, as after any command. A server started to keep running stays on when the script that started it ends.
+- **Permissions**: an agent that starts a program and stops it in the same command may print its process id in between, such as `"STARTED PID $($p.Id)"`. Before, that line was refused as one that may stop KOLONİ itself.
 
 ### Removed
 
