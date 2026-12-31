@@ -6,7 +6,7 @@ as, and another one named anyway is refused: no row noted, no advisor asked."""
 from sqlalchemy import select
 
 from app.db.turn_models import NotedDecision
-from app.toolbox import advisor
+from app.told.asked import ADVICE
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.keyed import OWN
 from tests.test_background_spawn import tool_result
@@ -54,7 +54,7 @@ def test_a_plan_turn_is_offered_only_the_steps_of_its_plan(judging, wait_run, pr
     assert snap["runs"][0]["plan_turn"] and snap["runs"][0]["status"] != "failed"
     assert offered(lead) & set(TOOLS) == {"update_plan"}
     refused_each(lead.calls[1], but=("update_plan",))
-    assert not any(sent[0]["content"] == advisor.ADVICE for sent in quick.calls)
+    assert not any(sent[0]["content"] == ADVICE for sent in quick.calls)
     with client.app.state.session_factory() as session:
         assert session.scalars(select(NotedDecision)).all() == []
     assert client.app.state.runner._planned == {}

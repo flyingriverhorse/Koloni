@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from app.agent.context_mixin import DONE_PROMPT
-from app.agent.words import ONBOARDING_PROMPT, TALK_PROMPT, TALKS_PROMPT
+from app.told.orchestrator import ONBOARDING_PROMPT, TALK_PROMPT, TALKS_PROMPT
+from app.told.sub_agents import DONE_PROMPT
 from tests.test_chat_flow import text
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (

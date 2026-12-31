@@ -27,11 +27,11 @@ Contract:
 import pytest
 
 from app.db.models import Agent
+from app.told.sub_agents import LOOK_AGAIN, ONLY_ASKED
 
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
-from app.agent.summary import LOOK_AGAIN, ONLY_ASKED  # noqa: E402
 from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402

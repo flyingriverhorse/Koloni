@@ -12,20 +12,20 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.cards import _needs_its_tools
-from app.agent.context_mixin import ASK_PROMPT
-from app.agent.words import AS_UNDERSTOOD
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.model_native import (
     ASK_WITH_KOLONI,
     ASKS_USER,
     DECLINED_WHY,
-    PATCH_REFUSED,
     CodexNativeClient,
     CodexSessionClient,
 )
 from app.llm.providers import ask_once, mode_of, works_with_own_tools
 from app.main import create_app
+from app.told.clis import PATCH_REFUSED
+from app.told.everyone import ASK_PROMPT
+from app.told.orchestrator import AS_UNDERSTOOD
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record

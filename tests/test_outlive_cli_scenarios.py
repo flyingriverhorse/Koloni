@@ -14,13 +14,13 @@ from pathlib import Path
 import pytest
 
 from app.agent import AgentRunner, best_way
-from app.agent.living_mixin import PLAN_REACHED, WOKEN
+from app.agent.living_mixin import PLAN_REACHED
 from app.config import load_settings
 from app.db.models import Conversation, Message, Run
 from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from app.toolbox.tools_at_work import STEPS_SO_FAR
+from app.told.orchestrator import STEPS_SO_FAR, WOKEN
 from tests.conftest import Gate, answer_question
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

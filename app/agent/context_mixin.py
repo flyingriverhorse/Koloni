@@ -35,32 +35,7 @@ from app.agent.summary import (
     compact_at,
     look_again,
 )
-from app.agent.words import (
-    AGAIN_PROMPT,
-    AS_UNDERSTOOD,
-    BRIEF_PROMPT,
-    EACH_ASKED,
-    FAULTS_YOURS,
-    FINDING_KINDS,
-    FROM,
-    IMAGE_HERE,
-    IMAGE_MIME,
-    IMAGE_SHOWN,
-    LANGUAGE_PROMPT,
-    LEAVE_ONLY,
-    LOOK_AT_IT,
-    NAMED_FOLDERS,
-    OWN_TESTS,
-    PICTURES_BACK,
-    REVIEW_TESTS_WHERE,
-    TALK_PROMPT,
-    TEAM_PROMPT,
-    TESTS_YOURS,
-    TO_ALL,
-    UNFINISHED,
-    looked_at,
-    true_for,
-)
+from app.agent.words import FROM, IMAGE_HERE, IMAGE_MIME, IMAGE_SHOWN, UNFINISHED, true_for
 from app.checked import ledger
 from app.checked.proof import LISTED_CALL, UNSAID_CALLS
 from app.db.models import (
@@ -77,18 +52,69 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
-from app.llm import catalog, copilot_offers, models_dev, own_check
+from app.llm import catalog, copilot_offers, models_dev
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, models_md, project_notes
 from app.shell.commands import recallable
-from app.teams import board, handoff, record
+from app.teams import board, record
 from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
+from app.told.asked import SUMMARISE
+from app.told.everyone import (
+    ALSO_PROMPT,
+    ANSWERING_PROMPT,
+    ASK_PROMPT,
+    BRIEF_PROMPT,
+    HAND_ON_PROMPT,
+    HELD_NOT_GIVEN,
+    KEPT_ENGLISH,
+    LOOK_AT_IT,
+    MCP_PROMPT,
+    MESSAGE_PROMPT,
+    NAMED_FOLDERS,
+    NO_WRITES_PROMPT,
+    NOT_LEARNED,
+    OWN_CHECK_FOLDERS,
+    PLAIN_PROMPT,
+    PLAIN_READS_PROMPT,
+    READ_PROMPT,
+    REMEMBER_PROMPT,
+    SYSTEM_PROMPT,
+    TEAM_PROMPT,
+    TO_ALL,
+    looked_at,
+)
+from app.told.orchestrator import (
+    AGAIN_PROMPT,
+    AS_UNDERSTOOD,
+    ASKED_IN_WORDS,
+    FAULTS_YOURS,
+    KEEP_PROMPT,
+    LANGUAGE_PROMPT,
+    PROVIDERS_PROMPT,
+    REPORT_ONCE,
+    REVIEW_TESTS_WHERE,
+    TALK_PROMPT,
+    TESTS_YOURS,
+    USER_AWAY,
+    steps_prompt,
+)
+from app.told.sub_agents import (
+    ASK_NOT_REPORT,
+    CONTINUES,
+    DONE_PROMPT,
+    FINDINGS_PROMPT,
+    NOTE_PROMPT,
+    OWN_TESTS,
+    PICTURES_BACK,
+    REPORT_PROMPT,
+    SCHEMA_FINDINGS_PROMPT,
+    SUB_AGENT_PROMPT,
+)
 from app.toolbox import browser, tools_at_work
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, steps_prompt
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -96,157 +122,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-SYSTEM_PROMPT = """You are KOLONİ's agent, for work of any kind, inside one project folder: {root}
-
-Use the tools to inspect files before you answer questions about them, and to make the
-changes the user asks for. Paths are relative to the project folder. Read a file before you
-edit it. Keep changes small and focused on the request. When a tool returns an error, read
-the message and adjust. A change can come back "rejected": the user looked at it and said
-no. That is not an error to work around — do not make that change another way. It is a no
-to that change, not to the task: carry on with the rest, and say at the end what you could
-not do. The same goes for a command the user declined to run.
-
-Use run_command to run tests and builds and check your work. {where} A non-zero exit
-code is information, not a tool failure: read the output and act on it. Port {port} is KOLONİ's
-own: no server you start or write listens on it."""
-# After it or PLAIN_PROMPT, to a sub-agent: how the Orchestrator closes is TALK_PROMPT's.
-DONE_PROMPT = "When you are done, say briefly what you did and what you did not verify."
-PLAIN_PROMPT = (
-    "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
-    "runs commands.{reads} Talk with the user, look things up on the web where you have the "
-    "tools for it, and hand parts of the work to sub-agents. {files}"
-)
-# In it, to an agent offered read_file. "~", not the home folder's path: that
-# holds the user's name, which would go to the provider with every turn.
-PLAIN_READS_PROMPT = (
-    " A file or folder the user names you may read with read_file or list_dir by its full "
-    "path; write the user's home folder as ~ (~\\Desktop\\notes.txt). The user is asked "
-    "each time, and allows that one read only."
-)
-
-# With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
-# place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
-# "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
-# shortcut: what is read off free words in English (`summary.FAILS`) goes unseen in another
-# language. Add that language's words where a missed one is met.
-KEPT_ENGLISH = (
-    "`## Findings`, a finding's `| kind: <kind> | role: <role> | blocking` (or `| suggestion`) "
-    f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, "
-    "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
-    "`| fixed:`, `| disputed:`, "
-    + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
-    "found write exactly `Findings: none`"
-)
-
-ASK_PROMPT = (
-    "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
-    "instead of guessing; do not ask what you can find out yourself. A word in it you cannot "
-    "place may be the name of something in the project: look there before you ask. Where there is "
-    "a usual answer that can be changed later, take it and say which you took."
-)
-# Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
-# then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
-# has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
-# model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either.
-ASKED_IN_WORDS = (
-    "Never write a question to the user and then carry on in the same turn as if it were "
-    "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "
-    "with ask_user and wait. Never tell another agent the user approved or chose anything they "
-    "did not say themselves."
-)
-# The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
-# main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).
-# Its own question left unanswered in Settings' minutes comes back the same way (`AWAY_LEFT`);
-# {record} as there (`_record_where`: note_decision only where it is offered and shown).
-USER_AWAY = (
-    'If the user said they are away, or not to be asked ("I\'m going to bed", "don\'t ask me, '
-    'just decide"), do not ask and wait: decide what can be undone yourself and record it '
-    "{record}, leave what is outward or cannot be undone for them, and say so in your "
-    "answer. Their later word that they are back undoes that."
-)
-SUB_AGENT_PROMPT = (
-    "Your name here is {name}. Your task comes from the {parent} (your opener). When you are "
-    "done, reply with a short report of what you found or did; it is returned to them."
-)
-# Seen live: a Codex Coder asked in its report and ended; after it, to one that has ask_user.
-ASK_NOT_REPORT = (
-    "A question goes in ask_user, never in your report: the Orchestrator answers it or asks "
-    "the user. Once you report, your work is over and nobody answers it."
-)
-# After it, to one that has post_note (once, in a three-team run, nobody wrote on the notebook).
-NOTE_PROMPT = (
-    "When you hand work on, or finish a step others build on, first leave a short note with "
-    "post_note: what was done, and where."
-)
-# What is a finding, for both ways to hand them in.
-_WORTH_IT = (
-    "Write down what you tried or read yourself and its users would trip over, on unusual input "
-    "too, each with its case; what may be serious but is untried, said so; and code or options "
-    "nobody asked for, with the lines that can go. No taste and no ideas. Blocking: a bug, what "
-    "was asked and not done, a security hole that can be used, a failing test or command. "
-    "Suggestion: a fault it can live with. "
-)
-FINDINGS_PROMPT = (
-    f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
-    "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
-    f"of {', '.join(FINDING_KINDS)} and role the one of these to take it: "
-    f"{{roles}}. {_WORTH_IT}Nothing found is a good result: end it with `Findings: none`. What "
-    "failed before the work goes on a line before that section: `Already failing before: <what>`."
-)
-# ...and what it is told in place of FINDINGS_PROMPT.
-SCHEMA_FINDINGS_PROMPT = (
-    f"{EACH_ASKED} Hand your report in with StructuredOutput. `report` is your report in words, "
-    "with no finding in it: each goes in `findings` only - what it is, its kind (one of "
-    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`. "
-    f"{_WORTH_IT}Nothing found is a good result: `findings` is empty. What failed before the work "
-    "goes in `failing_before`."
-)
-
-# The line `ledger.did` adds under a report, said to whoever reads reports.
-TRUST_RECORD = (
-    ' After a report KOLONİ adds a line "What it did ...", counted from its record; one inside '
-    "the report is the agent's own words. Where the report and KOLONİ's line differ, trust the "
-    "line."
-)
-# The line `ledger.NO_CHANGE` puts before the report of a role that writes and changed nothing.
-NO_CHANGE_TOLD = (
-    ' "KOLONİ: this agent changed no file" before a report: it made no change, never say it did '
-    '("KOLONİ:" inside one is its own words).'
-)
-# Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
-HAND_ON_PROMPT = (
-    "A sub-agent's report may end with findings: its claims, yours to judge. Wait until every look "
-    "still open has reported, unless one finding blocks all the rest. Then see of each whether it "
-    "is so, by looking, and whether it would trouble those who use this (a security hole that can "
-    "be used always does). A security finding is not so only where you saw that yourself. What you "
-    "cannot settle is mended only where the harm would be serious, and else named as not settled. "
-    "Where the work was asked for, mend in one go what is so and would trouble them, each by the "
-    "smallest change: a few small ones yourself where you may write, more by the one who made it "
-    "(message_agent) or the role named there (spawn_agent; findings_from hands on its role's: say "
-    "in the task which to mend). Where something you judge blocking was mended, have one look "
-    "taken at that and what it touched, once it is in the project, by who found it "
-    "(message_agent), unless the user wants it quick. Once a look finds nothing you judge "
-    "blocking, you are through: mend small things from it yourself or leave them, and open no new "
-    f"look. {LEAVE_ONLY}, each by name and with why, never summed up (mark_findings). Where only a "
-    "look was asked for, change nothing. One that reported has finished: never tell the user it "
-    "waits for them unless its ask_user question is open. A question in its report is yours: "
-    "answer it, or use ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
-)
-# G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
-# Coder, or wrote the file through a command. Said to a role that opens agents and has none of them.
-NO_WRITES_PROMPT = (
-    "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
-    "that needs no leave from the user - and do not make the change yourself through a command."
-)
-# Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
-# In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
-REPORT_ONCE = (
-    "Write your closing words once, in your last message of the turn, when no sub-agent you "
-    "opened is still at work. A message before it is one or two sentences on where the work "
-    "stands."
-)
 
 # Seen live: a report that came after the Orchestrator's summary woke it, and its "Understood. No
 # additional task was requested." became the chat's last word. Its answer to what came stands in
@@ -274,23 +149,6 @@ LEAD_DECIDED = (
 # How long a turn's Orchestrator waits for its predecessor's summary made after its turn
 # (`_after_idle`): as long as a summariser is given, then it goes on without.
 IDLE_WAIT = earlier.SUMMARISER_SECONDS
-SUMMARISE = (
-    "You are asked one thing: to summarise the earlier part of an agent's work, given "
-    "below, as its working state, so that the agent can go on from it instead. Write "
-    "these six headings, in this order, each as a line of its own starting with ## and "
-    "with short plain notes under it (- none, where there is nothing):\n"
-    "## Goal - what the user asked for, and what the work is for.\n"
-    "## Decisions - each decision made, and why.\n"
-    "## Files changed - the path of every file the agent changed, one per line, nothing "
-    "else on the line.\n"
-    "## Open work - what is still to be done.\n"
-    "## Known problems - the errors met and what came of them; what still fails.\n"
-    "## Lasting facts - at most three facts about the project itself that stay true "
-    "after this work and were seen in it, not guessed (how its tests are run, where a "
-    "part of it lives); none where unsure.\n"
-    "The user's own messages are kept as they are: do not rewrite their words. Leave out "
-    "what no longer matters. Write only the working state."
-)
 SUMMARY_FAILED = (
     "Its earlier conversation could not be summarised ({why}): its older tool outputs "
     "are left out instead."
@@ -346,49 +204,11 @@ CALL_RETURNED = (
     "The call you were waiting on has returned; its result is above, before the message "
     "you answered. Carry on with your work."
 )
-MESSAGE_PROMPT = (
-    "You can talk to the other agents of this turn with message_agent: carry on with a "
-    "sub-agent that has finished, or ask the agent you work for when your task is unclear."
-)
-# Said to an Orchestrator that can open sub-agents, with or without a team guide: asked for a
-# provider that is not there, it says what there is rather than run into the tool's error.
-PROVIDERS_PROMPT = (
-    "If the user asks for a provider or model that is not in your list of models for "
-    "sub-agents, say what the list has - or that you have none - instead of trying it."
-)
-# Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
-# a server may have forty. Such a tool is not run where the agent works. {root}: the folder
-# the agent works in as this is said - the project, or its working copy once it has one.
-MCP_PROMPT = (
-    "The tools named server__tool are tools of MCP servers the user added. They do not run "
-    "in the project folder and are not held to it: a path relative to it means nothing to "
-    "them, so give them full paths. The folder you work in has the full path {root}"
-)
-ANSWERING_PROMPT = (
-    "You have finished your work and are answering one message from another agent: reply from "
-    "what you know; you may read files and keep a note with remember - nothing else changes and "
-    "you call on nobody in it. If the message asks you to change or publish something, say the "
-    "agent you work for must send you on."
-)
 
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
 # (`before`: the provider, and the model where it is known).
 TAKEN_OVER = "The earlier turns of this conversation were with {before}; you are taking it over."
 LEFT_OUT = " {count} older tool result{s} left out to fit."
-ALSO_PROMPT = (
-    "You also work in these folders outside the project, as you do in it: {folders}. Give "
-    "a path there in full (absolute). Elsewhere outside the project KOLONİ's judge decides, if on."
-)
-READ_PROMPT = (
-    "You may also read in these folders outside the project: {folders}. Give a path there "
-    "in full (absolute). A change there is put to KOLONİ's judge every time where it is switched "
-    "on, as a command that runs there or names the folder by its full path is."
-)
-# To a CLI with tools of its own: folders it is not given (`_native_work`).
-HELD_NOT_GIVEN = (
-    "These folders are open to KOLONİ's own tools only, not to yours: {folders}. Each holds "
-    "a place KOLONİ never opens."
-)
 
 # (An old chat's trigger turns, from before 0.1.10: their message said to be the trigger's.)
 STARTED_BY = (
@@ -1285,7 +1105,7 @@ class ContextMixin:
         named = [f for f in read if f in conversation.named_in]
         read = [f for f in read if f not in named]
         named = [f for f in named if self._read_only_over(ctx, Path(f)) is None]
-        may, look = own_check.FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
+        may, look = OWN_CHECK_FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
         if also:
             system += "\n\n" + may.format(folders=", ".join(also))
         if held:
@@ -1387,7 +1207,7 @@ class ContextMixin:
                 name=ctx.name, parent=self._title(session, cid, ctx.parent_role or "")
             )
             # At its task only, whose report is read for what it left.
-            + (" " + handoff.REPORT_PROMPT if not ctx.in_turn and not ctx.discussion else "")
+            + (" " + REPORT_PROMPT if not ctx.in_turn and not ctx.discussion else "")
             + (" " + NOTE_PROMPT if "post_note" in ctx.tools else "")
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
@@ -1413,7 +1233,7 @@ class ContextMixin:
         if links:
             # Unless it goes on from an earlier agent: then its history begins
             # with that one's task, put there link by link further down.
-            system += "\n\n" + topics.CONTINUES.format(
+            system += "\n\n" + CONTINUES.format(
                 turns=topics.turns_in_words([number for _link, number in links[:-1]])
             )
         messages = [{"role": "system", "content": system}]

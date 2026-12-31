@@ -44,10 +44,11 @@ from app.agent.take_in_texts import (
     WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
-from app.agent.words import AGENT_TERMINAL, PLAN_GO
+from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Command, Merge, Run, ToolCall, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
+from app.told.orchestrator import PLAN_GO
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_push, standing_names
 

@@ -8,7 +8,6 @@ itself. The user's word that they are away is the Orchestrator's own reading (`U
 import asyncio
 from datetime import datetime, timedelta
 
-from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
 from app.agent.push_words import read
 from app.agent.questions_mixin import (
@@ -19,6 +18,7 @@ from app.agent.questions_mixin import (
     WENT_ON_LINE,
 )
 from app.teams.team import quoted
+from app.told.orchestrator import USER_AWAY
 from tests.conftest import Gate
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import bg

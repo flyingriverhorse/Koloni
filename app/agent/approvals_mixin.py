@@ -87,7 +87,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # What a CLI started read-only for its role is told when it tries its own (and before:
-# `model_native.READ_ONLY_RULES`).
+# `told.clis.READ_ONLY_RULES`).
 READ_ONLY_READS = "read files with the koloni server's read_file, list_dir and search instead"
 READ_ONLY_WRITE = (
     "{who} was started read-only for the {role} role: its own {tool} is refused. Write the "

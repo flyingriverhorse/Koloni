@@ -216,7 +216,8 @@ def test_a_later_word_is_told_the_decisions_still_standing_and_one_noted_in_plac
     # G101 (live): a question went on unanswered, the Orchestrator noted "Count the three dots
     # toward max"; the user came back and said the opposite, the code was changed - and the row
     # still said the old decision, unseen, with Change on it.
-    from app.toolbox.tools_at_work import NOT_REPLACED, REPLACES, STANDING_NOTED
+    from app.told.orchestrator import STANDING_NOTED
+    from app.toolbox.tools_at_work import NOT_REPLACED, REPLACES
 
     client, model, cid, run_id = setup(
         make_client,

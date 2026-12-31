@@ -623,12 +623,15 @@ def size_of(request):
 def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
-    from app.agent import ASK_NOT_REPORT, TRUST_RECORD
-    from app.agent.context_mixin import NO_CHANGE_TOLD
-    from app.agent.words import OWN_TESTS, SHELL_REFUSED, looked_at
     from app.executors.host import SHELL_WRITES
-    from app.teams.handoff import REPORT_PROMPT
-    from app.toolbox.tools_at_work import REMEMBER_PROMPT
+    from app.told.everyone import (
+        NO_CHANGE_TOLD,
+        REMEMBER_PROMPT,
+        SHELL_REFUSED,
+        TRUST_RECORD,
+        looked_at,
+    )
+    from app.told.sub_agents import ASK_NOT_REPORT, OWN_TESTS, REPORT_PROMPT
 
     # (tight on purpose: the newest link just fits; grown with the prompts, B-109 - B-182's line and B-192's,
     # and twice B-321's 77 characters on a refusal, B-324's shell line, K-devir-1's report
@@ -844,7 +847,7 @@ def test_nothing_of_an_earlier_topic_reaches_the_lead_of_a_new_one(
     assert "Earlier topics" not in going_on
     turn(client, wait_run, cid, THIRD, new_topic=True)
     (fresh,) = sent_to(model, THIRD)
-    from app.agent.words import REVIEW_YOURS
+    from app.told.orchestrator import REVIEW_YOURS
 
     # (what every Orchestrator is told of a Reviewer it opens names read_file: no earlier call)
     told = json.loads(fresh)

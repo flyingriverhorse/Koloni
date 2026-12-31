@@ -131,7 +131,7 @@ def test_a_role_of_the_users_own_named_reviewer_is_no_built_in_reviewer(
 
 
 def test_the_orchestrator_is_told_its_reviewer_is_judged_as_any_agent_and_is_named_the_branch():
-    from app.agent.words import REVIEW_YOURS
+    from app.told.orchestrator import REVIEW_YOURS
 
     assert "judged as any agent's" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
     assert "only read" not in REVIEW_YOURS and "approved tests" not in REVIEW_YOURS

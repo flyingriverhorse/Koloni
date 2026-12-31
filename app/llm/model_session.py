@@ -27,7 +27,6 @@ from app.llm import mcp_bridge
 from app.llm.context_fill import list_cost
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
-    RESUMED,
     Acted,
     KeepsSessions,
     NotResumed,
@@ -56,6 +55,7 @@ from app.llm.model_cli import (
 )
 from app.llm.model_client import ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
+from app.told.clis import ASKING_WORKS, RESUMED, SESSION_RULES, SYSTEM_LINE
 
 log = logging.getLogger(__name__)
 
@@ -80,32 +80,6 @@ LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "reso
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)
 
-SESSION_RULES = """You are an agent that another program, KOLONİ, runs. The input is a JSON
-document with "instructions" (who you are and how to work) and "conversation" (everything so
-far, oldest first). Carry on from the end of the conversation: do what the last user message
-asks.
-
-Your only tools are the ones of the "koloni" server; their names start with mcp__koloni__.
-The conversation and the instructions name tools without that prefix: read_file there is
-mcp__koloni__read_file here, and so on. You have no other way to read files, run commands
-or reach the network, and that is expected. A tool result that says the user declined
-something is their decision, not an error to work around.
-
-The folder you are started in is a temporary one of KOLONİ's, not the project: the project
-folder is the one the instructions name.
-
-When the work is done, close as the instructions say."""
-# (The temporary folder: a Lead once took it for the project.)
-
-# Where ask_user is offered, for Copilot (`CopilotSessionClient.asks`). Live, 23 Dec 2026: told "ask
-# me first and wait", its model said in 5 of 6 chats that it could not wait for an answer in this
-# session; the same model run natively asked (3 of 3).
-ASKING_WORKS = (
-    "You can ask in this session, and wait: ask_user works here, and its call waits for the "
-    "user's answer."
-)
-
-SYSTEM_LINE = "You are an agent run by KOLONİ. Follow the rules at the top of the input."
 
 # Called with a tool's short name and its arguments as JSON text; returns whether it
 # succeeded and the text to give back.

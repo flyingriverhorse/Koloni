@@ -26,6 +26,8 @@ from app.llm import raw
 from app.shell import secret_set
 from app.shell.command_facts import SECRET_NAMED, context_fact
 from app.shell.commands import _words, is_plain, secret_words, spellings_of
+from app.told.orchestrator import BRING_PROMPT
+from app.told.sub_agents import BROUGHT_TOLD, LOOK_THERE, PORT_YOURS
 from app.toolbox.tools import PlannedChange, ToolError
 from app.workspace import (
     CLI_HOMES,
@@ -60,13 +62,6 @@ BRING_PROPERTY = {
 MOST_SECRETS = 500
 Grant = tuple[str, bool]  # sha256 and whether it needed the judge
 
-# Told to the Orchestrator: {listed}, what the project's own list names.
-BRING_PROMPT = (
-    "An agent's branch holds no file git ignores, and an open agent gets none later. Before you "
-    "open one that is to run the app, see what the app needs (a .env, a local config), ask the "
-    "user in your own words if they have not said it may be used, then name it in spawn_agent's "
-    "bring.{listed}"
-)
 INCLUDE_LISTED = " The project's " + INCLUDE + " names these for it: {names}."
 # The judge's fact beside `SECRET_NAMED`: what is done with the file.
 BRINGS = (
@@ -85,17 +80,6 @@ NOT_LET = (
 NOT_BROUGHT = "Not brought into {name}'s copy: {said}."
 NO_COPY = (
     "{name} has no branch of its own, so no file was brought: the project itself has them already."
-)
-BROUGHT_TOLD = (
-    " KOLONİ copied in for you what git ignores and your job needs: {names}. Start the app with "
-    "it; never commit it. A secret in it reads as *** to you, and as it is to a program you start."
-)
-PORT_YOURS = " Port {port} is yours: start the app's server on it, not on its usual one.{look}"
-# (28 Dec 2026: Codex refused its agents' commands this computer's own ports, and they gave up)
-LOOK_THERE = (
-    " To see its page, start the server with {way}, then open it with browser_open: it runs until "
-    "your work ends. A server your own shell starts ends with its command, and a command's request "
-    "may be refused the network where browser_open is not."
 )
 HELD_BROUGHT = "copied in for its agent to run the app with: never taken into the project"
 MASKED_BACK = (

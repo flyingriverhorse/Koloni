@@ -12,8 +12,9 @@ import pytest
 
 from app.agent import plan_document
 from app.agent.plan_document import ADDED, LEFT_OUT, as_document, stem, title
-from app.agent.words import APPROVED, APPROVED_DESIGN, approved_work
+from app.agent.words import approved_work
 from app.api import runs
+from app.told.orchestrator import APPROVED, APPROVED_DESIGN
 from app.workspace import koloni
 from app.workspace.views import Refused
 from tests.test_agree_first import CARD, PLAN, said_by

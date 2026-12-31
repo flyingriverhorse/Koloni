@@ -26,6 +26,7 @@ from app.llm.model_native import (
     CopilotNativeClient,
 )
 from app.shell.own_data import HELD
+from app.told.clis import NO_COMMIT_IN_PROJECT, NO_COMMIT_ON_BRANCH
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -625,7 +626,7 @@ def test_it_is_told_kolonis_limits(native_app, wait_run, project_dir, settings_e
         assert one in said
     assert ("switched web access off" in said) == (not web)
     # (no git here, so no git tool: nothing of who commits)
-    assert codex_own.NO_COMMIT_IN_PROJECT not in said and codex_own.NO_COMMIT_ON_BRANCH not in said
+    assert NO_COMMIT_IN_PROJECT not in said and NO_COMMIT_ON_BRANCH not in said
     assert "KOLONİ's judge decides" not in said and "put to KOLONİ's judge" not in said
 
 
@@ -690,6 +691,6 @@ def test_it_is_told_who_commits_where_its_sandbox_keeps_git_closed(
     wait_run(client, cid, run_id)
     told = native_app.record()["stdin"]
     said = json.loads(told[told.index('{"instructions"') :])["instructions"]
-    words = (codex_own.NO_COMMIT_IN_PROJECT, codex_own.NO_COMMIT_ON_BRANCH)
+    words = (NO_COMMIT_IN_PROJECT, NO_COMMIT_ON_BRANCH)
     expected = [words[copy]] if level == "full_auto" else []
     assert [one for one in words if one in said] == expected, said

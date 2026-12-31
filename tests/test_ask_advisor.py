@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app.db.models import OwnRequest, Provider
 from app.judge import injection
+from app.told.asked import ADVICE
 from app.toolbox import advisor
 from tests.conftest import Gate
 from tests.keyed import NO_ORIGIN, OWN
@@ -43,11 +44,11 @@ def test_the_advisor_is_another_provider_asked_tool_less_with_what_is_masked_as_
     ((sent, tools),) = [
         one
         for one in zip(quick.calls, quick.tool_args, strict=True)
-        if one[0][0]["content"] == advisor.ADVICE
+        if one[0][0]["content"] == ADVICE
     ]
     assert tools is None  # (no tools)
     system, user = sent
-    assert system == {"role": "system", "content": advisor.ADVICE}
+    assert system == {"role": "system", "content": ADVICE}
     asked = user["content"]
     assert '"SQLite or Postgres?"' in asked and "A shop; the key is" in asked
     assert KEY not in asked and PROVIDER_KEY not in asked and "***" in asked  # masked
@@ -87,7 +88,7 @@ def test_a_fourth_ask_in_a_turn_is_refused(judging, wait_run, project_dir):
     assert sorted(c["status"] for c in asks.values()) == ["failed", *["succeeded"] * 3]
     (refused,) = [c for c in asks.values() if c["status"] == "failed"]
     assert advisor.TOO_MANY.format(most=3) in refused["result"]  # (Fast: an API key, per token)
-    assert sum(sent[0]["content"] == advisor.ADVICE for sent in quick.calls) == 3
+    assert sum(sent[0]["content"] == ADVICE for sent in quick.calls) == 3
 
 
 @pytest.mark.parametrize("most", [1, None])
@@ -127,7 +128,7 @@ def test_an_advisor_on_a_subscription_is_never_counted(judging, wait_run, projec
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert {status for status, _ in statuses_of(snap).values()} == {"succeeded"}
-    assert sum(sent[0]["content"] == advisor.ADVICE for sent in quick.calls) == 5
+    assert sum(sent[0]["content"] == ADVICE for sent in quick.calls) == 5
 
 
 def test_only_the_asks_paid_per_token_are_counted(judging, wait_run, project_dir):
@@ -253,7 +254,7 @@ def test_kolonis_list_of_an_approved_plans_steps_is_no_step_of_the_askers(
     )
     cid, run_id, _snap = planned(client, project_dir, wait_run, "mend it")
     wait_run(client, cid, approve(client, run_id))
-    (asked,) = [one[1]["content"] for one in quick.calls if one[0]["content"] == advisor.ADVICE]
+    (asked,) = [one[1]["content"] for one in quick.calls if one[0]["content"] == ADVICE]
     assert "list_dir(" in asked and "update_plan(" not in asked
 
 
@@ -273,7 +274,7 @@ def test_a_secret_in_a_steps_json_never_reaches_the_advisor(judging, wait_run, p
     _pid, cid, run_id = begin(client, project_dir, "build it")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (sent,) = [one for one in quick.calls if one[0]["content"] == advisor.ADVICE]
+    (sent,) = [one for one in quick.calls if one[0]["content"] == ADVICE]
     asked = sent[1]["content"]
     assert "write_file(" in asked and "config.json" in asked
     assert secret not in asked
@@ -347,5 +348,5 @@ def test_a_shell_escaped_secret_in_a_script_never_reaches_the_advisor(
     _pid, cid, run_id = begin(client, project_dir, "go")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (sent,) = [one for one in quick.calls if one[0]["content"] == advisor.ADVICE]
+    (sent,) = [one for one in quick.calls if one[0]["content"] == ADVICE]
     assert "go.sh" in sent[1]["content"] and ESCAPED not in sent[1]["content"]

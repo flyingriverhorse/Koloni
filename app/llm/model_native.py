@@ -35,7 +35,6 @@ from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.kept_sessions import (
     CODEX_COMPACTED,
-    RESUMED,
     SESSION_ANEW,
     SESSION_ID,
     Acted,
@@ -99,48 +98,22 @@ from app.llm.model_session import (
 )
 from app.llm.raw import feed
 from app.shell.commands import only_looks
+from app.told.clis import (
+    CLAUDE_RULES,
+    CODEX_SESSION_RULES,
+    NATIVE_RULES,
+    PATCH_REFUSED,
+    READ_ONLY_RULES,
+    READ_ONLY_RUNS,
+    RESUMED,
+    WHERE,
+)
 from app.workspace import far_or_device
 from app.workspace.homes import given_to
 from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
 
-# Measured on Windows (6 Oct 2026): Codex's sandbox started its shell in the root of the
-# drive when it could not enter the project folder it was given, without saying so.
-WHERE = (
-    'The project folder is "{root}". Your shell should start there; if it starts anywhere '
-    "else, go there first. Relative paths are read from it, and the project's files are the ones "
-    "in it: read and write those there, also where another path to the project is named."
-)
-
-NATIVE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
-work for one user. The input is a JSON document with "instructions" (who you are and how
-to work) and "conversation" (everything so far, oldest first). Carry on from the end of
-the conversation: do what the last user message asks.
-
-Do the work in this project folder with your own tools (shell, file edits and the rest),
-as you normally would. KOLONİ shows the user what you do as you do it.
-
-The "koloni" MCP server gives you what your own tools cannot:
-- spawn_agent hands a separate part of the job to another agent and returns its report;
-- ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- add_skill, where you have it, adds a skill for every agent;
-- watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
-  gh yourself - it answers at once and their end reaches you as a note or a new answer;
-- start_server, where you have it, starts a server the user wants left on: it goes on after your
-  answer. Never detach one from your shell yourself: KOLONİ could not show or stop it;
-- the browser_* tools, where you have them, show you a page you built: look before you say it works;
-- the computer_* tools, where you have them, do the same for a desktop program.
-Use them when the instructions call for it. Where the instructions or the conversation
-mention tools such as read_file, edit_file or run_command, use your own equivalents.
-
-When the work is done, close as the instructions say."""
-# After the rules, for a CLI KOLONİ started read-only for its role ("read_only" withheld).
-READ_ONLY_RULES = """KOLONİ started you read-only for this role, whatever is said above: your own
-file edits are refused, and so are your own commands unless your role runs commands (then
-they run where only temporary files can be written). Read files with the koloni server's
-read_file, list_dir and search, and write a file only with its write_file or edit_file, where your
-role has them. A refused command of your own is no reason to stop: read with those tools."""
 
 # Called for everything Codex does with tools of its own: the event's phase
 # ("started" or "completed") and the item as Codex reported it.
@@ -1117,7 +1090,7 @@ class CodexNativeClient(CliStepClient):
             document = {"instructions": instructions, "conversation": conversation(messages)}
             rules = f"{self.rules}\n\n{READ_ONLY_RULES}" if "read_only" in withheld else self.rules
             if "read_only" in withheld and "run" not in withheld:
-                rules += f" {codex_own.READ_ONLY_RUNS}"
+                rules += f" {READ_ONLY_RUNS}"
             prompt = f"{rules}\n\n{WHERE.format(root=root)}\n\n" + json.dumps(
                 document, ensure_ascii=False
             )
@@ -2075,28 +2048,6 @@ class CodexNativeClient(CliStepClient):
         return {"result": {"decision": "accept"}}
 
 
-# What Codex as a session is told (`CodexSessionClient`): as `SESSION_RULES`, but without how
-# its MCP tools are named (not measured for Codex) and with its patch tool's refusal.
-PATCH_REFUSED = (
-    "Your own apply_patch is refused by KOLONİ: write and edit files only with "
-    "the koloni server's write_file and edit_file."
-)
-CODEX_SESSION_RULES = f"""You are an agent that another program, KOLONİ, runs. The input is a JSON
-document with "instructions" (who you are and how to work) and "conversation" (everything so
-far, oldest first). Carry on from the end of the conversation: do what the last user message
-asks.
-
-Your only tools are the ones of the "koloni" MCP server, which the instructions and the
-conversation name. You have no other way to read files, run commands or reach the network,
-and that is expected. {PATCH_REFUSED} A tool result that says the user declined something is
-their decision, not an error to work around.
-
-The folder you are started in is a temporary one of KOLONİ's, not the project: the project
-folder is the one the instructions name.
-
-When the work is done, close as the instructions say."""
-
-
 class CodexSessionClient(CodexNativeClient):
     """Codex as one session per agent, with KOLONİ's tools only.
     It is its app-server, as natively (`_converse`) - one process, one thread and one turn for each
@@ -2349,35 +2300,6 @@ class CodexSessionClient(CodexNativeClient):
         return await self._kept_thread(run, None, messages, told, resume, session, under, on_line)
 
 
-CLAUDE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
-work for one user. The input is a JSON document with "instructions" (who you are and how
-to work) and "conversation" (everything so far, oldest first). Carry on from the end of
-the conversation: do what the last user message asks.
-
-Do the work in this project folder with your own tools, as you normally would. KOLONİ
-shows the user what you do. Your own permission mode decides on your tools; KOLONİ refuses
-only what your role may not do and what reaches KOLONİ's own data and records. A refusal is
-a decision, not an error to work around: say what was not done, and the user asks again in
-words if they want it.
-
-The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
-discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
-other agent, the Orchestrator), add_skill, where you have it, adds a skill for every agent,
-post_note and read_notes write and read the turn's shared notebook. watch_ci, where you have it,
-watches GitHub's checks after a push: call it rather than wait with gh yourself - it answers at
-once and their end reaches you as a note or a new answer. Notes the others leave reach you only
-with the result of one of these tools. Use them when the instructions call for it.
-A command you run in the background keeps your answer open until it ends, and you are told then;
-once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
-longer need before you finish. A server the user wants left on is started with start_server,
-where you have it, never detached by hand: it goes on after your answer, and the user can stop it.
-Where the instructions or the conversation mention tools such as read_file, edit_file or
-run_command, use your own equivalents.
-
-When the work is done, close once, as the instructions say - in the language of the last user
-message of the conversation, even after a sub-agent of your own has reported back in another."""
-# (Live: a Turkish question got its last answer in English, after its own
-# background sub-agent's English report.)
 # Claude Code's own tools, by what they can do. Others are asked about in words.
 CLAUDE_WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # (Monitor runs a command and reads what it prints: its init `tools` on 2.1.310.)

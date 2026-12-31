@@ -1,7 +1,7 @@
 """`.koloni/` in a folder: its rules (`memory.RULES_FILE`), kept in git with it.
 KOLONİ's own page writes it, when the user saves them - never on opening a folder. An agent may
 write it as any file (0.2.2): the next ones are told it as the folder's, never as the user's words
-(`memory.FOLDER_RULES_HEAD`), and Full auto's judge goes by the saved ones. Beside them KOLONİ's own
+(`FOLDER_RULES_HEAD`), and Full auto's judge goes by the saved ones. Beside them KOLONİ's own
 folders (`workspace.OWN`), made as KOLONİ needs one (`own_folder`), with `.koloni/.gitignore` so
 git ignores them. What it holds is read as the Workspace reads a file: no link followed, no
 other name of a file elsewhere.

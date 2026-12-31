@@ -19,8 +19,8 @@ import pytest
 
 from app.config import load_settings
 from app.llm import codex_own
-from app.llm.codex_own import READ_ONLY_RUNS
 from app.main import create_app
+from app.told.clis import READ_ONLY_RUNS
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN, by_call
 from tests.keyed import TestClient

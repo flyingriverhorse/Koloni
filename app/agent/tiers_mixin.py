@@ -17,7 +17,7 @@ from app import memory as kept
 from app.agent.cards import _in_its_chat, _then
 from app.agent.ctx import Ctx
 from app.agent.model_gate import on_list, reported_off
-from app.agent.words import AS_THESE, MAX_WHY, NOT_THIS_NOTES
+from app.agent.words import MAX_WHY
 from app.api.usage import month_spend, over_month, past_its_limit
 from app.db.models import Agent, Conversation, Message, Project, Provider, Run
 from app.db.settings_models import app_settings
@@ -49,6 +49,7 @@ from app.teams.team import (
     tier_range,
     would_run,
 )
+from app.told.orchestrator import AS_THESE, NOT_THIS_NOTES
 from app.toolbox import web
 
 if TYPE_CHECKING:

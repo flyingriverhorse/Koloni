@@ -32,7 +32,6 @@ from app.agent.ci_watch_mixin import (
     _goes_on,
     _same,
 )
-from app.agent.living_mixin import WOKEN
 from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks, failures
 from app.config import load_settings
@@ -40,8 +39,10 @@ from app.db.models import Message, Run, now
 from app.db.turn_models import CiWatch
 from app.events import EventBus
 from app.judge import injection, push_ask
-from app.llm.model_native import CLAUDE_RULES, CodexNativeClient, CopilotNativeClient
+from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.main import create_app
+from app.told.clis import CLAUDE_RULES
+from app.told.orchestrator import WOKEN
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedModel

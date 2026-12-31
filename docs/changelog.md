@@ -5,11 +5,6 @@
 All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
-- **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
-- **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
-- **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
-- **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
-- **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
 
 ### Added
 
@@ -78,6 +73,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
+- **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
+- **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
+- **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
+- **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
 - **Agents**: what a Tester or a Reviewer found reaches the Orchestrator whole, up to 2,000 characters each. It was cut at 500, and the Orchestrator had to ask for the rest ([docs](use/chat-and-canvas.md#what-an-agent-found)).
 - **First steps** no longer offers a provider that cannot be used as the way out.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.

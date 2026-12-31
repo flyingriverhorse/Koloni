@@ -13,10 +13,10 @@ import pytest
 
 from app.agent import plan_list
 from app.agent.plan_document import ADDED, LEFT_OUT, approved_steps
-from app.agent.words import PLAN_LISTED, PLAN_STEPS
 from app.checked.proof import LISTED_CALL
 from app.teams import record
-from app.toolbox.tools_at_work import PLAN_MAP, PLAN_OPEN, PLAN_SHOWN, STEPS_PROMPT, STEPS_SO_FAR
+from app.told.orchestrator import PLAN_LISTED, PLAN_MAP, PLAN_STEPS, STEPS_PROMPT, STEPS_SO_FAR
+from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN
 from tests.conftest import Gate
 from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result

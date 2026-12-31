@@ -6,21 +6,14 @@ import json
 
 import pytest
 
-from app.agent.context_mixin import FINDINGS_PROMPT, HAND_ON_PROMPT, SCHEMA_FINDINGS_PROMPT
 from app.agent.spawn_mixin import CHECK_BESIDE, NO_FILES
-from app.agent.words import (
-    BRIEF_PROMPT,
-    CAN_OPEN_PAGES,
-    FAULTS_YOURS,
-    LEAVE_ONLY,
-    LOOK_AT_IT,
-    OWN_TESTS,
-    REVIEW_YOURS,
-    looked_at,
-)
 from app.computer import base as computer
-from app.memory import knows
-from app.teams.roles import BUILTIN_ROLES, RAN
+from app.teams.roles import BUILTIN_ROLES
+from app.told.everyone import BRIEF_PROMPT, HAND_ON_PROMPT, LEAVE_ONLY, LOOK_AT_IT, looked_at
+from app.told.memory import MAP, PAGES
+from app.told.orchestrator import CAN_OPEN_PAGES, FAULTS_YOURS, REVIEW_YOURS
+from app.told.roles import RAN
+from app.told.sub_agents import FINDINGS_PROMPT, OWN_TESTS, SCHEMA_FINDINGS_PROMPT
 from app.workspace import project_map
 from tests.kept_helpers import names, offered_to
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -356,8 +349,8 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
         CHECK_BESIDE,
         NO_FILES,
         project_map.DOCS_HEAD,
-        knows.MAP,
-        knows.PAGES,
+        MAP,
+        PAGES,
     ):
         assert "read_file" not in said, said
 
