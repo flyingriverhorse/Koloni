@@ -108,10 +108,7 @@ interface Props {
   /** A chat, opened on the canvas. */
   onOpen: (conversationId: string) => void
   /** The Chats page with every project's chats: where several wait, work or are queued, they are all there. */
-  onChats?: () => void
-  /** Not read. shortcut: `agents/parallel.test.tsx` gives it, and no `onChats`; once that is changed, drop this and ask
-   *  for `onChats`. */
-  projects?: unknown
+  onChats: () => void
   /** The open project, the one Work shows; null: none. */
   projectId: string | null
 }
@@ -287,7 +284,7 @@ function StateButton({
   })
   const toChats = () => {
     at.close()
-    onChats?.()
+    onChats()
   }
   const asks = asking && hold
   const ask = () => {
