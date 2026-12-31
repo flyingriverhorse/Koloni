@@ -862,6 +862,8 @@ class CommandRunner:
         cancelled = False
         try:
             code = await asyncio.wait_for(running.wait(), timeout)
+            if heard is not None:  # (its launcher ended: the server it left on holds the output)
+                await asyncio.wait({drain})
             status = "exited"
             # The process is done. Whatever it left running may still hold the output
             # open, so the rest of the output gets a moment, not forever.

@@ -138,7 +138,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
-- **Chat**: a command ends when its own work ends, also where it left a program running behind it. Before, such a command could show as running until you pressed **Stop**. What it left running is ended with it, as after any command.
+- **Chat**: a command ends when its own work ends, also where it left a program running behind it. Before, such a command could show as running until you pressed **Stop**. What it left running is ended with it, as after any command. A server started to keep running stays on when the script that started it ends.
 
 ### Removed
 
