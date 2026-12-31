@@ -9,7 +9,8 @@ def words_of(block: dict, event: dict) -> str:
     is not empty. What such a model writes between its tool calls comes so (a progress update;
     its reasoning comes empty). Measured 31 Dec 2026, Claude Code 2.1.358: 269 of them in KOLONİ's
     trials, every one read a sentence to the user, an answer to their question among them.
-    A model of the 4 line shows its reasoning there unasked: never handed on."""
+    A model of the 4 line shows its reasoning there unasked: never handed on. (No list of those
+    that write so: the next one would be silent again. Haiku 5.5's 3,451 were all empty.)"""
     if block.get("type") == "text":
         return str(block.get("text") or "")
     message = event.get("message")
@@ -18,3 +19,8 @@ def words_of(block: dict, event: dict) -> str:
         return ""
     said = str(block.get("thinking") or "").strip()
     return "" if said == INTERRUPTED else said
+
+
+def phase_of(block: dict) -> str | None:
+    """Codex's name for words said on the way, never its answer (`model_client.Commentary`)."""
+    return "commentary" if block.get("type") == "thinking" else None

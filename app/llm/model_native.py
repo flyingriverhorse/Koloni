@@ -29,7 +29,7 @@ from app.checked.ledger import TESTS
 from app.llm import claude_skills, codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
-from app.llm.claude_words import words_of
+from app.llm.claude_words import phase_of, words_of
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -3565,7 +3565,7 @@ def _assistant(
                 if parent in subs:
                     subs[parent]["words"] = words
                 continue
-            said = {"type": "agent_message", "text": words}
+            said = {"type": "agent_message", "text": words, "phase": phase_of(block)}
             told.append({"type": "item.completed", "item": said})
         elif block.get("type") == "tool_use" and block.get("id"):
             if block.get("name") == ClaudeCliClient.OWN_TOOL and not inner:

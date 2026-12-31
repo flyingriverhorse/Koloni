@@ -114,7 +114,9 @@ USER_TOLD = "The user tells you while you work - their own word: {words}"
 # and answered in 2:19; a question beside the job, had in 14 s, stood unanswered for minutes.)
 ANSWER_NOW = (
     "\n\nAnswer them now, in words, before your next step: a sentence or two, more where the "
-    "question needs it. Then go on with the work, and with what their word changes in it."
+    "question needs it. Where more than one thing they said is still open, begin each answer with "
+    "their words it answers, quoted on a line of its own (> ...). Then go on with the work, and "
+    "with what their word changes in it."
 )
 
 # ...and the Orchestrator hears it too, else it reports what the user asked for as unasked.
