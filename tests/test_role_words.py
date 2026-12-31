@@ -211,6 +211,7 @@ def test_who_looks_writes_down_only_what_is_worth_mending():
     for told in (FINDINGS_PROMPT, SCHEMA_FINDINGS_PROMPT):
         assert "would really meet, each with its case" in told and "is untried, said so" in told
         assert "what they meet in ordinary use" in told
+        assert "unless a result then comes out wrong with no sign" in told
         assert "taste and ideas: small work has few findings" in told
         assert "options nobody asked for, with the lines" in told
         assert "what was asked and not done" in told and "Nothing found is a good result" in told

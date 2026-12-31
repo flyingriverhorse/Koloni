@@ -98,8 +98,10 @@ WORDS = {
                 "first: a small page or script has seldom more than five. Leave out what needs a "
                 "rare chance, several unlikely things at once or a slip nobody is likely to make, "
                 "also where your task only names it as a place to look; and what a test does not "
-                "cover, unless it is what was asked for. A problem too: a sentence that is no "
-                "longer true. "
+                "cover, unless it is what was asked for. But a sum, a date or saved work that "
+                "comes out wrong or is lost with no sign, from what they themselves type or do, "
+                "is written down though it is seldom. A problem too: a sentence that is no longer "
+                "true. "
             )
         ),
     ),

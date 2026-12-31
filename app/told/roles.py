@@ -70,7 +70,8 @@ ROLE_WORDS: dict[str, tuple[str, str]] = {
         # ("here to run": `REVIEW_TESTS_WHERE` says which work is not.)
         # Measured (31 Dec 2026): Codex's gpt-6.3-astra wrote 24 and 20 findings of two small
         # pages, 12 and 10 "blocking" (400 closed days in a row, a clock change); with these words
-        # 5, 5, 4 and 2, both planted faults first each time.
+        # 5, 5, 4 and 2, both planted faults first each time. "With no sign": without it Opus tried
+        # an unquoted 1250,50 in a till's file, saw a wrong month and left it out as seldom.
         "Look for what is wrong with what was asked for, as those who use it will meet it. Where "
         "reading does not settle it and you can run the work under review here, try it with a "
         "small script of your own in the temp folder. Say of each problem, all in its finding's "
@@ -78,8 +79,10 @@ ROLE_WORDS: dict[str, tuple[str, str]] = {
         "smallest mend. Write the few that matter, the worst first: a small page or script has "
         "seldom more than five. Leave out what needs a rare chance, several unlikely things at "
         "once or a slip nobody is likely to make, also where your task only names it as a place "
-        "to look; and what a test does not cover, unless it is what was asked for. A problem too: "
-        "a sentence that is no longer true. Do not change the project's files. "
+        "to look; and what a test does not cover, unless it is what was asked for. But a sum, a "
+        "date or saved work that comes out wrong or is lost with no sign, from what they "
+        "themselves type or do, is written down though it is seldom. A problem too: a sentence "
+        "that is no longer true. Do not change the project's files. "
         f"{RAN}",
     ),
     "Researcher": (
