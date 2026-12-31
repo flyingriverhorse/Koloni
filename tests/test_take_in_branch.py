@@ -20,6 +20,7 @@ from app.agent import card_closed
 from app.agent.take_in_texts import (
     COMMIT_FIRST,
     CONFLICTED,
+    CONFLICTED_CARD,
     MERGED,
     MERGED_NOTHING,
     NOTHING_WAITS,
@@ -722,7 +723,9 @@ def test_a_conflict_leaves_the_project_untouched_and_take_in_says_what_to_do(
     why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
     assert result_of(model_of(client), "t") == WAITS.format(why=why)
     assert untouched(project_dir) == before
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
+    clicked = client.post(f"/api/merges/{merge['id']}/approve")
+    why = CONFLICTED_CARD.format(files="lines.txt", name="Coder", into="main")
+    assert (clicked.status_code, clicked.json()["detail"]) == (409, why)
     assert untouched(project_dir) == before
 
 

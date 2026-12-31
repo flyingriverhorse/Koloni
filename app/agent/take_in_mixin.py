@@ -44,6 +44,7 @@ from app.agent.take_in_texts import (
     COMMIT_FIRST,
     CONFIG_UNSAID,
     CONFLICTED,
+    CONFLICTED_CARD,
     DISCARD_HOLDS,
     FROM_HEAD_FACT,
     HELD_BACK,
@@ -97,7 +98,7 @@ from app.git import pr_words
 from app.shapes.serialize import merge_out
 from app.teams.roles import WRITE, can_change_things, find_role, title_of
 from app.teams.team import only_in_project
-from app.told.sub_agents import BRANCH_CLASHES
+from app.told.sub_agents import BRANCH_CLASHES, NOT_BROUGHT_IN
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
 
@@ -670,7 +671,7 @@ class TakeInMixin(TakeInWaysMixin):
             self.others_looked_at(merge_id, project_id, copy.project)
             return await self._branch_in(ctx, merge_id, copy, look, seen, state, said, done)
         self._shown_again(ctx, merge_id, files, state)
-        clash = look["conflicts"] and CONFLICTED.format(
+        clash = look["conflicts"] and (CONFLICTED if unasked else CONFLICTED_CARD).format(
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
         )
         dirty = await self._dirty_said(ctx.cid if unasked else None, copy, look, top)
@@ -832,7 +833,7 @@ class TakeInMixin(TakeInWaysMixin):
         the branch its card (`card`: `Merge.branch`) was made for into its worktree and tells it
         which files are left marked (`RESOLVE_WORDS`); its commit at its end concludes the merge
         (`git.commit_branch`). Over changes not committed nothing is merged: it is told to do both
-        (`COMMIT_FIRST`). Where git will not, nothing is done: the next card says it still clashes.
+        (`COMMIT_FIRST`); nor where git will not: it is told why (`NOT_BROUGHT_IN`).
         Its worktree is pictured first (`_same`): a merge there is a change.
         shortcut: git runs on the event loop, as a go-on's other steps do, and what it ignores is
         walked there; a thread if felt."""
@@ -841,7 +842,7 @@ class TakeInMixin(TakeInWaysMixin):
         self._withdrawn[owner] = *self._withdrawn[owner][:2], waiting.picture(copy)
         into, branch = card.get("into") or "", copy.branch or ""
         files = waiting.clashes_now(copy, card) if into and branch else []
-        said = BRANCH_CLASHES if files else ""
+        said, why = BRANCH_CLASHES if files else "", ""
         if files and asked:
             hooks = self.settings.runtime_root / "no-hooks"
             try:
@@ -849,9 +850,9 @@ class TakeInMixin(TakeInWaysMixin):
                 said = RESOLVE_WORDS if files else ""
             except git.NotCommitted:
                 said = COMMIT_FIRST
-            except git.Refused:
-                said = ""
-        words = said.format(into=into, branch=branch, files=waiting.paths_said(files))
+            except git.Refused as exc:
+                said, why = NOT_BROUGHT_IN, waiting.cleaned(str(exc), 500)
+        words = said.format(into=into, branch=branch, files=waiting.paths_said(files), why=why)
         if words and owner in self._ctxs:
             self._nudge(self._ctxs[owner], words)
         elif words:

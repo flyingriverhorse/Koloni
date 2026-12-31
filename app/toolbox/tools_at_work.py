@@ -203,8 +203,8 @@ STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan s
 # The Orchestrator's message_agent's, the way out of take_in's CONFLICTED (`Ctx.bring_up`).
 BRING_UP_PROPERTY = {
     "type": "boolean",
-    "description": "Optional, true: the project's branch is merged into that agent's own first, "
-    "for it to settle a clash.",
+    "description": "Optional, true, to one not at work: the project's branch is merged into its "
+    "own first, for it to settle a clash.",
 }
 
 

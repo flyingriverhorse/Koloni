@@ -347,6 +347,10 @@ CONFLICTED = (
     "does not merge cleanly ({files}): message {name} with bring_up true to settle it with {into}, "
     "then take it in"
 )
+# ...to the user, who clicked its card.
+CONFLICTED_CARD = (
+    "does not merge cleanly ({files}): ask the Orchestrator to have {name} settle it with {into}"
+)
 AT_WORK = "{name} is at work again: its work waits until it is done"
 # Discard all (Settings): a turn may still take the work in; the card does not show all it holds.
 CHAT_AT_WORK = "its chat is still at work"

@@ -249,7 +249,7 @@ back out with **Undo**. What the card leaves out, where the branch is and what t
 |---|---|
 | "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to have the agent settle it. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
-| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to have the agent settle it. |
 | The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
 | The agent is at work again | Wait for its next card. |

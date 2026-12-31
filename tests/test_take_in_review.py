@@ -319,6 +319,35 @@ def test_a_file_held_back_is_looked_at_again_though_its_agent_wrote_nothing(
     assert theirs.read_text() == "the user's\n"
 
 
+def test_an_agent_is_told_why_git_would_not_merge_and_can_settle_it(
+    make_client, wait_run, project_dir
+):
+    """The user deleted the file it changed: git marks no lines of that, so bring_up merges nothing.
+    Its branch made as the project's there, the rest of its work goes in."""
+    held, gate = Gate(), Gate()
+    more = step(call("write_file", {"path": "more.txt", "content": "new\n"}, "w"))
+    coder = [step(edit("two", "TWO-agent")), more, held.step(text("ok")), gate.step(text("done"))]
+    settle = {"to": "Coder", "message": "settle it", "bring_up": True}
+    lead = [SPAWN, take(id="t"), step(call("message_agent", settle, "m")), take(id="t2")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=[*lead, text("in")])
+    held.wait_partial()
+    git(project_dir, "rm", "-q", "lines.txt")
+    git(project_dir, "commit", "-q", "-m", "the user deletes it")
+    held.release()
+    gate.wait_partial()
+    (copy,) = [one for one in client.app.state.runner._copies.values() if one is not None]
+    assert "TWO-agent" in (copy.root / "lines.txt").read_text()
+    (copy.root / "lines.txt").unlink()
+    gate.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    said = " ".join(str(m.get("content")) for m in model.calls_of["Coder"][-1])
+    assert f"KOLONİ could not merge the project's main into your branch {copy.branch}: " in said
+    assert "lines.txt clashes in no text lines (deleted on one side" in said, said[-900:]
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (project_dir / "more.txt").exists() and not (project_dir / "lines.txt").exists()
+
+
 # --- A: an agent told to go on is no card to take ------------------------------------------
 
 
