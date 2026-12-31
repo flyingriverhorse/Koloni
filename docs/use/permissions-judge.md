@@ -33,7 +33,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
 - the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, or one git has in the
-  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`) is shown where the agent wrote just
   that text in this answer. Any other, such as one that was downloaded, is not shown, except where
   KOLONİ itself runs the line to [measure a way](best-way.md#what-is-measured). On a line of several commands
   the first three are shown, in whichever part they stand, a pipe's later one too (`echo. | cmd /c .\x.bat`). So is one

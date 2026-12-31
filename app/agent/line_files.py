@@ -337,6 +337,53 @@ _GITS = re.compile(r"\s*git\s[^|(){}`]*")
 _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
 
+# A folder a line gives a variable as it begins, whole and in double quotes: PowerShell's
+# `$t = "C:\x";` (no `&&`: its `=` takes in what follows) and sh's `t="$TEMP/x" &&` (Git Bash has
+# Windows' TEMP and TMP); only by a name that means nothing to a shell (`$home`, zsh's `path`).
+# shortcut: one in other quotes or none, or given after another command, is not read; add it if met.
+_BELOW = r"(?:[\\/][\w.][\w. -]*)+"
+_HOLDS = re.compile(
+    r"\s*(\$)?((?:[A-Za-z]|(?i:tmp|temp|dir|work|base|root))\d?)(?(1)[ \t]*=[ \t]*|=)"
+    r"\"((?:[A-Za-z]:|(?i:\$env:te?mp)|\$(?:TE?MP|TMPDIR)|\$\{(?:TE?MP|TMPDIR)\})?"
+    rf"{_BELOW})\"[ \t]*(;|&&|\r?\n)\s*+(?!\|)"
+)
+_JOINED = re.compile(r"(?i)(=\s*)join-path +(\$env:te?mp) +([\"'])([\w.-]+)\3")
+
+
+def _held_known(root: Path, line: str) -> str:
+    """`line` past the folders it begins by giving variables (`_HOLDS`), with each in place of its
+    variable where a path in double quotes starts with it, up to the end of the first command that
+    does more than read (`first_run`). As it is where one may be another by then: given twice,
+    named but to read it, a block, PowerShell's `trap` or `--%`, a quote before it, none replaced -
+    or where the path is there without the folder too: a shell to which the line's beginning says
+    nothing runs that."""
+    rest, held = _JOINED.sub(r'\1"\2/\4"', line, count=1), dict[str, str]()
+    while found := _HOLDS.match(rest):
+        powershell, name, folder, end = found.groups()
+        ours = folder.lower().startswith("$env:") == bool(powershell)
+        again = name.lower() in map(str.lower, held) or name in TEMP_NAMES
+        if again or "$" in folder and not ours or powershell and end == "&&":
+            return line
+        held[name] = re.sub(r"^\$\{?(TE?MP)\b\}?", r"$env:\1", folder)
+        rest = rest[found.end() :]
+    at = command_facts.first_run(rest)
+    if re.search(r"[(){}`]", flat(rest, True)[:at]) or re.search(r"(?i)\btrap\b|--%", rest):
+        return line
+    was, rest = rest[:at], rest[at:]
+    runs = was
+    for name, folder in held.items():
+        path = re.compile(rf'(?<!\S)"\${name}({_BELOW})"(?!\S)')
+        read = re.compile(rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+-[A-Za-z]|\s*$)")
+        if re.search(rf"(?i)(?<!\w){name}(?!\w)", read.sub("", path.sub("", runs) + rest)):
+            return line
+        for one in path.finditer(runs):
+            if "'" in runs[: one.start()] or os.path.lexists(Path(root, one[1])):
+                return line
+        runs = path.sub(lambda one, folder=folder: f'"{folder}{one[1]}"', runs)
+        rest = read.sub("$_", rest)  # (`rm -r $tmp` moves no TMP: `temp_known`)
+    return runs + rest if runs != was else line
+
+
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
     """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
     each once - in any stage of a pipe, and one handed to a program a variable names
@@ -346,8 +393,10 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     a here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
     beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
     after a `cd` (`_ELSEWHERE`): which file a name is is not known there. One in the temporary
-    folder too, by its variable or not (`temp_known`)."""
+    folder too, by its variable or not (`temp_known`), or below one the line holds in a variable of
+    its own (`_held_known`)."""
     found: dict[Path, tuple[str, bool]] = {}
+    command = _held_known(root, command)
     # (PowerShell and sh read `%TEMP%` as a folder of that name)
     if "%" not in command or not (far_or_device(cwd) or any(Path(root, cwd).glob("%*%"))):
         command = command_facts.temp_known(command)

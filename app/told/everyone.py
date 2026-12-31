@@ -283,11 +283,13 @@ GIT_NO_NAME = (
 # ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
 # another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
 # (30 Dec 2026, live: a whole app built in an empty folder, nothing of it committed or said so.)
+# (31 Dec 2026, live: Codex left two small jobs of two on a branch of its own, and did not say so.)
 GIT_TAKE_IN = (
     " Commit your own work with git where the work calls for it - that needs no leave from the "
-    "user. A project you built from nothing you commit when it is done. Where finished work stays "
-    "uncommitted, say so in a line of your answer. Another agent's work comes in with take_in, not "
-    "with a merge of your own."
+    "user. Commit it on the branch the project is on; open another only where the user or the "
+    "project's own rules ask for one. A project you built from nothing you commit when it is done. "
+    "Where finished work stays uncommitted, say so in a line of your answer. Another agent's work "
+    "comes in with take_in, not with a merge of your own."
 )
 
 # ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that

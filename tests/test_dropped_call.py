@@ -442,14 +442,16 @@ def test_what_one_waited_for_had_written_waits_on_its_branchs_card(
         finally:
             commits.append("over")
 
-    go, done = tmp_path / "go", tmp_path / "done"
+    go, done, crash = tmp_path / "go", tmp_path / "done", tmp_path / "crash"
     send = {"koloni": "message_agent", "args": {"to": "Coder", "message": "ONCEMORE"}}
+    # (it crashes once the commit is begun: a crash close behind the let-go was one cancel with it)
+    crashes = [{"wait_for": str(crash)}, {"exit": 3, "stderr": "crashed"}]
     opens = {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "FIRSTTASK"}}
     sends = [
         {**send, "pending": True},
         {"wait_for": str(go)},
         {"cancel": True},
-        {"say": "Went on."} if let_go == "once" else {"exit": 3, "stderr": "crashed"},
+        *([{"say": "Went on."}] if let_go == "once" else crashes),
     ]
     mends = {"ONCEMORE": [{"write": "a.txt", "content": "A"}, {"say": "Written."}, {"hang": True}]}
     here = of == "this_answer"
@@ -474,6 +476,7 @@ def test_what_one_waited_for_had_written_waits_on_its_branchs_card(
     if let_go == "twice":
         try:
             until_true(lambda: commits, "the commit begun")
+            crash.touch()
             until(client, cid, lambda s: UNFINISHED in str(s["tool_calls"]), timeout=LONG)
         finally:  # (never held past the test)
             client.portal.call(sets, committed)

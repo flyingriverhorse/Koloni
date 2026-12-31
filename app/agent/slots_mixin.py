@@ -138,20 +138,23 @@ class SlotsMixin:
             self._slot_lent.discard(ctx.agent_id)
             await slots.acquire()
 
-    def _limits(self: "AgentRunner", ctxs: list[Ctx]) -> tuple[int | None, dict[str, int]]:
+    def _limits(
+        self: "AgentRunner", ctxs: list[Ctx]
+    ) -> tuple[int | None, dict[tuple[str | None, bool], int | None]]:
         """How many agents the user lets work at once in all of KOLONİ's chats together, with a
-        folder or none, and on each of these agents' providers. None: as many as come. A
-        provider's is never None: unset, its kind's (`most_at_once`). Read once for all of
-        them."""
+        folder or none, and on each of these agents' providers, for an Orchestrator (True) and
+        for the others: unset, its kind's (`most_at_once`). None: as many as come. Read once for
+        all of them."""
         providers = {ctx.provider_id for ctx in ctxs if ctx.provider_id}
         with self._factory() as session:
             most = app_settings(session).max_agents
             each = (
                 {
-                    provider.id: most_at_once(provider)
+                    (provider.id, lead): most_at_once(provider, lead)
                     for provider in session.scalars(
                         select(Provider).where(Provider.id.in_(providers))
                     )
+                    for lead in (True, False)
                 }
                 if providers
                 else {}
@@ -167,7 +170,7 @@ class SlotsMixin:
         meanwhile, or KOLONİ's limit becoming what holds it, leaves the line as it was; say it
         again in `let_in` if that is seen."""
         try:
-            most = self._limits([ctx])[1].get(ctx.provider_id or "")
+            most = self._limits([ctx])[1].get((ctx.provider_id, not ctx.depth))
         except Exception:
             return None
         at_work = sum(
@@ -200,7 +203,8 @@ class SlotsMixin:
                 count["koloni", at_work.provider_id] += 1
         fits: list[bool] = []
         for ctx in line:
-            there, provider = each.get(ctx.provider_id), ("provider", ctx.provider_id)
+            there = each.get((ctx.provider_id, not ctx.depth))
+            provider = ("provider", ctx.provider_id)
             room = not most or count["koloni"] < most
             fits.append(room and (not there or count[provider] < there))
             if fits[-1] or not there or count["koloni", ctx.provider_id] < there:

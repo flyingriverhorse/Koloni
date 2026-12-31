@@ -1177,7 +1177,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         failed |= {call_id: "(failed) " for call_id, _, _, status in done if status == "failed"}
         before = max(0, len(done) - last)
         steps = [(name, head) for _id, name, head, _status in done[:before]]
-        older, more = older_steps.picked(line, steps) if line else ({}, 0)
+        # (a folder deleted by its bare name - `rm -r trial` - is looked for as `./trial` is)
+        deletes = "".join(f' "./{one}"' for one in made_here.deleted(line, ""))
+        older, more = older_steps.picked(line + deletes, steps) if line else ({}, 0)
         said = older_steps.MORE_ONE if more == 1 else older_steps.MORE
         # (what is further back was not looked at)
         least = "at least " if before == older_steps.MOST_STEPS else ""

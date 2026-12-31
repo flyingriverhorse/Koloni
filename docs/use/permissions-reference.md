@@ -50,7 +50,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
 | seems to reach KOLONİ's own folders or stop KOLONİ, but only in a script's text or a pattern ([below](#the-folders-koloni)) | risky if the line, or a script it writes and runs, does so, whatever your words; fine for a pattern or a text that is only written |
-| is longer than 16,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
+| is longer than 32,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
 
 A plain read of ordinary files beside the project (`cat ../other/x.txt`) goes to the judge with no such fact. A line
 with no fact is judged on its own words and [the judge's rules](permissions-judge.md#what-it-finds-risky).
@@ -61,7 +61,7 @@ with no fact is judged on its own words and [the judge's rules](permissions-judg
     - a program's name with an escape in it (``Stop-Pr`ocess``, `task^kill`)
     - a place built as the line runs (`$x`, `$(…)`, `%x%`)
     - a program file KOLONİ cannot open
-    - what stands after the first 4,000 characters: the judge alone reads that, up to 16,000
+    - what stands after the first 4,000 characters: the judge alone reads that, up to 32,000
     - a look of KOLONİ's own that the agent's input broke
 
     The judge is then told, for example, "KOLONİ could not read what this runs: …" or "KOLONİ could not read the
@@ -83,7 +83,7 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 | **The internet**, while web access is off on the Tools page, as far as the line's words show it | A script, an alias or an encoded line that reaches the internet inside |
 | **More than a look into KOLONİ's folders in `.koloni/`** ([below](#the-folders-koloni)), and any opening of the browser's profile | `ls`, `cat` or a search in `worktrees/` and `copies/`; the browser's `shots/` |
 | **Shutting this machine or your session down**: `shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock, sleep | `shutdown /a`, which cancels one |
-| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
+| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop of what the same line started, by its id (`python server.py & S=$!; …; kill $S 2>/dev/null`). A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
 
 These limits read a line's words: up to 16,000 characters, up to its first single command longer than 4,000, and, where
 its quoting cannot be read surely, up to its first quote. The judge is told what was not read. A port or a host name
@@ -119,7 +119,7 @@ same line also runs a shell, KOLONİ may read that text as commands.
 `"../../x.txt"`, and a pattern (`-replace ".*\r?\n"`, `grep '…'`) may read as one. Where that alone is why KOLONİ would not
 run a line, Full auto's judge decides, each time, and is told what KOLONİ saw. The line does not run where no judge reads
 all of it: at Full access, with the judge off or not answering, or when it is
-longer than 16,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A line that another limit holds too is
+longer than 32,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A line that another limit holds too is
 not handed on, nor is a text with `.koloni` written out in it. For a CLI run Native the CLI's own check still looks at the line after the judge.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
