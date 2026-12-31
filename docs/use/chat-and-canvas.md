@@ -199,8 +199,8 @@ found, a line each. When it looks again, that look has a list of its own under t
 rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
 "Tester: all 8 mended · looked 3 times" or "Tester: 3 findings: 1 mended, 2 left on purpose". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
 
-Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
-open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
+Once the answer is over, **What was found** lists all of it in one place, a line for each finding and one for what became of it. Press
+one to read all of it. First comes what is still open, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
 [map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. There more than four that are open, or left, are one line too,
 such as "15 left, with the reason". Press it to read them. If nothing was found, there is no list.
 

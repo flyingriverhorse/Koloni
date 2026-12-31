@@ -187,16 +187,22 @@ test('at the foot of a map many left are one line that opens, few a line each', 
   const folds = () =>
     screen
       .getAllByRole('group')
+      .filter(one => one.matches('.found-fold'))
       .map(one => [one.querySelector('summary')!.textContent, one.querySelectorAll('li').length])
   expect(folds()).toEqual([
     ['15 left, with the reason', 15],
     ['3 mended', 3],
   ])
-  const fold = screen.getByText('15 left, with the reason').closest('details')!
+  const fold = screen.getByText('15 left, with the reason').closest('.found-fold')!
   expect(fold).not.toHaveAttribute('open')
   await userEvent.click(screen.getByText('15 left, with the reason'))
   expect(fold).toHaveAttribute('open')
-  expect(screen.getByText('open 0').closest('details')).toBeNull()
+  expect(screen.getByText('open 0').closest('.found-fold')).toBeNull()
+  // Each is a line that opens to all of it.
+  const one = screen.getByText('open 0')
+  expect(one.closest('.found-one')).not.toHaveAttribute('open')
+  await userEvent.click(one)
+  expect(one.closest('.found-one')).toHaveAttribute('open')
   // Few, and the many nobody said a word about.
   rerender(goal(found([...many('open', 5), ...many('left', 4)])))
   expect(folds()).toEqual([['5 open', 5]])

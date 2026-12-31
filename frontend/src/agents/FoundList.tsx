@@ -4,7 +4,7 @@ import { FoundMark } from './FoundMark'
 import type { FoundRow } from './foundLooks'
 import { type FoundLook, WHOSE } from './foundWords'
 
-/** What was found on a job, a line each with what became of it: what is open, then what was left and why, and all that is
+/** What was found on a job, a line each that opens, with what became of it: what is open, then what was left and why, and all that is
  *  mended in one line that opens. Under the answer in the chat, or at the foot of the map of its steps: there more than `most`
  *  open or left are one line too. */
 export function FoundList({ rows, most = Infinity }: { rows: FoundRow[]; most?: number }) {
@@ -42,12 +42,16 @@ const Rows = ({ rows }: { rows: FoundRow[] }) => (
     {rows.map(({ id, by, one, look, became }) => (
       <li key={id}>
         <FoundMark look={look} />
-        <div className="found-what markdown">
-          <Markdown written>{one.what}</Markdown>
-        </div>
-        <span className="found-end muted" title={one.became ? WHOSE : undefined}>
-          {[by, one.blocking === false && 'suggestion', became].filter(Boolean).join(' · ')}
-        </span>
+        <details className="found-one">
+          <summary>
+            <div className="found-what markdown">
+              <Markdown written>{one.what}</Markdown>
+            </div>
+            <span className="found-end muted" title={one.became ? WHOSE : undefined}>
+              {[by, one.blocking === false && 'suggestion', became].filter(Boolean).join(' · ')}
+            </span>
+          </summary>
+        </details>
       </li>
     ))}
   </ul>

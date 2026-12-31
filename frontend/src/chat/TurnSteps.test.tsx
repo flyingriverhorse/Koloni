@@ -138,7 +138,7 @@ test('what was found stands in a list under the answer: open first, then left an
     found('no log', 'left'),
   ]
   const its = list(job([books]))!
-  expect(its.closest('details')).toBeNull()
+  expect(its.closest('details.turn-steps, .found-fold')).toBeNull()
   const lines = within(its).getAllByRole('listitem')
   expect(lines.map(one => one.textContent)).toEqual([
     'no namesTester · open',
@@ -146,12 +146,12 @@ test('what was found stands in a list under the answer: open first, then left an
     'no logTester · left on purpose',
     'lateTester · mended by Orchestrator',
   ])
-  expect(lines[3].closest('details')).not.toHaveAttribute('open')
+  expect(lines[3].closest('.found-fold')).not.toHaveAttribute('open')
   expect(within(its).getByText('1 mended')).toBeVisible()
   // Here they are read: many left stand open too.
   cleanup()
   const left = Array.from({ length: 15 }, (_, i) => found(`f${i}`, 'left', 'you decide'))
-  expect(within(list(job([left]))!).queryByRole('group')).toBeNull()
+  expect(list(job([left]))!.querySelector('.found-fold')).toBeNull()
 })
 
 test('three looks are one list, what an earlier one left open aside; nothing found, no list', () => {

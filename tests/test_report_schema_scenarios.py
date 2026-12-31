@@ -260,7 +260,7 @@ def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     )
     assert [f["blocking"] for f in found] == [True, True, False, True]
     assert found[0]["role"] == "Coder" and found[2]["role"] is None
-    assert found[3]["what"] == "x" * MAX_WHAT
+    assert found[3]["what"] == "x" * (MAX_WHAT - 1) + "…"
     assert before == ["old test"]
     assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], [])
 
