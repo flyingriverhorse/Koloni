@@ -2232,6 +2232,23 @@ fieldset.choice > label .choice-note {
   -webkit-line-clamp: 3;
 }
 
+/* One of all that was found: a line of it and of what became of it, till it is opened. */
+.found-one > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.found-one > summary::-webkit-details-marker {
+  display: none;
+}
+
+.found-one:not([open]) :is(.found-what, .found-end) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
 /* All that was found on a job: under its answer, or at the foot of its map's last box. */
 .found-list {
   margin: 8px 0;

@@ -30,7 +30,12 @@ def test_a_report_s_findings_are_read_within_bounds():
     )
     found = _findings(report, [])
     assert len(found) == MAX_FINDINGS
-    assert found[0] == {"what": "x" * MAX_WHAT, "kind": "code", "role": None, "blocking": True}
+    assert found[0] == {
+        "what": "x" * (MAX_WHAT - 1) + "…",
+        "kind": "code",
+        "role": None,
+        "blocking": True,
+    }
     # a line however long is cut before it is read
     assert _findings("## Findings\n- " + "x|" * 100_000, []) is None
 

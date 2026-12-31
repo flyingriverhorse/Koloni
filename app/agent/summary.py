@@ -209,6 +209,11 @@ def _sections(state: str) -> dict[str, list[str]]:
     return found
 
 
+def _cut(what: str) -> str:
+    """A finding's words, at most MAX_WHAT of them; one cut says so."""
+    return what if len(what) <= MAX_WHAT else what[: MAX_WHAT - 1] + "…"
+
+
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
 ) -> tuple[list[dict], list[str]]:
@@ -219,7 +224,7 @@ def _handed_findings(
     closed."""
     found = [
         {
-            "what": " ".join(f["what"].split())[:MAX_WHAT],
+            "what": _cut(" ".join(f["what"].split())),
             "kind": f["kind"],
             "role": _role_named(f["role"], roles, agents or {}),
             "blocking": f["blocking"] or f["kind"] == "security" or bool(FAILS.search(f["what"])),
@@ -230,9 +235,7 @@ def _handed_findings(
     if not found:
         found = _findings(given["report"], roles, agents) or []
     failing = [
-        " ".join(what.split())[:MAX_WHAT]
-        for what in given.get("failing_before", [])
-        if what.strip()
+        _cut(" ".join(what.split())) for what in given.get("failing_before", []) if what.strip()
     ][:MAX_FINDINGS]
     return found, failing
 
@@ -340,7 +343,7 @@ def _findings_read(
         if what.strip():
             found.append(
                 {
-                    "what": what.strip()[:MAX_WHAT],
+                    "what": _cut(what.strip()),
                     "kind": kind if kind in FINDING_KINDS else "other",
                     "role": _role_named(given.get("role", ""), roles, agents or {}),
                     # (Unmarked is blocking. A suggestion
@@ -370,7 +373,7 @@ def _failing_before(report: str) -> list[str]:
         bare = BULLET.sub("", bare.lstrip("#").strip())
         name, _, rest = bare.lstrip("-*• ").partition(":")
         if name.strip(" *").casefold() == FAILING_BEFORE and rest.strip(" *`."):
-            said.append(rest.strip(" *`")[:MAX_WHAT])
+            said.append(_cut(rest.strip(" *`")))
         elif (what := _marked_before(bare)) is not None:
             said.append(what)  # (a finding marked so)
     return said[:MAX_FINDINGS]
@@ -388,7 +391,7 @@ def _marked_before(line: str) -> str | None:
         or (FAILS.search(BEFORE.sub("", what)))
     ):
         return None
-    return what[:MAX_WHAT]
+    return _cut(what)
 
 
 def _agent_named(session, run_id: str, name: str) -> Agent | None:
