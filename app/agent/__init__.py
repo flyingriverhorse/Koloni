@@ -210,7 +210,7 @@ from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
 from app.agent.tiers_mixin import TiersMixin
-from app.agent.waiting import is_env
+from app.agent.waiting import Began, is_env
 from app.agent.words import (
     AGENT_TERMINAL,
     CANARY_REFUSED,
@@ -876,6 +876,9 @@ class AgentRunner(
         # ran in it (agent id -> provider) and what they said with report_git.
         # shortcut: in memory - a restart in mid-turn loses them and says nothing of that turn.
         self._git_at: dict[str, dict | None] = {}
+        # chat -> its folder, and what was changed in it by others as its answer began
+        # (`_changed_before`)
+        self._others_dirty: dict[str, tuple[Path, Began]] = {}
         # run id -> the files git ignores that the project's `.worktreeinclude` names
         self._included: dict[str, list[str]] = {}
         # agent id -> the files let through for its copy (`_bring`); what was not, with why (None:

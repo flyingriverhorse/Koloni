@@ -34,6 +34,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Top bar**: where several chats wait for you, the panel of the state says how many and no longer lists them all. **See them in Chats** opens the page that has every one of them ([docs](docs/use/chat-and-canvas.md#the-top-bar)).
 - **Breaking:** **Chat**: `/best` takes the place of `/candidates` and `/evolve`. Several agents each do the whole job their own way, and the Orchestrator takes in the best. It looks for what your message asks for: one round, or more where that would make the work clearly better. `/best 3` asks for three ways ([docs](docs/use/best-way.md)).
 - **Best way**: before the ways begin, the chat says the two to four things the Orchestrator will judge them by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](docs/use/best-way.md#what-it-looks-for)).
 - **Best way**: there is no score from 0 to 100 any more. Where a number tells which way is better for what you asked, the Orchestrator says what to measure and by which command. KOLONİ runs it on your project as it was and on each way, and shows what it printed: `"Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".` Where it could not be measured, the chat says why. These lines stay in sight. KOLONİ ranks nothing, by a value or by size: it says what each way changed, in the order they were opened, and the Orchestrator chooses and says why. A way it sends back to work is looked at again ([docs](docs/use/best-way.md#what-happens)).
@@ -64,6 +65,9 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat**: what a command of the chat built in your folder, such as `npm run build` into `dist/`, counts as the chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours ([docs](docs/use/source-control.md#your-own-unfinished-work)).
+- **Chat**: a long path under an agent's work wraps. It made the whole chat scroll sideways.
+- **Workspace**: **Show in folder** and **Open** work for the pictures the agents' browser took. Where KOLONİ refuses one of the two, it says what did not happen and why, no longer "not shown" ([docs](docs/use/workspace.md#show-in-folder)).
 - **Chat**: an agent's work that KOLONİ put into your folder with no commit counts as that chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours, and how to take it back. What you wrote in those files yourself is still told as yours ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.
 - **Chat**: once an agent goes on with work it had left unfinished, the earlier answer says so. It kept saying that the work waited on its card, and asked for "go on" again ([docs](docs/use/workspace.md#when-an-agent-stops)).

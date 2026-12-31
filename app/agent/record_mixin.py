@@ -464,8 +464,17 @@ class RecordMixin:
                 for sha, said in outputs
                 if UNSEEN_SAID in said and UNSEEN_END in said
             }
+            began = self._git_began(cid)
             said = await asyncio.to_thread(
-                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told, unseen
+                waiting.commits_not_yours,
+                self._factory,
+                cid,
+                root,
+                head,
+                koloni,
+                told,
+                unseen,
+                began,
             )
         except Exception as exc:  # (it fails nothing of the turn)
             log.warning("run %s: its commits not looked at: %r", run_id, exc)

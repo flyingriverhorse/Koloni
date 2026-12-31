@@ -18,7 +18,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import findings_marked, open_folder, plan_document, plan_list
+from app.agent import findings_marked, open_folder, plan_document, plan_list, waiting
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -548,12 +548,34 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                     time.monotonic() - began,
                 )
         if (seen := self._git_at[ctx.run_id]) is None:
+            self._others_dirty.pop(ctx.cid, None)  # (nor what is changed in it: not known now)
             return
         if not ctx.depth:  # (`_pr_offered`)
             with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
                 self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
         seen["nameless"] = await asyncio.to_thread(git.nameless, Path(ctx.root))  # (`git_prompt`)
+        await asyncio.to_thread(self._changed_before, ctx.cid, Path(ctx.root))
+
+    def _changed_before(self: "AgentRunner", cid: str, root: Path) -> None:
+        """Keep which files hold someone else's uncommitted change as an answer of the chat begins
+        (`waiting.Began`): all that are changed, but those a command of its earlier answers built
+        (`waiting.built`) - one answer may build, the next commit it. Not known where git does not
+        say; the first answer since KOLONİ started, or in another folder, begins anew.
+        shortcut: one row a chat, in memory till KOLONİ stops; drop the oldest if that is felt."""
+        was, earlier = self._others_dirty.pop(cid, (root, None))
+        began = earlier if was == root else None
+        at, found = now(), git.changes(root)
+        if found is None:
+            return
+        paths = [path for one in found for path in (one["path"], one.get("was")) if path]
+        ours = waiting.built(self._factory, cid, root, paths, began)
+        dirty = {waiting.path_key(path) for path in paths if path not in ours}
+        self._others_dirty[cid] = root, (began[0] if began else at, dirty)
+
+    def _git_began(self: "AgentRunner", cid: str) -> waiting.Began:
+        """What `_changed_before` keeps of the chat; None: not known."""
+        return self._others_dirty.get(cid, (None, None))[1]
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not
