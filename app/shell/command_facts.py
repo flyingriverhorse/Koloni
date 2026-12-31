@@ -181,8 +181,9 @@ IN_TEXTS = (KOLONI_REACH, STOPS_KOLONI)  # (the limits `IN_TEXT` is said of)
 MAY_STOP = (
     "a part of the line reads as a stop of a process, and KOLONİ could not read which one, nor "
     "whether this line or this agent started it. KOLONİ itself is process {pid}, run as {run}, and "
-    "answers on port {port}: the line writes neither number. KOLONİ starts the shell this line "
-    "runs in; its other agents and the user's own programs run on this machine too"
+    "answers on port {port}: the line writes neither number. KOLONİ, or an "
+    "agent's CLI it started, starts the shell this line runs in; its other agents and the user's "
+    "own programs run on this machine too"
 )
 # The kinds of fact told of a line a limit holds where no judge read it: first, and it read whole.
 HELD = ("text", "stops")
@@ -794,7 +795,7 @@ _FILTERED = re.compile(r"(?i)\bname\s*=\s*[\"']([^\"'\s]+)")
 # ...and a look-up of no name at all: everything that runs, or all of the user's.
 _EVERY = re.compile(
     r"(?i)(?<![\w-])(?:get-process|gps)\s*\||\bwin32_process[\"']?\s*\|"
-    r"|\bwmic\s+process\s+(?:delete|call)\b|/fi\s+[\"']pid\s+(?:gt|ge|lt|le)\b"
+    r"|\bwmic\s+process\s+(?:delete|call)\b|/fi\s+[\"'](?:pid\s+(?:gt|ge|lt|le)|username)\b"
     r"|(?<![\w-])(?:pkill|killall)\s+(?:-\w+\s+)*-u\s+[\"']?[$`]\S*(?:\s+-un?\)?)?[\"'`]?\s*$"
 )
 
@@ -838,7 +839,7 @@ def surely_stops(
         return True
     text = own_data.without_written(command, root)
     windows = _windows(text)
-    parent = r"\$\{?PPID\b|(?i:(?<!\$_)\.ParentProcessId\b|\bppid=\s)"
+    parent = r"\$\{?PPID\b|(?i:(?<!\$_)\.Parent(?:ProcessId)?\b|\bppid=\s)"
     if re.search(parent, command) or "".join(windows) != text:
         return True
     return any(

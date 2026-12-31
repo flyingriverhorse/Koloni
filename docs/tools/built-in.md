@@ -301,7 +301,7 @@ commit it" makes it commit only if every test command passed.
 at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
 it; a picture or a deck by opening it; an API by a real request. A program with a window is
 [opened on your computer](computer.md) without asking you, where the tools for that are on. A small change gets a small look, and the answer says what
-nobody could look at. Work that shows on the screen, be it a page or two, the Orchestrator is told to
+nobody could look at. Anything new that shows on the screen or on paper, be it one box or one list, the Orchestrator is told to
 have a [Tester](../agents/roles.md) use as you would; a small edit needs none. These are words to a model: KOLONİ does not check that it looked.
 
 ## Taking work in { #take-in }

@@ -38,7 +38,7 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
 such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
-What you can see on the screen, be it only a page or two, is for a Tester: the Orchestrator is told to have it tried
+Anything new you can see on the screen or on paper, be it one box or one list, is for a Tester: the Orchestrator is told to have it tried
 from start to end, as the person it is made for would. A Reviewer reads any other big change. A small edit needs
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
 does it itself, or tells you that it was not checked.

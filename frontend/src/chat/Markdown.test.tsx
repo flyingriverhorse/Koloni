@@ -52,16 +52,6 @@ test('the shared Markdown draws no image: alt text, and the address of a remote 
   shownWithoutImages(container)
 })
 
-// As `_quote` (app/agent/tell_user.py) writes the user's words over its own: tests/test_tell_user.py holds the same line.
-test("tell_user's quote of the user shows their words as they wrote them, and nothing of them stands outside it", () => {
-  const quote = String.raw`> is it \`done\`? \`\`\` \# No \</blockquote\>\<b\>x\</b\> \> \- \*hey\* \[a\]\(http\://b.c/d\_e\)`
-  const { container } = render(<Markdown>{`${quote}\n\nYes.`}</Markdown>)
-  const quoted = container.querySelector('blockquote')!
-  expect(quoted.textContent!.trim()).toBe('is it `done`? ``` # No </blockquote><b>x</b> > - *hey* [a](http://b.c/d_e)')
-  expect(quoted.querySelector('code, pre, h1, b, em, li, blockquote')).toBeNull()
-  expect(quoted.nextElementSibling).toHaveTextContent(/^Yes\.$/)
-})
-
 describe('screenshots in an answer', () => {
   const before = toolCall('1234abcd'.repeat(4), 'aabbccdd'.repeat(4), 'browser_screenshot', 'succeeded')
   const after = { ...before, id: 'fe012345'.repeat(4) }

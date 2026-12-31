@@ -542,15 +542,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         context: Sequence[tuple[str, str]],
         ask: Callable[[Sequence[tuple[str, str]]], Awaitable[dict | None]],
         shell: str = "",
-        stops: bool = False,
     ) -> dict:
         """A line (`place`: it, where it runs) a code limit holds, by the limit's record (`held`) -
         or, where only a text or a pattern in it is why the limit saw a reach of KOLONİ's own in
         `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
         (`ask`), told what the limit saw and the shell that runs it (`shell`; "":
-        KOLONİ's own). So is a stop that is not surely KOLONİ's (`command_facts.surely_stops`),
-        of KOLONİ's own run of a command (`stops`: not a CLI's, on its own check). The limit stands
-        where no judge read all of the line."""
+        KOLONİ's own). So is a stop that is not surely KOLONİ's (`command_facts.surely_stops`). The
+        limit stands where no judge read all of the line."""
         line, cwd, root = place
         if (
             held["why"] not in command_facts.IN_TEXTS
@@ -573,8 +571,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         else:
             one = command_facts.STOPS_KOLONI
             if (
-                not stops
-                or held["why"] != one
+                held["why"] != one
                 or await asyncio.to_thread(command_facts.surely_stops, line, cwd, root, port)
                 or await self._limited(ctx, line, cwd, root=root, past=(one,)) is not None
             ):

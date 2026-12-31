@@ -386,12 +386,10 @@ TELL_USER_SCHEMA = _fn(
     "at once, word for word; what you write between your steps may reach them shortened. It is not "
     "your final answer.",
     {
-        "words": {"type": "string", "description": "What they read, in Markdown."},
-        "answers": {
+        "words": {
             "type": "string",
-            "description": "The words of theirs this answers, as they wrote them (a part is "
-            "enough): KOLONİ shows them as a quote above yours. One call for each thing you "
-            "answer. Leave it out for a question of your own.",
+            "description": "What they read, in Markdown: one message for all they said since you "
+            "last wrote, each answer under a short quote (`> `) of the words of theirs it is to.",
         },
     },
     ["words"],

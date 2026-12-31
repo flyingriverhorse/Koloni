@@ -3041,7 +3041,7 @@ class AgentRunner(
         if judged is None:
             judged = await ask(context)
         else:
-            judged = await self._limit_read(ctx, judged, (read, *at), context, ask, stops=True)
+            judged = await self._limit_read(ctx, judged, (read, *at), context, ask)
         judged = script.on(judged)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 

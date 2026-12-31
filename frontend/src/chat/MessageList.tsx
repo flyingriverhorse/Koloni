@@ -1087,7 +1087,8 @@ export function MessageList({
     }
     if (!message.content) return null
     return {
-      folds: true,
+      // (an answer to what you said meanwhile, by tell_user, stays under your words: `TOLD_USER`, app/checked/proof.py)
+      folds: !message.id.startsWith('told'),
       node: (
         <>
           {wordsOf(message, run)}

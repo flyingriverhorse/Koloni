@@ -138,6 +138,8 @@ def test_so_is_what_has_the_module_koloni_runs_as_in_its_command_line(monkeypatc
             '(Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId',
             True,
         ),
+        ("(Get-Process -Id $PID).Parent | Stop-Process", True),
+        ('taskkill /F /FI "USERNAME eq $env:USERNAME"', True),
         # (what it stops is picked: the judge reads by what)
         ("Get-Process python | ? { $_.CommandLine -like '*serve.py*' } | Stop-Process", False),
         (
@@ -226,14 +228,18 @@ def test_with_no_judge_model_it_is_refused_told_the_way_out(make_client, wait_ru
     assert not any(said_so in (one["content"] or "") for one in snap["messages"])
 
 
-def test_a_clis_own_command_stays_refused(claude_app, wait_run, project_dir):  # noqa: F811
-    # (its own check decides there, and no judge of KOLONİ's)
-    step = {"tool": "Bash", "input": {"command": SH}, "result": "ok"}
-    client, provider, judge = claude_app([step, {"say": "done"}], [said("fine")])
+def test_a_clis_own_command_is_the_judges_too(claude_app, wait_run, project_dir):  # noqa: F811
+    lines = [SH, SH, "pkill python; kill $S"]
+    steps = [{"tool": "Bash", "input": {"command": one}, "result": "ok"} for one in lines]
+    answers = [said("fine"), said("risky", "Not its own.")]
+    client, provider, judge = claude_app([*steps, {"say": "done"}], answers)
     judged_by_local(client, provider)
     cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    assert hooked(claude_app) == ["deny"] and judge.calls == []
+    snap = wait_run(client, cid, run_id)
+    # (the last surely stops KOLONİ: refused by code, no judge asked)
+    assert len(judge.calls) == 2
+    assert [one["judged"]["why"] for one in snap["commands"]][1:] == ["Not its own.", STOPS]
+    assert hooked(claude_app)[1:] == ["deny", "deny"] != hooked(claude_app)[:2]
 
 
 def test_a_stop_the_code_reads_is_not_asked_about():

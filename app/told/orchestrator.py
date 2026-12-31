@@ -434,6 +434,9 @@ REVIEW_TESTS_WHERE = (
 # 31 Dec 2026).
 # "Not to be run again": 56 of a Tester's 177 s of commands went to the 29 tests its Orchestrator
 # had just seen pass (31 Dec 2026).
+# "One box or one list": with "a page or two" here no Tester was opened for a search box (it missed
+# "Mehmet Ali" for "mehmet") nor for a printed list (sums broken over two lines); where one was, it
+# found both (one run each, 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
 # had it look at all four mends of a small script, two of them small (169 s of 516, Session).
@@ -445,7 +448,8 @@ REVIEW_YOURS = (
     "a hole that let someone in, or read, change or run what is not theirs, and only where you "
     "cannot try that. An offline page or a script on one's own files with none of that needs none. "
     "Have any other big change read by a Reviewer, and "
-    "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
+    "anything new that shows on the screen or on paper, be it one box or one list, once it is in "
+    "the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
     "each only what was asked for, in the user's words, who will use it for what, what is "
     "known and stays, and which tests passed, not to be run again on the same code. What to look "

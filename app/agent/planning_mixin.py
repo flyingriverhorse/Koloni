@@ -53,13 +53,13 @@ HELD = (
     "before it. End your answer now."
 )
 # What such an answer may still call: KOLONİ's tools that only read - with git, its actions that do
-# -, each with its own cards and rules as ever, the plan's own two and tell_user. A list of what it
-# may use: a tool added later is not in it unasked.
+# -, each with its own cards and rules as ever, and the plan's own two. A list of what it may use:
+# a tool added later is not in it unasked.
 PLAN_READS = asks_open.WHILE_ASKED | {
     *best_way_plans.OWN_READS,
     *best_way_plans.WEB_READS,
     *("command_output", "view_image", "browser_read", "browser_console", "browser_screenshot"),
-    *("agree_first", "update_plan", "tell_user"),
+    *("agree_first", "update_plan"),
 }
 GIT_READS = frozenset({"status", "log", "pr_comments"})
 # agree_first in an answer that is none to a message of the user's, or try_ways in one that does not

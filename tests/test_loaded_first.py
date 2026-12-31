@@ -87,11 +87,12 @@ def test_each_name_of_the_set_is_a_tool_koloni_has():
         AGREE_FIRST_SCHEMA,
         OPEN_FOLDER_SCHEMA,
         START_PLAN_SCHEMA,
+        TELL_USER_SCHEMA,
         TRY_WAYS_SCHEMA,
     )
 
     its = (TAKE_IN_SCHEMA, AGREE_FIRST_SCHEMA, START_PLAN_SCHEMA, TRY_WAYS_SCHEMA)
-    lead = {one["function"]["name"] for one in (*its, OPEN_FOLDER_SCHEMA)}
+    lead = {one["function"]["name"] for one in (*its, OPEN_FOLDER_SCHEMA, TELL_USER_SCHEMA)}
     # (use_skill: given to one that has skills, `tools.skill_schemas`)
     assert lead | set(COLLABORATION_TOOLS) | {"use_skill"} >= LOADED_FIRST
 

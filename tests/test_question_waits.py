@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import AgentRunner, asks_open
+from app.agent.tell_user import SHOWN
 from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.db.judge_models import JudgedRead
@@ -416,6 +417,7 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
             {"call": "post_note", "args": {"text": "round two next"}},
             {"call": "ask_user", "args": {"question": "Or shall I go on?"}},
             {"call": "read_file", "args": {"path": "seen.txt"}},
+            {"call": "tell_user", "args": {"words": "It asks which list you mean."}},
             {"say": "Waiting for the user."},
         ],
         default_steps={"Coder": [text("built")]},
@@ -428,9 +430,10 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     cid, run_id = session_start(client, project_dir, provider)
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
-    # All it may do now is read: the rest is refused with why; the question is still the user's.
-    said = [r["content"][0]["text"] for r in results(session_app, 6)]
-    assert said[:5] == [asks_open.STILL_OPEN] * 5 and "there" in said[5]
+    # All it may do now is read and answer the user: the rest is refused with why; the question is
+    # still the user's.
+    said = [r["content"][0]["text"] for r in results(session_app, 7)]
+    assert said[:5] == [asks_open.STILL_OPEN] * 5 and "there" in said[5] and said[6] == SHOWN
     snap = now_snap(client, cid)
     assert not (project_dir / "made.txt").exists() and snap["commands"] == []
     assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
@@ -449,6 +452,7 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
         ("post_note", "denied"),
         ("ask_user", "denied"),
         ("read_file", "succeeded"),
+        ("tell_user", "succeeded"),
         *[(name, "succeeded") for name in ("write_file", "run_command", "spawn_agent")],
     ]
 

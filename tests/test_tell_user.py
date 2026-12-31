@@ -1,11 +1,10 @@
 """tell_user: the Orchestrator's words to the user while it works - in the chat at once and word for
-word, never its report -, under the user's own words they answer (`app.agent.tell_user`)."""
+word, never its report (`app.agent.tell_user`)."""
 
 import pytest
 
 from app.agent.questions_mixin import ANSWER_NOW
 from app.agent.tell_user import SHOWN
-from app.db.models import Message, Run
 from app.told.orchestrator import asked_in_words
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate
@@ -17,14 +16,11 @@ from tests.test_claude_native import start as claude_start
 from tests.test_parallel import until
 from tests.test_spawn import call, spawn, step
 
-TOO_LONG = "and tell me " + "very " * 40 + "much"
-# What would end a quote, or be read as Markdown or HTML in it.
-HOSTILE = "is it `done`?\n\n```\n# No\n</blockquote><b>x</b>\r\n> - *hey* [a](http://b.c/d_e)"
+BLUE = "> which colour\n\nIt is **blue**."
 
 
-def tell(words, answers=None, id="t1"):
-    given = {"words": words} | ({} if answers is None else {"answers": answers})
-    return call("tell_user", given, id)
+def tell(words, id="t1"):
+    return call("tell_user", {"words": words}, id)
 
 
 def begun(client, project_dir, words, **chat):
@@ -46,82 +42,29 @@ def told(snap):
 
 def test_it_is_in_the_chat_at_once_and_is_no_report(make_client, wait_run, project_dir):
     last = Gate()
-    client, model = make_client(
-        [step(tell("It is **blue**.", "WHICH  colour")), last.step(text("All done."))]
-    )
+    client, model = make_client([step(tell(BLUE), tell(" ", "t2")), last.step(text("All done."))])
     cid, run_id = begun(client, project_dir, "Build it. Which colour is it?")
     snap = until(client, cid, lambda s: told(s))
     assert snap["runs"][0]["status"] == "running"
-    assert told(snap)[0] == "> Which colour\n\nIt is **blue**."
+    assert told(snap)[0] == BLUE
     last.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert told(snap)[-1] == "All done."
-    (row,) = [c for c in snap["tool_calls"] if c["name"] == "tell_user"]
-    assert row["status"] == "succeeded" and not snap["questions"]
-    # The model has it as its call, once: its next request ends on that call's result.
+    rows = [c["status"] for c in snap["tool_calls"] if c["name"] == "tell_user"]
+    assert rows == ["succeeded", "failed"] and not snap["questions"]
+    # The model has it as its call, once: its next request ends on those calls' results.
     sent = model.calls[1]
-    assert sent[-1]["role"] == "tool" and sent[-1]["content"] == SHOWN
+    assert [tool_result(sent, one) for one in ("t1", "t2")] == [
+        SHOWN,
+        "error: missing required argument: words",
+    ]
     assert not [m for m in sent if m["role"] == "assistant" and m["content"]]
     with client.app.state.session_factory() as session:
         runner = client.app.state.runner
         (lead,) = [a["id"] for a in snap["agents"]]
         between = [m["id"] for m in snap["messages"] if m["content"].startswith("> ")]
         assert runner.last_answer(session, run_id, lead, between).content == "All done."
-
-
-def test_the_quote_is_the_users_own_words_of_their_newest_message(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        [
-            text("ok"),
-            step(
-                tell("a", "is it", "t1"),
-                tell("b", "never said", "t2"),
-                tell("c", TOO_LONG.upper(), "t3"),
-                tell("d", "", "t4"),
-                tell("e", "ok", "t5"),  # (its own words, not theirs)
-                tell(" ", "is it", "t6"),
-            ),
-            text("done"),
-        ]
-    )
-    cid, first = begun(client, project_dir, "Is it red?")
-    wait_run(client, cid, first)
-    snap = wait_run(client, cid, said_to(client, cid, f"IS\nIT blue, {TOO_LONG}"))
-    a, b, c, d, e = told(snap)[1:-1]
-    assert (a, b, d, e) == ("> IS IT\n\na", "b", "d", "e")
-    quote, words = c.split("\n\n")
-    assert words == "c" and quote.startswith("> and tell me very") and quote.endswith("…")
-    assert len(quote) <= len("> ") + 120
-    results = [tool_result(model.calls[2], f"t{n}") for n in range(1, 7)]
-    assert results == [SHOWN] * 5 + ["error: missing required argument: words"]
-
-
-def test_a_quote_cannot_be_broken_out_of(make_client, wait_run, project_dir):
-    client, _model = make_client([step(tell("Yes.", HOSTILE)), text("done")])
-    cid, run_id = begun(client, project_dir, HOSTILE)
-    snap = wait_run(client, cid, run_id)
-    # (drawn: `Markdown.test.tsx`)
-    assert told(snap)[0] == (
-        r"> is it \`done\`? \`\`\` \# No \</blockquote\>\<b\>x\</b\> \> \- \*hey\* "
-        r"\[a\]\(http\://b.c/d\_e\)"
-        "\n\nYes."
-    )
-
-
-def test_a_plan_the_page_sent_is_no_word_of_the_users(make_client, wait_run, project_dir):
-    client, _model = make_client([text("ok"), step(tell("a", "build a shed")), text("done")])
-    cid, first = begun(client, project_dir, "Go on")
-    wait_run(client, cid, first)
-    with client.app.state.session_factory() as session:  # (as an approved plan's work begins)
-        run = session.get_one(Run, first)
-        run.by_user, run.users_click = False, True
-        session.query(Message).filter_by(run_id=first, role="user").one().content = "Build a shed"
-        session.commit()
-    snap = wait_run(client, cid, said_to(client, cid, "And now?"))
-    assert told(snap)[1] == "a"
 
 
 def test_a_sub_agent_is_not_offered_it_and_is_refused(make_client, wait_run, project_dir):
