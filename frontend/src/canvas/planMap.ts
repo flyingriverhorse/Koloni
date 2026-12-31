@@ -624,8 +624,15 @@ const endedAs = (of: Reading, agent: Agent) => activityOf(agent, runOf(of, agent
 function ticked(of: Reading, step: Step, last: Agent[], result: string | null, back: number): Stand {
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
   const came = lost ? endedAs(of, last.at(-1)!) : result
-  const said = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
+  const how = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
+  const said = lastCard(of, last)?.commit?.undone ? `${how}. Undone since` : how
   return { look: 'done', line: back ? `${said}, ${againOf(of, step, back).toLowerCase()}` : said, lost }
+}
+
+/** The last card of their work. */
+function lastCard({ state }: Reading, last: Agent[]) {
+  const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
+  return state.merges.findLast(one => ids.has(one.agent_id))
 }
 
 const NOT_SAID = 'Not said to be done'

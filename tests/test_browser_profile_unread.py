@@ -106,6 +106,7 @@ def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
 def test_a_search_narrowed_by_a_glob_does_not_reach_the_profile(tmp_path, line, asked):
     from app.shell.commands import search_reason
 
+    (tmp_path / "tests").mkdir()  # (one that is not there is no folder read off the line)
     profile(tmp_path, PROFILES[0])
     assert bool(search_reason(line, tmp_path)) is asked, line
 

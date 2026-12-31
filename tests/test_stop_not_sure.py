@@ -100,7 +100,8 @@ def test_what_the_code_cannot_tell_is_not_sure(line):
     assert not command_facts.surely_stops(line, ".", port=8790)
 
 
-@pytest.mark.parametrize("line", SURE)
+# (its own process id is in one: no name to call a test by)
+@pytest.mark.parametrize("line", SURE, ids=range(len(SURE)))
 def test_what_stops_koloni_by_its_name_its_id_or_its_port_is_sure(line):
     assert command_facts.limit_at(line, ".") == STOPS
     assert command_facts.surely_stops(line, ".", port=8790)

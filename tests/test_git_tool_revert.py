@@ -58,6 +58,20 @@ def test_git_revert_makes_one_revert_commit_without_hooks(repo, tmp_path):  # no
     assert not (repo / "hook-ran.txt").exists()
 
 
+def test_where_git_knows_no_name_the_revert_is_kolonis_as_the_commit_was(repo, tmp_path):  # noqa: F811
+    """31 Dec 2026, live: "take that back" stopped at it, in a folder whose commits KOLONİ makes."""
+    sha = made(repo, "b.txt", "b\n", "Add b")
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert run(repo, "log", "-1", "--format=%ae") == "koloni@localhost"
+    assert not (repo / "b.txt").exists()
+    # (with a remote the name goes out: the user is asked)
+    run(repo, "remote", "add", "origin", "https://example.com/x.git")
+    with pytest.raises(git.Refused, match="does not know who commits"):
+        git.may_revert(repo, head(repo))
+
+
 def test_a_revert_that_clashes_is_aborted_and_says_which_files(repo, tmp_path, monkeypatch):  # noqa: F811
     sha = made(repo, "a.txt", "one\ntwo\nthree\n", "three")
     made(repo, "a.txt", "one\ntwo\nfour\n", "four")
