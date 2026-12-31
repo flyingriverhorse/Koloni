@@ -22,7 +22,7 @@ def test_the_rule_decides_first_then_writes_the_question_and_the_card_comes_last
     # owner, 31 Dec 2026).
     ways = ("Decide yourself", "write them the question", "ask_user")
     assert sorted(ways, key=ASKED_IN_WORDS.index) == list(ways), ASKED_IN_WORDS
-    assert "never act as if they had" in ASKED_IN_WORDS, ASKED_IN_WORDS
+    assert "do nothing that hangs on it" in ASKED_IN_WORDS, ASKED_IN_WORDS
 
 
 def instructions(stdin: str) -> str:

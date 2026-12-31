@@ -24,7 +24,14 @@ from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams.roles import BROWSER, DIAGRAM
-from app.told.everyone import BRIEF_PROMPT, HAND_ON_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, looked_at
+from app.told.everyone import (
+    BRIEF_PROMPT,
+    BY_NUMBER,
+    HAND_ON_PROMPT,
+    NOT_LEARNED,
+    REMEMBER_PROMPT,
+    looked_at,
+)
 from app.told.memory import CORE_HEAD, HANDED_ON_HEAD, LEARNED_HEAD
 from app.told.orchestrator import (
     AGREE_PROMPT,
@@ -123,6 +130,7 @@ def plain(value, root: str):
     if isinstance(value, str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
+        value = value.replace(BY_NUMBER, "")  # (Windows' own: 0.2.5)
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
         # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
         # sub-agent gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no
