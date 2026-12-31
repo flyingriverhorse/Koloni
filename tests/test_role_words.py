@@ -206,6 +206,7 @@ def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_le
     assert "A security finding is not so only where you saw that yourself" in HAND_ON_PROMPT
     assert "else named as not settled" in HAND_ON_PROMPT
     # (Measured: "mend all, suggestions too" outweighed what is left, and 13 of 14 were mended.)
+    assert "mend in one go what is so and would trouble them" in HAND_ON_PROMPT
     assert "mend all" not in HAND_ON_PROMPT and "suggestions too" not in HAND_ON_PROMPT
     assert "a wish for something nobody asked for, marked blocking too" in LEAVE_ONLY
 
