@@ -804,6 +804,192 @@ def test_nor_where_a_folder_has_the_variables_very_name(notes, temp):
     assert (temp / "ara_eval" / "compare.py").resolve() not in found
 
 
+# --- the folder in a variable of the line's own (refused live, 31 Dec 2026) ----------------------
+
+# `{d}`: the folder in full, as an agent writes it out.
+HELD = [
+    '$t = "$env:TEMP/ara_eval"; python -I "$t/compare.py" a',
+    '$t="$env:TMP/ara_eval"\npython -I "$t/compare.py" a',
+    '$dir = "$env:TEMP/ara_eval";\r\npython "$dir/compare.py" | Select-Object -First 3',
+    '$tmp = "$env:TEMP/ara_eval"; python "$tmp/compare.py"; Remove-Item $tmp -Recurse',
+    'tmp="$TEMP/ara_eval"; python "$tmp/compare.py"; cat "$tmp/o.json"; rm -rf $tmp',
+    '$t = "{d}"; python "$t/compare.py" --out "$t/o.json"; Remove-Item "$t" -Recurse',
+    '$t = Join-Path $env:TEMP "ara_eval"; python "$t/compare.py"; if ($?) { "ok" }',
+    '$a = "/x"; $t = "$env:TEMP/ara_eval"; git status --short; python "$t/compare.py"',
+    't="$TEMP/ara_eval"; python -I "$t/compare.py" a',
+    't="$TMP/ara_eval" && python "$t/compare.py" 2>&1 | head -5',
+    'T="${TEMP}/ara_eval"\npython "$T/compare.py"; rm -rf "$T"',
+    't="${TMPDIR}/ara_eval" && python "$t/compare.py"',
+    't="{d}"; python "$t/compare.py"',
+]
+
+
+@pytest.mark.parametrize("line", HELD)
+def test_a_script_is_found_by_a_folder_the_line_holds_in_a_variable(notes, temp, line):
+    line = line.replace("{d}", (temp.resolve() / "ara_eval").as_posix())
+    ((_part, path, may_change),) = _line_files(notes, line, ".")
+    assert path == (temp / "ara_eval" / "compare.py").resolve() and not may_change
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a path's backslash")
+def test_and_by_a_windows_path(notes, temp):
+    at = str(temp.resolve())
+    for line in (
+        '$t = "$env:TEMP\\ara_eval"; python -I "$t\\compare.py" a',
+        f'$t = "{at}\\ara_eval"; python -I "$t\\compare.py" a',
+        f't="{at}\\ara_eval"; python -I "$t/compare.py" a',
+        '$t = Join-Path $env:TEMP "ara_eval"\npython -I "$t\\compare.py"',
+    ):
+        ((_part, path, may_change),) = _line_files(notes, line, ".")
+        assert path.name == "compare.py" and not may_change, line
+
+
+def test_and_one_of_the_project_marked_where_it_may_change(notes):
+    line = f'$t = "{notes.resolve().as_posix()}"; python "$t/olcum.py"'
+    assert marks_of(notes, line) == {"olcum.py": False}
+    assert marks_of(notes, f"{line} & cp a olcum.py") == {"olcum.py": True}
+
+
+def test_a_line_whose_variable_stands_before_no_path_is_read_as_it_was(notes):
+    for line in ('a="/x"; python olcum.py', '$a = "/x"; python olcum.py --out $a'):
+        assert marks_of(notes, line) == {"olcum.py": True}, line
+
+
+def test_nor_is_another_script_later_on_the_line_taken_for_one_at_the_top(notes, temp):
+    line = 't="$TEMP/ara_eval"; python "$t/compare.py"; python "$t/b.py"; python olcum.py'
+    found = [(path.name, may) for _part, path, may in _line_files(notes, line, ".")]
+    assert found == [("compare.py", False), ("olcum.py", True)]
+
+
+PS, SH = '$t = "$env:TEMP/ara_eval"', 't="$TEMP/ara_eval"'
+RUN = 'python "$t/compare.py"'
+# What may set it anew before it runs, in any spelling.
+PS_AGAIN = [
+    '$t = "/x"',
+    '$T = "/x"',
+    '$t += "/x"',
+    '${t} = "/x"',
+    '$script:t = "/x"',
+    '$env:t = "/x"',
+    "Set-Variable t /x",
+    "sv ([char]116) /x",
+    "New-Variable -Force t /x",
+    "Get-Content a.txt -OutVariable t",
+    "Get-Content a.txt -ov:t",
+    '$u = "t"; gc a.txt -ov $u',
+    "$t, $u = 1, 2",
+    "$t++",
+    "foreach ($t in 1) { }",
+    "[void]($t = 1)",
+    "iex $x",
+    ". ./x.ps1",
+    "./x.ps1",
+    "cd /x",
+    "$env:TEMP = '/x'",
+    "Set-Item env:TEMP /x",
+]
+SH_AGAIN = [
+    't="/x"',
+    "t=/x",
+    "t+=/x",
+    "export t=/x",
+    "declare t=/x",
+    "unset t",
+    "read t < a.txt",
+    "read -at < a.txt",
+    "printf -vt /x",
+    "for t in /x; do :; done",
+    ": ${t:=/x}",
+    ": $((t=1))",
+    "eval 't=/x'",
+    "source x.sh",
+    "f() { t=/x; }; f",
+    "cat <<EOF\na\nEOF",
+    "cd /x",
+    "export TEMP=/x",
+    "TEMP=/x",
+]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        *(f"{PS}; {again}; {RUN}" for again in PS_AGAIN),
+        *(f"{SH}; {again}; {RUN}" for again in SH_AGAIN),
+        f'{PS}; {RUN}; $t = "/x"; {RUN}',
+        f"{PS}; gc -x a; {RUN}; trap {{ sv ([char]116) /x; continue }}",
+        f"{SH}; {RUN}; t=/x",
+        f"{SH}; while :; do {RUN}; t=/x; done",
+        # (what it is given is not that text, or not then)
+        f"{PS} | Split-Path; {RUN}",
+        f"{PS}\n| Set-Content x; {RUN}",
+        f"{PS} + 'x'; {RUN}",
+        f"{PS}.Trim(); {RUN}",
+        f"{PS} && {RUN}",  # (PowerShell's takes in what the run prints)
+        f"{SH} {RUN}",  # (the variable as it was before)
+        f"{SH} & {RUN}",
+        f"{SH} | {RUN}",
+        f"{SH} || {RUN}",
+        f"({SH}); {RUN}",
+        f"true || {SH}; {RUN}",
+        f"$t = '$env:TEMP/ara_eval'; {RUN}",
+        f"t='$TEMP/ara_eval'; {RUN}",
+        f'$t = "$TEMP/ara_eval"; {RUN}',
+        f't="$env:TEMP/ara_eval"; {RUN}',
+        f't="$TEMP}}/ara_eval"; {RUN}',
+        f't="$temp/ara_eval"; {RUN}',
+        f't="$TEMPO/ara_eval"; {RUN}',
+        f't="$TEMP/$x/ara_eval"; {RUN}',
+        f't="$TEMP/`x`/ara_eval"; {RUN}',
+        f't="$TEMP/ara*"; {RUN}',
+        f't="//srv/share/ara_eval"; {RUN}',
+        f'$t = "%TEMP%/ara_eval"; {RUN}',
+        f'TEMP="/x"; {SH}; {RUN}',
+        f"[string]{PS}; {RUN}",
+        # (no variable where it stands, or another)
+        f'{PS}; python --% "$t/compare.py"',
+        f'{PS}; python -I --% "$t/compare.py" a',
+        f"{PS}; python '$t/compare.py'",
+        f"{PS}; python '\"$t/compare.py\"'",
+        f'{PS}; python \'" "$t/compare.py" "\'',
+        f'{PS}; python "`$t/compare.py"',
+        f'{SH}; python "\\$t/compare.py"',
+        f'{PS}; python "$tt/compare.py"',
+        f'{PS}; python "$T/compare.py"',
+        f'{PS}; python "$t/$x/compare.py"',
+        f'{SH}; t=/x python "$t/compare.py"',
+        f'{PS}; python "$t/compare.py" $(sv t /x)',
+        f"{PS}; Set-Variable t /x | {RUN}",
+        f"bash -c '{SH}; {RUN}'",
+        f"cat <<'EOF'\n{SH}\n{RUN}\nEOF",
+        f"@'\n{PS}\n{RUN}\n'@ | Set-Content x.ps1",
+        f"# {PS}\n{RUN}",
+        f"{PS} # x\n{RUN}",
+        # (a name a shell gives a meaning of its own)
+        *(
+            f'{name}="$TEMP/ara_eval"; python "${name}/compare.py"'
+            for name in ("PATH", "path", "HOME", "UID", "RANDOM", "PYTHONPATH", "_")
+        ),
+        *(
+            f'${name} = "$env:TEMP/ara_eval"; python "${name}/compare.py"'
+            for name in ("home", "pid", "host", "null", "true", "args", "input", "_")
+        ),
+    ],
+)
+def test_but_not_where_the_variable_may_hold_another(notes, temp, line):
+    assert not _line_files(notes, line, ".")
+
+
+def test_nor_where_the_path_is_there_without_the_folder(notes, temp, monkeypatch):
+    """`$t = "..."` says nothing to sh, nor `t="..."` to PowerShell: with `$t` empty there,
+    `/compare.py` runs."""
+    lines = (f"{PS}; {RUN}", f"{SH}; {RUN}")
+    assert all(_line_files(notes, line, ".") for line in lines)
+    top = line_files.Path(notes, "/compare.py")
+    monkeypatch.setattr(line_files.os.path, "lexists", lambda one: one == top)
+    assert not any(_line_files(notes, line, ".") for line in lines)
+
+
 @pytest.mark.parametrize(
     "stage",
     ["Invoke-Expression", "iex", "powershell -", "sh", f"Select-String {PIPED} | iex", "xargs rm"],
