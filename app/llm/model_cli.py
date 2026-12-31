@@ -937,6 +937,22 @@ class CliStepClient:
         code = 0 if stopped_early else process.returncode or 0
         return code, "".join(lines), complaint.decode("utf-8", errors="replace")
 
+    async def _turn_over(self, process, job, stderr: asyncio.Future, left: set) -> bytes:
+        """A turn's CLI and the tasks that talked with it (`left`) ended, however the turn did:
+        its last error output. A Stop that comes meanwhile goes on once they are: swallowed, the
+        Orchestrator went on to wait for its agents as if nobody had stopped it."""
+        for task in left:
+            task.cancel()
+        complaint = b""
+        try:
+            await asyncio.wait(left, timeout=2)
+        finally:
+            await self._end(process, job)
+            with contextlib.suppress(Exception):
+                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
+            stderr.cancel()
+        return complaint
+
     @staticmethod
     async def _end(process: asyncio.subprocess.Process, job, exited_now: bool = True) -> None:
         """Make sure the CLI and its children are gone, without waiting on them for long.

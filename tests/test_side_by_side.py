@@ -4,11 +4,13 @@ answered only with its reply, and a CLI makes the calls of one reply one after a
 agents went on in turns, and a word of the user's waited for all of them.) Natively too, agents that
 only look at the project look at it together. Stand-in CLIs and models only."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent.message_modes import on_a_cli
+from app.llm.model_cli import CliStepClient
 from app.toolbox.tools import message_schema
 from app.toolbox.tools_at_work import REPLIES_LATER, REPLIES_WAITED, returns_at_once
 from app.workspace import copies
@@ -162,6 +164,24 @@ def test_stop_ends_both_sent_on(cli, wait_run, project_dir, tmp_path):
     assert snap["runs"][0]["status"] == "cancelled"
     assert {statuses(snap)[one] for one in ("Coder", "Reviewer")} == {"cancelled"}
     assert not any(client.app.state.runner._later_work.values())
+
+
+def test_stop_as_the_clis_answer_ends_still_ends_both(
+    cli, wait_run, project_dir, tmp_path, monkeypatch
+):
+    """That moment's Stop was swallowed: the Orchestrator went on to wait for its agents (macOS)."""
+    over, stopped = CliStepClient._turn_over, []
+
+    async def stopped_here(self, *ending):
+        if not stopped:  # (the Orchestrator's: its agents are on API models)
+            stopped.append(self)
+            asyncio.current_task().cancel()  # (what Stop does: `AgentRunner.cancel`)
+        return await over(self, *ending)
+
+    monkeypatch.setattr(CliStepClient, "_turn_over", stopped_here)
+    client, cid, run_id, _coder, _reviewer = sent_on(cli, project_dir, tmp_path)
+    snap = wait_run(client, cid, run_id)
+    assert stopped and set(statuses(snap).values()) == {"cancelled"}, statuses(snap)
 
 
 @pytest.mark.parametrize("kind", ["native", "session", None])

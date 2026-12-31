@@ -881,14 +881,7 @@ class CliSessionClient(KeepsSessions, CliStepClient):
             exc.model, exc.picked_why = reported, picked_why  # (its pick, on record)
             raise
         finally:
-            talking.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({talking}, timeout=2))
-            await self._end(process, job)
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
+            complaint = await self._turn_over(process, job, stderr, {talking})
         if server.ended:
             if isinstance(server.ended, SessionStop | ModelUnavailable):
                 server.ended.model, server.ended.picked_why = reported, picked_why

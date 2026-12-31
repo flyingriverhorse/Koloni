@@ -1398,14 +1398,7 @@ class CodexNativeClient(CliStepClient):
             if leaves and usage is not None:
                 await leaves(process)
         finally:
-            talking.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({talking}, timeout=2))
-            await self._end(process, job)
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
+            complaint = await self._turn_over(process, job, stderr, {talking})
         if server.ended:
             raise server.ended
         if usage is None:
@@ -1841,15 +1834,8 @@ class CodexNativeClient(CliStepClient):
                 if on_live:
                     on_live(None)
                 deliveries.over()  # (what it did not answer by now is unknown)
-                for task in (talking, *answering):
-                    task.cancel()
-                with contextlib.suppress(BaseException):
-                    await asyncio.shield(asyncio.wait({talking, *answering}, timeout=2))
-                await self._end(process, job)
-                complaint = b""
-                with contextlib.suppress(Exception):
-                    complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-                stderr.cancel()
+                left = {talking, *answering}
+                complaint = await self._turn_over(process, job, stderr, left)
             if local and not started:  # (that may be why: again without)
                 not_resumed = not_resumed or unasked or codex_own.ended(self._hide, complaint)
             if not_resumed is not None and broke is None and not server.ended:
@@ -3175,15 +3161,7 @@ class ClaudeNativeClient(CodexNativeClient):
                     stdin.close()
                     await asyncio.wait_for(asyncio.shield(process.wait()), 2)
             left = {talking, *answering.values(), *measures}
-            for task in left:
-                task.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait(left, timeout=2))
-            await self._end(process, job)
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
+            complaint = await self._turn_over(process, job, stderr, left)
         if broke is not None:
             raise broke
         if server.ended:
@@ -4802,24 +4780,19 @@ class CopilotNativeClient(CodexNativeClient):
                     ) from None
         finally:
             deliveries.over()  # (what it did not show taken by now is unknown)
-            for task in (talking, *answering):
-                task.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({talking, *answering}, timeout=2))
-            await self._end(process, job)
-            records.put_nowait(None)  # (all it was heard to do is on record before its end)
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({keeping}, timeout=RECORD_SECONDS))
-            if not keeping.done():
-                keeping.cancel()
+            try:
+                complaint = await self._turn_over(process, job, stderr, {talking, *answering})
+            finally:
+                records.put_nowait(None)  # (all it was heard to do is on record before its end)
+                try:
+                    await asyncio.wait({keeping}, timeout=RECORD_SECONDS)
+                finally:
+                    late = keeping.cancel()  # (False: it was done)
+            if late:
                 broke = broke or ModelUnavailable(
                     f"{self.label}'s answer ended, but KOLONİ could not put all it did on record "
                     f"in {RECORD_SECONDS:g} seconds"
                 )
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
         if not_resumed is not None and broke is None and not server.ended:
             raise NotResumed(not_resumed)
         result = await self._session_result(

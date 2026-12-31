@@ -73,6 +73,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Stop** pressed in the moment a CLI's answer was ending is no longer lost. Before, the answer could stay at work, waiting for agents nobody wanted any more, until you pressed Stop again.
 - **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
 - **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
 - **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
