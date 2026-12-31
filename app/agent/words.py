@@ -330,7 +330,7 @@ LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
     "shows it too; look at its browser_screenshot. "
     "In the final answer put ![Before](.koloni/browser/shots/<name>.png) and "
     "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
-    "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
+    "(new page: After only). "
 )
 # (haiku, told "A program: use it" alone, ran its tests and opened no window, 28 Dec 2026)
 LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
@@ -354,9 +354,10 @@ LOOK_AT_IT = (
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
     "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
-    "look at. For code with nothing to see and several files changed, give one sentence per file "
-    "in the answer, with its path in backticks."
+    "look at."
 )
+# After it, to a sub-agent with a browser: its pictures are the Orchestrator's to show.
+PICTURES_BACK = " Report the paths of your pictures to the Orchestrator."
 
 
 def looked_at(told: str, tools: Collection[str]) -> str:

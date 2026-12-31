@@ -51,6 +51,7 @@ from app.agent.words import (
     LOOK_AT_IT,
     NAMED_FOLDERS,
     OWN_TESTS,
+    PICTURES_BACK,
     REVIEW_TESTS_WHERE,
     TALK_PROMPT,
     TEAM_PROMPT,
@@ -1395,6 +1396,7 @@ class ContextMixin:
             # (the whole suite is the Orchestrator's to run)
             words = OWN_TESTS if "run_command" in looks else LOOK_AT_IT
             system += "\n\n" + looked_at(words, has)
+            system += PICTURES_BACK if "browser_screenshot" in has else ""
         if (
             ctx.agent_id in self._review_commands
             and "run_command" in ctx.tools

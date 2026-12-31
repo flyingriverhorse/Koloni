@@ -142,7 +142,7 @@ def test_who_changes_something_is_told_to_look_at_it_where_it_can(
     told = _told(request, wait_run, project_dir, "KOLONİ", role)
     words = looked_at(LOOK_AT_IT, ["browser_screenshot", *["computer_open"] * tests])
     assert told.count(words) == looks and (_one_line(OWN_TESTS) in told) == tests
-    assert ("report the paths to the Orchestrator" in told) == looks
+    assert ("the paths of your pictures to the Orchestrator" in told) == looks
     assert "each fault you saw outside your task - you do not mend those" in told
 
 
@@ -162,7 +162,8 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
     told = model.calls[0][0]["content"]
     assert told.count(LOOK_AT_IT) == 1 and "hold it against each thing asked for" in told
     assert "![Before](.koloni/browser/shots/" in told and "![After](.koloni/browser/shots/" in told
-    assert "one sentence per file" in told and "in backticks" in told
+    # (what it says to the user names no files, and it has no Orchestrator to report to)
+    assert "sentence per file" not in told and "of your pictures to the Orch" not in told
     assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
     # which of its roles can try a page, by what each has now: no Reviewer among them
     who = CAN_OPEN_PAGES.partition("{roles}")[0]
@@ -227,7 +228,7 @@ def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
     wait_run(client, cid, run_id)
     told = model.calls_of[role][0][0]["content"]
     assert looked_at(LOOK_AT_IT, ("computer_open",)) in told and "with width 1280" not in told
-    assert ".koloni/browser/shots/" not in told and "one sentence per file" in told
+    assert ".koloni/browser/shots/" not in told
 
 
 @pytest.mark.parametrize("off", [None, "computer", "computer_open"])
