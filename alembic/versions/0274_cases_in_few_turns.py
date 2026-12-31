@@ -54,13 +54,12 @@ WORDS = {
                 "First number your cases, as many as the work needs, a handful for a small page "
                 "or script: what was asked, done from start to end the way they will use it, and "
                 "the other side where there is one (a guest books, the owner looks for it); then "
-                "the few ways it would most likely break for them. Looking again, try only what "
-                "was mended. Send all the clicks, typing and reads of a case in one reply, with "
-                "one picture at the end, wide and narrow, and look at the whole of it with your "
-                "own eyes, not only whether a thing is there. What does not work or comes out "
-                "wrong, or looks done and does nothing, is blocking; what would really trip them "
-                "up is a finding too, no wish and no matter of taste, each with the steps that "
-                "show it."
+                "the few ways it would most likely break for them. Send all the clicks, typing "
+                "and reads of a case in one reply, with one picture at the end, wide and narrow, "
+                "and look at the whole of it with your own eyes, not only whether a thing is "
+                "there. What does not work or comes out wrong, or looks done and does nothing, is"
+                " blocking; what would really trip them up is a finding too, no wish and no "
+                "matter of taste, each with the steps that show it."
             )
         ),
     ),
