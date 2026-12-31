@@ -423,6 +423,8 @@ REVIEW_TESTS_WHERE = (
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
+# "Not to be run again": 56 of a Tester's 177 s of commands went to the 29 tests its Orchestrator had
+# just seen pass (31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
 # had it look at all four mends of a small script, two of them small (169 s of 516, Session).
@@ -436,8 +438,9 @@ REVIEW_YOURS = (
     "Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
-    "each only what was asked for, in the user's words, who will use it for what, and what is "
-    "known and stays. What to look for they know; each thing you name to them comes back as a "
+    "each only what was asked for, in the user's words, who will use it for what, what is "
+    "known and stays, and which tests passed, not to be run again on the same code. What to look "
+    "for they know; each thing you name to them comes back as a "
     "finding. A small edit needs neither; "
     "where both are worth it, open them in one reply. Small work they look at with medium effort, "
     "opened as soon as it first runs: do your own trying while they look, not before. "
