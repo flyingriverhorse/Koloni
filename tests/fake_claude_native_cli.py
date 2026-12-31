@@ -17,6 +17,7 @@ is what its --version says (2.1.310 by default) and "commands" the user's own co
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
     {"say": "text"}
+    {"note": "text", "model": "id"}   a word between tool calls, as Opus 5.5 and later send it
     {"wait_for": "path"}                go on only once that file is there ("turn": True - each CLI
                                         its own: the first to wait path.1, the second path.2)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
@@ -627,6 +628,10 @@ for number, action in enumerate(actions()):
         message["content"].append({"type": "text", "text": action["say"]})
         # one of its own sub-agents speaking: the event names the tool use it runs under
         emit({"type": "assistant", "message": message, "parent_tool_use_id": action.get("parent")})
+    elif "note" in action:
+        block = {"type": "thinking", "thinking": action["note"], "signature": "s"}
+        message.update(model=action["model"], content=[block])
+        emit({"type": "assistant", "message": message, "parent_tool_use_id": None})
     elif "tool" in action:
         use_id = action.get("id", f"toolu_{number}")
         given = action.get("input", {})

@@ -24,6 +24,7 @@ from functools import reduce
 from pathlib import Path
 
 from app.llm import mcp_bridge
+from app.llm.claude_words import words_of
 from app.llm.context_fill import list_cost
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
@@ -839,9 +840,9 @@ class CliSessionClient(KeepsSessions, CliStepClient):
                         for block in message.get("content") or []:
                             if not isinstance(block, dict):
                                 continue
-                            if block.get("type") == "text" and block.get("text"):
+                            if words := words_of(block, event):
                                 # Two pieces of text in one message are two paragraphs.
-                                await on_text(("\n\n" if text_open else "") + block["text"])
+                                await on_text(("\n\n" if text_open else "") + words)
                                 text_open = True
                             elif block.get("type") == "tool_use" and str(
                                 block.get("name", "")
