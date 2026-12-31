@@ -112,7 +112,45 @@ def test_so_is_what_has_the_module_koloni_runs_as_in_its_command_line(monkeypatc
     by_cim = "Get-CimInstance Win32_Process | ? CommandLine -like '*app.main*' | % { spps $_.Id }"
     for line in ("pkill -f app.main", "pkill -f 'python -m app.main'", by_cim):
         assert command_facts.surely_stops(line, ".", port=8790), line
-    assert not command_facts.surely_stops("uvicorn app.main:app & S=$!; echo $S; kill $S", ".")
+    assert command_facts.surely_stops("pkill -f 'app\\.main'", ".", port=8790)
+    for line in (
+        "uvicorn app.main:app & S=$!; echo $S; kill $S",
+        'pkill -f "uvicorn app.main:app"',
+    ):
+        assert not command_facts.surely_stops(line, "."), line
+
+
+@pytest.mark.parametrize(
+    ("line", "sure"),
+    [
+        ("Get-Process | Stop-Process -Force", True),
+        ("gps | spps", True),
+        ('taskkill /F /FI "PID gt 0"', True),
+        ("taskkill /F /IM python.e*", True),
+        ("wmic process delete", True),
+        ("wmic process where \"name='python.exe'\" delete", True),
+        ("Get-CimInstance Win32_Process | Invoke-CimMethod -MethodName Terminate", True),
+        ("pkill -u $USER", True),
+        ("pkill -9 -u $(id -u)", True),
+        ("kill -9 $(ps -o ppid= -p $$)", True),
+        (
+            "Stop-Process -Id "
+            '(Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId',
+            True,
+        ),
+        # (what it stops is picked: the judge reads by what)
+        ("Get-Process python | ? { $_.CommandLine -like '*serve.py*' } | Stop-Process", False),
+        (
+            "gcim Win32_Process | ? { $_.ParentProcessId -eq $p.Id } | % { spps $_.ProcessId }",
+            False,
+        ),
+        ('Get-Process | Where-Object { $_.Path -like "$PWD\\*" } | Stop-Process', False),
+        ("gcim Win32_Process -Filter \"Name='shop.exe'\" | % { spps $_.ProcessId }", False),
+    ],
+)
+def test_a_stop_of_everything_that_runs_is_sure(line, sure):
+    assert command_facts.limit_at(line, ".") == STOPS
+    assert command_facts.surely_stops(line, ".", port=8790) is sure
 
 
 @pytest.mark.parametrize("line", MET)

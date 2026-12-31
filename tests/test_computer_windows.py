@@ -930,6 +930,36 @@ def test_a_real_window_is_seen_written_into_and_closed(tmp_path):
         shown.kill()
 
 
+def test_a_list_with_a_field_in_it_is_written_through_the_field():
+    """Windows' own save window: what its list is given is shown, and not what it saves under."""
+
+    class Part:
+        def __init__(self, kind, field=None):
+            self.CurrentControlType, self.field, self.holds = kind, field, ""
+
+        def FindFirst(self, _where, _what):
+            return self.field
+
+        def GetCurrentPattern(self, _which):
+            return self
+
+        def QueryInterface(self, _which):
+            return self
+
+        def SetValue(self, text):
+            self.holds = text
+
+    reader = types.SimpleNamespace(
+        one=types.SimpleNamespace(CreatePropertyCondition=lambda *_: None),
+        uia=types.SimpleNamespace(IUIAutomationValuePattern=None),
+    )
+    field, plain = Part(50004), Part(50003)
+    a_list = Part(50003, field)
+    for one in (a_list, plain):  # (one with no field in it: itself, as before)
+        assert windows_reading.Reader.written(reader, one, "x.xml")
+    assert (field.holds, a_list.holds, plain.holds) == ("x.xml", "", "x.xml")
+
+
 def test_a_window_kept_out_of_sight_was_there_before(monkeypatch):
     # (the user's terminal in the tray: shown by an agent's open, it is not said to be the agent's)
     seen, hidden, far, own = 11, 22, 33, 44

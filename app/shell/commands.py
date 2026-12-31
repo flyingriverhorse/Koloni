@@ -746,7 +746,7 @@ def _named(names: list[str], pattern: bool = False) -> str:
     regular expression found anywhere in a process's name (`pkill thon`)."""
     names = [name for word in names for one in word.split(",") if (name := one.strip("'\" "))]
     for name in names:
-        bare = re.sub(r"(?i)(?<![\d.])[\d.]*(?:\.exe)?$", "", name).casefold()  # (python3.12.exe)
+        bare = re.sub(r"(?i)(?<![\d.])[\d.]*(?:\.(?:exe|e?x?\*))?$", "", name).casefold()
         try:
             if any(
                 fnmatch.fnmatchcase(one, bare) or pattern and re.search(name, one, re.I)

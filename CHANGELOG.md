@@ -93,6 +93,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Computer** (Windows): a path an agent writes into a save window is where the file goes. Before, the window showed it and saved under its own proposed name, in your Documents.
 - **Claude Code**: what Opus 5.5 and 5.6, Sonnet 5.5 and 5.6 and Fable 5 write between their steps is in the chat again: how the work goes, an answer to what you asked meanwhile, a question to you. Claude Code hands it on in another form since those models, and KOLONİ dropped it. The same goes for an Anthropic key.
 - **Chat**: what you write while the Orchestrator works is answered before its next step, and the work goes on. Where several of your questions are open, each answer begins with the words it answers, quoted. In a trial a question had reached it in 14 seconds and was never answered.
 - **Computer**: the Orchestrator no longer stands still, up to 10 minutes, while an agent it opened uses the computer: it goes on with something else, and hears you.

@@ -418,8 +418,13 @@ class Reader:
         return False
 
     def written(self, item: Any, text: str) -> bool:
-        """A field given `text` through its own program; False where it takes none so."""
+        """A field given `text` through its own program; False where it takes none so. Of a list
+        with a field in it, that field: Windows' own save window shows what its list is given and
+        saves under the name its field holds (live: twice into the user's Documents)."""
         with contextlib.suppress(Exception):
+            if item.CurrentControlType == 50003:  # (a combo box)
+                a_field = self.one.CreatePropertyCondition(KIND, 50004)
+                item = item.FindFirst(DESCENDANTS, a_field) or item
             if way := item.GetCurrentPattern(10002):
                 way.QueryInterface(self.uia.IUIAutomationValuePattern).SetValue(text)
                 return True

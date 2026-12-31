@@ -24,7 +24,7 @@ from functools import reduce
 from pathlib import Path
 
 from app.llm import mcp_bridge
-from app.llm.claude_words import words_of
+from app.llm.claude_words import phase_of, words_of
 from app.llm.context_fill import list_cost
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
@@ -54,7 +54,7 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
 from app.told.clis import ASKING_WORKS, RESUMED, SESSION_RULES, SYSTEM_LINE
 
@@ -842,7 +842,9 @@ class CliSessionClient(KeepsSessions, CliStepClient):
                                 continue
                             if words := words_of(block, event):
                                 # Two pieces of text in one message are two paragraphs.
-                                await on_text(("\n\n" if text_open else "") + words)
+                                said = ("\n\n" if text_open else "") + words
+                                # (said on the way: no part of a judge's answer or a report)
+                                await on_text(Commentary(said) if phase_of(block) else said)
                                 text_open = True
                             elif block.get("type") == "tool_use" and str(
                                 block.get("name", "")

@@ -301,9 +301,11 @@ def _in_temp(line: str, top: Path) -> list[str]:
     full = top.as_posix()
     spelled = {str(top), full, re.sub(r"^([A-Za-z]):", lambda drive: f"/{drive[1]}", full), "/tmp"}
     paths = "|".join(map(re.escape, spelled))
+    if re.search(r"(?im)(?:^|[;&|\s]|\$|env:)(?:te?mp|tmpdir)\s*=", line):
+        return []  # (the line's own variable of that name: another folder)
     below = re.findall(
         rf"(?i)(?:\$\{{?(?:env:)?(?:te?mp|tmpdir)\}}?|%te?mp%|(?<![\w.])(?:{paths}))"
-        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?{_NAMED})",
+        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?(?>{_NAMED}))(?![*?{{])",
         line,
     )
     names = set[str]()

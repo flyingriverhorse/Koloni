@@ -278,6 +278,8 @@ CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env
         ("rm -rf zz-look tmp", ""),
         ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", ""),
         ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", ""),
+        ('$tmp = "C:/Users/u/Documents"; Remove-Item -Recurse "$tmp/zz-look"', ""),
+        ("rm -rf $TEMP/zz-look*", ""),
     ],
 )
 def test_a_folder_a_command_made_in_the_temporary_one_is_told_of(
