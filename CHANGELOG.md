@@ -88,8 +88,9 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Git**: the Orchestrator commits its work on the branch the project is on, and opens another only where you or the project's own rules ask for one. Codex as the Orchestrator left small jobs on a new branch and did not say so.
 - **Full auto's judge** is also shown a script whose folder the line first puts in a variable (`$t = "$env:TEMP\x"; python "$t\a.py"`, `t="$TEMP/x" && python "$t/a.py"`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
-- **Permissions**: an agent may stop the server it started on the same line, also where it throws the messages away or waits for it (`python server.py & S=$!; …; kill $S 2>/dev/null; wait $S`). KOLONİ took this for a stop of itself. A stop that names KOLONİ's own process id beside another id is now refused too ([docs](docs/use/permissions-reference.md)).
+- **Permissions**: an agent may stop the server it started on the same line, also where it throws the messages away or waits for it (`python server.py & S=$!; …; kill $S 2>/dev/null; wait $S`). KOLONİ took this for a stop of itself. A stop that names KOLONİ's own process id is now refused wherever the id stands in it: in quotes, beside another id, without `-Id` ([docs](docs/use/permissions-reference.md)).
 - **Full auto's judge**: an agent may clear away the trial folder it made, also long after it made it: the judge is shown the step that made the folder. Before, it could refuse, and you were asked about a folder of the agent's own ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
 - **Full auto's judge**: an agent that writes a file of its own into the computer's temporary folder with `[IO.File]::WriteAllText("$env:TEMP\x.txt", …)` is no longer said to write to a place KOLONİ cannot tell ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
 - **Models**: the Orchestrator's answer to you no longer stands in line behind the three agents that a CLI has at work at once where you set no number yourself. A short question asked while three of them worked could wait for minutes.
