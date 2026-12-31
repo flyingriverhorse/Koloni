@@ -913,7 +913,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 ran = made_here.as_one_ran(session, ctx.cid, root, files)
             said = made_here.SINCE_RAN if ran else made_here.SINCE_BEGAN
             return {}, [command_facts.context_fact("made", said, names=names)]
-        return {}, []
+        with self._factory() as session:
+            return {}, made_here.temp_ran(session, ctx.cid, command)
 
     async def _there_read(self: "AgentRunner", ctx: Ctx) -> None:
         """The project's files as an answer begins to work in it (`made_here.there`), read once:

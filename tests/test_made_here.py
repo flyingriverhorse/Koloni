@@ -3,6 +3,7 @@ same work, and nobody else since - told to Full auto's judge as a fact (`app.age
 refused an agent three times the deletion of a page that agent had written only to look at. Told
 only where there is no doubt: a wrong one lets the user's work go (the review of 28 Dec 2026)."""
 
+import json
 import os
 import time
 from datetime import timedelta
@@ -258,6 +259,37 @@ def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT): 
 def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, project_dir):  # noqa: F811
     asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
     assert NEW in asked and "came to be there while a command of an agent" in asked
+
+
+CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env:TEMP\\$n\" }"
+
+
+@pytest.mark.parametrize(
+    ("line", "told"),
+    [
+        (CLEARED, True),
+        (CLEARED.replace("$env:TEMP", "drafts"), False),
+        ("ls $env:TEMP/zz-look", False),
+    ],
+)
+def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_deletes(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    line,
+    told,
+):
+    """Not one that was there before: `zz-old`."""
+    temp = tmp_path / "temp"
+    (temp / "zz-old").mkdir(parents=True)
+    monkeypatch.setattr(made_here.tempfile, "gettempdir", lambda: str(temp))
+    time.sleep(0.1)
+    new = {f"{temp}/zz-look/a.txt": "x"}
+    asked = ran_then_gone(judging, wait_run, project_dir, new, line)
+    assert (json.dumps(["zz-look"]) in asked and made_here.TEMP_RAN[:40] in asked) == told
+    assert made_here.TEMP_RAN[:40] in asked or not told
 
 
 def test_nor_that_an_agent_made_one_that_came_between_its_commands(

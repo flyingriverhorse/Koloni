@@ -6,6 +6,7 @@ fact that is wrong would let the user's work go); else the judge decides as befo
 import os
 import re
 import stat
+import tempfile
 import time
 import unicodedata
 from collections.abc import Collection
@@ -65,6 +66,13 @@ SINCE_RAN = (
     "KOLONİ looked: no file of these names was in the project as this answer began to work, and "
     "each came to be there while a command of an agent of this chat ran (one such a command only "
     "brought in, from a stash or another place, too): {names}"
+)
+# ...and of folders in the temporary folder a line that deletes names (31 Dec 2026, live: "which
+# this turn did not create", of the four its own agents had; the user was left to delete them).
+# One moved there keeps the time it was made, so it is not among them.
+TEMP_RAN = (
+    "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
+    "command of an agent of this chat ran: {names}"
 )
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
@@ -259,6 +267,17 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
         return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
     except (OSError, ValueError):
         return False
+
+
+def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
+    """The fact `TEMP_RAN` of a line that deletes: each word of it that is the name of something in
+    the temporary folder, where it came to be as `as_one_ran` says; [] for none. Blocking."""
+    if len(line) > MOST_LINE or not re.search(r"(?i)te?mp", line) or not deletes_files(line):
+        return []
+    top = Path(tempfile.gettempdir())
+    names = sorted({one for one in re.findall(r"[\w][\w.-]{3,}", line) if (top / one).exists()})
+    names = [one for one in names[:MOST_FILES] if as_one_ran(session, cid, top, [one])]
+    return [context_fact("made", TEMP_RAN, names=names)] if names else []
 
 
 def as_one_ran(session: Session, cid: str, root: Path, files: list[str]) -> bool:

@@ -88,7 +88,8 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
-- **Full auto**: an agent may delete the file its own trial just made, such as a database with one test member. The judge is told now that the file came to be while an agent's command ran; it had taken it for yours. One that a command brought back from a stash is still kept.
+- **Full auto**: a script an agent wrote in the temporary folder is shown to the judge also where the line lists that folder first. It was refused as "a script whose contents I cannot see".
+- **Full auto**: an agent may delete the file its own trial just made, such as a database with one test member. The judge is told now that the file came to be while an agent's command ran; it had taken it for yours. One that a command brought back from a stash is still kept. It may clear the folders its own trials made in the temporary folder the same way: such a line was refused and you were left to delete them.
 - **Full auto**: an agent's own small measurement is no longer refused over a harm it does not hold. The judge was told that Python's `if l:` names a drive, and that `git ls-files --eol`, or a `git show` a script starts, reaches your project's shared git.
 - **Git**: the Orchestrator commits its work on the branch the project is on, and opens another only where you or the project's own rules ask for one. Codex as the Orchestrator left small jobs on a new branch and did not say so.
 - **Full auto's judge** is also shown a script whose folder the line first puts in a variable (`$t = "$env:TEMP\x"; python "$t\a.py"`, `t="$TEMP/x" && python "$t/a.py"`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
