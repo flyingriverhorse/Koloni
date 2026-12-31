@@ -184,7 +184,7 @@ NOTE_PROMPT = (
 _WORTH_IT = (
     "Write down what you tried or read yourself and its users would trip over, on unusual input "
     "too, each with its case; what may be serious but is untried, said so; and code or options "
-    "nobody asked for, with the lines that can go. No taste, wording or ideas. Blocking: a bug, "
+    "nobody asked for, with the lines that can go. No taste and no ideas. Blocking: a bug, "
     "what was asked and not done, a security problem, a failing test or command. Suggestion: a "
     "fault it can live with. "
 )
@@ -224,15 +224,14 @@ HAND_ON_PROMPT = (
     "cannot settle is mended only where the harm would be serious, and else named as not settled. "
     "Where the work was asked for, mend in one go what is so and would trouble them, each by the "
     "smallest change: a few small ones yourself where you may write, more by the one who made it "
-    "(message_agent) or the role named there (spawn_agent; findings_from hands on all of them), "
-    "two writers in one reply. Where something you judge blocking was mended, have one look taken "
-    "at that and what it touched, once it is in the project, by who found it (message_agent), "
-    "unless the user wants it quick. Once a look finds nothing blocking, you are through: mend "
-    "small things from it yourself or leave them, and open no new look. "
-    f"{LEAVE_ONLY}, each by name and "
-    "with why, never summed up (mark_findings, your answer). Where only a look was asked for, "
-    "change nothing. One that reported has finished: never tell the user it waits for them unless "
-    "its ask_user question is open. A question in its report is yours: "
+    "(message_agent) or the role named there (spawn_agent; findings_from hands on its role's: say "
+    "in the task which to mend). Where something you judge blocking was mended, have one look "
+    "taken at that and what it touched, once it is in the project, by who found it "
+    "(message_agent), unless the user wants it quick. Once a look finds nothing you judge "
+    "blocking, you are through: mend small things from it yourself or leave them, and open no new "
+    f"look. {LEAVE_ONLY}, each by name and with why, never summed up (mark_findings). Where only a "
+    "look was asked for, change nothing. One that reported has finished: never tell the user it "
+    "waits for them unless its ask_user question is open. A question in its report is yours: "
     "answer it, or use ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
@@ -1299,7 +1298,11 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
     ) -> str:
         """`system` with how an agent that opens others does it."""
-        hand_on = HAND_ON_PROMPT.replace("mark_findings, ", "") if ctx.depth else HAND_ON_PROMPT
+        hand_on = (
+            HAND_ON_PROMPT.replace("(mark_findings)", "(your answer)")
+            if ctx.depth
+            else HAND_ON_PROMPT
+        )
         system += "\n\n".join(("", hand_on, BRIEF_PROMPT))
         if ctx.depth == 0:
             system += "\n\n".join(("", PROVIDERS_PROMPT, REPORT_ONCE))

@@ -441,11 +441,11 @@ REVIEW_TESTS_WHERE = (
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
-    "Work that carries sign-in, permissions, secrets, money, files or addresses others send, or "
-    "outside input that reaches a command, a query, a path or a page others see is not done when "
-    "its tests pass: spawn_agent with the role Security reviewer, small work and your own too, "
-    "once, and again only after a security fault it found was mended. An offline page or a script "
-    "on one's own files needs none. Have any other big change read by a Reviewer, and "
+    "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
+    "or outside input that reaches a command, a query, a path or a page is not done when its tests "
+    "pass: spawn_agent with the role Security reviewer, small work and your own too, once, and "
+    "again only after a security fault it found was mended. An offline page or a script on one's "
+    "own files with none of that needs none. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: tell each what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "

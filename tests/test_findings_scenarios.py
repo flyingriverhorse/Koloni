@@ -217,7 +217,10 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
-    assert "answer it in your report, suggestions too" in first
+    assert (
+        "Mend those your task names, all where it names none" in first
+        and "suggestions too" not in first
+    )
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):

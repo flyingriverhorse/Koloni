@@ -192,7 +192,7 @@ def test_a_security_look_is_for_work_that_carries_it_small_work_too_and_once():
 
 
 def test_when_the_looks_end_and_what_is_left_are_said_once(make_client, wait_run, project_dir):
-    assert "Once a look finds nothing blocking, you are through" in HAND_ON_PROMPT
+    assert "Once a look finds nothing you judge blocking, you are through" in HAND_ON_PROMPT
     assert "left to mend" not in HAND_ON_PROMPT + REVIEW_YOURS
     assert "yourself or leave them, and open no new look" in HAND_ON_PROMPT
     for once in ("in one go", "until every look still open", "by who found it"):
@@ -217,7 +217,7 @@ def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_le
 def test_who_looks_writes_down_only_what_is_worth_mending():
     for told in (FINDINGS_PROMPT, SCHEMA_FINDINGS_PROMPT):
         assert "on unusual input too, each with its case" in told and "is untried, said so" in told
-        assert "No taste, wording or ideas" in told
+        assert "No taste and no ideas" in told
         assert "options nobody asked for, with the lines" in told
         assert "what was asked and not done" in told and "Nothing found is a good result" in told
 

@@ -166,10 +166,9 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 # Above and under the findings a new agent is handed (`findings_from`), under its task.
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
 FINDINGS_ANSWERED = (
-    "Mend each by the smallest change and answer it in your report, suggestions too, a line each: "
-    "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`. Leave only a matter of taste, "
-    "what adds to what was asked for or costs more than the harm (a security problem never does), "
-    "or the user's to decide."
+    "Mend those your task names, all where it names none, each by the smallest change, and answer "
+    "each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: <why "
+    "not>`."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
