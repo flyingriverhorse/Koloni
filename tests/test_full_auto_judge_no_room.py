@@ -374,6 +374,60 @@ def test_garbage_then_a_verdict_is_the_verdict(chained, wait_run, project_dir):
     assert calls(models) == {"Fast": 2, "Spare": 0}
 
 
+def too_large(retry_in=None):
+    exc = ModelUnavailable(
+        "model server returned 429: Request too large for gpt-x on tokens per min (TPM): "
+        "Limit 30000, Requested 50000."
+    )
+    exc.retry_in = retry_in
+    return exc
+
+
+@pytest.mark.parametrize("wait", [None, 5.0])
+def test_a_question_too_large_is_asked_shorter_and_at_once(chained, wait_run, project_dir, wait):
+    long = "python -m pytest " + "a" * 5000
+    client, _lead, models, _executor = chained(
+        [cmd(long), text("left")],
+        {"Fast": [too_large(wait), said("risky", "It mails the logs.")], "Spare": []},
+        [],
+    )
+    _, cid, run_id = go(client, project_dir)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert refused["judged"]["why"] == "It mails the logs." and calls(models) == {
+        "Fast": 2,
+        "Spare": 0,
+    }
+    whole, short = (one[0]["content"] for one in models["Fast"].calls)
+    assert len(short) < len(whole)
+
+
+@pytest.mark.parametrize(
+    "line, tries",
+    [
+        ("a" * 5000, [too_large(5.0)] * 2),
+        ("a" * 5000, [too_large(), ModelUnavailable("model server returned 500: oops")]),
+        ("", [too_large(5.0)]),
+    ],
+    ids=["both", "the shorter failed", "none shorter"],
+)
+def test_one_whose_window_is_too_small_hands_on_and_is_asked_again_of_the_next_line(
+    chained, wait_run, project_dir, line, tries
+):
+    lines = [f"{one} {line}" for one in LOOKED[:2]]
+    client, _lead, models, _executor = chained(
+        [cmd(lines[0], id="k1"), cmd(lines[1], id="k2"), text("done")],
+        {
+            "Fast": [*tries, said("fine")],
+            "Spare": [said("fine")],
+        },
+        [Script([]), Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    ran = wait_run(client, cid, run_id)["commands"]
+    assert [one["judged"]["verdict"] for one in ran] == ["fine", "fine"]
+    assert calls(models) == {"Fast": len(tries) + 1, "Spare": 1}
+
+
 # --- rule 5: the memory of a refusal --------------------------------------------------------------
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -444,11 +498,6 @@ def test_a_remembered_refusal_is_not_asked_and_a_provider_that_recovers_is(
         # (a limit's words at the start of another status's message: only a 429 is a rate limit)
         ModelUnavailable(f"model server returned 400: {LIMIT_WORDS}"),
         ModelUnavailable("model server returned 500: rate limit reached"),
-        # (too large for what a minute holds, not a used up one: the shorter request is asked)
-        ModelUnavailable(
-            "model server returned 429: Request too large for gpt-x on tokens per min (TPM): "
-            "Limit 30000, Requested 50000."
-        ),
     ],
 )
 def test_only_the_clients_own_class_of_its_answer_is_a_refusal_for_room(exc):
