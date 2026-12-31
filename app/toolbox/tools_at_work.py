@@ -38,11 +38,13 @@ SPAWN_RETURNS = (
 )
 
 
-# message_agent's, the same for an Orchestrator on a CLI (`message_modes.at_once`).
+# message_agent's, the same for an Orchestrator on a CLI (`message_modes.sent_as`).
 REPLIES_WAITED = "replies while you wait;"  # (message_schema's, `tools.message_schema`)
 REPLIES_LATER = (
-    "replies later: the call returns at once, so messages to several of them have them work side "
-    "by side, and each reply comes to you as a report does - never message it to ask for it;"
+    "replies later: the call returns at once (but for a CLI that would write in your own folder "
+    "beside you: that one's you wait for), so two Coders sent to mend two things do it side by "
+    "side, and each reply comes to you as a report does - never message it to ask for it. A check "
+    "sent off beside a mend sees the work as it was before: send it once the mend is in;"
 )
 
 

@@ -508,8 +508,7 @@ class ObserveMixin:
             )
             last = {
                 path: sha
-                if run != ctx.run_id
-                or (agent != ctx.agent_id and origin not in ("cli", told_changes.BESIDE))
+                if run != ctx.run_id or (agent != ctx.agent_id and origin != told_changes.BESIDE)
                 else None
                 for path, sha, run, agent, origin in wrote
             }

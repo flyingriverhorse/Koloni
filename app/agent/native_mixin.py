@@ -243,17 +243,20 @@ class NativeMixin:
         down to it, nor, while it may run commands, to another at work beside it (`_Watch.shared`).
         shortcut: an unsandboxed one (agy) in the chat's place can still write into a sandboxed
         one's copy beside it; give it the copies' places too if that is seen."""
-        owner = self._copy_owner(ctx)
-        if (
-            owner is not None
-            and _sandboxed(ctx.model)
-            and can_change_things(ctx.tools)
-            and not self._native_refused(ctx)
-            and await self._working_copy(ctx, owner) is not None
-        ):
-            return ctx.cid, owner
+        owner = self._copy_place(ctx)
+        made = owner and await self._working_copy(ctx, owner) is not None
+        return self._place_of(ctx, owner if made else None)
+
+    def _copy_place(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """`_native_place`: the owner of the copy it would work in, had there been one made."""
+        works = _sandboxed(ctx.model) and can_change_things(ctx.tools)
+        return self._copy_owner(ctx) if works and not self._native_refused(ctx) else None
+
+    @staticmethod
+    def _place_of(ctx: Ctx, owner: str | None) -> tuple[str, str | None]:
+        """`_native_place`, its copy (`owner`'s) there, or none for it (None)."""
         alone = _only_looks(ctx) or _changes_nothing(ctx)
-        return ctx.cid, ctx.agent_id if alone else None  # (its id: no copy's here)
+        return ctx.cid, owner or (ctx.agent_id if alone else None)  # (its id: no copy's here)
 
     def _inside_roles(
         self: "AgentRunner",

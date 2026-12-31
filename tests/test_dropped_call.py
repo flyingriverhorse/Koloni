@@ -22,6 +22,7 @@ from app.agent.words import (
     USER_STOPPED,
     YOU_STOPPED_NOTHING,
 )
+from app.llm.model_native import CodexNativeClient
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, git_project, setup, write
@@ -341,6 +342,149 @@ def test_one_sent_on_works_on_and_its_branchs_card_has_what_it_wrote(
     assert ended(last(snap, "Coder")) == ("completed", None)
     (card,) = snap["merges"]
     assert [f["path"] for f in card["files"]] == ["a.txt"], card
+    assert not (project_dir / "a.txt").exists()
+    answers_the_next(client, cid)
+    until_true(lambda: not client.app.state.runner._ctxs, "the turns tidied away")
+
+
+def test_the_reply_of_one_that_ended_while_its_opener_is_in_line_is_left_for_it(
+    native_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    """A message that is waited for (both CLIs write in the one folder), let go of once its reply is
+    there and its sender stands in line for its own place again: the reply is its note."""
+    go, done, line = tmp_path / "go", tmp_path / "done", tmp_path / "in_line"
+    again, other = tmp_path / "again", Gate()
+
+    def koloni(tool, *more, **args):
+        return {"koloni": tool, "args": args} | dict(more)
+
+    client, provider, _model = native_app(
+        [
+            koloni("spawn_agent", role="Worker", task="FIRSTTASK"),
+            {"wait_for": str(done)},
+            koloni(
+                "message_agent",
+                ("pending", True),
+                ("after", str(line)),
+                to="Worker",
+                message="ONCEMORE",
+            ),
+            koloni("spawn_agent", role="Coder", task="do B"),
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"say": "The Worker is at work."},
+        ],
+        default_steps={"Coder": [other.step(text("B done"))]},
+        task_scripts={
+            "ONCEMORE": [{"say": "Working."}, {"wait_for": str(again)}, {"say": "done again"}],
+            "FIRSTTASK": [{"say": "made"}],
+        },
+    )
+    changed(client, f"/api/providers/{provider['id']}", for_agents=True)
+    changed(client, "/api/settings", spawn_max_parallel=1)
+    on_the_other(client, provider, "Coder")
+    cid, _run = native_start(client, project_dir, provider)
+    runner = client.app.state.runner
+
+    def one_in_line():
+        return sum(len(one._waiters or ()) for one in runner._slots.values()) == 1
+
+    until(client, cid, lambda s: statuses(s).get("Worker") == "completed", timeout=LONG)
+    done.touch()
+    until(client, cid, lambda s: "Working." in str(s["messages"]), timeout=LONG)
+    line.touch()
+    until_true(one_in_line, "the Coder in line")
+    again.touch()
+    until_true(other._partial_seen.is_set, "the Coder at work")
+    until_true(one_in_line, "the Orchestrator in line for its own place")
+    native_app.rescript([{"say": "Read."}])
+    go.touch()
+    until(client, cid, lambda s: said(s)[-1:] == ["Read."], timeout=LONG)
+    other.release()
+    snap = until(client, cid, lambda s: s["runs"][-1]["status"] == "completed", timeout=LONG)
+    left = [m for m in snap["messages"] if m["role"] == "agent" and "done again" in m["content"]]
+    assert len(left) == 1 and left[0]["delivered_at"], snap["messages"]
+    answers_the_next(client, cid)
+    nothing_left(client)
+
+
+async def sets(event):
+    event.set()
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("of", "let_go"),
+    [("this_answer", "once"), ("an_earlier_one", "once"), ("an_earlier_one", "twice")],
+)
+def test_what_one_waited_for_had_written_waits_on_its_branchs_card(
+    native_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    of,
+    let_go,
+):
+    """A CLI no sandbox holds in its worktree (agy, run Native) sent on by another run Native: such
+    a message is still waited for. `twice`: the Orchestrator's CLI crashes, the call cut with it,
+    while the commit of the first let-go is still being made: the second waits for it."""
+    git_project(project_dir, monkeypatch)
+    monkeypatch.setattr(CodexNativeClient, "sandboxed", False, raising=False)
+    commits, committed = [], asyncio.Event()
+
+    async def held_commit(self, *args, real=AgentRunner._branch_ready, **more):
+        commits.append("begun")
+        await committed.wait()
+        try:
+            return await real(self, *args, **more)
+        finally:
+            commits.append("over")
+
+    go, done = tmp_path / "go", tmp_path / "done"
+    send = {"koloni": "message_agent", "args": {"to": "Coder", "message": "ONCEMORE"}}
+    opens = {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "FIRSTTASK"}}
+    sends = [
+        {**send, "pending": True},
+        {"wait_for": str(go)},
+        {"cancel": True},
+        {"say": "Went on."} if let_go == "once" else {"exit": 3, "stderr": "crashed"},
+    ]
+    mends = {"ONCEMORE": [{"write": "a.txt", "content": "A"}, {"say": "Written."}, {"hang": True}]}
+    here = of == "this_answer"
+    client, provider, _model = native_app(
+        [opens, {"wait_for": str(done)}, *sends] if here else [opens, {"say": "Open."}],
+        task_scripts=mends | {"FIRSTTASK": [{"say": "made"}]},
+    )
+    changed(client, f"/api/providers/{provider['id']}", for_agents=True)
+    cid, _run = native_start(client, project_dir, provider)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=LONG)
+    if here:
+        done.touch()
+    else:
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=LONG)
+        native_app.rescript(sends, task_scripts=mends)
+        client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}, headers=OWN)
+    until(client, cid, lambda s: "Written." in str(s["messages"]), timeout=LONG)
+    native_app.rescript([{"say": "Read."}])
+    if let_go == "twice":
+        monkeypatch.setattr(AgentRunner, "_branch_ready", held_commit)
+    go.touch()
+    if let_go == "twice":
+        try:
+            until_true(lambda: commits, "the commit begun")
+            until(client, cid, lambda s: UNFINISHED in str(s["tool_calls"]), timeout=LONG)
+        finally:  # (never held past the test)
+            client.portal.call(sets, committed)
+    snap = until(client, cid, lambda s: last(s, "Coder")["status"] == "cancelled", timeout=LONG)
+    assert ended(last(snap, "Coder")) == CUT
+    how = "completed" if let_go == "once" else "failed"
+    snap = until(client, cid, lambda s: s["runs"][-1]["status"] == how, timeout=LONG)
+    (card,) = snap["merges"]
+    assert (card["status"], [f["path"] for f in card["files"]]) == ("kept", ["a.txt"]), card
+    if let_go == "twice":  # (one at a time)
+        assert commits == ["begun", "over"] * (len(commits) // 2), commits
     assert not (project_dir / "a.txt").exists()
     answers_the_next(client, cid)
     until_true(lambda: not client.app.state.runner._ctxs, "the turns tidied away")

@@ -36,6 +36,7 @@ from app.agent.words import (
     END_UNREAD,
     NOT_HEARD,
     OF_THE_USER,
+    OPENERS,
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
@@ -427,17 +428,17 @@ class AtWorkMixin:
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
     ) -> str | None:
         """Stop one agent of the turn - by the user from its box (`by` None), or by the Orchestrator
-        that opened it with spawn_agent (`by`). Its own work ends at once (its task:
+        that opened it, or went on with it (`by`). Its own work ends at once (its task:
         `_see_through_run`), the helpers it opened with it (`_halt`): its cards close; what it
         changed in a copy of its own is not taken in - kept for the user's Take in, as where it
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
-        of the turn goes on - any agent opened with spawn_agent, at any depth (the page's
-        `canStop`). Returns None once stopped, else why not: STOP_NONE (no such agent),
-        STOP_NOT_YOURS (not one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended,
+        of the turn goes on - any agent opened with spawn_agent or gone on with (`OPENERS`), at any
+        depth (the page's `canStop`). Returns None once stopped, else why not: STOP_NONE (no such),
+        STOP_NOT_YOURS (not one `by` opened or went on with in this turn), STOP_FINISHED (it ended,
         or a stop of it is under way: the first stop stands - the user's Stop and KOLONİ's at one
-        moment), STOP_NOT_SPAWNED (with no `by`: one not opened with spawn_agent - gone on with by
-        message: the turn's Stop stops it), or
+        moment), STOP_NOT_SPAWNED (with no `by`: one an older KOLONİ opened another way: the turn's
+        Stop stops it), or
         STOP_ASKED (no work of its own under way, `_own_work`: opened, its place or its copy still
         being made, or it works on a message). `failed` (`_agent_due`, an idle agent that works on
         after its answer): KOLONİ's own stop - it ends failed with that why, which only its opener
@@ -454,7 +455,7 @@ class AtWorkMixin:
             )
         if agent is None:
             return STOP_NONE.format(name="that")
-        mine = call is not None and call.name == "spawn_agent"
+        mine = call is not None and call.name in OPENERS
         if by is not None and not (mine and opened):
             return STOP_NOT_YOURS.format(name=agent.name)
         work = self._own_work.get(agent_id)
