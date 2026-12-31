@@ -528,18 +528,23 @@ _TEMP_MOVED = re.compile(
 )
 
 
+def first_run(line: str) -> int:
+    """Where the first command of a line that does more than read ends (the line's end for none)."""
+    start = 0
+    for cut in re.finditer(r"&&|[|;&\r\n]", hidden(line, True)):
+        if not only_reads(line[start : cut.start()]):
+            return cut.start()
+        start = cut.end()
+    return len(line)
+
+
 def temp_known(line: str) -> str:
     """`line` with the temporary folder in place of its variable where a path starts with it, in no
     single quotes: up to the end of the first command that does more than read, and as it is where
     the line may set one (`_TEMP_MOVED`, a block)."""
     if _TEMP_MOVED.search(_TEMP_READ.sub("", line)):
         return line
-    read, start, end = hidden(line, True), 0, len(line)
-    for cut in re.finditer(r"&&|[|;&\r\n]", read):
-        if not only_reads(line[start : cut.start()]):
-            end = cut.start()
-            break
-        start = cut.end()
+    end = first_run(line)
     if re.search(r"[(){}`]", _TEMP_READ.sub("", flat(line, True)[:end])):
         return line
 

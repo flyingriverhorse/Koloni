@@ -9,6 +9,7 @@ How to write an entry (every release looks the same):
   moves under the version when it is tagged. Versions follow Semantic Versioning (semver.org).
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
   ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
+- **Full auto's judge** is also shown a script whose folder the line first puts in a variable (`$t = "$env:TEMP\x"; python "$t\a.py"`, `t="$TEMP/x" && python "$t/a.py"`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
 - **Permissions**: an agent may stop the server it started on the same line, also where it throws the messages away or waits for it (`python server.py & S=$!; …; kill $S 2>/dev/null; wait $S`). KOLONİ took this for a stop of itself. A stop that names KOLONİ's own process id beside another id is now refused too ([docs](docs/use/permissions-reference.md)).
 - One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
   Area is the page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools,
