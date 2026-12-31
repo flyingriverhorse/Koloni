@@ -57,9 +57,11 @@ change. There is no limit on the rounds:
   wrote it. It need not wait where one thing blocks all the rest.
 - After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
   nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
-- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. The
-  wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
-  too, with the lines that can go.
+- Whoever looks is told to write down only what it tried or read itself and what those who use the work would trip over, on unusual
+  input too, or code or options nobody asked for. What may be serious but was not tried is written down as untried. Taste,
+  wording and ideas are left out.
+- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. A
+  fault the work can live with is a suggestion.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
   what you asked for, the Orchestrator is told to stop and tell you. A security problem is mended all the same.
 

@@ -219,7 +219,7 @@ mended; where it keeps them for the end, the mark stays amber until then.
 
 | It says | It means |
 |---|---|
-| **suggestion** | The work is not wrong without it, as with the wording of a message. It opens no new look. This is the finder's word: the Orchestrator judges for itself what is mended |
+| **suggestion** | A fault the work can live with. It opens no new look. This is the finder's word: the Orchestrator judges for itself what is mended |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
 | "left on purpose: …" | The Orchestrator left it as it is, and why: also where it found that it is not so |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |

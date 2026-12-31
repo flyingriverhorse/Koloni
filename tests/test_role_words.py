@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.agent.context_mixin import HAND_ON_PROMPT
+from app.agent.context_mixin import FINDINGS_PROMPT, HAND_ON_PROMPT, SCHEMA_FINDINGS_PROMPT
 from app.agent.spawn_mixin import CHECK_BESIDE
 from app.agent.words import (
     BRIEF_PROMPT,
@@ -208,6 +208,14 @@ def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_le
     # (Measured: "mend all, suggestions too" outweighed what is left, and 13 of 14 were mended.)
     assert "mend all" not in HAND_ON_PROMPT and "suggestions too" not in HAND_ON_PROMPT
     assert "a wish for something nobody asked for, marked blocking too" in LEAVE_ONLY
+
+
+def test_who_looks_writes_down_only_what_is_worth_mending():
+    for told in (FINDINGS_PROMPT, SCHEMA_FINDINGS_PROMPT):
+        assert "on unusual input too, each with its case" in told and "is untried, said so" in told
+        assert "No taste, wording or ideas" in told
+        assert "options nobody asked for, with the lines" in told
+        assert "what was asked and not done" in told and "Nothing found is a good result" in told
 
 
 def test_the_tester_plays_numbered_cases_and_still_looks_at_the_screen():

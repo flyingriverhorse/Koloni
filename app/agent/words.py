@@ -421,8 +421,8 @@ BRIEF_PROMPT = (
 # What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too - as
 # is when and by whom it is mended, and when it is looked at again: said there alone.
 LEAVE_ONLY = (
-    "Leave what is not so, what would trouble nobody, a wish for something nobody asked for, "
-    "marked blocking too, what costs more than the harm, and what is the user's to decide"
+    "Leave what is not so, a wish for something nobody asked for, marked blocking too, "
+    "what costs more than the harm, and what is the user's to decide"
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -458,8 +458,8 @@ CAN_OPEN_PAGES = "Of the roles you can open, only these can open a page: {roles}
 # Told to one that checks another's work, before how it says what it found (`FINDINGS_PROMPT`). (A
 # luna Tester asked for eight things tried two and reported, 29 Dec 2026.)
 EACH_ASKED = (
-    "Go through all you were asked to check, one by one, and report only once each has its result: "
-    "holds, fails, or could not be tried, and why."
+    "Check all you were asked to, and report only once each has its result: holds, fails, or "
+    "could not be tried, and why."
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).

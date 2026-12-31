@@ -181,27 +181,28 @@ NOTE_PROMPT = (
     "When you hand work on, or finish a step others build on, first leave a short note with "
     "post_note: what was done, and where."
 )
+# What is a finding, for both ways to hand them in.
+_WORTH_IT = (
+    "Write down what you tried or read yourself and its users would trip over, on unusual input "
+    "too, each with its case; what may be serious but is untried, said so; and code or options "
+    "nobody asked for, with the lines that can go. No taste, wording or ideas. Blocking: a bug, "
+    "what was asked and not done, a security problem, a failing test or command. Suggestion: a "
+    "fault it can live with. "
+)
 FINDINGS_PROMPT = (
     f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role the one of these to take it: "
-    "{roles}. Mark blocking only what must change before the work is done: a bug, and always what "
-    "was asked and not done, a security problem, a failing test or command. The wording of a "
-    "message, what you would call cosmetic, an idea or a case its users would hardly meet is a "
-    "suggestion. Code, options or limits nobody asked for are findings too: say which lines can "
-    "go. Nothing found is a good result: end it with `Findings: none`. What failed before the work "
-    "is no finding: say it on a line before that section, `Already failing before: <what>`."
+    f"{{roles}}. {_WORTH_IT}Nothing found is a good result: end it with `Findings: none`. What "
+    "failed before the work goes on a line before that section: `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
     f"{EACH_ASKED} Hand your report in with StructuredOutput. `report` is your report in words, "
     "with no finding in it: each goes in `findings` only - what it is, its kind (one of "
-    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`: "
-    "true only for what must change before the work is done: a bug, and always what was asked and "
-    "not done, a security problem, a failing test or command. The wording of a message, what you "
-    "would call cosmetic, an idea or a case its users would hardly meet is not. Code, options or "
-    "limits nobody asked for are findings too: say which lines can go. Nothing found is a good "
-    "result: `findings` is empty. What failed before the work is no finding: `failing_before`."
+    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`. "
+    f"{_WORTH_IT}Nothing found is a good result: `findings` is empty. What failed before the work "
+    "goes in `failing_before`."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -219,7 +220,7 @@ NO_CHANGE_TOLD = (
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings: its claims, yours to judge. Wait until every "
     "look still open has reported, unless one finding blocks all the rest. Then see of each "
-    "whether it is so, by looking, not by guessing, and whether it would trouble those who use "
+    "whether it is so, by looking, and whether it would trouble those who use "
     "this (a security hole always does). A security finding is not so only where you saw that "
     "yourself. What you cannot settle is mended only where the harm would be serious, and else "
     "named as not settled. Where the work was asked for, mend the rest in one go, each by the "

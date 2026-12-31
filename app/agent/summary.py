@@ -479,8 +479,7 @@ def _hand_on(findings: list[dict] | None) -> str:
 # one's `Findings: none` had the last word, also for a question): its newest look stands.
 LOOK_AGAIN = (
     "You reported on this work before. Where the message has you look at it again, look at what "
-    "was mended and what that touched: a new thing beside what the user asked for is a "
-    "suggestion, a new matter of taste is none, and nothing left to find is a good result. That "
+    "was mended and what that touched; nothing left to find is a good result. That "
     "section holds all that is wrong now, also what you found before and is not mended: it takes "
     "the place of your earlier findings. "
 )
