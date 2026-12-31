@@ -191,21 +191,29 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 | System | What to do |
 |---|---|
 | Windows 11, up to date (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later) | Nothing. KOLONİ asks Codex for Windows' own sandbox. No administrator is needed. Two accounts at work at once, and an older Codex, were not tried. |
-| An older Windows | Codex stops before it acts and says so. Update Windows, or set up Codex's older sandbox (below). |
+| An older Windows | Codex stops before it acts and says so. Update Windows, or run the provider as **One session per agent**. |
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
 
-To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks
-like this, with the account's folder filled in:
+**A server on this computer.** On Windows Codex's commands can open `localhost` and `127.0.0.1`: a Tester or a Reviewer
+tries your program while it runs. Which sandbox they do it in depends on the agent and its sign-in:
 
-```powershell
-$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user
-```
+| Agent | Where it runs | What it reaches |
+|---|---|---|
+| Changes no files, any sign-in | Windows' own sandbox (Windows 11, up to date) | This computer only |
+| Writes, a sign-in for KOLONİ alone or a model server | Windows' own sandbox | This computer only |
+| Writes, **My own** | The older sandbox, where your `config.toml` says `[windows] sandbox = "elevated"` and the agent has web tools | This computer and the internet, both whole. Otherwise no `localhost` |
 
-- It is for that one account's folder. Setting up a second account, or your own Codex, can make the first one need it
-  again (read in Codex's source, not tried).
-- The first command after it can take a minute or two.
-- On a model server of your own, run the provider as **One session per agent** instead: its folder is a new one each time.
+In all three KOLONİ's own data is shut to them, the key to its page too. Before each answer KOLONİ checks that the sandbox
+really holds Codex's commands so. If it does not, Codex starts with no way to `localhost`. In the older sandbox Codex
+leaves a rule on those folders that keeps out its sandbox's own Windows users, nobody else. Where your `config.toml` shuts
+the temp folders (`exclude_slash_tmp`, `exclude_tmpdir_env_var`), an agent that writes has no `localhost`
+([limits](../reference/known-limits.md#codex-run-native)).
+
+!!! warning "Set up Codex's older sandbox for your own Codex only"
+    Do not run `codex sandbox setup --elevated` for an account folder KOLONİ made. The setup belongs to the whole computer:
+    done for a second folder, it changes the passwords of the two Windows users the sandbox runs as, and the first folder
+    keeps the old ones (seen once, 30 December 2026). KOLONİ never asks for that sandbox in a folder of its own.
 
 Run as **One session per agent**, Codex needs no sandbox: its own tools are off (where Codex has no sandbox, tested with
 a stand-in only).

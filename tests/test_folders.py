@@ -19,6 +19,7 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_spawn import call, step
+from tests.turn_helpers import written_too
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -200,10 +201,7 @@ def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_
     wait_run(client, cid, run_id)
     seen = native_app.record()
     # Only the folder to write in is made writable for it; a command of it is asked about.
-    assert seen["turn"]["sandboxPolicy"] == {
-        "type": "workspaceWrite",
-        "writableRoots": [str(other)],
-    }
+    assert written_too(seen) == [str(other)]
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
     assert (
         f"You may also read in these folders outside the project: {shelf}"
@@ -238,7 +236,7 @@ def test_a_native_codex_is_told_a_named_folder_and_not_given_it_to_write_in(
     seen = native_app.record()
     named_only(json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])["instructions"], shelf)
     # (its sandbox holds a write there: Codex's own review decides it, by the user's words)
-    assert str(shelf) not in seen["turn"].get("sandboxPolicy", {}).get("writableRoots", [])
+    assert str(shelf) not in written_too(seen)
 
 
 def test_a_native_cli_is_told_a_folder_the_message_names_and_never_that_it_is_read_only(

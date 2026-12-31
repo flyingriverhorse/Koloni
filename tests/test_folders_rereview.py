@@ -11,6 +11,7 @@ from tests.test_chat_flow import text
 from tests.test_folders import ORIGIN, lists, native, start
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
+from tests.turn_helpers import written_too
 
 
 @pytest.fixture
@@ -87,7 +88,7 @@ def test_no_cli_is_given_a_folder_to_write_in_that_holds_one_to_read_in(
     )
     wait_run(client, cid, run_id)
     # (its folders to write in are its sandbox's writable roots: turn/start, slice 89a)
-    assert native_app.record()["turn"]["sandboxPolicy"]["writableRoots"] == [str(other)]
+    assert written_too(native_app.record()) == [str(other)]
 
 
 # --- a listed folder holds only KOLONİ's own places ---------------------------------------------

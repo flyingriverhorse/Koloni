@@ -84,11 +84,8 @@ Then run it again.
   tools**.
 
 **"Codex could not be started: it has no sandbox here to write and run commands in. …"**
-: On Windows, a Codex run **Native** with **Sign-in: Its own for KOLONİ**. Do one of these: update Windows 11; or copy the
-  command out of the message into a PowerShell opened as administrator, once
-  (`$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user`), which sets up Codex's older sandbox;
-  or set **How it runs** to **One session per agent, with KOLONİ's tools**, which needs none. See
-  [Codex](models/setup-cli.md#codex).
+: On Windows, a Codex run **Native** with **Sign-in: Its own for KOLONİ**. Update Windows 11, or set **How it
+  runs** to **One session per agent, with KOLONİ's tools**, which needs no sandbox. See [Codex](models/setup-cli.md#codex).
 
 **`python` in a native Codex on Windows says "The file cannot be accessed by the system"**
 : Python is not installed, or only Windows' placeholder for it is found. Use the project's `.venv`, or install Python.
