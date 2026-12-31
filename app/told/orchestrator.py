@@ -47,11 +47,14 @@ TALK_PROMPT = (
 # has ASK_NOT_REPORT). Deciding comes first: a model takes the first way it reads, and this is no
 # call to ask more. The card only once all of the work waits: till then the question is written and
 # the rest goes on, as in a Claude Code session (the owner, 31 Dec 2026) - their answer is a
-# message. On the card its minutes run (`AWAY_LEFT`).
+# message. On the card its minutes run (`AWAY_LEFT`). "The moment you see it", "tried and saved":
+# without them Opus wrote no question in 6 jobs of 6, asked by card minutes after it was plain, and
+# once left its last try and commit behind the five minutes.
 ASKED_IN_WORDS = (
     "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
-    "decision of the user's, write them the question and go on with the rest; once nothing can go "
-    "on without the answer, at once or at the end, ask with ask_user. Until they answer, do "
+    "decision of the user's, write them the question in a message the moment you see it, before "
+    "you go on with the rest. Ask with ask_user once nothing else is left to do without the "
+    "answer: at once, or after the rest is finished, tried and saved. Until they answer, do "
     "nothing that hangs on it, and never tell another agent they approved or chose what they did "
     "not say."
 )

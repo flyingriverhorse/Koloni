@@ -591,9 +591,10 @@ MOST_HANDED = 200
 
 
 def _told(factory, ctx: Ctx, path: Path) -> bool:
-    """Whether a file outside the project is as an agent of this chat wrote it: all its text stands
-    in what one of their calls was handed (a here-string, a here-document, a file tool's text) - no
-    write there is on record. Any other's text is what a tool gave back, not shown.
+    """Whether a file is as an agent of this chat wrote it: all its text stands in what one of their
+    calls was handed (a here-string, a here-document, a file tool's text) - for one whose write is
+    not on record: outside the project, or a command's own of a moment ago. Any other's text is
+    what a tool gave back, not shown.
     shortcut: not one written in pieces, or in another encoding than UTF-8; add them if met."""
     try:
         if path.stat().st_size > MAX_WRITE_BYTES:

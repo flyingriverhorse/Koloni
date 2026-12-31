@@ -911,7 +911,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
             (unread if unread is not None else []).append(fact)
             return False, path, None, "", False
-        if not _agents(self._factory, ctx.cid, root, path):
+        # (`_told`: one a command just wrote is on record only later - 31 Dec 2026, live: a Tester
+        # was refused its own helper, "contents are not shown", after the user had said yes)
+        if not (_agents(self._factory, ctx.cid, root, path) or _told(self._factory, ctx, path)):
             return plain, path, None, digest, exact
         # (a line that runs an agent's program is judged, its program shown)
         return False, path, shown, digest, exact
@@ -964,8 +966,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         measures: bool,
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
-        its digest. Only one an agent wrote, one git has in the project, or one of the temporary
-        folder's as an agent of the chat wrote it (`_told`): the text of any other (a fetched
+        its digest. Only one an agent wrote (on record, or its text in a call of the chat's:
+        `_told`), or one git has in the project: the text of any other (a fetched
         `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
         (`measures`), which it runs itself: any is shown there, with the fact where the branch did
         not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
@@ -975,10 +977,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         commit = made_here.began(copy, root) or "HEAD"
         for _part, path, may_change in _line_files(root, command, cwd):
             outside = not path.is_relative_to(root.resolve())
-            by_agent = (
-                _told(self._factory, ctx, path)
-                if outside
-                else _agents(self._factory, ctx.cid, root, path)
+            by_agent = (not outside and _agents(self._factory, ctx.cid, root, path)) or _told(
+                self._factory, ctx, path
             )
             if not (by_agent or measures or _git_has(root, commit, path)):
                 continue
