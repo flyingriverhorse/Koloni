@@ -234,8 +234,8 @@ function NotMergedYet({ id, branch, name, passed }: { id: string; branch: Branch
             two together.
           </div>
           <div>
-            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to send {name} on: its next card goes in.{' '}
-            {dirty.length === 0 && more}
+            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to have {name} settle it: its next card goes
+            in. {dirty.length === 0 && more}
           </div>
         </>
       )}

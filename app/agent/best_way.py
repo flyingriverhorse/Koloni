@@ -817,9 +817,6 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
     wish = of_agent(runner, child.agent_id)
     if ended != "completed":
         return
-    copy = runner._copies.get(child.agent_id)
-    if copy is not None and runner._withdrawn.get(child.agent_id, (None,))[-1]:
-        await runner._same(child.agent_id, copy)  # (KOLONİ's own merge is none of its work)
     if wish is not None and child.agent_id not in wish.done:
         runner._scored[child.agent_id] = await measured(runner, child, wish)
     elif again := _again(runner).get(child.agent_id):

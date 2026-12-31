@@ -202,7 +202,7 @@ def test_two_agents_add_one_new_file_and_both_go_in(make_client, wait_run, proje
     def notes(words, id):
         return step(call("write_file", {"path": "NOTES.md", "content": words}, id))
 
-    up = {"to": "Coder 2", "message": "bring your branch up to date"}
+    up = {"to": "Coder 2", "message": "bring your branch up to date", "bring_up": True}
     lead = [step(bg("one", "s1"), bg("two", "s2")), text("at work"), text("one is back")]
     lead += [take(id="t1"), take(agent="Coder 2", id="t2"), step(call("message_agent", up, "m"))]
     lead += [take(agent="Coder 2", id="t3"), text("both are in")]
@@ -274,7 +274,7 @@ def test_only_a_file_git_does_not_track_there_is_held_back(
     if git_has == "neither" and name == "NOTES.md":  # the user has git track it; its agent goes on
         git(project_dir, "add", "NOTES.md")
         git(project_dir, "commit", "-q", "-m", "the user's notes")
-        up = {"to": "Coder", "message": "bring your branch up to date"}
+        up = {"to": "Coder", "message": "bring your branch up to date", "bring_up": True}
         model.by_agent["Lead"] += [step(call("message_agent", up, "m")), take(id="t2"), text("ok")]
         again(client, cid, "git has my notes now, put the two together", wait_run)
         assert result_of(model, "t2") == WAITS.format(why=clash), result_of(model, "t2")

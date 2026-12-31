@@ -667,6 +667,7 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        target = replace(target, bring_up=args.get("bring_up") is True)
         # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
         if target.run_id != ctx.run_id and best_way_plans.of(self, ctx.run_id):
             raise ToolError(best_way_plans.EARLIER_AGENT.format(name=target.name))

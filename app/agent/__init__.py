@@ -514,7 +514,7 @@ FROM_HEAD = (
     "{branch} started from your last commit, not your folder as it was: {why}. Your "
     "uncommitted changes were not in it."
 )
-# A go-on's branch brought up to date where it clashed, for its agent to put together
+# A go-on's branch brought up to date where it clashed and that was asked, for its agent to settle
 # (`_bring_up`); the branch kept after its merge (`_keep_branch`); a pull request in place of the
 # merge (`_pull_request`).
 RESOLVE_WORDS = (
@@ -1634,7 +1634,7 @@ class AgentRunner(
         if late is not None:
             self._drop_branch(late, force=not again)
 
-    def _give_back(self, owner: str) -> copies.Copy | None:
+    def _give_back(self, owner: str, bring_up: bool) -> copies.Copy | None:
         """An agent that stopped unfinished goes on - its kept copy, if its card is
         still undecided and none of it applied, is its copy again: what it read and wrote
         there holds, and its card is withdrawn (its work comes to the user again when the
@@ -1679,7 +1679,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
-            self._bring_up(owner, copy, card)  # (its branch's clash: brought up to date)
+            self._bring_up(owner, copy, card, bring_up)
             return copy
         if paths:
             folder = self._ctxs[owner].folder

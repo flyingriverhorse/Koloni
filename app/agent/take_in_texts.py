@@ -336,7 +336,7 @@ NAMES_EARLIER = (
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
-# Told an agent that goes on in a branch that clashes while it holds what is not committed:
+# Told an agent asked to settle its branch's clash while it holds what is not committed:
 # KOLONİ merges nothing over that (`_bring_up`).
 COMMIT_FIRST = (
     "Your branch {branch} does not merge cleanly into the project's {into}, and your working copy "
@@ -344,7 +344,7 @@ COMMIT_FIRST = (
     "branch up to date (git merge {into})."
 )
 CONFLICTED = (
-    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "does not merge cleanly ({files}): message {name} with bring_up true to settle it with {into}, "
     "then take it in"
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"

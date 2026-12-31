@@ -97,6 +97,7 @@ from app.git import pr_words
 from app.shapes.serialize import merge_out
 from app.teams.roles import WRITE, can_change_things, find_role, title_of
 from app.teams.team import only_in_project
+from app.told.sub_agents import BRANCH_CLASHES
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
 
@@ -823,35 +824,34 @@ class TakeInMixin(TakeInWaysMixin):
             run_id, payload = merge.run_id, merge_out(merge)
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
 
-    def _bring_up(self: "AgentRunner", owner: str, copy: copies.Copy, card: dict) -> None:
-        """An agent told to go on whose waiting branch does not merge cleanly gets its branch up to
-        date first (the owner, 12 Dec 2026: the branch goes back to its writer): KOLONİ merges the
-        branch its card (`card`: `Merge.branch`) was made for into its worktree, as a resolve does
-        (`git.merge_in`), and where files are left marked the agent is told which
-        (`RESOLVE_WORDS`, after its last message); its commit at its end concludes the merge
+    def _bring_up(
+        self: "AgentRunner", owner: str, copy: copies.Copy, card: dict, asked: bool
+    ) -> None:
+        """An agent told to go on whose waiting branch clashes is told so (`BRANCH_CLASHES`), no
+        more: it may be asked a question alone. `asked` (message_agent's `bring_up`): KOLONİ merges
+        the branch its card (`card`: `Merge.branch`) was made for into its worktree and tells it
+        which files are left marked (`RESOLVE_WORDS`); its commit at its end concludes the merge
         (`git.commit_branch`). Over changes not committed nothing is merged: it is told to do both
         (`COMMIT_FIRST`). Where git will not, nothing is done: the next card says it still clashes.
-        Its worktree is pictured as it begins there, last (`_same`).
+        Its worktree is pictured first (`_same`): a merge there is a change.
         shortcut: git runs on the event loop, as a go-on's other steps do, and what it ignores is
-        walked there; a thread if felt.
-        shortcut: that the merge is KOLONİ's own is held in memory alone (`_withdrawn`): killed
-        meanwhile, the next start commits it with its marks; on its card's record if ever met."""
+        walked there; a thread if felt."""
         from app.agent import RESOLVE_WORDS  # (it imports this)
 
-        into, before, said, marked = card.get("into"), None, "", []
-        if into and copy.branch and waiting.clashes_now(copy, card):
+        self._withdrawn[owner] = *self._withdrawn[owner][:2], waiting.picture(copy)
+        into, branch = card.get("into") or "", copy.branch or ""
+        files = waiting.clashes_now(copy, card) if into and branch else []
+        said = BRANCH_CLASHES if files else ""
+        if files and asked:
+            hooks = self.settings.runtime_root / "no-hooks"
             try:
-                before, _sha, marked = git.merge_in(
-                    copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
-                )
-                said = RESOLVE_WORDS if marked else ""
+                files = git.merge_in(copy.root, branch, into, hooks)[2]
+                said = RESOLVE_WORDS if files else ""
             except git.NotCommitted:
                 said = COMMIT_FIRST
             except git.Refused:
-                pass
-        merge_id, row = self._withdrawn[owner][:2]
-        self._withdrawn[owner] = merge_id, row, waiting.picture(copy), before
-        words = said.format(into=into, branch=copy.branch, files=waiting.paths_said(marked))
+                said = ""
+        words = said.format(into=into, branch=branch, files=waiting.paths_said(files))
         if words and owner in self._ctxs:
             self._nudge(self._ctxs[owner], words)
         elif words:
@@ -862,10 +862,10 @@ class TakeInMixin(TakeInWaysMixin):
         `earlier`) goes on IN its waiting branch's worktree, as the same turn's `_give_back` gives
         a copy back: nothing written there is touched. Its card is withdrawn - not turned down: no
         files, no card -, the folder's links made again, the copy its own (and, of a new agent,
-        the record of where it is). Where its branch does not merge cleanly, it is brought up to
-        date first (`_bring_up`). False where there is none: not a card being decided
-        (`_deciding`), nor one whose folder cannot be read - where it is gone, git's record of the
-        worktree goes too, so that the branch opens again at its tip (`_branch_again`)."""
+        the record of where it is). Where its branch does not merge cleanly: `_bring_up`. False
+        where there is none: not a card being decided (`_deciding`), nor one whose folder cannot be
+        read - where it is gone, git's record of the worktree goes too, so that the branch opens
+        again at its tip (`_branch_again`)."""
         from app.judge.push_judge import at_start  # (as `config_digest` is, below: not at import)
 
         runtime = self.settings.runtime_root
@@ -921,7 +921,7 @@ class TakeInMixin(TakeInWaysMixin):
         self._copies[target.agent_id] = copy
         # (Its end, finished or stopped, keeps its work on a card again: `_waits_aside`.)
         self._given_back.add(target.agent_id)
-        self._bring_up(target.agent_id, copy, card)
+        self._bring_up(target.agent_id, copy, card, target.bring_up)
         return True
 
     async def _waiting_decided(

@@ -1107,8 +1107,9 @@ def test_a_sent_branch_is_not_counted_merged(make_client, wait_run, repo, github
 # --- a clash after the turn: the branch goes back to its writer --------------------------------
 
 
+@pytest.mark.parametrize("how", ["reply", "leave"])
 def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, how
 ):
     from tests.test_claim_scenarios import write
 
@@ -1121,8 +1122,9 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
         step(write("lines.txt", both, "w")),  # (it puts the two together, marks gone)
         text("brought up to date"),
     ]
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
-    lead = [take(id="t"), up, take(id="t2"), text("in")]
+    up = {"to": "Coder", "message": "settle it", "bring_up": True, "how": how}
+    sent = [text("sent back")] if how == "leave" else []  # (its reply comes as a note)
+    lead = [take(id="t"), step(call("message_agent", up, "m")), *sent, take(id="t2"), text("in")]
     client, _pid, cid, run_id = branched(make_client, project_dir, lead, coder=coder)
     held.wait_partial()
     target = project_dir / "lines.txt"
@@ -1152,7 +1154,9 @@ def test_an_agent_called_back_before_any_take_in_of_its_own_is_brought_up_to_dat
     afresh; where nothing clashes its branch is left as it is."""
     spawn2 = {"role": "Coder", "task": "more", "on_branch": "more", "background": False}
     opened = step(call("spawn_agent", spawn2, "s2"))
-    up = step(call("message_agent", {"to": "Coder 2", "message": "bring it up to date"}, "m"))
+    up = step(
+        call("message_agent", {"to": "Coder 2", "message": "settle it", "bring_up": True}, "m")
+    )
     then = [take(id="t"), up, take(agent="Coder 2", id="t2"), text("in")]
     lead = [opened, text("both wait")] if later else [opened, *then]
     client, _pid, cid, run_id = branched(make_client, project_dir, lead)
@@ -1201,13 +1205,13 @@ def test_a_clash_over_changes_not_committed_is_told_and_nothing_is_merged(
     seen, runner = {}, client.app.state.runner
     real = runner._bring_up
 
-    def bring_up(owner, copy, card):
-        real(owner, copy, card)
+    def bring_up(owner, copy, *more):
+        real(owner, copy, *more)
         seen["held"] = (tree / "lines.txt").read_bytes()
 
     runner._bring_up = bring_up
     model = model_of(client)
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    up = step(call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m"))
     model.by_agent["Lead"] += [up, text("ok")]
     again(client, cid, "go on", wait_run)
     said = [str(m.get("content")) for m in model.calls_of["Coder"][-1]]
@@ -1300,10 +1304,9 @@ def test_told_to_go_on_after_its_branch_was_merged_it_goes_on_on_a_new_branch(
 
 
 def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):
-    held = Gate()  # (the marks left, another line of the file written: else the merge goes again)
-    more = step(edit("six", "SIX-agent", "e2"))
-    coder = [step(edit("two", "TWO-agent")), held.step(text("done")), more, text("left as it is")]
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    held = Gate()
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done")), text("left as it is")]
+    up = step(call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m"))
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [take(id="t"), up, take(id="t2"), text("waits")], coder=coder
     )
@@ -1320,6 +1323,17 @@ def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run,
     (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
     assert untouched(project_dir) == before
+    # Messaged again, for a question and to settle it: nothing is merged over the marks.
+    why = step(call("message_agent", {"to": "Coder", "message": "why?"}, "m2"))
+    model_of(client).by_agent["Lead"] += [why, up, take(id="t3"), text("in")]
+    both = {"path": "lines.txt", "content": LINES.replace("two", "TWO-both")}
+    reads = step(call("read_file", {"path": "lines.txt"}, "r"))
+    settled = [reads, step(call("write_file", both, "w")), text("settled")]
+    model_of(client).by_agent["Coder"] += [text("it was unclear"), *settled]
+    again(client, cid, "ask why, then have it settled", wait_run)
+    assert result_of(model_of(client), "r", "Coder").count("<<<<<<<") == 1
+    answer = result_of(model_of(client), "t3")
+    assert answer.startswith("MERGED ") and line(project_dir) == "TWO-both", answer
 
 
 def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_back(

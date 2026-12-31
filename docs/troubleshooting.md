@@ -189,7 +189,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 ## Taking work in
 
 **"main and {agent} both changed {files}, and git cannot put the two together."**
-: The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: it puts the files together
+: The branch and your project changed the same lines. Ask the Orchestrator to have the agent settle it: it puts the files together
   on its branch, and its next card goes in. Or merge it yourself with git, or press **Throw it away**.
 
 **"Your folder has changes that are not committed: {files}"**

@@ -76,7 +76,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Chat**: a question to an agent whose finished work waits on its card and clashes with your project no longer spoils that work. KOLONİ had brought your changes into its branch for it, and committed them half put together, conflict marks too, where the agent only answered. Now the branch and the card are as they were, unless something was written there meanwhile ([docs](use/workspace.md#when-an-agent-stops)).
+- **Chat**: a question to an agent whose finished work waits on its card and clashes with your project no longer spoils that work: its branch, its files and its card stay as they were. KOLONİ had brought your changes into its branch at every message, and the agent left the question and edited the files. Now it does so only where the Orchestrator sends the agent on to settle the clash ([docs](use/workspace.md#two-agents-and-one-file)).
 - **Chat**: the Orchestrator can go on with an agent of an earlier message also where a later agent has its name, such as the first round's Coder 2 of a Best way. It is told which one it reached, and how to reach the older one ([docs](use/best-way.md#the-others)).
 - **Canvas**: a step whose agent was stopped after it was sent on no longer says "Its work is in the project" because of what the agent had done before that, nor that its work waits to be taken in where no card waits.
 - **Stop everything**: where an agent still worked after the answer that sent it on had ended, the Orchestrator's call to it is closed too. Before, it stood as running for good, though the agent was stopped.

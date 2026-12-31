@@ -37,14 +37,15 @@ from app.judge import masking
 from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.judge.push_ask import Leave
 from app.judge.push_judge import PR_NO
+from app.told.sub_agents import BRANCH_CLASHES
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
-from tests.test_take_in_branch import branches, finished, line, worktrees
+from tests.test_take_in_branch import branches, finished, line, snap_of, worktrees
 from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
-from tests.test_take_in_tool import LONG, model_of, result_of
+from tests.test_take_in_tool import LONG, branched, model_of, result_of
 
 pytestmark = needs_git
 
@@ -122,10 +123,11 @@ def test_the_orchestrators_discard_leaves_the_branch_at_its_tip_and_removes_only
     assert {one["status"] for one in snap["file_changes"]} == {"discarded"}
 
 
-def gone_on(client, cid, wait_run) -> dict:
+def gone_on(client, cid, wait_run, bring_up=False) -> dict:
     """The discarded Coder is asked something, and changes nothing: its new agent's `copy`."""
+    asks = {"to": "Coder", "message": "end here", "bring_up": bring_up}
     model_of(client).by_agent["Lead"] += [
-        step(call("message_agent", {"to": "Coder", "message": "end here"}, "m")),
+        step(call("message_agent", asks, "m")),
         text("back"),
     ]
     model_of(client).by_agent["Coder"] += [text("as it was")]
@@ -146,8 +148,9 @@ def test_a_question_to_its_agent_leaves_discarded_work_discarded(
     make_client, wait_run, project_dir
 ):
     client, cid, tip = discarded(make_client, wait_run, project_dir)
-    for _ in range(2):  # (its second question goes to the agent that answered the first)
-        gone_on(client, cid, wait_run)
+    # (its second question goes to the agent that answered the first; bring_up has nothing to bring)
+    for bring_up in (False, True):
+        gone_on(client, cid, wait_run, bring_up)
         merge = card(client.get(f"/api/conversations/{cid}").json())
         assert merge["status"] == "discarded"
         assert git(project_dir, "rev-parse", "koloni/two") == tip and worktrees(project_dir) == 1
@@ -160,8 +163,8 @@ def test_a_question_to_its_agent_leaves_a_waiting_card_as_it_was(
 ):
     client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
     was = card(snap)
-    for _ in range(2):
-        gone_on(client, cid, wait_run)
+    for bring_up in (False, True):  # (nothing clashes: it changes nothing)
+        gone_on(client, cid, wait_run, bring_up)
         now = card(client.get(f"/api/conversations/{cid}").json())
         for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
             assert now[one] == was[one], one
@@ -229,60 +232,46 @@ def test_an_agent_cut_short_at_a_question_goes_on_with_its_work(
     assert "TWO-agent" in held and "THREE-agent" in held
 
 
-@pytest.mark.parametrize(
-    "wrote",
-    [
-        "nothing",
-        "stopped",
-        "the merge taken back",
-        "the clash put right",
-        "a file of the user's",
-    ],
-)
-def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
-    make_client, wait_run, project_dir, wrote
+@pytest.mark.parametrize("later", [True, False], ids=["later turn", "same turn"])
+def test_a_question_to_work_that_clashes_merges_nothing_and_leaves_it_as_it_was(
+    make_client, wait_run, project_dir, later
 ):
-    """Live, 31 Dec 2026: its branch was brought up to date for the answer, and the merge, with its
-    conflict marks, was committed over the work that waited."""
-    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
-    was, tip = card(snap), git(project_dir, "rev-parse", "koloni/two")
+    """Live, 31 Dec 2026: the project's branch was merged into its own for the question, its agent
+    told to put the two together: it did that, and its finished work was another."""
+    asked, gate = Gate(), Gate()
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so? change no file"}, "m"))
+    lead = [text("it waits")] if later else [asked.step(asks), text("ok")]
+    client, _pid, cid, run_id = branched(make_client, project_dir, lead)
+    if later:
+        wait_run(client, cid, run_id, timeout=LONG)
+    else:
+        asked.wait_partial()
+    was, tip = card(snap_of(client, cid)), git(project_dir, "rev-parse", "koloni/two")
     theirs = (project_dir / "lines.txt").read_bytes().replace(b"two", b"TWO-user")
     (project_dir / "lines.txt").write_bytes(theirs)
     git(project_dir, "commit", "-qam", "the user's own")
-    gate, file = Gate(), Path(was["kept_in"], "lines.txt")
-    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
-    model_of(client).by_agent["Lead"] += [asks, text("ok")]
+
+    def held():
+        tree = Path(was["kept_in"])
+        files = {one: one.read_bytes() for one in tree.rglob("*") if one.is_file()}
+        return files, git(tree, "status", "--porcelain")
+
+    before = held()
     model_of(client).by_agent["Coder"] += [gate.step(text("because"))]
-    run_id = said_later(client, cid, "ask Coder why")
+    if later:
+        model_of(client).by_agent["Lead"] += [asks, text("ok")]
+        run_id = said_later(client, cid, "ask Coder why")
+    asked.release()
     gate.wait_partial()
-    assert b"<<<<<<<" in file.read_bytes()  # (its agent sees the clash, as before)
-    if wrote == "the clash put right":
-        file.write_bytes(theirs.replace(b"TWO-user", b"TWO-both"))
-    elif wrote == "the merge taken back":
-        git(file.parent, "merge", "--abort")
-    elif wrote == "stopped":
-        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-    elif wrote != "nothing":
-        file.with_name("mine.txt").write_text("the user's, meanwhile")
+    assert held() == before  # (as its agent finds it: no marks)
     gate.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    on_branch = git(project_dir, "show", "koloni/two:lines.txt")
-    assert "<<<<<<<" not in on_branch
-    if wrote in ("nothing", "stopped", "the merge taken back"):
-        now = card(snap)
-        for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
-            assert now[one] == was[one], one
-        assert git(project_dir, "rev-parse", "koloni/two") == tip
-        assert "TWO-agent" in file.read_text() and "<<<<<<<" not in file.read_text()
-        assert git(file.parent, "status", "--porcelain") == ""
-        return
-    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert kept["id"] != was["id"] and git(project_dir, "rev-parse", "koloni/two") != tip
-    if wrote == "the clash put right":
-        assert "TWO-both" in on_branch and not kept["branch"]["conflicts"]
-    else:
-        assert "meanwhile" in git(project_dir, "show", "koloni/two:mine.txt")
-        assert "TWO-agent" in on_branch and kept["branch"]["conflicts"] == ["lines.txt"]
+    now = card(wait_run(client, cid, run_id, timeout=LONG))
+    for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
+        assert now[one] == was[one], one
+    assert held() == before and git(project_dir, "rev-parse", "koloni/two") == tip
+    said = [str(m.get("content")) for m in model_of(client).calls_of["Coder"][-1]]
+    fact = BRANCH_CLASHES.format(branch="koloni/two", into="main", files="lines.txt")
+    assert any(fact in one for one in said), said[-3:]
 
 
 def test_what_the_user_changed_in_its_folder_before_a_question_comes_on_its_card(

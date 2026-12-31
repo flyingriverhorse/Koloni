@@ -1188,15 +1188,15 @@ def _unsaved(tree: Path) -> tuple[list[str], list[str]]:
     return sorted({entry[3:] for entry in found if entry[:2] != "??"} | kept), sorted(new)
 
 
-def clashes_now(copy: copies.Copy, card: dict) -> bool:
-    """Whether a waiting branch clashes with the one its card (`Merge.branch`) was made for, looked
-    at now as take_in does: the card may be from before another agent's work went in. Where the
-    project is on another branch, or git does not say, the card's word stands."""
+def clashes_now(copy: copies.Copy, card: dict) -> list[str]:
+    """The files a waiting branch clashes in with the one its card (`Merge.branch`) was made for,
+    looked at now as take_in does: the card may be from before another agent's work went in. Where
+    the project is on another branch, or git does not say, the card's word stands."""
     with contextlib.suppress(git.Refused):
         look = git.branch_look(copy.project, copy.branch or "", copy.start, copy.snapshot_sha)
         if look["into"] == card.get("into"):
-            return bool(look["conflicts"])
-    return bool(card.get("conflicts"))
+            return look["conflicts"]
+    return card.get("conflicts") or []
 
 
 def unsaved_work(copy: copies.Copy) -> str | None:

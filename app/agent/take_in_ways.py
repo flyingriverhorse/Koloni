@@ -397,33 +397,21 @@ class TakeInWaysMixin(OnTopMixin):
         """A waiting card withdrawn as `owner` goes on with its work - not turned down: no files, no
         card. How it was is kept, for one that changes nothing (`_still_left`)."""
         row = ("status", "files", "kept_in", "branch", "decided_at")
-        self._withdrawn[owner] = merge.id, {one: getattr(merge, one) for one in row}, None, None
+        self._withdrawn[owner] = merge.id, {one: getattr(merge, one) for one in row}, None
         merge.status, merge.files, merge.kept_in = "discarded", [], None
         merge.decided_at = now()
 
     async def _same(
-        self: "AgentRunner", me: str, copy: copies.Copy, tip: str | None = None
+        self: "AgentRunner", me: str, copy: copies.Copy, tip: str | None
     ) -> tuple | None:
         """The worktree (`waiting.picture`) of an agent sent on that left it as it was: as its
         waiting work's was pictured (`_bring_up`), else with nothing beside its branch's `tip`.
-        KOLONİ's own merge there (`_bring_up`'s) is taken back first, unless a file git has was
-        written since (a new one stays where it is): a question's answer never commits its marks.
-        (A way's before it is measured, too.) None: it changed something."""
-        merge_id, row, was, before = self._withdrawn.get(me, (None, {}, None, None))
+        None: it changed something."""
+        was = self._withdrawn.get(me, (None, {}, None))[2] or (tip, [], [], [])
 
         def same() -> tuple | None:
-            now_is, as_was = waiting.picture(copy), was or (tip, [], [], [])
-            if now_is is None or _off_branch(copy.project, copy.root, copy.branch or ""):
-                return None
-            alike = now_is == as_was
-            if before and now_is[:2] == as_was[:2]:
-                hooks = self.settings.runtime_root / "no-hooks"
-                git.undo_merge_in(copy.root, copy.branch or "", before, hooks)
-                now_is = waiting.picture(copy)
-                self._withdrawn[me] = merge_id, row, now_is if alike else as_was, None
-            elif before and git.unsaved(copy.root) is None:  # (its agent took it back itself)
-                alike = now_is == (as_was[0], [], *as_was[2:])
-            return now_is if alike else None
+            off = _off_branch(copy.project, copy.root, copy.branch or "")
+            return was if not off and waiting.picture(copy) == was else None
 
         with contextlib.suppress(git.Refused):
             return await to_its_end(asyncio.to_thread(same))

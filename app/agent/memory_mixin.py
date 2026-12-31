@@ -541,7 +541,7 @@ class MemoryMixin:
             # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id
             if owner == target.agent_id and owner not in self._copies:
-                if back := self._give_back(owner):
+                if back := self._give_back(owner, target.bring_up):
                     self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:

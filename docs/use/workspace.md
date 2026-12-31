@@ -162,7 +162,8 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 ### Two agents and one file
 
 Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
-the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.
+the merge. Where git cannot put the two together, the Orchestrator sends the second one's agent on to settle it: KOLONİ
+merges your branch into the agent's then, and only then. A question to that agent merges nothing.
 
 An agent with no tool that writes files (a Reviewer, a Tester, a Researcher) waits for nobody: several look at the project at
 the same time. If a file changes there while a CLI run **Native** looks, and no CLI says it wrote it, KOLONİ may record
@@ -246,12 +247,13 @@ back out with **Undo**. What the card leaves out, where the branch is and what t
 
 | The card says | What to do |
 |---|---|
-| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
+| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to have the agent settle it. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
 | "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
 | The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
-| The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
+| The agent is at work again | Wait for its next card. |
+| The branch still holds git's conflict marks | Ask the Orchestrator to have the agent take them out. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
 ### Put in uncommitted { #put-in-uncommitted }
