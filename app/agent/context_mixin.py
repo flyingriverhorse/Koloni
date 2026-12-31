@@ -95,7 +95,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-SYSTEM_PROMPT = """You are KOLONİ's coding agent, working inside one project folder: {root}
+SYSTEM_PROMPT = """You are KOLONİ's agent, for work of any kind, inside one project folder: {root}
 
 Use the tools to inspect files before you answer questions about them, and to make the
 changes the user asks for. Paths are relative to the project folder. Read a file before you

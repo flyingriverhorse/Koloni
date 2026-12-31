@@ -393,11 +393,11 @@ TESTS_YOURS = (
     "every test command passed after your last change; otherwise fix the work or tell the user. "
     "Where you cannot run commands yourself, have an agent run them or say they were not run.\n\n"
     + LOOK_AT_IT
-    + " Before you say the work is done, hold it against each thing asked for. What you would list "
-    "as left and could do - missing, only looking as if it works, or tripping its user the first "
-    "day - do now. Theirs to give or decide (their prices, an account, the language it speaks): "
-    "leave what stands, put a marked sample where nothing does, and ask. Name what you installed "
-    "on this computer."
+    + " Before you say the work is done, hold it against each thing asked for. Do now what of it "
+    "is still missing, only looks as if it works or would trip its user the first day; what nobody "
+    "asked for, leave out, and offer it in a line if it is worth it. Theirs to give or decide "
+    "(their prices, an account, the language it speaks): leave what stands, put a marked sample "
+    "where nothing does, and ask. Name what you installed on this computer."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -471,11 +471,13 @@ EACH_ASKED = (
     "holds, fails, or could not be tried, and why."
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
-# names it in its report and leaves it: `handoff.REPORT_PROMPT`).
+# names it in its report and leaves it: `handoff.REPORT_PROMPT`). Asked to change one word on a
+# label, Opus mended an unrelated fault in the same file too, with a test for it, 3 of 3 while
+# "mend a small one near the work" stood here; 0 of 3 since (31 Dec 2026).
 FAULTS_YOURS = (
-    "A fault outside the job, met by you or named in a report, is not lost: mend a small one near "
-    "the work unless the user told you to leave the rest, put each one you leave on the To-do list "
-    "with add_task in the same answer, unasked, and tell the user which you did."
+    "A fault outside the job, met by you or named in a report, is neither lost nor mended "
+    "unasked, unless your work cannot hold with it: put it on the To-do list with add_task in the "
+    "same answer, and tell the user of it in a sentence."
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (
