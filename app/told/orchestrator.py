@@ -51,8 +51,9 @@ TALK_PROMPT = (
 ASKED_IN_WORDS = (
     "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
     "decision of the user's, write them the question and go on with the rest; once nothing can go "
-    "on without the answer, at once or at the end, ask with ask_user. Until they answer, do nothing "
-    "that hangs on it, and never tell another agent they approved or chose what they did not say."
+    "on without the answer, at once or at the end, ask with ask_user. Until they answer, do "
+    "nothing that hangs on it, and never tell another agent they approved or chose what they did "
+    "not say."
 )
 
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
