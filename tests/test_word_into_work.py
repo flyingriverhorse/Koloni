@@ -32,7 +32,7 @@ REFUSED = "not while you answer the user"
 
 
 def mark_of(session_app):  # noqa: F811
-    """This run's own mark, as the CLI's instructions say it (`words.HEARD_IN_RESULT`)."""
+    """This run's own mark, as the CLI's instructions say it (`told.clis.HEARD_IN_RESULT`)."""
     (mark,) = set(re.findall(r"\[KOLONİ [0-9a-f]{8}\]", session_app.record()["stdin"]))
     return mark
 

@@ -11,11 +11,12 @@ import pytest
 from app.agent.chain import work_message
 from app.agent.plan_document import approved_steps
 from app.agent.spawn_mixin import SpawnMixin
-from app.agent.words import APPROVED, approved_text
+from app.agent.words import approved_text
 from app.db.models import Agent, Message, Question, Run, Skill
 from app.db.models import now as at_now
 from app.memory import preference_words
-from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, OWN_WORDS, STEPS_SO_FAR
+from app.told.orchestrator import APPROVED, STEPS_SO_FAR
+from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, OWN_WORDS
 from tests.conftest import Gate
 from tests.keyed import OWN
 from tests.test_agents_page import _translator_off

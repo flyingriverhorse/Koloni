@@ -18,14 +18,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import ALONGSIDE, GIT_ON_BRANCH, GIT_UNREAD
 from app.agent.approvals_mixin import HELD_NOW, _kept_from_a_copy, _searched
-from app.agent.ctx import ASKED_OUTSIDE
-from app.agent.words import linked_words
 from app.config import REPO_ROOT, load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.told.sub_agents import ALONGSIDE, ASKED_OUTSIDE, GIT_IN_WORKTREE, GIT_UNREAD, linked_words
 from app.workspace import HARD_LINK, NUL_IN_PATH, copies
 from tests.conftest import Gate, scaled
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -127,7 +125,7 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     # hooks folder an empty one beside the tree), and it is told git works on its branch
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
-    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) + GIT_UNREAD in seen["stdin"]
+    assert GIT_IN_WORKTREE.format(branch=coder["copy"]["on_branch"]) + GIT_UNREAD in seen["stdin"]
     assert ALONGSIDE + ASKED_OUTSIDE in seen["stdin"]
     argv = seen["argv"]
     # the folders the worktree shares with the project, by where they really are
@@ -803,7 +801,7 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_wait
     # hooks folder an empty one beside the tree), and it is told git works on its branch
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
-    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
+    assert GIT_IN_WORKTREE.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
     (project_dir.parent / "go").write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -1139,7 +1137,7 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     assert (
         f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
     )
-    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in told
+    assert GIT_IN_WORKTREE.format(branch=coder["copy"]["on_branch"]) in told
     assert (
         linked_words(True, False) in told and "--add-dir" not in seen["argv"]
     )  # (the project has none here)

@@ -24,14 +24,7 @@ from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import (
-    AGENT_TERMINAL,
-    HEARD_IN_RESULT,
-    NATIVE_NEEDS_A_FOLDER,
-    STEERED,
-    KoloniWord,
-    MarkedNote,
-)
+from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED, KoloniWord, MarkedNote
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
@@ -59,6 +52,7 @@ from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
+from app.told.clis import HEARD_IN_RESULT
 from app.toolbox.tools import ToolError
 from app.workspace import project_map
 

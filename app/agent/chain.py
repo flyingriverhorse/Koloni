@@ -12,9 +12,10 @@ from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
-from app.agent.words import AGENT_TERMINAL, PLAN_GO
+from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Run, now
 from app.teams.roles import title_of
+from app.told.orchestrator import PLAN_GO
 
 
 def chain_of(session: Session, run_id: str) -> list[str]:

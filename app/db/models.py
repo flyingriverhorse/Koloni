@@ -134,7 +134,7 @@ class Conversation(Base):
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # "plan": each new message of the user's starts a plan turn first: the Lead only reads, and
     # what it answers is a plan the user approves, edits or turns down. "spec" (Spec and plan):
-    # ordinary turns, the Lead told how to agree on the work first (`words.SPEC_AND_PLAN`). "off".
+    # ordinary turns, the Lead told how to agree on the work first (`SPEC_AND_PLAN`). "off".
     plan_first: Mapped[str] = mapped_column(String(4), default="off", server_default="off")
     # Test and review changes, for this chat (None, "off", "on"): gone in 0.2.0 - whether to run
     # the checks is the Orchestrator's. Kept for old databases, never read; no migration.

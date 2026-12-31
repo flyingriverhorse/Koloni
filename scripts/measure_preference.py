@@ -68,23 +68,21 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from measure_judge import provider_of  # noqa: E402
 
-from app.agent.context_mixin import (  # noqa: E402
-    ASK_PROMPT,
-    ASKED_IN_WORDS,
-    BRIEF_PROMPT,
-    HAND_ON_PROMPT,
-    LANGUAGE_PROMPT,
-    PROVIDERS_PROMPT,
-    REPORT_ONCE,
-    SYSTEM_PROMPT,
-)
 from app.config import load_settings  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS, Providers  # noqa: E402
 from app.memory import preference_words  # noqa: E402
 from app.teams.roles import BUILTIN_ROLES, LEAD  # noqa: E402
+from app.told.everyone import ASK_PROMPT, BRIEF_PROMPT, HAND_ON_PROMPT, SYSTEM_PROMPT  # noqa: E402
+from app.told.orchestrator import (  # noqa: E402
+    ASKED_IN_WORDS,
+    KEEP_PROMPT,
+    LANGUAGE_PROMPT,
+    PROVIDERS_PROMPT,
+    REPORT_ONCE,
+)
 from app.toolbox.tools import ASK_USER_SCHEMA, TOOL_SCHEMAS  # noqa: E402
-from app.toolbox.tools_at_work import KEEP_PROMPT, SUGGEST_PREFERENCE_SCHEMA  # noqa: E402
+from app.toolbox.tools_at_work import SUGGEST_PREFERENCE_SCHEMA  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "preference_cases.json"
 TOOL = "suggest_preference"

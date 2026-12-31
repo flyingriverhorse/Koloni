@@ -27,11 +27,11 @@ Contract:
 import pytest
 
 from app.db.models import Agent
+from app.told.sub_agents import LOOK_AGAIN, ONLY_ASKED
 
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
-from app.agent.summary import LOOK_AGAIN, ONLY_ASKED  # noqa: E402
 from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
@@ -217,7 +217,10 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
-    assert "answer it in your report, suggestions too" in first
+    assert (
+        "Mend those your task names, all where it names none" in first
+        and "suggestions too" not in first
+    )
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):

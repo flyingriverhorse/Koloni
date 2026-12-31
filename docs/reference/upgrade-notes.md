@@ -99,6 +99,7 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 | 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
 | 0272 | Deletes each project's **Measure command**. Going back brings it back empty. |
 | 0273 | Gives the built-in Coder, Tester and Reviewer new wording: the smallest change, and what must change. Keeps any wording you changed. |
+| 0274 | Tells the built-in Tester to try as many cases as the work needs, a handful for a small page. Keeps any wording you changed. |
 
 ### 0.2.4
 

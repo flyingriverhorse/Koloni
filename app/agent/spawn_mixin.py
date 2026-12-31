@@ -91,6 +91,7 @@ from app.teams.team import (
 )
 from app.teams.team import find as find_entry
 from app.todo import topics
+from app.told.sub_agents import FINDINGS_ANSWERED, FINDINGS_HANDED
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, job_name
 from app.workspace import project_map
 
@@ -163,14 +164,6 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
     return text
 
 
-# Above and under the findings a new agent is handed (`findings_from`), under its task.
-FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
-FINDINGS_ANSWERED = (
-    "Mend each by the smallest change and answer it in your report, suggestions too, a line each: "
-    "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`. Leave only a matter of taste, "
-    "what adds to what was asked for or costs more than the harm (a security problem never does), "
-    "or the user's to decide."
-)
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
     "started: {name}, working; its result will come to you as a message from {name} - with a "

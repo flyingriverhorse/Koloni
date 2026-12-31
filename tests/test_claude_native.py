@@ -1107,7 +1107,7 @@ def test_own_setup_is_a_setting_of_claude_code_only_and_reaches_its_native_clien
 def test_claude_code_natively_is_told_to_answer_in_the_users_language_after_its_own_sub_agents():
     # (Live, B-136's run: a Turkish question got its last answer in English, after its background
     # sub-agent's English report - the session Lead is told the user's language in its instructions.)
-    from app.llm.model_native import CLAUDE_RULES
+    from app.told.clis import CLAUDE_RULES
 
     assert (
         "in the language of the last user\nmessage of the conversation, even after a sub-agent"

@@ -16,11 +16,13 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
-from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
+from app.agent.words import ANSWER_PREFIX, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
 from app.db.models import Agent, Flag, Message, Run, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.teams.roles import ORCHESTRATOR, on_record_as
+from app.told.everyone import FINDING_KINDS
+from app.told.sub_agents import LOOK_AGAIN, ONLY_ASKED
 from app.workspace import attachments
 
 # (That line is skipped, in a Findings section a model writes it in too.)
@@ -476,21 +478,6 @@ def _hand_on(findings: list[dict] | None) -> str:
         + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
         + (f"\n\nSuggestions: {ideas}" if ideas else "")
     )
-
-
-# Told to a check role sent on by a message once it reported, after FINDINGS_PROMPT (before it, that
-# one's `Findings: none` had the last word, also for a question): its newest look stands.
-LOOK_AGAIN = (
-    "You reported on this work before. Where the message has you look at it again, look at what "
-    "was mended and what that touched: a new thing beside what the user asked for is a "
-    "suggestion, a new matter of taste is none, and nothing left to find is a good result. That "
-    "section holds all that is wrong now, also what you found before and is not mended: it takes "
-    "the place of your earlier findings. "
-)
-ONLY_ASKED = (
-    "Where the message only asks you something, leave the section out, `Findings: none` too: what "
-    "you found before then stands."
-)
 
 
 def look_again(ctx: Ctx) -> str:

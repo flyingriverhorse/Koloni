@@ -7,6 +7,7 @@ import json
 import unicodedata
 
 from app.memory import knowledge
+from app.told.asked import PAGES_ASKED
 from app.toolbox import web
 from app.workspace import koloni
 
@@ -67,23 +68,12 @@ def page(root: str, known: dict, at: int) -> tuple[str, str | None] | None:
     return listed[at] if 0 <= at < len(listed) else None
 
 
-# (It has no tool or file here, and its answer once told the user so.)
-ASKED = (
-    "You answer the user's question about {topic} from what KOLONİ learned of it: its guide and "
-    "what its pages say, both below. What neither says, you do not know: say so - never answer it "
-    "from memory. Beside what you say name the page it is from, by its title or its address, and "
-    "where the guide marks an entry unsure, say to try it first. The user reads your answer as it "
-    "is: answer the question alone. Never name a file or a folder KOLONİ keeps, and do not speak "
-    "of tools, of searching or of what you were given."
-)
-
-
 def asked_of(root: str, known: dict, question: str) -> list[dict]:
     """What a model is asked for a question on the Sources page (Ask it something): the guide - not
     its list of sections, which it cannot open -, the parts of the pages `knowledge.lookup` finds
     for the question's words, each under its page's address, and the question."""
     record, text = knowledge.learned(root, known) or {}, knowledge.guide(root, known) or ""
-    told = ASKED.format(topic=known["topic"])
+    told = PAGES_ASKED.format(topic=known["topic"])
     if why := knowledge.stale(root, known, record):
         told += f" The guide may be old ({why}): say so in your answer."
     if other := knowledge.version_warning(record):

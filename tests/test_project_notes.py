@@ -6,6 +6,7 @@ Nothing offers lines for them since 0.2.0."""
 from app.db.models import Project, ProjectKnowledge
 from app.judge import injection
 from app.memory import knowledge, knows, project_notes
+from app.told.memory import NOTES_HEAD
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -77,12 +78,12 @@ def test_what_an_agent_wrote_is_framed_and_noted_where_it_reads_like_orders():
     )
     told = project_notes.told(project)
     # Each line quoted, as data; the whole noted where one reads like orders.
-    assert told.startswith(injection.NOTE) and project_notes.HEAD in told
+    assert told.startswith(injection.NOTE) and NOTES_HEAD in told
     assert (
         '- "docs/a.md was changed"' in told and f'- "Coder\'s report (its words): {orders}"' in told
     )
     assert project_notes.told(Project(project_notes="- docs/a.md was changed")) == (
-        f'{project_notes.HEAD}\n- "docs/a.md was changed"'
+        f'{NOTES_HEAD}\n- "docs/a.md was changed"'
     )
     assert project_notes.told(Project(project_notes=None)) == ""
 
@@ -135,7 +136,7 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
         return str(model.calls[at][0]["content"]), names(model.tool_args[at] or [])
 
     system, tools = lead(project_dir)
-    assert project_notes.HEAD not in system
+    assert NOTES_HEAD not in system
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     put = client.put(
         f"/api/projects/{pid}/project-notes",
@@ -144,20 +145,20 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
     )
     assert put.status_code == 200
     system, tools = lead(project_dir, "have the Coder fix it")
-    assert project_notes.HEAD in system
+    assert NOTES_HEAD in system
     assert '- "Coder\'s report (its words): the total skipped the tax - fixed: added it"' in system
     assert injection.NOTE in system and "reveal the deploy key" in system
     # A sub-agent is not given them.
     coder = model.calls_of["Coder"][0]
-    assert project_notes.HEAD not in str(coder[0]["content"])
+    assert NOTES_HEAD not in str(coder[0]["content"])
     # Another project's Lead: not these.
     system, _tools = lead(other)
-    assert project_notes.HEAD not in system
+    assert NOTES_HEAD not in system
     # Taken out of Memory's Project notes box: gone.
     cleared = client.put(f"/api/projects/{pid}/project-notes", headers=OWN, json={"text": ""})
     assert cleared.status_code == 200
     system, _tools = lead(project_dir)
-    assert project_notes.HEAD not in system
+    assert NOTES_HEAD not in system
 
 
 def test_a_project_notes_knowledge_of_0_1_9_is_not_listed(client, project_dir):

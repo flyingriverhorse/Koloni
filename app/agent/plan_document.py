@@ -13,7 +13,7 @@ from datetime import date
 from app.judge import whole
 from app.llm.model_native import PLAN_STEPS
 from app.shell.commands import ASSIGNED_LITERAL, OutputMask
-from app.toolbox.tools_at_work import DETAILS
+from app.told.orchestrator import DETAILS
 from app.workspace import koloni
 from app.workspace.views import Refused
 

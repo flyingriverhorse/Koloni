@@ -14,13 +14,13 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import best_way_plans, lead_questions
-from app.agent.context_mixin import ASK_NOT_REPORT
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER
 from app.agent.push_words import TOLD, read
 from app.db.models import Agent, Message, Question
 from app.judge import injection
 from app.teams.team import quoted
+from app.told.sub_agents import ASK_NOT_REPORT
 from tests import test_best_way_plans as plans
 from tests.conftest import Gate, answer_question, scaled
 from tests.test_background_spawn import bg

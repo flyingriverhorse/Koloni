@@ -4,27 +4,20 @@ the same kind as with the role's tile unticked - nor told to use it."""
 
 import pytest
 
-from app.agent.context_mixin import (
+from app.agent.planning_mixin import SWITCHED_OFF
+from app.agent.talk_mixin import TICK
+from app.computer import base as computer
+from app.db.models import Flag
+from app.llm.model_native import CLAUDE_SHELLS, CLAUDE_WRITES
+from app.teams.roles import ALL_TOOLS, COMPUTER, GOES_WITH, SWITCHABLE, tools_off
+from app.told.everyone import (
     ASK_PROMPT,
     HAND_ON_PROMPT,
     MESSAGE_PROMPT,
     NO_WRITES_PROMPT,
     SYSTEM_PROMPT,
 )
-from app.agent.planning_mixin import SWITCHED_OFF
-from app.agent.talk_mixin import TICK
-from app.computer import base as computer
-from app.db.models import Flag
-from app.llm.model_native import CLAUDE_SHELLS, CLAUDE_WRITES
-from app.teams.roles import (
-    ALL_TOOLS,
-    COMPUTER,
-    GOES_WITH,
-    OFF_ASKING,
-    OFF_TOLD,
-    SWITCHABLE,
-    tools_off,
-)
+from app.told.roles import OFF_ASKING, OFF_TOLD
 from tests.kept_helpers import OWN
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_attachment_agents import send, step

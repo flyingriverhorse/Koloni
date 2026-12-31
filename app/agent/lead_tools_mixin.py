@@ -27,16 +27,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.learn_mixin import LearnMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import (
-    AGENT_TERMINAL,
-    ONBOARDING_PROMPT,
-    PLAN_KEPT,
-    PLAN_LISTED,
-    PLAN_STEPS,
-    SPEC_AND_PLAN,
-    TALKS_PROMPT,
-    approved_text,
-)
+from app.agent.words import AGENT_TERMINAL, PLAN_KEPT, approved_text
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
@@ -59,12 +50,25 @@ from app.memory import preference_words
 from app.shapes.serialize import channel_message_out, message_out
 from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
+from app.told.asked import ADVICE
+from app.told.everyone import NOT_LEARNED
+from app.told.orchestrator import (
+    AGREE_PROMPT,
+    ONBOARDING_PROMPT,
+    PLAN_LISTED,
+    PLAN_STEPS,
+    ROLE_OPEN_HERE,
+    SPEC_AND_PLAN,
+    STANDING_NOTED,
+    STEPS_SO_FAR,
+    TALKS_PROMPT,
+    WAYS_PROMPT,
+)
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     AGENTS_AT_WORK_SCHEMA,
-    AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
     CLOSE_ROLE_SCHEMA,
@@ -79,7 +83,6 @@ from app.toolbox.tools_at_work import (
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
-    NOT_LEARNED,
     NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -96,20 +99,16 @@ from app.toolbox.tools_at_work import (
     READS_AS_ORDERS,
     REPLACES,
     ROLE_CLOSED_HERE,
-    ROLE_OPEN_HERE,
     STANDING_MOST,
-    STANDING_NOTED,
     STANDING_SCOPE,
     START_PLAN_SCHEMA,
     STEP_PROPERTY,
-    STEPS_SO_FAR,
     STOP_AGENT_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WATCH_CI_SCHEMA,
-    WAYS_PROMPT,
 )
 
 if TYPE_CHECKING:
@@ -734,7 +733,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                         asking.model,
                         asking.model_name or "",
                         [
-                            {"role": "system", "content": advisor.ADVICE},
+                            {"role": "system", "content": ADVICE},
                             {"role": "user", "content": sent},
                         ],
                     )

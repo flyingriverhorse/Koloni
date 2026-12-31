@@ -54,14 +54,6 @@ ASKED_NOBODY = (
     "not run: your own check asks a person about this step, and nobody is asked here. Do not do "
     "it another way: go on with the rest, and say in your answer what was not done"
 )
-# What it is told of the folders outside the project it also works in, and of those the user opened
-# to read (as `context_mixin.ALSO_PROMPT`, `READ_PROMPT`: no judge of KOLONİ's is there).
-FOLDERS = (
-    "You also work in these folders outside the project, as you do in it: {folders}. Give "
-    "a path there in full (absolute).",
-    "You may also read in these folders outside the project: {folders}. Give a path there "
-    "in full (absolute). The user opened them for reading only: change nothing there.",
-)
 # Why a row was not run (after "Not run: ").
 REFUSED = "refused by Claude Code's own check: {why}"
 NOT_TURNED_ON = "its Full access was over, and its own check could not be turned on"

@@ -16,19 +16,13 @@ import pytest
 
 from app import git as app_git
 from app.agent import AgentRunner, bring_mixin
-from app.agent.bring_mixin import (
-    BRING_PROMPT,
-    HELD_BROUGHT,
-    MOST_BYTES,
-    included,
-    look,
-    secrets_in,
-)
+from app.agent.bring_mixin import HELD_BROUGHT, MOST_BYTES, included, look, secrets_in
 from app.agent.merge import _as_branch, _kept_branch
 from app.agent.take_in_mixin import waiting_branch
 from app.agent.take_in_texts import GIT_IGNORES, ONLY_IGNORED, OWN_ENV
 from app.db.models import Agent, FileChange
 from app.llm import raw
+from app.told.orchestrator import BRING_PROMPT
 from app.toolbox.tools import PlannedChange, ToolError
 from app.workspace import Workspace, copies
 from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)

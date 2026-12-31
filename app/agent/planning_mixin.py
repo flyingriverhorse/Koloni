@@ -18,7 +18,6 @@ from app.agent.best_way import ROUND_WHY
 from app.agent.chain import plan_work
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
-from app.agent.words import SPEC_AND_PLAN
 from app.db.models import (
     Agent,
     Conversation,
@@ -35,29 +34,13 @@ from app.shapes.schemas import PlanApproveIn
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
 from app.teams.team import Would, plans_itself, quoted, would_run
+from app.told.orchestrator import DETAILS, PLAN_TURN, SPEC_AND_PLAN
 from app.toolbox.tools import ToolError, role_lines
-from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, TRY_WAYS_SCHEMA
+from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, _LeadTurn
 
-# What a plan turn's Orchestrator is told.
-PLAN_TURN = (
-    "This turn is for a plan only. Read and search the project as much as you need, but "
-    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
-    "Its first line is a heading, `# ` and what the job is in two to four words: its document is "
-    "named so. The plan stands under it. "
-    f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
-    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
-    "which role does which part, cases, checks, risks. The page folds that part away. The work "
-    "itself starts in a later turn, once the user approves the plan. Where a plan of yours waits "
-    "already, what they write is about that plan. If they approve it, call start_plan and end your "
-    'answer; where their yes changes it too ("leave the last step out, then go ahead"), send the '
-    "whole changed plan with the call. Where you have no start_plan, say that Approve on its card "
-    "starts it. If they change it without a yes, answer with the whole plan anew, that change in "
-    f"it, and its `{DETAILS}`. If they do neither (a question, a word sent by mistake), answer "
-    f"only that, with no `{DETAILS}` line: the plan that waits stays on its card."
-)
 PLAN_MOST = 20_000  # characters
 CHATS_OWN = "this chat's own model"  # (where a plan is written with no strongest model to be had)
 ON_ITS_CARD = (

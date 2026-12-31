@@ -11,11 +11,12 @@ import sys
 import pytest
 
 from app.agent.words import NOT_HEARD
-from app.llm import agy_home, agy_hook, agy_own
+from app.llm import agy_home, agy_hook
 from app.llm.agy_home import git_identity
 from app.llm.agy_words import Words
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_agy import AgyClient
+from app.told.clis import IN_SANDBOX
 from tests.conftest import scaled
 from tests.test_agy_agent import FAKE, agy_app, start  # noqa: F401  (a fixture)
 from tests.test_agy_session import koloni
@@ -63,7 +64,7 @@ def test_it_is_told_of_its_sandbox_only_where_it_works_in_one(agy_app, wait_run,
         cid, run_id = start(client, project_dir, provider, level)
         wait_run(client, cid, run_id)
         sandboxed = level == "full_auto" and sys.platform == "win32"
-        assert (agy_own.IN_SANDBOX in prompt(agy_app)) is sandboxed, level
+        assert (IN_SANDBOX in prompt(agy_app)) is sandboxed, level
 
 
 # --- a word sent while it works (`agy_words`) ------------------------------------------------

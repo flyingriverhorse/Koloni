@@ -609,7 +609,7 @@ def test_with_a_guide_spawn_agent_takes_a_provider_and_a_model():
 
 
 def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait_run, project_dir):
-    from app.agent import TEAM_PROMPT
+    from app.told.everyone import TEAM_PROMPT
     from tests.test_agent_talk import tool_named
     from tests.test_chat_flow import start, text
 
@@ -652,7 +652,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
 def test_an_agent_that_cannot_open_sub_agents_is_told_nothing_of_the_guide(
     make_client, wait_run, project_dir
 ):
-    from app.agent import TEAM_PROMPT
+    from app.told.everyone import TEAM_PROMPT
     from tests.test_chat_flow import text
     from tests.test_spawn import begin, spawn
 
@@ -669,7 +669,7 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
 ):
     """After the user asked, in Turkish, for an agent on a provider that was not there:
     the lead answered in English that it did not understand."""
-    from app.agent import LANGUAGE_PROMPT, PROVIDERS_PROMPT, REPORT_ONCE
+    from app.told.orchestrator import LANGUAGE_PROMPT, PROVIDERS_PROMPT, REPORT_ONCE
     from tests.test_chat_flow import text
     from tests.test_spawn import begin, spawn
 
@@ -702,8 +702,8 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
 
 
 def test_the_guide_says_a_provider_is_also_picked_when_the_user_asks_for_it_by_name():
-    from app.agent import TEAM_PROMPT
     from app.teams.team import describe, guide
+    from app.told.everyone import TEAM_PROMPT
 
     head, *providers = describe(guide([row("Local"), row("Codex", "codex_cli")])).splitlines()
     assert len(providers) == 2  # still one line, above one line for each provider

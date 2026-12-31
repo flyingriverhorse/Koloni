@@ -771,7 +771,7 @@ WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["case
 
 
 def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
-    from app.agent.living_mixin import WOKEN
+    from app.told.orchestrator import WOKEN
 
     assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 14
     langs = [one["lang"] for one in WOKEN_CASES]
@@ -893,7 +893,7 @@ def test_the_checks_set_is_told_whose_tests_they_are_and_runs_them_itself(measur
     assert len(jobs) == 8 and {one["lang"] for one in jobs} == {"en", "tr"}
     names = [one["function"]["name"] for one in measure.tools()]
     assert names[-1] == "take_in" and "run_command" in names and "run_checks" not in names
-    from app.agent.words import TESTS_YOURS
+    from app.told.orchestrator import TESTS_YOURS
 
     assert TESTS_YOURS in measure.system_prompt("x", jobs[0])
     assert TESTS_YOURS not in measure.system_prompt("x", case_of("en-go-01"))

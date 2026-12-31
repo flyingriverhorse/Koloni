@@ -10,6 +10,7 @@ import pytest
 from app import memory as kept
 from app.db.models import Message, Project
 from app.memory import preference_words
+from app.told.memory import SAID_HEAD
 from app.toolbox.tools_at_work import KEPT_HERE_TOLD, NOT_KEPT_TOLD, STANDING_SCOPE, SUGGESTED
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -53,7 +54,7 @@ def test_a_project_wish_is_kept_by_itself_with_undo_and_no_judge_reads_it(
     with client.app.state.session_factory() as session:
         project = session.get_one(Project, pid)
         said, given = kept.briefing(session, project, "", lead=True)
-        assert (said, given) == (f"{preference_words.SAID_HEAD}\n{PROJECT}", [])
+        assert (said, given) == (f"{SAID_HEAD}\n{PROJECT}", [])
         assert preference_words.confirmed(session) is None and project.rules is None
     # (what looks the memory up finds what was learned, never a wish)
     assert client.get(f"/api/projects/{pid}/memory/search?q=tests").json()["memory"] == []

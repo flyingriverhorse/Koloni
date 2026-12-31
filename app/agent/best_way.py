@@ -58,6 +58,34 @@ from app.teams.roles import (
 from app.teams.team import quoted_in_chat
 from app.teams.way_evidence import Way, evidence_of
 from app.teams.way_values import Value
+from app.told.best_way import (
+    CHANGE,
+    COMPARE,
+    COMPARE_ASKED,
+    COUNT_USERS,
+    COUNT_YOURS,
+    DECIDING,
+    DESIGN_FIRST,
+    IF_OVER,
+    KEEP,
+    KEEP_IF_OVER,
+    KEEP_NOW,
+    LEARNED,
+    LOOKED_FOR,
+    LOOKED_NOW,
+    LOOKED_PLAN,
+    LOOKED_WORK,
+    NEXT_ROUND,
+    NO_LIST,
+    PLANS_TOLD,
+    SAY_LOOKS,
+    SAY_ONE,
+    STEPS,
+    TABLE,
+    TABLE_VALUES,
+    TAKE_ONE,
+    WISH_TOLD,
+)
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -97,76 +125,21 @@ ROUNDS_HELD = (
 )
 GIT_LATE = "git did not answer in time just now, and each way is done on a git branch: try again"
 
-# How what the wish asks (`told`) is said in the answer (`ChatRowsMixin._wish_told`), not on
-# spawn_agent: live (26 Dec 2026), Claude Code loads that tool's description once it reaches for it,
-# so haiku opened none, 2 of 2; with the words after the message it opened two.
-THIS_ANSWER = "(KOLONİ, for this answer only: {said}.)"
-# What the Orchestrator is told while the wish is open (`told`).
-WISH_TOLD = (
-    "the user asked for the best way (/best) in this message: {first}pick the role the task needs "
-    "(one that only looks, as a Tester or a Reviewer, is no way) and open {count} of it at once "
-    "with spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
-    "looks at each as it ends. Open only the ways now: other work of the message comes after this "
-    "round, or you do it yourself. When all have reported, KOLONİ tells you its facts on them side "
-    "by side and how to go on: up to {rounds} in all. Say in your first words how many of which "
-    "role you open"
-)
-# ...and before that, while it has not said what it looks for (`Wish.looks_for`).
-SAY_LOOKS = (
-    "first call try_ways with looks_for, so that KOLONİ can tell the user what you look for (it "
-    "starts nothing twice), then "
-)
-# ...and before both in a chat with Spec and plan on: which comes first.
-DESIGN_FIRST = (
-    "Spec and plan is on, and the design comes first: open none before the user's yes to it - the "
-    "approved work is an answer of its own, and there you start them with try_ways. Where the job "
-    "needs no design, "
-)
-COUNT_USERS = "{n} (the user's number)"
-# With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
-PLANS_TOLD = (
-    "the user asked for the best way (/best) in this message, with Plan first on: {first}open "
-    "{count} agents of the role the task needs at once with spawn_agent - each reads the project "
-    "and answers with its own plan for the whole task, changing nothing; their reports come back "
-    "to you in this answer. Then tell the user each plan in short and how it meets what you look "
-    "for, and end your answer with the one plan you take, written out whole - it is this turn's "
-    "plan, which the user approves: say whose it is and why. Say in your first words how many of "
-    "which role you open"
-)
 PLANS_OPENED = "the agents that write a plan each, opened so far: {names}. You look for: {list}"
 PLANS_REPORTED = "{n} of {m} plans reported: {names}."
 PLANS_NONE = "None of the {m} plans reported."
 PLANS_STOPPED = " {names} ended before its plan was done."
-COUNT_YOURS = "2 to {most}"
 AT_WORK = (
     "the ways are at work ({names}): KOLONİ tells you its facts on them once all have reported - "
     "open no more of them now. {change}"
 )
 # ... in an answer to another message of the user's, meanwhile (`beside`).
 BESIDE = "ways of an earlier message (/best) are at work ({names}). {change}"
-CHANGE = (
-    "You look for: {list}. If the user adds to that or changes it, call try_ways with change true "
-    "and looks_for, the whole list as it is then; else leave it"
-)
-NO_LIST = "(not said yet)"
 # What the Orchestrator looks for, in the chat: after `STARTED`, after the user's own command, and
 # changed (`looks`).
 LOOKS = " looks for: {list}. Write here to add or change one."
 LOOKS_NOW = "What it looks for now: {list}."
 LOOKS_MOST, LOOKS_LONG = 5, 160  # (things, characters of each)
-# ... and as a way is given it (`joins`), and one at work as it changes.
-LOOKED_FOR = (
-    "KOLONİ: several agents do this job at once, each its own way, and the user gets the best. "
-    "They are compared by: {list}. {how}"
-)
-LOOKED_NOW = (
-    "KOLONİ: what the ways of this job are compared by has changed. It is now: {list}. {how}"
-)
-LOOKED_WORK = (
-    "Do the job so that each holds, and say for each in your report what you did and how you "
-    "checked it, or that you did not check it."
-)
-LOOKED_PLAN = "Say for each in your plan how it is met."
 SAID_LOOKS = " The chat says now what you look for."
 IN_THE_PLAN = " Where you showed a plan, put it in its done_when too."
 # What is measured (try_ways' `measure`), after the list in the chat.
@@ -187,22 +160,6 @@ NONE_AT_WORK = (
     "try_ways without change"
 )
 NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
-# ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides. With
-# the round's order, and in each answer till then a reminder.
-DECIDING = (
-    "the user's best way (/best) waits for your word after round {done} of {rounds}: another "
-    "round, or your answer ends it, as KOLONİ's facts on that round say. {change}"
-)
-NEXT_ROUND = (
-    "Decide on another round: {left} left. It is done when what you look for holds. Look at the "
-    "best one as the user would: what is weak in it, what another did better, what a Tester or a "
-    "Reviewer found. Only what would make it clearly better is worth a round; a small thing you "
-    "mend or say. Where the user said how far to go, go that far without asking; else ask first "
-    "with ask_user, in one short question that says what would get better, as it costs about as "
-    "much again. For a round, open {count} of {role} at once with spawn_agent, each with round_why "
-    "(one without it only mends or looks), and tell them what this round showed: they begin from "
-    "the project as it is now."
-)
 ROUND_WHY = {
     "type": "string",
     "description": "Only for another round of the user's best way, once a round is done: why you "
@@ -247,16 +204,9 @@ SAY_SO = ": say so to the user"
 NO_TESTS_RUN = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it."
 )
-TAKE_ONE = (
-    "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
-    "each way - or none, where none is better than the project as it is. The rest wait on their "
-    "cards."
-)
 ORCHESTRATOR_TAKES = (
     " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."
 )
-# ... of ways whose result is what they say, not a file.
-SAY_ONE = "Say which answer you judge best and why: they changed no file, so none is taken in."
 ORCHESTRATOR_SAYS = " The Orchestrator says which it judges best."
 # Every one opened so far is done and only one was opened (`after`), said to the Orchestrator while
 # its answer is at work: one opened later joins the round, which ends with that answer (`settles`).
@@ -264,18 +214,6 @@ ALONE = (
     "It is the only one opened so far. Open another to go on, or end your answer and the round is "
     "over with it."
 )
-# What the Orchestrator alone is asked with an order, one short list (`_steps`): whether what it
-# looks for holds, which it takes, whether to go on - and, where it ends, the table.
-STEPS = " Now, in this order: {steps}"
-COMPARE = "Go through what you look for one by one, for each way: {list}."
-COMPARE_ASKED = "what the user asked for"  # (it named nothing: `Wish.looks_for`)
-TABLE = (
-    "end your answer with a small table in the user's language: a row for each thing you look for"
-    '{values}, a column for the project before and one for each way, "not looked at" where nobody '
-    "looked. Say in a sentence what got worse than before."
-)
-TABLE_VALUES = " with what KOLONİ measured"
-IF_OVER = "If you open no other round, say why and "
 # Rounds left: whether it is done is the Orchestrator's to decide.
 DECIDE = " {left} left. The Orchestrator decides whether to run another."
 # The rounds Settings allows are a cap: at the last, none can be asked for.
@@ -290,28 +228,6 @@ ENDED_CUT = (
     "Best way ended after round {n} of {rounds}: the answer that was to decide ended ({how})."
 )
 WHY_MOST = 200  # (characters of its why said in the line)
-# With the last order, to an Orchestrator that has `remember`; the chat's line does not say it.
-KEEP = (
-    "{when} keep what came out for the next chats: call remember once with one short sentence, "
-    "kind tried - what was tried, what came out and why, with what was measured, before and after."
-    " Say it where none was clearly the best, or one stopped or failed. KOLONİ puts what it knows "
-    "of each way under the sentence from its own record: do not list it. If nothing of it would "
-    "help a next agent, keep nothing. And they write nothing into the memory themselves: where a "
-    "report ends with what its agent learned, keep what the next agent would trip over too, each "
-    "once, kind works."
-)
-KEEP_NOW = "Before your last message,"
-KEEP_IF_OVER = (
-    "Only if you end here (after another round you are asked again), before your last message"
-)
-# A way has no `remember` (`joins`): live (26 Dec 2026), two at work at once kept nearly the
-# same sentence twice. The Orchestrator, who reads them all, keeps it once.
-LEARNED = (
-    "KOLONİ: you are one of several agents that do this job, each its own way, and none of you "
-    "writes into the project's memory. If you find out something the next agent would otherwise "
-    'have to find out again, end your report with it, in one short sentence after "What I '
-    'learned:". Nothing found out: leave it out.'
-)
 KEPT_TOLD = " KOLONİ put what it knows of each way under it, from its own record."
 FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
 WENT_ON = "its work went on after KOLONİ looked at it"

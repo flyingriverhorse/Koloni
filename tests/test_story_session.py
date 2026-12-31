@@ -8,6 +8,7 @@ import pytest
 from app.db.models import Agent, BacklogTask, Run, Story, Topic, now
 from app.teams.team import quoted
 from app.todo import backlog, stories, topics
+from app.told.memory import EARLIER_TOPICS
 from tests.test_backlog import setup
 from tests.test_chat_flow import text
 
@@ -78,7 +79,7 @@ def test_earlier_topics_are_told_by_name_a_storys_too(story):
     now_ = turn_of(session, here, ended=False)
     titles = [one.title for one in topics.earlier_topics(session, now_)]
     assert titles == ["Login düzelt", "Footer’daki yıl yanlış", "Just a question"]
-    assert topics.titles_line(session, now_, quoted) == topics.EARLIER_TOPICS.format(
+    assert topics.titles_line(session, now_, quoted) == EARLIER_TOPICS.format(
         titles=", ".join(map(quoted, titles))
     )
 

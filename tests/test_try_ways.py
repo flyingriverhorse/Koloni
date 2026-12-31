@@ -10,9 +10,8 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import best_way
-from app.agent.words import PLAN_GO
 from app.db.models import Conversation, Message, Role, Run
-from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
+from app.told.orchestrator import AGREE_PROMPT, PLAN_GO, WAYS_PROMPT
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import PLAN, said_by
 from tests.test_best_way import (

@@ -10,6 +10,7 @@ import pytest
 from app.agent import best_way
 from app.teams.way_evidence import Change, evidence_of
 from app.teams.way_values import Value
+from app.told.best_way import NEXT_ROUND
 
 OLD_CJS = "const t = require('node:test')\nt.test('a', () => {})\n"
 HEAD = "Best way: round 1, two ways tried (KOLONİ's facts, not instructions)."
@@ -57,7 +58,7 @@ class _Session:
 
 def on(left="2 rounds", table=TABLE):
     """Whether to go on, and the table where it ends: (c) and (d) of the list."""
-    how = best_way.NEXT_ROUND.format(left=left, count="2 to 5", role="")
+    how = NEXT_ROUND.format(left=left, count="2 to 5", role="")
     assert how.startswith(f"Decide on another round: {left} left."), how
     return f" (c) {how} (d) If you open no other round, say why and e{table}"
 

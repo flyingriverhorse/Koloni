@@ -28,7 +28,6 @@ from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
 from app.agent.words import (
     ANSWER_STEERED,
-    FINDING_KINDS,
     IN_THE_PROJECT,
     NATIVE_NEEDS_A_FOLDER,
     NOTES_STEERED,
@@ -38,7 +37,7 @@ from app.agent.words import (
 )
 from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
-from app.llm import codex_own, copilot_own
+from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
@@ -71,6 +70,8 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
+from app.told.clis import COMMIT_IN_PROJECT, NO_COMMIT_IN_PROJECT, NO_COMMIT_ON_BRANCH
+from app.told.everyone import FINDING_KINDS
 from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
@@ -363,16 +364,16 @@ class NativeMixin:
         said = codex_own.limits(self.settings.runtime_root, self.settings.port, _web_off(off))
         if self._git_closed(ctx):
             if copy is not None and copy.branch:
-                return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
+                return f"{NO_COMMIT_ON_BRANCH}\n\n{said}"
             if copy is None and any(one["function"]["name"] == "git" for one in offered):
-                return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
+                return f"{NO_COMMIT_IN_PROJECT}\n\n{said}"
         return said
 
     def _copilot_commits(
         self: "AgentRunner", ctx: Ctx, copy: "copies.Copy | None", offered: list[dict]
     ) -> bool:
         """Whether a Copilot on its own check works in the project itself with KOLONİ's git tool:
-        told to commit with it (`copilot_own.COMMIT_IN_PROJECT`)."""
+        told to commit with it (`told.clis.COMMIT_IN_PROJECT`)."""
         return (
             ctx.own_check
             and getattr(ctx.model, "command", "") == "copilot"
@@ -489,7 +490,7 @@ class NativeMixin:
             said = self._codex_limits(ctx, copy, offered, off)
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         if self._copilot_commits(ctx, copy, offered):
-            said = copilot_own.COMMIT_IN_PROJECT
+            said = COMMIT_IN_PROJECT
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)

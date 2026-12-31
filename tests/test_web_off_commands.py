@@ -165,7 +165,7 @@ def test_codex_at_full_access_is_refused_the_live_command_while_web_is_off(
     client, provider, _ = native_app([{"run": LIVE, "output": "{}\n"}, {"say": "ok"}])
     client.headers.update(OWN)
     switch(client, "http_request", False).raise_for_status()
-    # (at Full auto it is told so, and its own review decides: `codex_own.WEB_OFF`)
+    # (at Full auto it is told so, and its own review decides: `told.clis.WEB_OFF`)
     cid, run_id = codex_start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     asked = not_run(
