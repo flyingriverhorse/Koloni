@@ -166,6 +166,29 @@ def test_stop_ends_both_sent_on(cli, wait_run, project_dir, tmp_path):
     assert not any(client.app.state.runner._later_work.values())
 
 
+@needs_git
+@pytest.mark.parametrize("alone", [False, True], ids=["everything", "that_one"])
+def test_a_stop_after_the_answer_closes_the_call_that_sent_it_on(
+    cli, project_dir, tmp_path, monkeypatch, alone
+):
+    """Stop everything left the Orchestrator's message_agent "running" for good (31 Dec 2026)."""
+    git_project(project_dir, monkeypatch)
+    first = [{"say": "Both are at work."}]
+    client, cid, run_id, _coder, reviewer = sent_on(cli, project_dir, tmp_path, first)
+    cli[0].rescript([{"say": "Read it."}])
+    reviewer.release()  # (the answer waits for one that only looks, not for the Coder)
+    snap = once(client, cid, lambda s: all(over(r) for r in s["runs"]))
+    (coder,) = [a for a in snap["agents"] if a["run_id"] == run_id and a["name"] == "Coder"]
+    assert coder["status"] == "running"
+    stop = f"/api/agents/{coder['id']}/stop" if alone else "/api/hold"
+    assert client.post(stop, headers=OWN).status_code in (200, 204)
+    now_on = lambda s: next(a["status"] for a in s["agents"] if a["id"] == coder["id"])  # noqa: E731
+    once(client, cid, lambda s: now_on(s) == "cancelled")
+    snap = once(client, cid, lambda s: all(t["ended_at"] for t in s["tool_calls"]))
+    (call,) = [t for t in sent(snap) if t["id"] == coder["tool_call_id"]]
+    assert call["status"] == ("failed" if alone else "interrupted"), call
+
+
 def test_stop_as_the_clis_answer_ends_still_ends_both(
     cli, wait_run, project_dir, tmp_path, monkeypatch
 ):

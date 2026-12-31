@@ -638,8 +638,9 @@ function backSaid({ state, runs }: Reading, last: Agent[]): string {
   if (cards.at(-1)?.status === 'pending') return 'Back, waits to be taken in'
   // (Undone since by a commit, its files still say that they went in.)
   const undone = cards.at(-1)?.commit?.undone
-  if (cards.some(isIn) || (!undone && made.some(one => ['applied', 'merged'].includes(one.status))))
-    return 'Its work is in the project'
+  const wentIn = cards.some(isIn) || (!undone && made.some(one => ['applied', 'merged'].includes(one.status)))
+  // (One cut short: what went in may be from an earlier turn of its, before it was sent on.)
+  if (wentIn && last.every(one => one.status === 'completed')) return 'Its work is in the project'
   if (made.some(one => one.status === 'in_copy')) return 'Back, waits to be taken in'
   if (last.some(agent => foundBox(state, agent)?.look === 'mending')) return 'What it found is being mended'
   return runs.at(-1)?.status === 'running' ? `The ${ORCHESTRATOR} reads it` : `Back. ${NOT_SAID}`

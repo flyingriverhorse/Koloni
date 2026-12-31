@@ -73,6 +73,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Canvas**: a step whose agent was stopped after it was sent on no longer says "Its work is in the project" because of what the agent had done before that.
+- **Stop everything**: where an agent still worked after the answer that sent it on had ended, the Orchestrator's call to it is closed too. Before, it stood as running for good, though the agent was stopped.
 - **Stop** pressed in the moment a CLI's answer was ending is no longer lost. Before, the answer could stay at work, waiting for agents nobody wanted any more, until you pressed Stop again.
 - **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
 - **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
@@ -80,6 +82,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
 - **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
 - **Agents**: what a Tester or a Reviewer found reaches the Orchestrator whole, up to 2,000 characters each. It was cut at 500, and the Orchestrator had to ask for the rest ([docs](use/chat-and-canvas.md#what-an-agent-found)).
+- **Chat**: the line under an answer no longer says files in the project's `.koloni` folder "changed back" when they were only the Orchestrator's own working files, made and taken away again.
 - **First steps** no longer offers a provider that cannot be used as the way out.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.

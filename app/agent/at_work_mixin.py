@@ -1086,17 +1086,20 @@ class AtWorkMixin:
         await asyncio.shield(asyncio.gather(*(one[3] for one in ending), return_exceptions=True))
         with self._factory() as session:
             rows = {
-                agent_id: (run_id, status)
-                for agent_id, run_id, status in session.execute(
-                    select(Agent.id, Agent.run_id, Agent.status).where(
+                agent_id: (run_id, status, call_id)
+                for agent_id, run_id, status, call_id in session.execute(
+                    select(Agent.id, Agent.run_id, Agent.status, Agent.tool_call_id).where(
                         Agent.id.in_([one[1] for one in ending])
                     )
                 )
             }
-        for _opener, child_id, cid, _work in ending:
+        for opener, child_id, cid, _work in ending:
             if child_id not in rows:
                 continue
-            run_id, status = rows[child_id]
+            run_id, status, call_id = rows[child_id]
+            # (The call that opened it, cut with it: past its answer no end of the turn closes it.)
+            with contextlib.suppress(Exception):
+                self._interrupt_open_calls(run_id, cid, opener, only={call_id})
             # Nor does a card of its own wait at Ready for you after it (a command) - of
             # one stopped; one that finished is left as it ended.
             if status != "completed":
