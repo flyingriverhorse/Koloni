@@ -73,6 +73,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Full auto**: an agent's own small measurement is no longer refused over a harm it does not hold. The judge was told that Python's `if l:` names a drive, and that `git ls-files --eol`, or a `git show` a script starts, reaches your project's shared git.
 - **Git**: the Orchestrator commits its work on the branch the project is on, and opens another only where you or the project's own rules ask for one. Codex as the Orchestrator left small jobs on a new branch and did not say so.
 - **Full auto's judge** is also shown a script whose folder the line first puts in a variable (`$t = "$env:TEMP\x"; python "$t\a.py"`, `t="$TEMP/x" && python "$t/a.py"`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
 - **Permissions**: an agent may stop the server it started on the same line, also where it throws the messages away or waits for it (`python server.py & S=$!; …; kill $S 2>/dev/null; wait $S`). KOLONİ took this for a stop of itself. A stop that names KOLONİ's own process id is now refused wherever the id stands in it: in quotes, beside another id, without `-Id` ([docs](use/permissions-reference.md)).

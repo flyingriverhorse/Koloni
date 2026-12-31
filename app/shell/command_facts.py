@@ -45,6 +45,7 @@ from app.shell.commands import (
     standing_names,
     with_cwd,
 )
+from app.shell.heredocs import heredocs
 from app.shell.own_data import as_shell_splits
 from app.shell.quoting import TO_NOWHERE, flat, hidden
 from app.shell.web_reach import reaches_network
@@ -559,13 +560,37 @@ def temp_known(line: str) -> str:
     return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
+# What takes a text that stands on the line as Python or JavaScript: its program, or its file.
+_TAKES_CODE = re.compile(
+    r"(?i)(?<![\w-])(?:python[\d.]*|py|node)(?:\.exe)?(?=\s|$)|\.(?:py|m?js|ts)\b"
+)
+# There a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`), no drive.
+_NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")
+
+
+def _names_apart(line: str) -> str:
+    """`line` with those names taken out of the code that stands on it as a text of its own (a
+    here-document, PowerShell's here-string)."""
+    spans = [(one.start, one.end) for one in heredocs(line)]
+    spans = spans or [found.span() for found in own_data.HERE_TEXT.finditer(line)]
+    frame, texts, at = [], [], 0
+    for start, end in spans:
+        frame.append(line[at:start])
+        texts.append(line[start:end])
+        at = end
+    frame.append(line[at:])
+    if not _TAKES_CODE.search("\n".join(frame)):
+        return line
+    return "".join(a + _NAME_COLON.sub(" ", b) for a, b in zip(frame, [*texts, ""], strict=True))
+
+
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
     """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
     the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
     in `roots`. Of a line that harms, those in its parts that harm or change its folder, an
     option's value too; of any other, whole words - and of a plain read (`only_reads`), only a
     private place's (`_private`)."""
-    plain = _COMMENT.sub("", plain)
+    plain = _COMMENT.sub("", plain if harmful else _names_apart(plain))
     # (a change of folder too: `cd ..; Remove-Item -Recurse x` deletes outside the project)
     parts = [
         part

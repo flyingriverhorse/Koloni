@@ -1330,11 +1330,7 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
         frozenset(),
         (),
     ),
-    "ls-files": (
-        frozenset({"--others", "--exclude-standard", "--cached", "--modified", "--deleted", "-z"}),
-        frozenset(),
-        (),
-    ),
+    "ls-files": (git_reads.LISTS, frozenset(), ()),
     "merge-base": (frozenset({"--is-ancestor", "--all"}), frozenset(), ()),
     "cat-file": (frozenset({"-p", "-t", "-s", "-e"}), frozenset(), ()),
     "describe": (frozenset({"--tags", "--always"}), frozenset(), ()),
@@ -1453,6 +1449,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
     alias of the repository's own config is a name not on the list: asked. `own`: the worktree's
     own branch, the one a checkout or switch may go onto (None: none yet - asked). And a write to a
     place built at run time (`_writes_built`: `BUILT_TARGET`), in any reading of the line.
+    Not a git that only looks, started by a script on the line (`git_reads.listed`).
     shortcut: git run by a script, or a name spliced by the shell (`g''it`, `$(printf g)it`), is not
     seen - as `danger` does not see those either."""
     if _GIT_ENV.search(command):
@@ -1471,6 +1468,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
             read += 1
             if not _own_git(words, own):
                 return SHARED_GIT
+    read += sum(_own_git(words, own) for words in git_reads.listed(command))
     # (PowerShell drops a backtick before a letter: `g`it` is git.)
     return SHARED_GIT if len(_GIT_WORD.findall(command.replace("`", ""))) > read else ""
 
