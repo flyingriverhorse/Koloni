@@ -123,6 +123,18 @@ def test_the_step_that_made_it_is_shown_after_thirty_others(line, made, escaped)
     assert not any(one.startswith(OLDER_STEP) for one in read[-risk_judge.EARLIER :])
 
 
+@pytest.mark.parametrize(
+    "line",
+    ["Remove-Item -Recurse -Force _tester_tmp; Get-ChildItem -Force", "rm -rf _tester_tmp"],
+)
+def test_the_step_that_made_a_folder_is_shown_where_its_bare_name_is_deleted(line):
+    # (31 Dec 2026, live: a Tester's own trial folder, 45 browser steps after it made it)
+    made = "New-Item -ItemType Directory _tester_tmp; Set-Content _tester_tmp/a.html $page"
+    shown = earlier(line, [ran(made), *between(45)])
+    (older,) = [one for one in shown if one.startswith(OLDER_STEP)]
+    assert made[:40] in older
+
+
 def test_a_folder_of_the_same_name_elsewhere_does_not_hide_the_one_meant():
     # (the same live job had both `data\\deneme` and a trial copy in `tamir deneme ğış`)
     data = [ran(f"Get-Content data/part{n}.json") for n in range(20)]
