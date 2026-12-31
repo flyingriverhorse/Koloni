@@ -630,6 +630,15 @@ function ticked(of: Reading, step: Step, last: Agent[], result: string | null, b
 
 const NOT_SAID = 'Not said to be done'
 
+/** Work still in a copy. (Rows say so still where the last card of that agent's line was thrown away.) */
+function stillWaits(state: ConvState, last: Agent[], made: ConvState['fileChanges']): boolean {
+  return last.some(agent => {
+    const ids = new Set(lineOf({ state }, agent).map(one => one.id))
+    if (state.merges.findLast(card => ids.has(card.agent_id))?.status === 'discarded') return false
+    return made.some(one => ids.has(one.agent_id) && one.status === 'in_copy')
+  })
+}
+
 /** Where the work of a step stands whose agents are back, from KOLONİ's record. */
 function backSaid({ state, runs }: Reading, last: Agent[]): string {
   const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
@@ -641,7 +650,7 @@ function backSaid({ state, runs }: Reading, last: Agent[]): string {
   const wentIn = cards.some(isIn) || (!undone && made.some(one => ['applied', 'merged'].includes(one.status)))
   // (One cut short: what went in may be from an earlier turn of its, before it was sent on.)
   if (wentIn && last.every(one => one.status === 'completed')) return 'Its work is in the project'
-  if (made.some(one => one.status === 'in_copy')) return 'Back, waits to be taken in'
+  if (stillWaits(state, last, made)) return 'Back, waits to be taken in'
   if (last.some(agent => foundBox(state, agent)?.look === 'mending')) return 'What it found is being mended'
   return runs.at(-1)?.status === 'running' ? `The ${ORCHESTRATOR} reads it` : `Back. ${NOT_SAID}`
 }
