@@ -5,6 +5,7 @@ only where there is no doubt: a wrong one lets the user's work go (the review of
 
 import json
 import os
+import sys
 import time
 from datetime import timedelta
 from types import SimpleNamespace
@@ -270,6 +271,12 @@ CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env
         (CLEARED, True),
         (CLEARED.replace("$env:TEMP", "drafts"), False),
         ("ls $env:TEMP/zz-look", False),
+        ('T="$TEMP/zz-look"; rm -rf "$T"', True),
+        ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", True),
+        # (the project's own folder of that name, or another's: not that one)
+        ("rm -rf zz-look tmp", False),
+        ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", False),
+        ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", False),
     ],
 )
 def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_deletes(
@@ -288,8 +295,24 @@ def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_de
     time.sleep(0.1)
     new = {f"{temp}/zz-look/a.txt": "x"}
     asked = ran_then_gone(judging, wait_run, project_dir, new, line)
-    assert (json.dumps(["zz-look"]) in asked and made_here.TEMP_RAN[:40] in asked) == told
-    assert made_here.TEMP_RAN[:40] in asked or not told
+    assert (json.dumps([str(temp / "zz-look")]) in asked) == told
+    assert (made_here.TEMP_RAN[:40] in asked) == told
+
+
+def test_what_a_folder_there_holds_counts_too(tmp_path):
+    """An older thing in it, a link in it: it is not all of a command's making."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "new.txt").write_text("x")
+    old = tmp_path / "old.txt"
+    old.write_text("x")
+    os.utime(old, (1, 1))
+    assert made_here._first_made(tmp_path / "a") is not None
+    assert made_here._first_made(tmp_path / "none") is None
+    if not hasattr(old.stat(), "st_birthtime"):  # (Linux)
+        assert made_here._first_made(tmp_path) == str(old)
+    if sys.platform != "win32":  # (a link there needs a right)
+        (tmp_path / "a" / "away").symlink_to(old)
+        assert made_here._first_made(tmp_path / "a") is None
 
 
 def test_nor_that_an_agent_made_one_that_came_between_its_commands(

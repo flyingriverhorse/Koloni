@@ -34,11 +34,12 @@ SHELL_REFUSED = (
 )
 # (Measured, 31 Dec 2026: Python tries ::1 first and Windows takes 2.04 s to refuse it; every
 # request of a Tester's script waited so. curl, node and the browser do not.)
+BY_NUMBER = (
+    " In a Python script reach your own page by 127.0.0.1, not localhost: here each request to "
+    "that name waits two seconds."
+)
 if sys.platform == "win32":
-    SHELL_REFUSED += (
-        " In a Python script reach your own page by 127.0.0.1, not localhost: here each request "
-        "to that name waits two seconds."
-    )
+    SHELL_REFUSED += BY_NUMBER
 
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "

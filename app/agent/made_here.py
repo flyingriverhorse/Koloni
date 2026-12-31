@@ -69,7 +69,8 @@ SINCE_RAN = (
 )
 # ...and of folders in the temporary folder a line that deletes names (31 Dec 2026, live: "which
 # this turn did not create", of the four its own agents had; the user was left to delete them).
-# One moved there keeps the time it was made, so it is not among them.
+# By its full path: the project may have a `dist` too. One moved there on the same drive keeps the
+# time it was made, so it is not among them.
 TEMP_RAN = (
     "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
     "command of an agent of this chat ran: {names}"
@@ -93,6 +94,7 @@ MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
 # none that is shown otherwise than it is (a line separator, a combining mark).
 _PLAIN = r"\w./\\-"
+_NAMED = r"\w[\w.-]*"  # (one thing in the temporary folder)
 _FILE = rf"(?:'[ {_PLAIN}]+'|\"[ {_PLAIN}]+\"|[{_PLAIN}]+)"
 _FLAG = r"(?:-(?:ErrorAction|EA)\s+\w+|-Confirm:\$false|--|-[A-Za-z]+)"
 _DELETES = re.compile(r"\s*(rm|del|erase|ri|remove-item)(?![\w-])", re.I)
@@ -270,30 +272,79 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
 
 
 def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
-    """The fact `TEMP_RAN` of a line that deletes: each word of it that is the name of something in
-    the temporary folder, where it came to be as `as_one_ran` says; [] for none. Blocking."""
-    if len(line) > MOST_LINE or not re.search(r"(?i)te?mp", line) or not deletes_files(line):
+    """The fact `TEMP_RAN` of a line that deletes: each thing it spells right below the temporary
+    folder (`_in_temp`) that came to be, with all it holds, as `as_one_ran` says; [] for none, and
+    where the line climbs (`..`). Blocking."""
+    if len(line) > MOST_LINE or re.search(r"\.\.[\\/]|[\\/]\.\.", line) or not deletes_files(line):
         return []
     top = Path(tempfile.gettempdir())
-    names = sorted({one for one in re.findall(r"[\w][\w.-]{3,}", line) if (top / one).exists()})
-    names = [one for one in names[:MOST_FILES] if as_one_ran(session, cid, top, [one])]
-    return [context_fact("made", TEMP_RAN, names=names)] if names else []
+    said = [
+        str(top / name)
+        for name in _in_temp(line, top)[:MOST_FILES]
+        if (first := _first_made(top / name)) and as_one_ran(session, cid, top, [first])
+    ]
+    return [context_fact("made", TEMP_RAN, names=said)] if said else []
+
+
+def _in_temp(line: str, top: Path) -> list[str]:
+    """The names a line writes right below the temporary folder `top`, by its variable or its path
+    - by a loop's variable too, each the loop goes over (`foreach($n in 'a','b')`)."""
+    full = top.as_posix()
+    spelled = {str(top), full, re.sub(r"^([A-Za-z]):", lambda drive: f"/{drive[1]}", full), "/tmp"}
+    paths = "|".join(map(re.escape, spelled))
+    below = re.findall(
+        rf"(?i)(?:\$\{{?(?:env:)?(?:te?mp|tmpdir)\}}?|%te?mp%|(?<![\w.])(?:{paths}))"
+        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?{_NAMED})",
+        line,
+    )
+    names = set[str]()
+    for one in below:
+        if not one.startswith("$"):
+            names.add(one)
+            continue
+        loop = rf"(?i)\b(?:foreach\s*\(\s*\$|for\s+){re.escape(one.strip('${'))}\s+in\s+([^){{;]*)"
+        names.update(name for over in re.findall(loop, line) for name in re.findall(_NAMED, over))
+    return sorted(names)
+
+
+def _first_made(path: Path) -> str | None:
+    """`path`, or what it holds, whichever came to be first (an old folder a new file went into is
+    not new); None where it is not there, is a link or holds one, or holds over MOST_WALKED."""
+
+    def failed(exc: OSError) -> None:
+        raise exc
+
+    held = [path]
+    try:
+        for folder, folders, files in os.walk(path, onerror=failed) if path.is_dir() else ():
+            held += [Path(folder, name) for name in (*folders, *files)]
+            if len(held) > MOST_WALKED:
+                return None
+        return None if any(map(_is_link, held)) else str(min(held, key=_made))
+    except (OSError, ValueError):
+        return None
+
+
+def _made(path: Path) -> float:
+    """When it was made. shortcut: Linux tells none, so its last write stands for it there."""
+    held = path.stat()
+    return getattr(held, "st_birthtime", held.st_mtime)
 
 
 def as_one_ran(session: Session, cid: str, root: Path, files: list[str]) -> bool:
-    """Whether each of `files` came to be while a command of an agent of the chat `cid` ran.
-    shortcut: Linux tells no time a file was made, so its last write stands for it there."""
+    """Whether each of `files` came to be while a command of an agent of the chat `cid` ran (not one
+    that was refused: it may have waited long for that)."""
     ran = session.execute(
         select(ToolCall.started_at, ToolCall.ended_at)
         .join(Run, Run.id == ToolCall.run_id)
         .where(Run.conversation_id == cid, ToolCall.name == "run_command")
+        .where(ToolCall.status.in_(("succeeded", "failed")))
         .where(ToolCall.started_at.is_not(None), ToolCall.ended_at.is_not(None))
     ).all()
     try:
-        held = [(root / one).stat() for one in files]
+        made = [datetime.fromtimestamp(_made(root / one), UTC) for one in files]
     except (OSError, ValueError):
         return False
-    made = [datetime.fromtimestamp(getattr(one, "st_birthtime", one.st_mtime), UTC) for one in held]
     spans = [(start.replace(tzinfo=UTC), end.replace(tzinfo=UTC)) for start, end in ran]
     return all(any(start <= at <= end for start, end in spans) for at in made)
 
