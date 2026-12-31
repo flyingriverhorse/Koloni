@@ -341,10 +341,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "secrets go. Where reading does not settle it and you can run the work under review here, "
         "try it in the temp folder, with made-up secrets. Say of each hole, all in its finding's "
         "line, the file and line, how it would be used step by step, what is lost and the smallest "
-        "mend; leave out what cannot really happen, floods of requests, and hardening whose lack "
-        "opens nothing. Blocking: what lets someone in, lets them read, change or run what is not "
-        "theirs (a password kept readable, a session one can guess, an address nobody checks), or "
-        "lets a single request bring it down. A limit that stops honest use is a finding too. "
+        "mend; leave out what cannot really happen, floods of requests that only slow it down, and "
+        "hardening whose lack opens nothing. Blocking: what lets someone in, lets them read, "
+        "change or run what is not theirs (a password kept readable or hashed fast, a session one "
+        "can guess, an address nobody checks), or lets a single request bring it down. A limit "
+        "that stops honest use is a finding too. "
         f"Do not change the project's files. {RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",

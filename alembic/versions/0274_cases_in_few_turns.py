@@ -4,7 +4,8 @@ It was given a long list of things to try whatever the size of the work, and to 
 screen after each step: one look took 410 browser calls and 111 pictures. It numbers a few cases
 first now and looks at the picture at each one's end. It also sat a sign-in lock out (`sleep 480`);
 it is told to make such a time short in a copy. The Security reviewer marked missing hardening
-and floods of requests as blocking; it leaves out what opens nothing now, and floods. Only where KOLONİ's own words still
+and floods of requests as blocking; it leaves out what opens nothing now, and floods
+that only slow it down. Only where KOLONİ's own words still
 stand: the user's stay. Going back gives the old words where the new ones still stand.
 
 Revision ID: 0274
@@ -78,10 +79,11 @@ WORDS = {
         _SECURITY.format(rest=". A limit that stops honest use is a finding too."),
         _SECURITY.format(
             rest=(
-                ", floods of requests, and hardening whose lack opens nothing. Blocking: what lets "
-                "someone in, lets them read, change or run what is not theirs (a password kept "
-                "readable, a session one can guess, an address nobody checks), or lets a single "
-                "request bring it down. A limit that stops honest use is a finding too."
+                ", floods of requests that only slow it down, and hardening whose lack opens "
+                "nothing. Blocking: what lets someone in, lets them read, change or run what is "
+                "not theirs (a password kept readable or hashed fast, a session one can guess, an "
+                "address nobody checks), or lets a single request bring it down. A limit that "
+                "stops honest use is a finding too."
             )
         ),
     ),
