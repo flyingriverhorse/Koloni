@@ -5,13 +5,14 @@ only where there is no doubt: a wrong one lets the user's work go (the review of
 
 import os
 import time
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import made_here
 from app.agent.risk_judge_mixin import CHANGED
-from app.db.models import FileChange
+from app.db.models import FileChange, ToolCall
 from app.judge import risk_judge
 from app.shell.command_runner import SAME_EFFECT
 from app.workspace import sha256_text
@@ -225,6 +226,23 @@ GONE_THEN_KEPT = (
 NEW = "no file of these names was in the project as this answer began to work"
 
 
+class Later:
+    """`as_one_ran` of files that came a minute after the last command."""
+
+    def __init__(self, real):
+        self.real, self.asked = real, []
+
+    def __call__(self, session, cid, root, files):
+        self.asked += files
+        for row in session.query(ToolCall):
+            row.started_at -= timedelta(minutes=1)
+            row.ended_at = row.ended_at and row.ended_at - timedelta(minutes=1)
+        session.flush()
+        said = self.real(session, cid, root, files)
+        session.rollback()
+        return said
+
+
 def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT):  # noqa: F811
     """The judge's question on `line`, after a command of the agent's that wrote `writes`."""
     client, _lead, judge, _executor = judging(
@@ -239,8 +257,19 @@ def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT): 
 
 def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, project_dir):  # noqa: F811
     asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
-    assert NEW in asked
-    assert "Who made them it did not see" in asked  # (never that it was the agent)
+    assert NEW in asked and "came to be there while a command of an agent" in asked
+
+
+def test_nor_that_an_agent_made_one_that_came_between_its_commands(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    monkeypatch.setattr(made_here, "as_one_ran", later := Later(made_here.as_one_ran))
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+    assert later.asked == ["look.html"]
+    assert NEW in asked and "Who made them it did not see" in asked
 
 
 def test_the_users_file_written_over_by_a_command_is_not(judging, wait_run, project_dir):  # noqa: F811

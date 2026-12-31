@@ -9,6 +9,7 @@ import stat
 import time
 import unicodedata
 from collections.abc import Collection
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -56,6 +57,14 @@ SINCE_BEGAN = (
     "the names are new since. Who made them it did not see (what an agent ran, or the user "
     "meanwhile), nor whether an older file was copied to such a name, renamed to it and then "
     "rewritten, or moved there from a folder KOLONİ does not list: {names}"
+)
+# ...and where each came to be as an agent's command ran (31 Dec 2026, live: the database its own
+# trial had made, "may hold data they did not ask to lose": haiku let it go 1 of 6 times, 5 of 6
+# told so - and never one a `git stash pop` had brought back, 0 of 6).
+SINCE_RAN = (
+    "KOLONİ looked: no file of these names was in the project as this answer began to work, and "
+    "each came to be there while a command of an agent of this chat ran (one such a command only "
+    "brought in, from a stash or another place, too): {names}"
 )
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
@@ -250,6 +259,24 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
         return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
     except (OSError, ValueError):
         return False
+
+
+def as_one_ran(session: Session, cid: str, root: Path, files: list[str]) -> bool:
+    """Whether each of `files` came to be while a command of an agent of the chat `cid` ran.
+    shortcut: Linux tells no time a file was made, so its last write stands for it there."""
+    ran = session.execute(
+        select(ToolCall.started_at, ToolCall.ended_at)
+        .join(Run, Run.id == ToolCall.run_id)
+        .where(Run.conversation_id == cid, ToolCall.name == "run_command")
+        .where(ToolCall.started_at.is_not(None), ToolCall.ended_at.is_not(None))
+    ).all()
+    try:
+        held = [(root / one).stat() for one in files]
+    except (OSError, ValueError):
+        return False
+    made = [datetime.fromtimestamp(getattr(one, "st_birthtime", one.st_mtime), UTC) for one in held]
+    spans = [(start.replace(tzinfo=UTC), end.replace(tzinfo=UTC)) for start, end in ran]
+    return all(any(start <= at <= end for start, end in spans) for at in made)
 
 
 def script_since(copy: "Copy | None", root: Path, path: Path) -> list[tuple[str, str]]:
