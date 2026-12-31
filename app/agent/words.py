@@ -708,6 +708,8 @@ STOP_DONE_NOTHING = "Stopped {name}. It left no change: there is no work of it t
 STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
+# The calls that open an agent: message_agent too, to one of an earlier answer (`_go_on`).
+OPENERS = ("spawn_agent", "message_agent")
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"

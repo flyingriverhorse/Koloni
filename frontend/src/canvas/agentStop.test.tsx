@@ -53,8 +53,10 @@ function node() {
   )
 }
 
-test('an agent may be stopped alone only while at work, below the Orchestrator, opened with spawn_agent', () => {
+test('an agent may be stopped alone only while at work, below the Orchestrator, opened or gone on with by an agent', () => {
   expect(canStop(state(), coder())).toBe(true)
+  const goneOn = [toolCall('s1', 'r', 'message_agent', 'succeeded')]
+  expect(canStop(state(coder(), goneOn), coder())).toBe(true) // (one of an earlier answer, sent on)
   for (const status of ['queued', 'waiting', 'blocked'] as const) expect(canStop(state(), coder({ status }))).toBe(true)
   for (const status of ['proposed', 'completed', 'failed', 'cancelled'] as const)
     expect(canStop(state(), coder({ status }))).toBe(false)

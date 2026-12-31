@@ -324,6 +324,12 @@ class LivingMixin:
             return self._copies[child.agent_id] is None
         return not self._git_holds(ctx.run_id)
 
+    def _to_branch(self: "AgentRunner", ctx: Ctx, agent_id: str) -> bool:
+        """Whether an agent the Orchestrator sent on, its copy not made yet, changes files on a
+        branch of its own."""
+        one = self._ctxs.get(agent_id)
+        return one is not None and self._gets_branch(one) and not self._in_project(ctx, one)
+
     def _stop_after(
         self: "AgentRunner", agent_id: str, name: str, at: tuple[str, str], by: Ctx | None
     ) -> None:

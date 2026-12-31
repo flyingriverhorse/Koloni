@@ -160,8 +160,9 @@ def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
 def hears(runner: AgentRunner, ctx: Ctx) -> str:
     """Nothing ("") where the Orchestrator can hear `ctx`'s question: it waits now, in a call no
     question lets go of, for no agent on the asker's own line, the asker included (`_waited_on`:
-    a CLI's message_agent reply turn, an earlier turn's agent gone on with, a spawn it waits for
-    in an answer's call, a lead opened beside its CLI's spawn with two CLIs in one place). Else
+    one a CLI sent on, or an earlier turn's agent gone on with, where its call waits - in the
+    Orchestrator's own place, or for an API Orchestrator's go-on -, a spawn it waits for in an
+    answer's call, a lead opened beside its CLI's spawn with two CLIs in one place). Else
     what the asker is told at once (`IN_REPLY`): its reply or report is where it asks. A spawn it
     waits for that a question lets go of (`held`, `one_place`) and its API reply turn
     (`reply_turn`) are no such waits."""
@@ -351,6 +352,7 @@ async def reply_turn(
         finally:
             if runner._own_work.get(target.agent_id) is work:
                 runner._own_work.pop(target.agent_id, None)
+            runner._stop_through(target.agent_id)
             await runner._take_slot_back(runner._ctxs.get(ctx.agent_id, ctx))
         return await message_modes._replied(runner, ctx, call_id, target, status, result)
 

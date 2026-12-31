@@ -392,7 +392,7 @@ class TalkMixin:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
-        returns_at_once(ctx.model, schemas)  # (a CLI's spawn_agent)
+        returns_at_once(ctx.model, schemas, message_modes.on_a_cli(ctx))
         self._offer_bring(ctx, schemas)
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
@@ -654,7 +654,8 @@ class TalkMixin:
         if given is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)
         reachable = self._reachable(ctx)
-        named = [m for m in reachable if m[0].agent_id == addressed or _bears(m[0], to)]
+        within = [*reachable, *message_modes.doorless(self, ctx)]
+        named = [m for m in within if m[0].agent_id == addressed or _bears(m[0], to)]
         match = next((m for m in named if m[0].run_id == ctx.run_id or not mine), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
@@ -670,6 +671,7 @@ class TalkMixin:
         if target.run_id != ctx.run_id and best_way_plans.of(self, ctx.run_id):
             raise ToolError(best_way_plans.EARLIER_AGENT.format(name=target.name))
         self._on_step(ctx, target, args)
+        how = message_modes.sent_as(self, ctx, target, kind, how)
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how

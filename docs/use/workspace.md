@@ -164,6 +164,10 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
 the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.
 
+An agent with no tool that writes files (a Reviewer, a Tester, a Researcher) waits for nobody: several look at the project at
+the same time. If a file changes there while a CLI run **Native** looks, and no CLI says it wrote it, KOLONİ may record
+the change as not known whose.
+
 Agents that share one place take turns: an agent and the agents it opens, and agents that work in the project itself. The
 first to change a file holds it until its work is over. Another that wants it waits ("waits for Coder · notes.txt" on its
 box), then reads it again before its change. When the answer and its agents have all ended, also by Stop, every file is let
