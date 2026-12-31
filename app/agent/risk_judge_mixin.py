@@ -965,7 +965,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
         its digest. Only one an agent wrote, one git has in the project, or one of the temporary
-        folder's as this agent wrote it in the turn (`_told`): the text of any other (a fetched
+        folder's as an agent of the chat wrote it (`_told`): the text of any other (a fetched
         `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
         (`measures`), which it runs itself: any is shown there, with the fact where the branch did
         not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
@@ -1048,11 +1048,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
             in_copy = root.resolve() != Path(project.root_path).resolve()
         made: dict[str, str] = {}
         own_copy: list[tuple[str, str]] = []
-        if harm and known:
+        if known:
             look = partial(self._made, ctx, root, command, cwd or ".", in_copy)
             made, said = await asyncio.to_thread(_looked, "held", unread, ({}, []), look)
             facts = [*facts, *said]
-            if made or not said:  # (`SINCE_BRANCH` says it is its copy)
+            if harm and (made or not said):  # (`SINCE_BRANCH` says it is its copy)
                 look = partial(made_here.in_own, self._copy_of(ctx), root, read, cwd or ".")
                 own_copy = await asyncio.to_thread(_looked, "git", unread, [], look)
         plain, path, program, digest, exact = await asyncio.to_thread(

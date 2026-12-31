@@ -454,6 +454,11 @@ GUIDANCE = {
         "script for a try) is deleting it fine. A line that deletes any other file too is judged "
         "by that one: RISKY unless the user's words ask for it to go."
     ),
+    "trial": (
+        " A folder the agents of this chat made in the temporary folder is theirs to run, fill and "
+        "change for a try, though it is outside the project. What a script or a download in it "
+        "does is judged by itself."
+    ),
     "measure": (
         " That KOLONİ runs a command to measure is no pass for what it does: judge its script by "
         "the text shown, and the rest of the line by itself."

@@ -591,8 +591,8 @@ MOST_HANDED = 200
 
 
 def _told(factory, ctx: Ctx, path: Path) -> bool:
-    """Whether a file outside the project is as this agent wrote it in the turn: all its text stands
-    in what one of its calls was handed (a here-string, a here-document, a file tool's text) - no
+    """Whether a file outside the project is as an agent of this chat wrote it: all its text stands
+    in what one of their calls was handed (a here-string, a here-document, a file tool's text) - no
     write there is on record. Any other's text is what a tool gave back, not shown.
     shortcut: not one written in pieces, or in another encoding than UTF-8; add them if met."""
     try:
@@ -604,9 +604,9 @@ def _told(factory, ctx: Ctx, path: Path) -> bool:
     with factory() as session:
         handed = session.scalars(
             select(ToolCall.arguments)
+            .join(Run, Run.id == ToolCall.run_id)
             .where(
-                ToolCall.run_id == ctx.run_id,
-                ToolCall.agent_id == ctx.agent_id,
+                Run.conversation_id == ctx.cid,
                 ToolCall.status.in_(("succeeded", "failed")),
                 ~ToolCall.provider_call_id.startswith(proof.LISTED_CALL),  # (KOLONİ's)
                 func.length(ToolCall.arguments) >= len(text),
