@@ -344,6 +344,7 @@ def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     snap = wait_run(client, cid, changed_on(client, cid), timeout=LONG)
     (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert kept["kept_in"] == str(folder) and kept["branch"]["name"] == "koloni/two"
+    assert (folder / "lines.txt").read_text().splitlines()[1] == "TWO-2"
 
 
 def test_in_a_project_with_no_git_the_orchestrators_discard_keeps_the_folder(
