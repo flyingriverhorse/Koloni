@@ -9,7 +9,8 @@ How to write an entry (every release looks the same):
   moves under the version when it is tagged. Versions follow Semantic Versioning (semver.org).
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
   ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
-- One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
+- One line per entry: `- **Orchestrator**: it runs the project's whole tests once, when the work is finished and what its checkers found is mended, and only the tests near its change before that; a small thing a checker finds in an agent's work it mends itself. On a sign-in page the same tests had run four times, 170 of 578 seconds. It says at the end what a checker could not try, and an agent deletes the copies its own trials left in the temporary folder.
+- **Area**: what the user can now do or will notice, in plain words.`
   Area is the page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools,
   Memory, Knowledge, Usage, Settings, Permissions, CLIs, Workspace, API, Install, Docs.
 - Say what changed for the user, not how it was built. No commit hashes, no internal names
@@ -100,6 +101,7 @@ How to write an entry (every release looks the same):
 - **Computer**: the Orchestrator no longer stands still, up to 10 minutes, while an agent it opened uses the computer: it goes on with something else, and hears you.
 - **Chat** and **Canvas**: "take that back" no longer stops in a folder where git knows no name: the revert is KOLONİ's there, as its commit was. And a step on the map whose work was undone says **Undone since** ([docs](docs/use/chat-and-canvas.md#taking-work-back)).
 - **Full auto**: reading each file of one folder in PowerShell (`Get-ChildItem tests -Recurse | ForEach-Object { Get-Content $_.FullName }`) is no longer told to the judge as a search of the whole folder, and a script that an agent of the chat wrote is shown to it, also after many steps, and also one a command wrote only a moment ago. It is told, too, which folders in the temporary folder the chat's agents made, so that a checker may run the trial put there for it. All were refused in a trial, two after a question to the user.
+- **Full auto**: an agent's helper script in the temporary folder is shown to the judge also after the agent copied it there and changed a word, and where a loop follows on the same line. It was refused unseen, and a repair stayed untried ([docs](docs/use/permissions-judge.md)).
 - **Full auto**: a script an agent wrote in the temporary folder is shown to the judge also where the line lists that folder first. It was refused as "a script whose contents I cannot see".
 - **Full auto**: an agent may delete the file its own trial just made, such as a database with one test member. The judge is told now that the file came to be while an agent's command ran; it had taken it for yours. One that a command brought back from a stash is still kept. It may clear the folders its own trials made in the temporary folder the same way: such a line was refused and you were left to delete them.
 - **Full auto**: an agent's own small measurement is no longer refused over a harm it does not hold. The judge was told that Python's `if l:` names a drive, and that `git ls-files --eol`, or a `git show` a script starts, reaches your project's shared git.

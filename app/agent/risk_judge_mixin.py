@@ -964,8 +964,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
         its digest. Only one an agent wrote (on record, or its text in a call of the chat's:
-        `_told`), or one git has in the project: the text of any other (a fetched
-        `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
+        `_told`), one in the temporary folder, whoever wrote it (told so: 1 Jan 2027, live, an
+        agent's own helper copied there with its port changed was refused unseen), or one git has
+        in the project: the text of any other (a fetched `tmp/x.py`) is what a tool gave back, not
+        shown - but on KOLONİ's own measuring line
         (`measures`), which it runs itself: any is shown there, with the fact where the branch did
         not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
         Blocking."""
@@ -977,7 +979,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             by_agent = (not outside and _agents(self._factory, ctx.cid, root, path)) or _told(
                 self._factory, ctx, path
             )
-            if not (by_agent or measures or _git_has(root, commit, path)):
+            if not (by_agent or outside or measures or _git_has(root, commit, path)):
                 continue
             try:
                 shown_now, digest = _program_read(path, root)

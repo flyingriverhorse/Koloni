@@ -186,7 +186,8 @@ REPORT_ONCE = (
 )
 
 AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
-    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
+    " A small thing found in an agent's work you mend yourself once it is in the project; work "
+    "that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
     "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
     "obvious result. Where the work matters, take one of another maker than wrote it, if one is "
@@ -395,13 +396,15 @@ BRING_PROMPT = (
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
-# "with run_command": a CLI Orchestrator runs tests in its own shell.
+# "with run_command": a CLI Orchestrator runs tests in its own shell. "Once": on a sign-in page the
+# whole suite (36-46 s) was run four times, 170 of 578 s (1 Jan 2027).
 TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
     "counts. Code you change yourself gets its test from you in the same answer, unasked: add or "
     "update one (for a fault, one you saw fail without the repair), or say why none fits, unless "
-    "the user wants none. When the work is together and its tests are worth running, run the "
-    "project's tests yourself - the user's test command where "
+    "the user wants none. While you work, run only the tests near your change; the project's "
+    "whole tests, where they are worth running, once: when the work is together and what its "
+    "checkers found is mended - the user's test command where "
     "one is given, else as the project's own files (README, CI, package.json) run them - and say "
     "plainly what ran, how it ended, what failed and what was not run; where the user said not to "
     'run tests, do not. When the user ties a step to the tests ("if the tests pass, commit / push '
@@ -462,7 +465,8 @@ REVIEW_YOURS = (
     "it (a security hole that can be used is mended all the same). A wish for something new goes "
     "in your answer or on the To-do list. One you stop before its report has checked nothing: open "
     "it again once what it looks at is ready. Say in your answer what they found and what you did "
-    "about it, in a sentence, and each thing still open by name: with a suggestion among it, never "
+    "about it, in a sentence, and each thing still open or not tried by name: with a suggestion "
+    "among it, never "
     "that they found no problems. In a reviewer's task name the branch the work is on, not what "
     "you think of "
     "the work; its commands are judged as any agent's. " + REVIEW_TESTS_WHERE
