@@ -399,6 +399,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **When a step's agents are back** and the Orchestrator has not ticked it, the step says where the work is: "Its work is in the
   project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
   without a tick, it reads "Not said to be done": it may have been done all the same.
+  Of an agent that was stopped or failed it never says that the work is in the project: what went in may be from before it was sent on.
 - **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now;
   or, where it said nothing there, "went on with step 3".
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its

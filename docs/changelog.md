@@ -73,6 +73,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Canvas**: a step whose agent was stopped after it was sent on no longer says "Its work is in the project" because of what the agent had done before that.
 - **Stop everything**: where an agent still worked after the answer that sent it on had ended, the Orchestrator's call to it is closed too. Before, it stood as running for good, though the agent was stopped.
 - **Stop** pressed in the moment a CLI's answer was ending is no longer lost. Before, the answer could stay at work, waiting for agents nobody wanted any more, until you pressed Stop again.
 - **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
