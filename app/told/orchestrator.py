@@ -415,6 +415,10 @@ REVIEW_TESTS_WHERE = (
 
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
+# "What to look for they know": told only to leave out how it was made, Opus asked two checkers of
+# two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
+# lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
+# 31 Dec 2026).
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
@@ -422,9 +426,10 @@ REVIEW_YOURS = (
     "again only after a security fault it found was mended. An offline page or a script on one's "
     "own files with none of that needs none. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
-    "as a user would, also where the user only asks that somebody else look: tell each what was "
-    "asked for and who will use it for what, not how it was made, "
-    "nor all that could be wrong. A small edit needs neither; "
+    "as a user would, also where the user only asks that somebody else look: in the task tell "
+    "each only what was asked for, in the user's words, who will use it for what, and what is "
+    "known and stays. What to look for they know; each thing you name to them comes back as a "
+    "finding. A small edit needs neither; "
     "where both are worth it, open them in one reply. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
