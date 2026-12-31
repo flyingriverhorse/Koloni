@@ -15,7 +15,7 @@ import { Previewed } from './Previewed'
 import { ahead, useDiff, useFile, wholeFile } from './reading'
 import { useWidth } from './TwoPane'
 import { type Mode, ViewerHead, saidOf } from './ViewerHead'
-import { kindOf, outside, srcOf } from './views'
+import { handedOn, kindOf, srcOf } from './views'
 
 /** From this width on what changed stands side by side, where that is chosen. */
 const TWO_COLUMNS = 880
@@ -281,7 +281,7 @@ const Said = ({ children }: { children: ReactNode }) => <p className="view-empty
 const Instead = ({ viewer: { projectId, path, branch }, children }: { viewer: ViewerProps; children: ReactNode }) => (
   <div className="view-empty muted">
     <p>{children}</p>
-    {!branch && !outside(path) && <FileButtons projectId={projectId} path={path} labelled />}
+    {!branch && handedOn(path) && <FileButtons projectId={projectId} path={path} labelled />}
   </div>
 )
 

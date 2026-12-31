@@ -4,7 +4,8 @@ manager, selected - or, a document only, opened with the system's own program.
 The path is one of the project's, vetted as the Workspace window reads it (`project_files._where`:
 no drive, no way up, no backslash, no `:`, no part that ends in a dot or a space, no link, no
 secret of KOLONİ's, no place it never opens), must be there, and in none of KOLONİ's or git's own
-folders (`.koloni`: the agents' working copies, before Take in). What is handed to the system is
+folders (`.koloni`: the agents' working copies, before Take in) - but for the browser's screenshots
+(`_own_shot`). What is handed to the system is
 built here - a list, or on Windows Explorer's own one line - never through a shell, and only of
 characters that no program reads as something else. Open runs nothing of the file but by its
 suffix's own program: only a document's suffix on `OPENED` - a file an agent wrote could be a
@@ -28,9 +29,8 @@ from app.workspace.views import Refused
 # (it has no macro-free suffix), not .csv (a spreadsheet works out its formulas as it opens), not
 # .md, .json, .yaml or .toml (no stock program: whatever the user installed), not .txt or .log (the
 # Workspace shows them), nor a macro-enabled or old Office file, a program or an archive.
-OPENED = frozenset(
-    {".pdf", ".docx", ".xlsx", ".pptx", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
-)
+PICTURES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"})
+OPENED = PICTURES | {".pdf", ".docx", ".xlsx", ".pptx"}
 # A part of a path handed to the system: letters and digits of any script and these alone - no
 # comma (explorer's `/select,` splits there), quote, `%`, `&`, `^`, `!`, `;`, `=`; nor a part that
 # starts with `-` (read as an option).
@@ -44,8 +44,18 @@ ONLY_DOCUMENTS = (
     "could be a program - Show in folder, and open it yourself"
 )
 # KOLONİ's own in the project's `.koloni/` - its worktrees, the agents' copies, their browser's
-# profile (`standing_names`) - and git's: neither shown in their folder nor opened.
+# profile (`standing_names`) - and git's: neither shown in their folder nor opened, but for a
+# picture right in `SHOTS`, where KOLONİ's browser saves its screenshots for the user.
 OWN_FOLDERS = frozenset({".koloni", ".git"})
+SHOTS = (".koloni", "browser", "shots")
+OWN_FOLDER = (
+    "KOLONİ did not do this: the file is in a folder that KOLONİ or git keeps for its own work, "
+    "and KOLONİ hands none of its files to other programs."
+)
+OTHER_NAMES = (
+    "KOLONİ did not do this: the file has a second name somewhere on the disk (a hard link), so it "
+    "may belong to something outside this project."
+)
 
 # What starts a program: stood in by every test (`tests/conftest.py`).
 popen = Popen
@@ -69,6 +79,18 @@ def refusal(path: PurePath) -> str | None:
     return None if safe(path.parts[1:]) else CANNOT
 
 
+def _own_shot(root: Path, rel: str, real: Path) -> bool:
+    """Whether a path is a picture right in KOLONİ's `SHOTS`, as it is written and as it really
+    is, letter for letter: no other case, short name, link or folder leads there."""
+    parts = tuple(rel.split("/"))
+    return (
+        parts[:-1] == SHOTS
+        and real.relative_to(root).parts == parts
+        and real.suffix.lower() in PICTURES
+        and stat.S_ISREG(real.lstat().st_mode)
+    )
+
+
 def located(root_path: str, rel: str) -> Path:
     """A file or folder of the project by its path in it, as it really is: refused (`Refused`)
     as the Workspace window refuses to read it, where it is not there, and where its path holds
@@ -85,12 +107,12 @@ def located(root_path: str, rel: str) -> Path:
         raise Refused(404, "not in the project")
     # (as written and as it really is: a short name of `.koloni` is its long one there)
     named = standing_names(rel.split("/")) + standing_names(real.relative_to(root).parts)
-    if OWN_FOLDERS & set(named):
-        raise Refused(404, "not shown")
+    if OWN_FOLDERS & set(named) and not _own_shot(root, rel, real):
+        raise Refused(404, OWN_FOLDER)
     if why := refusal(real):
         raise Refused(400, why)
     if real.is_file() and has_other_names(real):  # (as the window: another name may be anywhere)
-        raise Refused(404, "not shown")
+        raise Refused(404, OTHER_NAMES)
     return real
 
 

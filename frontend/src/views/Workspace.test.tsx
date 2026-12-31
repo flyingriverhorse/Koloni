@@ -8,7 +8,7 @@ import { resetStoreForTests, useApp } from '../state/store'
 import { agent, command, convState, fileChange, toolCall, view } from '../test-fixtures'
 import { Workspace } from './Workspace'
 import { CANVAS, NO_TABS, tabShown } from './tabs'
-import { type Item, servedOf } from './views'
+import { handedOn, type Item, servedOf } from './views'
 import { WorkTabs } from './WorkTabs'
 
 const lead = agent('r1', 'running', { id: 'r1', name: 'Lead' })
@@ -1253,4 +1253,34 @@ test('with no file open the Workspace shows all that changed, git first; git’s
   expect(within(treeOf()).getByRole('treeitem', { name: 'src changed' })).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(screen.getByRole('button', { name: /^old\.txt/ }))
   expect(tabs()).toEqual(['old.txt'])
+})
+
+test('a picture KOLONİ’s own browser saved is shown and opened from More; nothing else KOLONİ or git keeps apart offers either', async () => {
+  // (the user, 31 December 2026: both were there for `.koloni/browser/shots/…png`, and did nothing but a red "not shown")
+  const shot = '.koloni/browser/shots/32d7d585-61f5baba.png'
+  expect(handedOn(shot)).toBe(true)
+  for (const path of [
+    '.koloni/browser/profile/x.png',
+    '.koloni/browser/shots/sub/x.png',
+    '.koloni/browser/shots/x.html',
+    '.KOLONI/browser/shots/x.png',
+    '.koloni/worktrees/ab12/tree/a.png',
+    '.koloni/copies/ab12/a.png',
+    '.git/config',
+    'vendor/.git/hooks/a.png',
+    'C:/elsewhere/a.png',
+  ])
+    expect(handedOn(path), path).toBe(false)
+  for (const path of ['a.png', 'docs/browser/shots/a.png', '.github/a.png']) expect(handedOn(path), path).toBe(true)
+  const { unmount } = panel({}, shot)
+  await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Show in folder/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Open/ }))
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: shot }])
+  expect(posted('/api/projects/p/open-file')).toEqual([{ path: shot }])
+  unmount()
+  panel({}, '.koloni/browser/profile/x.png')
+  await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+  expect(screen.queryByRole('menuitem', { name: /^(Show in folder|Open)/ })).toBeNull()
 })
