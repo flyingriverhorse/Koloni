@@ -121,7 +121,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
-- **Usage**: what Claude Code says an answer is worth at list prices is now that answer's own part. It was too high for an agent that goes on in its session, Native or as one session: each answer also held the worth of those before it. Where the part cannot be told, as in the first answer that goes on in a session from before this version, none is shown. Amounts already on record stay as they are ([docs](money/usage.md#what-each-cli-says)).
+- **Usage**: what Claude Code says an answer is worth at list prices no longer holds the worth of an answer before it. Some answers that go on in their session, Native or as one session, did, and were shown too high. One in which Claude Code also compacted the conversation still can be. In a session from before this version, an answer whose own part cannot be told shows none. Amounts already on record stay as they are ([docs](money/usage.md#what-each-cli-says)).
 
 ### Removed
 

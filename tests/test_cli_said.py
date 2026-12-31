@@ -2,6 +2,7 @@
 (k-token), in the shapes measured on 22 Dec 2026 with one short turn of each real CLI."""
 
 import asyncio
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from app.agent import AgentRunner
 from app.api.usage import month_spend
 from app.db.models import Agent
 from app.db.settings_models import app_settings
-from app.llm.context_fill import claude_since, last_fill, list_cost, list_made
+from app.llm.context_fill import KEPT_TOTALS, claude_since, last_fill, list_cost, list_made
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import SessionResult
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -194,33 +195,71 @@ def test_an_amount_not_said_to_be_by_list_prices_is_none(result):
     assert list_cost(COST) == 0.00180781
 
 
+def costs(turns, spent=None):
+    """What each turn of one session costs: (total said, output its models wrote, output of it this
+    run's) a turn, each told what the one before it kept (`spent`: the first; None: a new session)."""
+    found = []
+    for total, made, own in turns:
+        left = SessionResult(1, own, session={"id": "s"}, list_cost=total, list_made=(made, own))
+        result = claude_since(left, spent)
+        # not kept (its turn outran a call): its cost is its own all the same
+        unkept = claude_since(replace(left, session=None), spent)
+        assert (unkept.list_cost, unkept.session) == (result.list_cost, None)
+        found.append(result.list_cost)
+        spent = json.loads(json.dumps(result.session))["spent"]  # (as its agent's record has it)
+    return found
+
+
 @pytest.mark.parametrize(
-    ("said", "spent", "cost", "kept"),
+    ("turns", "own"),
     [
-        ((0.4, 4, 4), None, 0.4, (0.4, 4)),  # (a new session)
-        ((0.5, 9, 4), (0.4, 4), 0.1, (0.5, 9)),  # (it ran on, a sub-agent of its own writing too)
-        ((0.5, 4, 4), (0.4, 4), 0.5, (0.5, 4)),  # (it started again)
-        ((0.3, 9, 4), (0.4, 4), 0.3, (0.3, 9)),  # (so did this: never below nothing)
-        ((None, None, 4), (0.4, 4), None, (0.4, 4)),  # (unknown; the next is told from the last)
-        ((0.5, None, 4), (0.4, 4), None, (0.5, None)),
-        ((0.5, 9, None), (0.4, 4), None, (0.5, 9)),
-        # kept with no total, as before KOLONİ kept it: known only where nothing was written before
-        ((0.5, 9, 4), (), None, (0.5, 9)),
-        ((0.5, 4, 4), (), 0.5, (0.5, 4)),
-        ((0.5, 9, 4), (0.4, None), None, (0.5, 9)),
+        # Two live chats (Opus, Session; the tokens are made up): the third carries the first alone.
+        ([(0.1652, 50, 50), (0.3003, 90, 40), (0.2460, 80, 30)], [0.1652, 0.1351, 0.0808]),
+        ([(0.4500, 50, 50), (0.9426, 90, 40), (0.6302, 80, 30)], [0.4500, 0.4926, 0.1802]),
+        # and one after it that carries the third, with what that carried
+        (
+            [(0.1652, 50, 50), (0.3003, 90, 40), (0.2460, 80, 30), (0.3460, 100, 20)],
+            [0.1652, 0.1351, 0.0808, 0.1],
+        ),
+        # Measured 31 Dec 2026 on haiku, three processes: each carries all before it.
+        ([(0.41949, 12, 12), (0.45772, 20, 8), (0.47685, 24, 4)], [0.41949, 0.03823, 0.01913]),
+        # Nothing carried, as most live ones; equal answers and equal totals too.
+        ([(0.1, 6, 6), (0.05, 6, 6), (0.1, 6, 6)], [0.1, 0.05, 0.1]),
+        # Two wrote as much: which is carried is not said - the lesser is taken off, never too much.
+        ([(0.1, 6, 6), (0.05, 6, 6), (0.2, 10, 4)], [0.1, 0.05, 0.15]),
+        # Compacted in the turn (its tokens in no `usage`): alone its total is its own; one that
+        # carries too keeps what it carried; the next takes off that turn's whole total.
+        ([(0.1, 50, 50), (0.4785, 940, 40)], [0.1, 0.4785]),
+        ([(0.1, 50, 50), (0.5785, 990, 40), (0.6, 995, 5)], [0.1, 0.5785, 0.0215]),
+        # A total under the one it seems to carry carries it not: never below nothing.
+        ([(0.4, 4, 4), (0.3, 8, 4)], [0.4, 0.3]),
+        # What one turn did not say is not known; nor is the next's, where it may carry that.
+        ([(0.4, 4, 4), (None, None, 4), (0.5, 8, 4), (0.7, 99, 4)], [0.4, None, 0.1, None]),
+        ([(0.4, None, 4), (0.5, None, 4), (0.6, 9, None)], [0.4, None, None]),
     ],
 )
-def test_a_turn_costs_its_own_part_of_its_sessions_total_or_is_not_known(said, spent, cost, kept):
-    total, made, own = said
-    left = SessionResult(1, own, session={"id": "s"}, list_cost=total, list_made=(made, own))
-    names = ("list_cost", "made")
-    before = None if spent is None else dict(zip(names, spent, strict=False))
-    result = claude_since(left, before)
-    assert result.list_cost == (None if cost is None else pytest.approx(cost))
-    assert result.session == {"id": "s", "spent": dict(zip(names, kept, strict=True))}
-    # not kept (its turn outran a call): its cost is its own all the same
-    unkept = claude_since(replace(left, session=None), before)
-    assert (unkept.list_cost, unkept.session) == (result.list_cost, None)
+def test_a_turn_costs_its_total_less_the_earlier_one_it_carries(turns, own):
+    assert costs(turns) == [None if one is None else pytest.approx(one) for one in own]
+
+
+@pytest.mark.parametrize("kept", [{}, {"list_cost": 0.4, "made": 4}])
+def test_in_a_session_kept_with_no_totals_only_a_turn_that_carries_nothing_is_known(kept):
+    # (As one kept before KOLONİ kept them. Later turns may carry those before too.)
+    told = [(0.5, 9, 4), (0.2, 4, 4), (0.6, 13, 4), (0.9, 40, 4)]
+    assert costs(told, kept) == [None, 0.2, pytest.approx(0.1), None]
+
+
+def test_a_long_session_keeps_its_last_totals_and_that_there_were_more():
+    result, spent = SessionResult(1, 1, session={"id": "s"}), None
+    for number in range(1, KEPT_TOTALS + 20):
+        said = replace(result, list_cost=float(number), list_made=(number * 10, number * 10))
+        spent = claude_since(said, spent).session["spent"]
+    assert len(spent["totals"]) == KEPT_TOTALS + 1 and spent["totals"].count([None, None]) == 1
+    # one carrying a total no longer kept: not known; one still kept: its part
+    lost = replace(result, list_cost=2.0, list_made=(11, 1))
+    assert claude_since(lost, spent).list_cost is None
+    last = replace(result, list_cost=KEPT_TOTALS + 20.0, list_made=((KEPT_TOTALS + 19) * 10 + 1, 1))
+    assert claude_since(last, spent).list_cost == 1
 
 
 def test_the_tokens_behind_a_total_are_all_its_models_or_not_known():

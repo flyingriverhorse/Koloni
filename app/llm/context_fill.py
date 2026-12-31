@@ -19,6 +19,8 @@ Send = Callable[[dict], Awaitable[None]]
 OnItem = Callable[[str, dict], Awaitable[None]]
 # The most a turn that is over waits for Claude Code's last word on its context.
 LAST_SECONDS = 2
+# The most totals of a Claude Code session kept with it (`claude_since`).
+KEPT_TOTALS = 100
 
 
 def _filled(used: object, window: object) -> dict | None:
@@ -118,27 +120,33 @@ def list_made(result: dict) -> int | None:
 
 
 def claude_since(result: "SessionResult", spent: dict | None) -> "SessionResult":
-    """A Claude Code turn with its own cost, and its session's total by its end kept with that
-    session ("spent") for its next turn. `spent`: what the session it went on in had kept so; None:
-    a new session, all of it this turn's.
-    Measured 31 Dec 2026: the total and `modelUsage` run on through a session, its later processes
-    too, while `usage` is each result's own. Seen live too: a total that started again in a session
-    gone on in. It ran on where the models wrote at least what they had by then besides what this
-    run did; else all of it is this turn's. Where that cannot be told (a session kept with no
-    total, before KOLONİ kept it) the cost is not known: None, never made up.
-    shortcut: a total that started again in a turn whose own sub-agents wrote more than the whole
-    session before is taken for one that ran on, and that turn's cost is too low by the kept total;
-    tell them apart by the id or a count of its own once Claude Code says one."""
+    """A Claude Code turn with its own cost, and with its session every total it said so far
+    ("spent": {"totals": [[output tokens, total], ...]}, [None, None] for one not known) for the
+    next. `spent`: what the session it went on in had kept so; None: a new session.
+    A total may hold an earlier one of its session, with what that held. Measured 31 Dec 2026: over
+    three processes the last one; live, a third turn's held the first's alone, and most none.
+    `modelUsage` holds the same ones, `usage` this run's own: what it says more is the tokens of
+    the total it holds. One kept with just as many is taken off (of two, the lesser: never too
+    much); with any other number the total stays as it is - or is not known (None), where one of
+    the session's is not (kept before KOLONİ kept them, say).
+    shortcut: tokens in no `usage` (seen live where Claude Code compacted in the turn; a sub-agent's
+    of its own are not measured) hide which total a turn holds: it stays too high by that one; and
+    a turn that holds none but wrote so just as many as a kept one is too low by it. Tell them apart
+    once Claude Code says what it went on from."""
     cost, (made, own) = result.list_cost, result.list_made
-    total = {"list_cost": cost, "made": made}
-    if cost is None:
-        total = spent  # (the one before it stays, for the next turn to be told from)
-    elif spent is not None:
-        had, wrote = spent.get("list_cost"), spent.get("made")
-        before = None if made is None or own is None else made - own
-        if before is None or before > 0 and (had is None or wrote is None):
+    kept = [] if spent is None else spent.get("totals") or [[None, None]]
+    held = None if made is None or own is None else made - own
+    if cost is not None and spent is not None and (held is None or held > 0):
+        earlier = [total for wrote, total in kept if wrote == held and total and total <= cost]
+        if earlier:
+            cost -= min(earlier)
+        elif held is None or [None, None] in kept:
             cost = None
-        elif had is not None and wrote is not None and before >= wrote and cost >= had:
-            cost -= had
-    session = {**result.session, "spent": total} if result.session and total else result.session
-    return replace(result, list_cost=cost, session=session)
+    if result.session is None:
+        return replace(result, list_cost=cost)
+    known = made is not None and result.list_cost is not None
+    said = [made, result.list_cost] if known else [None, None]
+    totals = kept if said in kept else [*kept, said]
+    if len(totals) > KEPT_TOTALS:
+        totals = [[None, None], *totals[-KEPT_TOTALS:]]
+    return replace(result, list_cost=cost, session={**result.session, "spent": {"totals": totals}})
