@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { agent, appSettings, conversation, run, userMessage } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
@@ -891,6 +891,12 @@ test('a turn the user picked stays picked when a trigger starts a turn, and give
   // a turn started while nothing was at work is drawn at once
   source.emit('run.started', started('r3', 'running'), '12')
   expect(useApp.getState().turnId).toBeNull()
+
+  // one started while a Best way is open leaves the pick
+  source.emit('agent.created', agent('r3', 'running', { id: 'way', depth: 1, try_round: 1 }), '13')
+  useApp.getState().showTurn('r1')
+  source.emit('run.started', started('r4', 'running'), '14')
+  expect(useApp.getState().turnId).toBe('r1')
 })
 
 test('a turn of another conversation is drawn by opening that conversation first; another conversation forgets the pick', async () => {

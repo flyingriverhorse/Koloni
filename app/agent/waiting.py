@@ -1037,6 +1037,36 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     return [path for path in listed if path not in holds and made(path)]
 
 
+def picture(copy: copies.Copy) -> tuple[str | None, list[tuple], list[tuple], list[tuple]] | None:
+    """A branch's worktree as it is now: its branch's commit, and by size and times each file git
+    has there that is not as committed, each new to it, then each it ignores - no cache, link of
+    KOLONİ's or file brought in, as `ignored_made`. Two alike: nothing was written, deleted or
+    renamed in between. None: git did not say. For a thread."""
+    own = {path for path in copy.links if copies._is_link(copy.root / path)}
+
+    def seen(names: list[str]) -> list[tuple]:
+        found: list[tuple] = []
+        for at in (copy.root / name for name in names if name not in own):
+            for file in at.rglob("*") if at.is_dir() else [at]:
+                path = file.relative_to(copy.root)
+                if file.is_dir() or copies.under(path.parts, copies.NEVER_TAKEN):
+                    continue
+                if copy.is_brought(path.as_posix()):
+                    continue
+                times: tuple = ()  # (deleted, and that not committed)
+                with contextlib.suppress(OSError):
+                    now = file.lstat()
+                    times = now.st_size, now.st_mtime_ns, now.st_ctime_ns
+                found.append((path.as_posix(), *times))
+        return sorted(found)
+
+    (changed, new), ignored = _unsaved(copy.root), ignored_made(copy, own)
+    if "?" in changed or "?" in ignored:
+        return None
+    tip = git.branch_tip(copy.project, copy.branch or "")[0]
+    return tip, seen(changed), seen(new), seen(ignored)
+
+
 def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:
     """`ignored_made`, as said (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`)."""
     said = GIT_IGNORES if merges else ONLY_IGNORED
@@ -1120,9 +1150,16 @@ def said_kept(said: str | None) -> str | None:
 
 
 def _unsaved_names(tree: Path) -> list[str]:
-    """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new - and each repository inside with files in it (`git.gitlinks`), whose own
-    changes git is not asked for. ["?"] where git does not say: it counts as holding."""
+    """`_unsaved`, both together."""
+    changed, new = _unsaved(tree)
+    return sorted({*changed, *new})
+
+
+def _unsaved(tree: Path) -> tuple[list[str], list[str]]:
+    """What a worktree holds that is not committed, by name (`git status`, no filter run): each
+    file changed - and each repository inside with files in it (`git.gitlinks`), whose own changes
+    git is not asked for -, and each new to git. "?" where git does not say: it counts as holding.
+    """
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -1141,24 +1178,25 @@ def _unsaved_names(tree: Path) -> list[str]:
         )
         inside = git.gitlinks(tree) if code == 0 else None
         if inside is None:
-            return ["?"]
+            return ["?"], []
         # (an empty folder: a submodule nobody set up here)
         kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
-        return ["?"]
-    found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted({entry[3:] for entry in found if len(entry) > 3} | kept)
+        return ["?"], []
+    found = [one for one in out.decode("utf-8", "surrogateescape").split("\0") if len(one) > 3]
+    new = {entry[3:] for entry in found if entry.startswith("??")}
+    return sorted({entry[3:] for entry in found if entry[:2] != "??"} | kept), sorted(new)
 
 
-def clashes_now(copy: copies.Copy, card: dict) -> bool:
-    """Whether a waiting branch clashes with the one its card (`Merge.branch`) was made for, looked
-    at now as take_in does: the card may be from before another agent's work went in. Where the
-    project is on another branch, or git does not say, the card's word stands."""
+def clashes_now(copy: copies.Copy, card: dict) -> list[str]:
+    """The files a waiting branch clashes in with the one its card (`Merge.branch`) was made for,
+    looked at now as take_in does: the card may be from before another agent's work went in. Where
+    the project is on another branch, or git does not say, the card's word stands."""
     with contextlib.suppress(git.Refused):
         look = git.branch_look(copy.project, copy.branch or "", copy.start, copy.snapshot_sha)
         if look["into"] == card.get("into"):
-            return bool(look["conflicts"])
-    return bool(card.get("conflicts"))
+            return look["conflicts"]
+    return card.get("conflicts") or []
 
 
 def unsaved_work(copy: copies.Copy) -> str | None:

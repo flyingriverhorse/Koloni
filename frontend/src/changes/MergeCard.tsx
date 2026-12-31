@@ -194,8 +194,10 @@ function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Mer
   )
   if (!taken?.tried || !opener || !other) return null
   const how = other.commit?.state === 'pull_request' ? 'sent as a pull request' : 'taken in'
-  const whose = agent(other.agent_id)!
-  return `Another way was ${how}: ${titleOf(whose.name || whose.role_name)}'s. This one was not chosen, so you can throw it away.`
+  const name = (of: string) => titleOf(agent(of)!.name || agent(of)!.role_name)
+  // (One of an earlier round can have this very name.)
+  const whose = name(other.agent_id) === name(agent_id) ? '' : `: ${name(other.agent_id)}'s`
+  return `Another way was ${how}${whose}. This one was not chosen, so you can throw it away.`
 }
 
 /** What a branch's work waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
@@ -232,8 +234,8 @@ function NotMergedYet({ id, branch, name, passed }: { id: string; branch: Branch
             two together.
           </div>
           <div>
-            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to send {name} on: its next card goes in.{' '}
-            {dirty.length === 0 && more}
+            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to have {name} settle it: its next card goes
+            in. {dirty.length === 0 && more}
           </div>
         </>
       )}

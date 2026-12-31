@@ -108,8 +108,12 @@ NEXT_ROUND = (
 
 TAKE_ONE = (
     "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
-    "each way - or none, where none is better than the project as it is. The rest wait on their "
-    "cards."
+    "each way - or none, where none is better than the project as it is. None taken: the ways wait "
+    "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
+    "(way discard), and tell the user which, and that git keeps their branches: where they ask for "
+    "one back, take_in with way back. Leave on its card one the user wants to see or compare, one "
+    "another round needs, and one that was cut short, changes files that steer agents or holds "
+    "something for the user to decide."
 )
 
 # ... of ways whose result is what they say, not a file.
@@ -133,8 +137,7 @@ IF_OVER = "If you open no other round, say why and "
 KEEP = (
     "{when} keep what came out for the next chats: call remember once with one short sentence, "
     "kind tried - what was tried, what came out and why, with what was measured, before and after."
-    " Say it where none was clearly the best, or one stopped or failed. KOLONİ puts what it knows "
-    "of each way under the sentence from its own record: do not list it. If nothing of it would "
+    " Say it where none was clearly the best, or one stopped or failed. If nothing of it would "
     "help a next agent, keep nothing. And they write nothing into the memory themselves: where a "
     "report ends with what its agent learned, keep what the next agent would trip over too, each "
     "once, kind works."

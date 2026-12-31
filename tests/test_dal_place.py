@@ -283,6 +283,7 @@ def test_two_agents_in_the_project_itself_take_turns_on_a_file(
     finally:
         second.release()
         held.release()
+        second.release()
     snap = wait_run(client, cid, run_id, 60)
     (wrote,) = [t for t in snap["tool_calls"] if t["name"] == "write_file"]
     assert wrote["status"] == "failed" and "read it again" in wrote["result"], wrote

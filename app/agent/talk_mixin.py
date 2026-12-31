@@ -449,7 +449,7 @@ class TalkMixin:
             may &= ANSWER_TOOLS
         return off_told(session, ctx.role, off & may)
 
-    def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:
+    def _earlier(self: "AgentRunner", ctx: Ctx, one: str | None = None) -> list[topics.Earlier]:
         """The agents of earlier turns of the topic that this agent can go on with, read off the
         record each time: for the Orchestrator at its own work, the ones `topics.continuable`
         finds; [] for anyone else. Going on with an agent is opening one: an Orchestrator whose
@@ -457,7 +457,7 @@ class TalkMixin:
         if ctx.depth != 0 or ctx.answering or "spawn_agent" not in self._now(ctx):
             return []
         with self._factory() as session:
-            return topics.continuable(session, ctx.run_id)
+            return topics.continuable(session, ctx.run_id, one)
 
     def _who(
         self: "AgentRunner", run_id: str, also: list[str] | None = None
@@ -620,7 +620,7 @@ class TalkMixin:
                 )
             )
             ids = [agent.id for agent in agents if _is(agent, name.casefold())]
-        return ids[0] if len(ids) == 1 else None
+            return topics.newest(session, ids[0]) if len(ids) == 1 else None
 
     async def _message(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """message_agent: give another agent a turn on a message, and return its reply. A name
@@ -667,6 +667,7 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        target = replace(target, bring_up=args.get("bring_up") is True)
         # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
         if target.run_id != ctx.run_id and best_way_plans.of(self, ctx.run_id):
             raise ToolError(best_way_plans.EARLIER_AGENT.format(name=target.name))
@@ -732,12 +733,14 @@ class TalkMixin:
             (e for e in before if e.agent_id == addressed or e.name.casefold() == to.casefold()),
             None,
         )
+        if earlier is None and known is None and addressed:  # (one of its name since hides it)
+            earlier = next(iter(self._earlier(ctx, addressed)), None)
         if earlier is not None and best_way_plans.of(self, ctx.run_id):  # (it opens one again)
             raise ToolError(best_way_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
-            return self._reply_read(
-                ctx, call_id, *await self._go_on(ctx, call_id, earlier, body, args)
-            )
+            went = await self._go_on(ctx, call_id, earlier, body, args)
+            status, result = self._reply_read(ctx, call_id, *went)
+            return status, ("" if addressed else topics.namesake_told(earlier)) + result
         names = [title_of(other.name) for other, _kind in reachable]
         listed = ", ".join([*names, *(e.name for e in before)])
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."

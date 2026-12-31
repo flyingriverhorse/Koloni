@@ -25,7 +25,7 @@ from app.agent import answers_out, best_way, best_way_plans, findings_marked, se
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
-from app.agent.merge import _recover_agents
+from app.agent.merge import _recover_agents, work_of
 from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -346,7 +346,8 @@ class LivingMixin:
         """`_stop_after`'s line, by what its stop left: a card - its branch's (`place`: the branch)
         or a kept copy's -, or none (the look that makes a card - git's at its branch, a copy's
         own - found no change). Where it worked in the project itself (`place` "here") nothing is
-        kept apart: only KOLONİ's record says whether it wrote (`changed_nothing`)."""
+        kept apart: only KOLONİ's record says whether it wrote (`changed_nothing`). One stopped at a
+        question left the card of the work it went on with as it was (`work_of`)."""
         nothing, here, unseen, branch, kept = (
             (STOP_DONE_NOTHING, STOP_DONE_HERE, STOP_DONE_UNSEEN, STOP_DONE, STOP_DONE)
             if lead
@@ -363,7 +364,8 @@ class LivingMixin:
                 return (unseen if changed_nothing(session, agent_id) else here).format(name=name)
             card = session.execute(
                 select(Merge.branch).where(
-                    Merge.agent_id == agent_id, Merge.status.in_(("kept", "interrupted"))
+                    Merge.agent_id == work_of(session, agent_id),
+                    Merge.status.in_(("kept", "interrupted")),
                 )
             ).first()
         if card is None:
@@ -1066,6 +1068,7 @@ class LivingMixin:
     def _forget_agent(self: "AgentRunner", agent_id: str) -> None:
         """`_forget_turn`'s part: what KOLONİ kept of one agent of the turn."""
         self._placed.discard(agent_id)
+        self._withdrawn.pop(agent_id, None)
         self._slot_lent.discard(agent_id)
         self._went_on.discard(agent_id)
         self._heard_started.discard(agent_id)

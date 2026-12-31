@@ -71,6 +71,7 @@ from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
+    BRING_UP_PROPERTY,
     CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
@@ -259,6 +260,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
+            if one["name"] == "message_agent":
+                one["parameters"]["properties"]["bring_up"] = BRING_UP_PROPERTY
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         schemas += [OPEN_FOLDER_SCHEMA] if open_folder.offered(self, ctx) else []
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message

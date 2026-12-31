@@ -4,7 +4,7 @@ import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
-import { isBeside, isIn, withoutTrials } from '../changes/copies'
+import { isBeside, isIn, isKept, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
 import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, holdsOf, stood, told } from './bestWay'
@@ -630,6 +630,15 @@ function ticked(of: Reading, step: Step, last: Agent[], result: string | null, b
 
 const NOT_SAID = 'Not said to be done'
 
+/** Work still in a copy. (Rows say so still where the last card of that agent's line was thrown away.) */
+function stillWaits(state: ConvState, last: Agent[], made: ConvState['fileChanges']): boolean {
+  return last.some(agent => {
+    const ids = new Set(lineOf({ state }, agent).map(one => one.id))
+    if (state.merges.findLast(card => ids.has(card.agent_id))?.status === 'discarded') return false
+    return made.some(one => ids.has(one.agent_id) && one.status === 'in_copy')
+  })
+}
+
 /** Where the work of a step stands whose agents are back, from KOLONİ's record. */
 function backSaid({ state, runs }: Reading, last: Agent[]): string {
   const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
@@ -641,7 +650,7 @@ function backSaid({ state, runs }: Reading, last: Agent[]): string {
   const wentIn = cards.some(isIn) || (!undone && made.some(one => ['applied', 'merged'].includes(one.status)))
   // (One cut short: what went in may be from an earlier turn of its, before it was sent on.)
   if (wentIn && last.every(one => one.status === 'completed')) return 'Its work is in the project'
-  if (made.some(one => one.status === 'in_copy')) return 'Back, waits to be taken in'
+  if (stillWaits(state, last, made)) return 'Back, waits to be taken in'
   if (last.some(agent => foundBox(state, agent)?.look === 'mending')) return 'What it found is being mended'
   return runs.at(-1)?.status === 'running' ? `The ${ORCHESTRATOR} reads it` : `Back. ${NOT_SAID}`
 }
@@ -1028,10 +1037,12 @@ function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphN
     const team = its.map(({ agent, over }) => {
       const way = read && of.ways.get(agent.id)
       const step = isOnlyWays(of, crew) && of.steps.find(({ n }) => of.on.get(n)?.includes(agent))
-      return {
-        ...asWorker(of, agent, over.length),
-        ...(way && { way: markOf(way, read, step ? step.step : way.origin.job) }),
-      }
+      const worker = asWorker(of, agent, over.length)
+      if (!way) return worker
+      const mark = markOf(way, read, step ? step.step : way.origin.job)
+      // (Not the one chosen, but not thrown away: its card is there to be decided.)
+      const waits = mark.left && way.cards.some(isKept) ? ', waits on its card' : ''
+      return { ...worker, way: mark, line: worker.line + waits }
     })
     const running = team.some(one => ['run', 'asks'].includes(one.look))
     const data: CrewData = {

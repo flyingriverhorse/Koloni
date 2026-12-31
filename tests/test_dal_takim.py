@@ -2064,7 +2064,7 @@ def test_a_clash_with_the_users_deletion_brought_up_to_date_on_its_branch(
     not merge cleanly; told to bring its branch up to date, the agent does - and a modify/delete
     clash leaves no conflict marks to catch it putting the user's deleted file back."""
     held = Gate()
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    up = step(call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m"))
     client, cid, run_id = on_branch(
         make_client,
         repo,

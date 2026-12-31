@@ -1061,6 +1061,22 @@ test('one stopped after it was sent on is not said to have its work in the proje
     expect(line).toBe('Stopped. The Orchestrator reads it')
 })
 
+test('a card thrown away leaves nothing waiting, on the line of its own agent alone', () => {
+  const said = (coders: Agent[], on: string, card: string) =>
+    mapOf(
+      planWork([shows([row(1, 'inProgress'), row(2)])], coders, {
+        fileChanges: [fileChange('f', 'w', { agent_id: on, status: 'in_copy' })],
+        merges: [taken(card, 'discarded')],
+      }),
+    ).box(1).line
+  const gone = [worker('Coder', 1, 1, 3), worker('Coder b', 1, 4, 5, { status: 'cancelled', continues_id: 'Coder' })]
+  // (The card or the rows may be on either record of the one that was gone on with.)
+  for (const line of [said(gone, 'Coder', 'Coder'), said(gone, 'Coder b', 'Coder')])
+    expect(line).toBe('Stopped. The Orchestrator reads it')
+  const two = [worker('Coder', 1, 1, 3), worker('Tester', 1, 1, 3)]
+  expect(said(two, 'Coder', 'Tester')).toContain('Back, waits to be taken in')
+})
+
 test('one sent on with another step leaves what it found where it found it, and that stands as it does everywhere', () => {
   const call = (name: string, minute: number, args: object, id: string) =>
     toolCall(id, 'w', name, 'succeeded', JSON.stringify(args), { started_at: at(minute) })

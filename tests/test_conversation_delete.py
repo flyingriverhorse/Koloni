@@ -174,7 +174,7 @@ def test_one_at_work_or_with_changes_still_to_decide_is_not_deleted(
             Merge(run_id=run_id, agent_id=lead, status="interrupted", kept_in=kept, files=[])
         )
         session.commit()
-    assert "yours to take in or discard" in refused_for()
+    assert "yours to put in or throw away" in refused_for()
     assert client.get(f"/api/conversations/{cid}").status_code == 200
 
 

@@ -314,6 +314,7 @@ judges it ready, unless you said you want to look first ([Sub-agents](../use/per
 | "merge it" (also the default) | The branch goes into the branch the card names, as one commit |
 | "open a pull request for it" | The branch is pushed to GitHub as one commit and a pull request opened. Nothing is merged here |
 | "drop that branch" | Nothing enters the project. The branch stays in git; only its working folder goes, with what git ignores there |
+| "bring that work back" | Work it threw away waits on its card again, as it was. Nothing enters the project |
 | "merge it with the message: Add slugify" | As above, with your words |
 
 To take merged work out again, say "take that back": the **git** tool reverts it with a new commit ([Taking work
