@@ -991,3 +991,16 @@ def test_what_one_answer_built_the_next_may_commit_and_what_the_user_saved_betwe
         patch.setattr("app.agent.lead_tools_mixin.git.changes", lambda _root: None)
         runner._changed_before(cid, repo)
     assert runner._git_began(cid) is None
+
+
+@pytest.mark.parametrize("at", ["dist", "web/dist"])
+def test_a_build_folder_deleted_whole_has_no_time_of_a_command(tmp_path, at):
+    # (the folder over it stood in: the user deleted all of dist/, a command then made a file beside
+    # it, and every deletion counted as the chat's)
+    (tmp_path / at / "assets").mkdir(parents=True)
+    gone = f"{at}/assets/a.js"
+    assert waiting._written(tmp_path, gone) > 0
+    (tmp_path / at / "assets").rmdir()
+    assert waiting._written(tmp_path, gone) > 0
+    (tmp_path / at).rmdir()
+    assert waiting._written(tmp_path, gone) == 0

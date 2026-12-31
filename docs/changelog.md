@@ -52,7 +52,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: what a command of the chat built in your folder, such as `npm run build` into `dist/`, counts as the chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours ([docs](use/source-control.md#your-own-unfinished-work)).
 - **Chat**: a long path under an agent's work wraps. It made the whole chat scroll sideways.
-- **Workspace**: **Show in folder** and **Open** work for the pictures the agents' browser took. Where KOLONİ refuses one of the two, it says what did not happen and why, no longer "not shown" ([docs](use/workspace.md#show-in-folder)).
+- **Workspace**: **Show in folder** and **Open** work for the pictures the agents' browser took. For KOLONİ's own folders and for a hard link it says why it does neither ([docs](use/workspace.md#show-in-folder)).
 - **Chat**: an agent's work that KOLONİ put into your folder with no commit counts as that chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours, and how to take it back. What you wrote in those files yourself is still told as yours ([docs](use/workspace.md#put-in-uncommitted)).
 - **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.
 - **Chat**: once an agent goes on with work it had left unfinished, the earlier answer says so. It kept saying that the work waited on its card, and asked for "go on" again ([docs](use/workspace.md#when-an-agent-stops)).

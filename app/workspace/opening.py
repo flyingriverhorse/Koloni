@@ -49,11 +49,11 @@ ONLY_DOCUMENTS = (
 OWN_FOLDERS = frozenset({".koloni", ".git"})
 SHOTS = (".koloni", "browser", "shots")
 OWN_FOLDER = (
-    "Nothing was opened: this file is in a folder that KOLONİ or git keeps for its own work, and "
-    "KOLONİ hands none of its files to other programs."
+    "KOLONİ did not do this: the file is in a folder that KOLONİ or git keeps for its own work, "
+    "and KOLONİ hands none of its files to other programs."
 )
 OTHER_NAMES = (
-    "Nothing was opened: this file has a second name somewhere on the disk (a hard link), so it "
+    "KOLONİ did not do this: the file has a second name somewhere on the disk (a hard link), so it "
     "may belong to something outside this project."
 )
 

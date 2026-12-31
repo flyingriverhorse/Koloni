@@ -406,7 +406,8 @@ such work of yours went into its commit, KOLONİ says it above the answer, with 
 
 A file in a build folder (`dist`, `build`, `target` and the like) that a command of this chat wrote or deleted counts as the chat's.
 One you had changed before the answer began, or saved while no command ran, is still told, and so is anything a command changed
-elsewhere that KOLONİ has no record of.
+elsewhere that KOLONİ has no record of. One you deleted in a build folder may not be told, where a command of the chat worked in that
+folder after you.
 
 ??? note "When its own lines cannot be told apart"
 

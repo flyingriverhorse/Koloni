@@ -557,7 +557,7 @@ def test_what_is_refused_is_said_in_words(client, project, project_dir, started)
         for ask in (reveal, open_file):
             answer = ask(client, project, path)
             assert (answer.status_code, answer.json()["detail"]) == (404, why)
-            assert why.startswith("Nothing was opened: ")
+            assert why.startswith("KOLONİ did not do this: ")
     assert started == []
 
 

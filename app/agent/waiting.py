@@ -478,11 +478,13 @@ def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Beg
     deleted in the project since `began`. No look keeps a record of what changes in those folders,
     so by what the disk says: it held no change of others' as the answer began, and was written
     last while such a command ran - not a server, nor one of an agent in a working copy. A deleted
-    one has no time of its own: its folder's stands in, the nearest one left.
-    shortcut: one the user saved in a build folder in the very seconds a command ran is taken for
-    the command's. And what a command changed outside those folders is not looked at: where no
-    record says whose it is, the user may have saved it in their editor meanwhile (told, as ever);
-    a look at the project before and after each command could say, if that is told too often."""
+    one has no time of its own: its folder's stands in, the nearest one left of the build folder.
+    shortcut: one the user saved, or deleted, in a build folder while a command ran is taken for
+    the command's - over its whole run: minutes, or most of the turn for one a CLI has in the
+    background; and any folder of such a name counts, one of hand-written files too. And what a
+    command changed outside those folders is not looked at: where no record says whose it is, the
+    user may have saved it in their editor meanwhile (told, as ever); a look at the project
+    before and after each command could say, if that is told too often."""
     if cid is None or began is None:
         return set()
     since, dirty = began
@@ -513,11 +515,14 @@ def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Beg
 
 
 def _written(root: Path, path: str) -> float:
-    """When `path` was last written or made, or the nearest folder left of a deleted one. (Made too:
-    one copied with its old time, as a build copies a picture on Windows, was made later.)"""
+    """When `path` was last written or made, or the nearest folder left of a deleted one - 0.0 where
+    its whole build folder is gone: the folder over it changes with any other file. (Made too: one
+    copied with its old time, as a build copies a picture on Windows, was made later.)"""
     at = root / path
     while at != root and not os.path.lexists(at):
         at = at.parent
+    if not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
+        return 0.0
     try:
         seen = at.lstat()
     except OSError:
