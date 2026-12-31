@@ -97,6 +97,7 @@ How to write an entry (every release looks the same):
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
 - **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
 - **Agents**: what a Tester or a Reviewer found reaches the Orchestrator whole, up to 2,000 characters each. It was cut at 500, and the Orchestrator had to ask for the rest ([docs](docs/use/chat-and-canvas.md#what-an-agent-found)).
+- **Chat**: the line under an answer no longer says files in the project's `.koloni` folder "changed back" when they were only the Orchestrator's own working files, made and taken away again.
 - **First steps** no longer offers a provider that cannot be used as the way out.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
