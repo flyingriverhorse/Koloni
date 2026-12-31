@@ -108,6 +108,13 @@ plan you approved.
   says "1 agent at work", with the agent's **Stop** and **Message**.
 - **The Orchestrator waits only when it needs the result** to finish its answer: "which tests fail? have the Tester run
   them".
+- **Agents it sends back to work go side by side.** With a CLI as the Orchestrator, two messages in one reply (two
+  Coders, each with something to mend) start both agents at once. The Orchestrator does not wait for either: it reads your
+  word meanwhile, and each reply comes to it as a report does, while the others work on. A check sent off beside a mend
+  reads the files as they were before it, so the Orchestrator is told to send it once the mend is in. In a folder where [git
+  can hold no branch](workspace.md#no-git-branch-here), CLIs run **Native** that write files still take turns.
+- **What a CLI Orchestrator writes to an agent still at work is not lost.** The agent reads it at its next step. If its
+  work ends first, it goes on with the message then, and the Orchestrator hears its reply.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.

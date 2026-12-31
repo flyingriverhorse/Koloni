@@ -3430,32 +3430,6 @@ class AgentRunner(
         elif name == "message_agent" and succeeded:
             counts.wrote_to(arguments)
 
-    def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
-        """The agents this one opened whose work waits in a copy of its own, not in the
-        project yet - changed there (the copy is made at its first change), its call not
-        returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`) all work in it, which a check
-        reads: none is listed.
-        (Opened together in one reply, none has changed anything yet: they work at once.)
-        A check opened meanwhile is told them, and where a finished one's work is read
-        (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""
-        if ctx.depth or self._works_in(ctx) is not None:
-            return []
-        return [
-            name
-            for agent_id, name in session.execute(
-                select(Agent.id, Agent.name)
-                .join(ToolCall, ToolCall.id == Agent.tool_call_id)
-                .where(
-                    Agent.run_id == ctx.run_id,
-                    Agent.parent_agent_id == ctx.agent_id,
-                    ToolCall.status.in_(("pending", "running")),
-                )
-                .order_by(Agent.created_at)
-            )
-            if self._copies.get(agent_id) is not None
-        ]
-
     def _tells_findings(self, session, ctx: Ctx) -> bool:
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on
         Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its own work - its

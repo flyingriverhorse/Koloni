@@ -19,7 +19,7 @@ from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.heredocs import heredocs
 from app.shell.push_forms import unread_push
-from app.shell.quoting import PS_SPACES, _joined_words, flat, hidden, shown
+from app.shell.quoting import PS_SPACES, _joined_words, flat, hidden, ids_said, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     SEARCH_DOES,
@@ -683,9 +683,9 @@ _SELECTS_LONG = (
 
 def _started(command: str) -> set[str]:
     """How a line names the processes it starts: `$p.id` of `$p = Start-Process x -PassThru`,
-    `$pid` of sh's `PID=$!` - a variable set to nothing else on the line (`$p = Get-Process x`
-    after it, `foreach ($p in ...)`), named nowhere else on it but where a stop takes it
-    (`_named_elsewhere`), and not one the shell keeps (`_SHELLS_NAMES`, PowerShell's `$PID`)."""
+    `$pid` of sh's `PID=$!` - a variable set to nothing else on the line (`$p = Get-Process x`, a
+    `foreach`), named nowhere else on it but where a stop takes it (`_named_elsewhere`) or a string
+    says it (`ids_said`), and not one the shell keeps (`_SHELLS_NAMES`, PowerShell's `$PID`)."""
     sets: dict[str, list[str]] = {}
     for name, value in _PS_SETS.findall(command):
         sets.setdefault(f"${name.casefold()}.id", []).append(
@@ -701,7 +701,7 @@ def _started(command: str) -> set[str]:
         name
         for name, values in sets.items()
         if all(_STARTS.fullmatch(value) or value.strip() == "$!" for value in values)
-        and not _named_elsewhere(command, name[1:].removesuffix(".id"))
+        and not _named_elsewhere(ids_said(command, name), name[1:].removesuffix(".id"))
     }
 
 

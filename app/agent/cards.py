@@ -200,6 +200,12 @@ def _no_own_writes(ctx: Ctx) -> bool:
     return _cannot_write(ctx) or not WRITE_TOOLS & set(ctx.tools)
 
 
+def _only_looks(ctx: Ctx) -> bool:
+    """Whether this is an agent under the Orchestrator with no write tool (a Reviewer, a Tester, a
+    Researcher): natively it works beside others in the project itself (`_native_place`)."""
+    return bool(ctx.depth) and not WRITE_TOOLS & set(ctx.tools)
+
+
 def _writes_by_command(ctx: Ctx) -> bool:
     """Whether a command is the one thing of this agent's that could have changed a file."""
     return _no_own_writes(ctx) and not _cannot_write(ctx)

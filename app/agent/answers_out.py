@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app.agent import asks_open
 from app.db.models import Agent, Message
 from app.teams.team import quoted
 
@@ -88,8 +89,8 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
             return False
         runner._adopt_notes(ctx)
         return _notes_for(runner, ctx)
-    if ctx.depth == 0:  # (the API Orchestrator, at each one's end; a word too)
-        return await _each_back(runner, ctx, out, late, runner._background_offered(ctx))
+    if ctx.depth == 0:  # (the Orchestrator, at each one's end; a word too)
+        return await _each_back(runner, ctx, out, late)
     async with runner._handing_over(ctx):
         came = await asyncio.gather(*out, *late, return_exceptions=True)
     for one in came:
@@ -103,16 +104,23 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
     return bool(runner._answers_read[ctx.agent_id])
 
 
-async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, each: bool) -> bool:
-    """`woken` for the Orchestrator.
-    An API model's (`each`) wakes as each of them is back, with a note for it - one step for what
-    came, then it waits for the rest again (they are put back); a CLI's once all are: each wake is
-    a run of its CLI. Either wakes too for a word of the user's into the turn, to answer it.
-    shortcut: a CLI Orchestrator wakes once for all; per child if a live turn shows it waiting
-    too long."""
+async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list) -> bool:
+    """`woken` for the Orchestrator: it wakes as each of them is back, with a note for it - and as
+    an agent that may outlive its answer, this one or an earlier one, reports (`_wake`) - one step
+    for what came, then it waits for the rest again (they are put back) - and for a word of the
+    user's into the turn, to answer it. (On a CLI too, a run of it each, as the report of an agent
+    that outlives its answer wakes one: a mend of a minute waited for a look of ten.) Not while a
+    question of its own waits for the user: such a run could only read (`asks_open.refused`)."""
+
+    def came() -> bool:
+        if asks_open.waits(runner, ctx):
+            return False
+        runner._adopt_notes(ctx)  # (an earlier answer's agent's report too)
+        return _notes_for(runner, ctx)
+
     waiting = [*out, *late]
     async with runner._handing_over(ctx):
-        while waiting and not (each and _notes_for(runner, ctx)) and not runner._word_in(ctx):
+        while waiting and not came() and not runner._word_in(ctx):
             word = runner._word_comes(ctx)
             try:
                 done, pending = await asyncio.wait(
