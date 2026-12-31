@@ -117,7 +117,7 @@ def could_not_look(arm, judging, make_client, project_dir, monkeypatch):
         def broken(*_args, **_more):
             raise KeyError("a bug")
 
-        monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_risk_earlier", staticmethod(broken))
+        monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_not_asked", broken)
     answers = {
         "late": [hang] * 2,
         "unread": [text("fine, I think")] * 2,

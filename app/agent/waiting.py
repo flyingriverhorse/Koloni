@@ -9,9 +9,11 @@ import hashlib
 import itertools
 import os
 import re
+import sys
 import time
 import unicodedata
 from collections.abc import Collection, Iterable
+from datetime import datetime, timedelta
 from functools import partial
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
@@ -72,10 +74,11 @@ from app.agent.take_in_texts import (
     WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.db.models import Agent, Conversation, FileChange, Merge, Project, Run
+from app.db.models import Agent, Command, Conversation, FileChange, Merge, Project, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
+from app.workspace.project_view import UNREAD_FOLDERS
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 # What steers later agents and goes in on take_in like any file, said in its facts (`steering`): an
@@ -463,13 +466,78 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
     return [one[2:] for one in _in_time(texts, writes) if path_key(one[0]) == key]
 
 
-def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
+# Since when the chat's commands count, and the files that held someone else's uncommitted change as
+# its answer began, by `path_key` (`_changed_before`); None: not known.
+Began = tuple[datetime, set[str]] | None
+# (a file's time and a command's are read from two clocks of the system: Windows' ticks ~15 ms)
+CLOCKS = timedelta(milliseconds=50)
+
+
+def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Began) -> set[str]:
+    """K365: of `paths`, the build output (`UNREAD_FOLDERS`) a command of the chat's agents wrote or
+    deleted in the project since `began`. No look keeps a record of what changes in those folders,
+    so by what the disk says: it held no change of others' as the answer began, and was written
+    last while such a command ran - not a server, nor one of an agent in a working copy. A deleted
+    one has no time of its own: its folder's stands in, the nearest one left of the build folder.
+    shortcut: one the user saved, or deleted, in a build folder while a command ran is taken for
+    the command's - over its whole run: minutes, or most of the turn for one a CLI has in the
+    background; and any folder of such a name counts, one of hand-written files too. And what a
+    command changed outside those folders is not looked at: where no record says whose it is, the
+    user may have saved it in their editor meanwhile (told, as ever); a look at the project
+    before and after each command could say, if that is told too often."""
+    if cid is None or began is None:
+        return set()
+    since, dirty = began
+    asked = [
+        path
+        for path in paths
+        if (key := path_key(path)) not in dirty and UNREAD_FOLDERS & {*key.split("/")[:-1]}
+    ]
+    if not asked:
+        return set()
+    with factory() as session:
+        ran = [
+            ((started - CLOCKS).timestamp(), (ended + CLOCKS).timestamp())
+            for started, ended, copy in session.execute(
+                select(Command.started_at, Command.ended_at, Agent.copy)
+                .join(Run, Run.id == Command.run_id)
+                .join(Agent, Agent.id == Command.agent_id)
+                .where(
+                    Run.conversation_id == cid,
+                    Command.started_at >= since,
+                    Command.ended_at.is_not(None),
+                    Command.keep_running.is_(False),
+                )
+            )
+            if (copy or {}).get("state") not in ("own", "parent")
+        ]
+    return {path for path in asked if any(a <= _written(root, path) <= b for a, b in ran)}
+
+
+def _written(root: Path, path: str) -> float:
+    """When `path` was last written or made, or the nearest folder left of a deleted one - 0.0 where
+    its whole build folder is gone: the folder over it changes with any other file. (Made too: one
+    copied with its old time, as a build copies a picture on Windows, was made later.)"""
+    at = root / path
+    while at != root and not os.path.lexists(at):
+        at = at.parent
+    if not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
+        return 0.0
+    try:
+        seen = at.lstat()
+    except OSError:
+        return 0.0
+    made = seen.st_birthtime if sys.platform == "win32" else seen.st_ctime
+    return max(seen.st_mtime, made)
+
+
+def in_the_way(factory, cid: str | None, dirty: list[str], root: Path, began: Began = None) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
     `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_whose_now`) is
     its own to commit - not one only seen to change while its CLI worked, maybe the user's save
     (`own_stage.watched`: told as not known) -, the rest the user's; None (the user's own click) -
-    all the user's. Reads git: called off the event loop."""
-    by = _whose_now(factory, cid, root, dirty)
+    all the user's. `began`: as `built` takes it. Reads git: called off the event loop."""
+    by = _whose_now(factory, cid, root, dirty, began)
     yours, mixed, theirs, unsure = ([path for path in dirty if by[path] == one] for one in WHOSE)
     holds = "holds" if len(mixed) == 1 else "hold"
     said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
@@ -486,16 +554,21 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
 WHOSE = ("yours", "mixed", "theirs", "unsure")
 
 
-def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, str]:
+def _whose_now(
+    factory, cid: str | None, root: Path, paths: list[str], began: Began = None
+) -> dict[str, str]:
     """Whose the uncommitted change of each of `paths` is (`whose`, since HEAD) - a file the chat
     wrote that is not wholly its own looked at closer, as digests alone cannot say it (its own
     writes committed, the user's lines in the file all the while): "mixed" where a change of its own
     is not in HEAD yet, "theirs" where none is, "unsure" where that cannot be told, or the looks
-    took over `own_stage.MOST_SECONDS`. Blocking: it reads git."""
+    took over `own_stage.MOST_SECONDS`; what a command of the chat's built (`built`) is "yours".
+    Blocking: it reads git."""
     from app.agent import own_lines, own_stage  # (it imports this module)
 
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
+    others = [path for path, one in by.items() if one != "yours"]
+    by |= dict.fromkeys(built(factory, cid, root, others, began), "yours")
     until = time.monotonic() + own_stage.MOST_SECONDS
     for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
         left = None
@@ -566,10 +639,12 @@ def merged_over(name: str, files: list[str], sha: str) -> str:
     return MERGED_OVER.format(name=name, files=paths_said(files), sha=sha[:12])
 
 
-def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tuple[str, str]]:
+def not_yours(
+    factory, cid: str | None, root: Path, paths: list[str], began: Began = None
+) -> list[tuple[str, str]]:
     """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
     KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
-    own writes (`_whose_now`) - a file it never wrote too: each with whose it is ("mixed",
+    own writes (`_whose_now`, `began`) - a file it never wrote too: each with whose it is ("mixed",
     "theirs", "unsure").
     Blocking: it reads git."""
     seen = git.state(root)
@@ -577,7 +652,8 @@ def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tu
         return []
     staged = {path_key(one["path"]) for one in seen["staged"]}
     staged -= {path_key(one["path"]) for one in seen["changed"]}
-    by = _whose_now(factory, cid, root, [path for path in paths if path_key(path) in staged])
+    ask = [path for path in paths if path_key(path) in staged]
+    by = _whose_now(factory, cid, root, ask, began)
     return [(path, one) for path, one in by.items() if one != "yours"]
 
 
@@ -592,6 +668,7 @@ def commits_not_yours(
     koloni: set[str],
     told: Collection[str] = (),
     unseen: dict[str, str] | None = None,
+    began: Began = None,
 ) -> str | None:
     """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
     project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
@@ -604,7 +681,8 @@ def commits_not_yours(
     committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
-    the files as it said them), `COMMIT_UNSEEN`. None where none.
+    the files as it said them), `COMMIT_UNSEEN`. What a command of the chat's built is its own
+    (`built`), where it is on disk as committed. None where none.
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
@@ -644,6 +722,13 @@ def commits_not_yours(
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
         }
+        others = [
+            path
+            for path, (now, one) in by.items()
+            if one != "yours" and copies.digest(root / path) in now
+        ]
+        for path in built(factory, cid, root, others, began):
+            by[path] = (by[path][0], "yours")
         # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
         beside = any(one != "theirs" for _now, one in by.values())
         files = [

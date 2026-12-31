@@ -15,6 +15,7 @@ from app.db.session import make_engine, make_session_factory
 from app.teams.roles import BUILTIN_ROLES, seed_builtin_roles
 from tests.conftest import OF_023 as READY_023
 from tests.test_migration_0002 import _config
+from tests.test_migration_0273 import M as SMALLEST
 from tests.test_migration_upgrade_path import FIXTURE
 
 # Read off the migration itself: it is renumbered when the slices are merged.
@@ -26,6 +27,13 @@ _spec.loader.exec_module(M)
 # The 31 as 0.2.3 gave them, whose newest migration was 0254.
 OF_023 = json.loads(READY_023.read_text("utf-8"))
 STAY = BUILTIN_ROLES.keys() - {"Worker"}
+
+
+def newer(words):
+    """A role's words as they went on since (migration 0273)."""
+    return dict(SMALLEST.WORDS.values()).get(words, words)
+
+
 MINE = "As I like it."
 GONE_TOO = {*M.OF_A_CHAT, "created_by_agent"}
 
@@ -91,7 +99,7 @@ def test_an_install_of_023_has_the_roles_a_new_one_has_and_back(tmp_path):
     after = _held(db)
     assert after["Worker"]["enabled"]
     assert {
-        name: (row["description"], row["instructions"], _tools(row), row["kind"])
+        name: (row["description"], newer(row["instructions"]), _tools(row), row["kind"])
         for name, row in after.items()
     } == {
         name: (spec.description, spec.instructions, list(spec.tools), spec.kind)

@@ -7,7 +7,6 @@ from pathlib import Path
 
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 from tests.test_migration_0106 import _role
 
@@ -42,9 +41,7 @@ def test_the_checking_roles_get_the_new_words_the_users_own_stay_and_back(tmp_pa
     assert {name: after[name] for name in M.WORDS} == {
         name: words[0][1] for name, words in M.WORDS.items()
     }
-    # A new install says the same (the two reviewers' went on: migration 0260; the Tester's: 0262).
-    for name in (M.WORDS.keys() & BUILTIN_ROLES.keys()) - {"Reviewer", "Security reviewer"}:
-        assert BUILTIN_ROLES[name].instructions.startswith(after[name])
+    # (What a new install says went on: migrations 0260, 0262 and 0273.)
     assert after["Tester (built-in)"] == f"{short} {M.AGAIN}"
     assert (after["Reviewer (built-in)"], after["Mine"]) == (MINE, short)
     command.downgrade(cfg, M.down_revision)

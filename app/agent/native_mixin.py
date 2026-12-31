@@ -20,12 +20,12 @@ from app.agent.cards import (
     _changes_nothing,
     _hands_back,
     _needs_its_tools,
+    _only_looks,
     _sandboxed,
     own_links,
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
-from app.agent.merge import _git_parts
 from app.agent.words import (
     ANSWER_STEERED,
     FINDING_KINDS,
@@ -75,7 +75,6 @@ from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
-from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -240,22 +239,27 @@ class NativeMixin:
         agent id or None): the working copy of the agent it changes files in (`_copy_owner`), made
         now, where it changes things there and its commands stay in it (`_sandboxed`); the chat's
         project (None) otherwise, also where the copy could not be made or the agent is refused
-        (`_native_refused`). So Coders each work at once in a copy of their own. An agent that
-        changes nothing and whose commands no sandbox holds (native agy) gets a place of its own,
-        its agent id, and waits for nobody.
+        (`_native_refused`). So Coders each work at once in a copy of their own. An agent with no
+        write tool (`_only_looks`: a Reviewer, a Tester, a Researcher), or that changes nothing
+        (`_changes_nothing`), gets a place of its own in the project, its agent id, and waits for
+        nobody: what is found changed there is not put
+        down to it, nor, while it may run commands, to another at work beside it (`_Watch.shared`).
         shortcut: an unsandboxed one (agy) in the chat's place can still write into a sandboxed
         one's copy beside it; give it the copies' places too if that is seen."""
-        if _changes_nothing(ctx):  # (its id is no copy's: one that changes nothing makes none)
-            return ctx.cid, ctx.agent_id
-        owner = self._copy_owner(ctx)
-        if (
-            owner is None
-            or not _sandboxed(ctx.model)
-            or not can_change_things(ctx.tools)
-            or self._native_refused(ctx)
-        ):
-            return ctx.cid, None
-        return ctx.cid, owner if await self._working_copy(ctx, owner) is not None else None
+        owner = self._copy_place(ctx)
+        made = owner and await self._working_copy(ctx, owner) is not None
+        return self._place_of(ctx, owner if made else None)
+
+    def _copy_place(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """`_native_place`: the owner of the copy it would work in, had there been one made."""
+        works = _sandboxed(ctx.model) and can_change_things(ctx.tools)
+        return self._copy_owner(ctx) if works and not self._native_refused(ctx) else None
+
+    @staticmethod
+    def _place_of(ctx: Ctx, owner: str | None) -> tuple[str, str | None]:
+        """`_native_place`, its copy (`owner`'s) there, or none for it (None)."""
+        alone = _only_looks(ctx) or _changes_nothing(ctx)
+        return ctx.cid, owner or (ctx.agent_id if alone else None)  # (its id: no copy's here)
 
     def _inside_roles(
         self: "AgentRunner",
@@ -769,9 +773,8 @@ class NativeMixin:
         watch = _Watch(view, copy)
         watch.shared = shared
         watch.ctx, watch.transcript = ctx, transcript
-        if ctx.run_id not in self._git_at_start:
-            standing = await asyncio.to_thread(standing_files, ctx.folder)
-            self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
+        await self._there_read(ctx)
+        await self._git_read(ctx.run_id, Path(ctx.folder))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked

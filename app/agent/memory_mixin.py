@@ -477,6 +477,10 @@ class MemoryMixin:
                 )
             if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
+            # (what it wrote goes on its branch's card, as in its first work: `_see_through_place` -
+            # but where the call that waits for it was let go: `_cut_with_call`)
+            elif kind == "continue" and (left or let_go or self._turn_ends(ctx)):
+                await self._through_any_stop(turn.run_id, self._stopped_in_copy(turn))
             self._way_cut(ctx, target)
             raise
         finally:

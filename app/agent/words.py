@@ -296,6 +296,12 @@ MAKES_CHANGES = ", and to make the\nchanges the user asks for"
 # What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
 # live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
 KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+# At its end, to whoever runs commands. (Codex's sandbox refused a write to %LOCALAPPDATA%: the
+# Orchestrator took it that the user could not run the program, and moved its data, 30 Dec 2026.)
+SHELL_REFUSED = (
+    " What your shell is refused, such as a write outside the project, may well work for the "
+    "user: do not change the product for it, say what could not be tried."
+)
 
 
 def runs_commands(model: object, tools: Collection[str]) -> bool:
@@ -306,14 +312,15 @@ def runs_commands(model: object, tools: Collection[str]) -> bool:
 
 def true_for(said: str, model: object, tools: Collection[str]) -> str:
     """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
-    whether it changes files, whether it runs commands, and whose shell it has."""
+    whether it changes files, whether it runs commands, and whose shell it has - with what that
+    shell's refusals do not mean (`SHELL_REFUSED`)."""
     if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
         said = said.replace(MAKES_CHANGES, "")
     if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
         return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
     if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
         said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
-    return said
+    return said + SHELL_REFUSED
 
 
 # Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full
@@ -417,10 +424,10 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
-# When to stop mending: one rule, in HAND_ON_PROMPT and REVIEW_YOURS.
+# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too.
 LEAVE_ONLY = (
-    "Leave only a matter of taste, what goes beyond what was asked for (as a case neither a user "
-    "nor an attacker would meet), or the user's to decide"
+    "Leave only a matter of taste, what adds to what was asked for or costs more than the harm (as "
+    "a case no user or attacker would meet), or the user's to decide"
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -439,17 +446,17 @@ REVIEW_YOURS = (
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: tell it what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
-    "where both are worth it, open them in one reply. Then go "
-    "round until it holds: mend what they found, small things too, see that it is in the project, "
-    "and have the one who found it look again (message_agent: it knows what it saw), unless the "
-    "user wants it quick. A later look is at what was mended and what that touched, and what it "
-    "finds is mended too. You are through when nothing is left to mend or to check, not after a "
-    f"number of looks. {LEAVE_ONLY}. A wish for something new beside the request goes in your "
-    "answer or on the To-do list and starts no new look. A fault that comes back twice, tell the "
-    "user of. One you stop before its report has checked nothing: open it again once what it looks "
-    "at is ready. Say in your answer what they "
-    "found and what you did about it, in a sentence, and each thing still open by name: with a "
-    "suggestion among it, never that they found no problems. Either "
+    "where both are worth it, open them in one reply. Then mend what they found and see that it is "
+    "in the project before one looks again (message_agent: it knows what it saw), unless the user "
+    "wants it quick. A later look is at what was mended and what that touched. You are through "
+    "when a look finds nothing blocking and nothing is left to check, not after a number of looks. "
+    "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
+    "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
+    "it (a security problem is mended all the same). A wish for something new beside the request "
+    "goes in your answer or on the To-do list and starts no new look. One you stop "
+    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
+    "your answer what they found and what you did about it, in a sentence, and each thing "
+    "still open by name: with a suggestion among it, never that they found no problems. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
     "branch the work is on in its task, and what was asked for, not what you think of the "
     "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
@@ -701,6 +708,8 @@ STOP_DONE_NOTHING = "Stopped {name}. It left no change: there is no work of it t
 STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
+# The calls that open an agent: message_agent too, to one of an earlier answer (`_go_on`).
+OPENERS = ("spawn_agent", "message_agent")
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
@@ -832,5 +841,7 @@ AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
     "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
-    "obvious result. Important work may be checked by a different model than wrote it."
+    "obvious result. Where the work matters, take one of another maker than wrote it, if one is "
+    "open to you with plan left: each sees what the other misses. If it will not do the check "
+    "(some refuse security work), or none is open, take a strong one of the same maker."
 )

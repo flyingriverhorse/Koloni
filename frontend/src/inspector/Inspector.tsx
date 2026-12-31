@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { AttachmentPreview, Minis } from '../chat/Attach'
 import { linksIn } from '../chat/attachments'
+import { HeapRows } from '../chat/HeapRows'
 import { PlanText } from '../chat/PlanWords'
 import { plannedBy } from '../chat/planText'
 import { AgentCard } from '../agents/AgentCard'
@@ -353,9 +354,9 @@ function toolsPanel({ state, kind, agent, subAgent, subAgents, onClose }: Shown)
         onClose={onClose}
       />
       <div className="insp-body">
-        {calls.map(call => (
-          <ToolRow key={call.id} call={call} />
-        ))}
+        <HeapRows calls={calls} fileChanges={state.fileChanges}>
+          {call => <ToolRow key={call.id} call={call} />}
+        </HeapRows>
       </div>
     </>
   )

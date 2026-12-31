@@ -326,6 +326,7 @@ def opening(monkeypatch):
     the windows and the front one after it."""
     machine = windows.Windows(lambda _event: None)
     seen = types.SimpleNamespace(asked=[], after=[1], front=1, back=[], process=0, code=0, idle=0)
+    seen.unseen = []
 
     def start(asked):
         one = asked._obj
@@ -339,8 +340,10 @@ def opening(monkeypatch):
         seen.front = window
 
     monkeypatch.setattr(start_menu, "names", lambda: MENU)
+    monkeypatch.setattr(windows.shutil, "which", lambda _name: None)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
+    monkeypatch.setattr(windows, "_windows", lambda unseen: [1, *seen.unseen * unseen])
     monkeypatch.setattr(windows.shell32, "ShellExecuteExW", start)
     monkeypatch.setattr(windows.kernel32, "CloseHandle", lambda _handle: True)
     front = lambda: seen.front if seen.asked else 1  # noqa: E731
@@ -397,6 +400,17 @@ def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(op
     assert failed.value.seen == "Outlook, Outlook (classic)"
     opening.code = 0
     assert "also has: Snip {beta}" in opening.open("snip")[0]
+
+
+def test_a_bare_name_is_opened_by_its_full_path_never_from_the_project(monkeypatch, opening):
+    """Windows looked in the project first: a `cmd.bat` an agent wrote ran for `cmd`."""
+    full = r"C:\Windows\system32\cmd.EXE"
+    monkeypatch.setattr(windows.shutil, "which", lambda name: full if name == "cmd" else None)
+    for program in ("cmd", "nowhere", r"C:\x\cmd", "ms-settings:display"):
+        opening.open(program, "/c x")
+    assert [one for one, _with in opening.asked] == [
+        *(full, "nowhere", r"C:\x\cmd", "ms-settings:display")
+    ]
 
 
 def test_two_entries_of_one_name_are_said_and_the_first_the_judge_was_told_is_opened(
@@ -459,6 +473,12 @@ def test_the_windows_of_the_process_windows_named_are_the_opened_programs(monkey
     opening.after, opening.process = [7, 8, 1], 5
     _said, process, came = opening.open("mspaint")
     assert process == (70, 5) and [one.opened for one in came] == [True, False]
+
+
+def test_a_window_of_another_desktop_the_user_went_to_did_not_come_with_the_open(opening):
+    opening.after, opening.unseen = [7, 8, 1], [8]
+    _said, _process, came = opening.open("mspaint")
+    assert [(one.window, one.before) for one in came] == [(7, False), (8, True)]
 
 
 @pytest.mark.parametrize("known", ["a store app", "a file of the menu", "a program that ended"])
@@ -723,9 +743,14 @@ def soon(is_so) -> bool:
     return True
 
 
-def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch):
-    """Windows Terminal's window owns the hidden window of each console it shows."""
-    monkeypatch.setattr(windows, "_process", lambda pid: ("cmd.exe", pid + 1))
+@pytest.mark.parametrize(
+    ("program", "its"),
+    [(r"C:\cmd.exe", True), (r"C:\Terminal\OpenConsole.exe", False), (r"C:\conhost.exe", False)],
+)
+def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch, program, its):
+    """Windows Terminal's window owns the hidden window of each console it shows; of one that was
+    handed over, its helper is all that is known (measured 30 Dec 2026)."""
+    monkeypatch.setattr(windows, "_process", lambda pid: (program, pid + 1))
     user32, kind = glow_windows.user32, "PseudoConsoleWindow"
 
     def shown():
@@ -747,7 +772,7 @@ def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch):
                 user32.DestroyWindow(window)
             user32.UnregisterClassW(kind, ctypes.c_void_p(module))
 
-    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1)], [])
+    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1, its)], [])
 
 
 def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
@@ -903,3 +928,18 @@ def test_a_real_window_is_seen_written_into_and_closed(tmp_path):
         assert shown.wait(scaled(20)) == 0
     finally:
         shown.kill()
+
+
+def test_a_window_kept_out_of_sight_was_there_before(monkeypatch):
+    # (the user's terminal in the tray: shown by an agent's open, it is not said to be the agent's)
+    seen, hidden, far, own = 11, 22, 33, 44
+    pid = windows.kernel32.GetCurrentProcessId()
+    calls = {
+        "EnumWindows": lambda each, _more: [each(one, 0) for one in (seen, hidden, far, own)],
+        "IsWindowVisible": lambda one: one != hidden,
+    }
+    monkeypatch.setattr(windows, "user32", types.SimpleNamespace(**calls))
+    monkeypatch.setattr(windows, "_cloaked", lambda one: one == far)
+    monkeypatch.setattr(windows, "_pid", lambda one: (pid if one == own else 1, 0))
+    assert windows._windows() == [seen]
+    assert windows._windows(unseen=True) == [seen, hidden, far]

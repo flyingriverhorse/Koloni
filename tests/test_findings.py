@@ -30,7 +30,12 @@ def test_a_report_s_findings_are_read_within_bounds():
     )
     found = _findings(report, [])
     assert len(found) == MAX_FINDINGS
-    assert found[0] == {"what": "x" * MAX_WHAT, "kind": "code", "role": None, "blocking": True}
+    assert found[0] == {
+        "what": "x" * (MAX_WHAT - 1) + "…",
+        "kind": "code",
+        "role": None,
+        "blocking": True,
+    }
     # a line however long is cut before it is read
     assert _findings("## Findings\n- " + "x|" * 100_000, []) is None
 
@@ -166,6 +171,8 @@ def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_alw
         ("- rename x | kind: code | role: Coder | blocking | suggestion", True),
         ("- rename x | kind: code | suggestion | role: Coder", True),
         ("- rename x | kind: code | role: Coder | suggestion", False),
+        # ("error" in a remark on a message's wording once made it blocking)
+        ("- the error message names no unit | kind: ui | role: Coder | suggestion", False),
         # what a failure is said in, whatever it is marked
         *(
             (f"- {said} | kind: test | role: Coder | suggestion", True)
@@ -256,7 +263,9 @@ def test_a_role_closed_in_this_conversation_is_no_role_named_and_is_not_offered(
         in model.calls_of["Lead"][1][-1]["content"]
     )
     offered = (
-        model.calls_of["Reviewer"][0][0]["content"].split("should take it: ")[1].split(". With")[0]
+        model.calls_of["Reviewer"][0][0]["content"]
+        .split("these to take it: ")[1]
+        .split(". Mark")[0]
     )
     assert {"Coder", "Worker"} <= {*offered.split(", ")} and "UI designer" not in offered
 

@@ -13,7 +13,7 @@ export type Look = 'run' | 'wait' | 'ok' | 'stuck' | 'off'
 export interface Now {
   look: Look
   words: string
-  elsewhere: { id: string; title: string; project_id: string | null }[] | null
+  elsewhere: { id: string; project_id: string | null }[] | null
   /** Said of the open chat: the other chats that wait for your word too. */
   others?: Now['elsewhere']
 }
@@ -97,7 +97,7 @@ function nowElsewhere(board: Board | null, openId: string | undefined): Now | nu
   ] as const) {
     if (found.length === 0) continue
     // (the board's order: the chat changed last first)
-    const elsewhere = found.map(c => ({ id: c.conversation_id, title: c.title, project_id: c.project_id ?? null }))
+    const elsewhere = found.map(c => ({ id: c.conversation_id, project_id: c.project_id ?? null }))
     const [only] = found
     if (found.length > 1) return { look, elsewhere, words: `${found.length} chats ${several}` }
     const does = {

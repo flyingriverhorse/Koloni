@@ -92,8 +92,8 @@ A thin bar over every page. From the left:
 - **The state, in words**: "Coder at work", "Orchestrator waits for you", "Done", "Held", or "Reconnecting…" while KOLONİ
   does not answer. What goes on in the open chat comes first. Else it says what waits or works in another chat, and in
   which: it says "Done" only when nothing runs or waits anywhere. Click it for a panel: **Go to it**, where something waits; where
-  several chats wait, work or are queued, a list of them, each with its project, the newest first (press one to open it); under the
-  open chat's own state, the other chats that wait for you; the
+  several chats wait, work or are queued, how many, and **See them in Chats**, which opens Chats with every project's; under the
+  open chat's own state, how many other chats wait for you, with the same button; the
   answer's tokens, how many of them were only the chat read again from the cache, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
   shows what was read last.
@@ -123,8 +123,9 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
   skill letters", in an agent's window too. A command opens by itself while
-  its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
-  Code or Codex, run Native or as a session.
+  its output comes, or when it failed. Twenty files or more made at one go are one line too, such as "made 130
+  files in check.tmp/prof", which opens to their names. So are those deleted. What an agent says between its steps
+  stands where it said it, also with Claude Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s", with the skills it used. It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
@@ -199,8 +200,8 @@ found, a line each. When it looks again, that look has a list of its own under t
 rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
 "Tester: all 8 mended · looked 3 times" or "Tester: 3 findings: 1 mended, 2 left on purpose". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
 
-Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
-open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
+Once the answer is over, **What was found** lists all of it in one place, a line for each finding and one for what became of it. Press
+one to read all of it. First comes what is still open, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
 [map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. There more than four that are open, or left, are one line too,
 such as "15 left, with the reason". Press it to read them. If nothing was found, there is no list.
 
@@ -222,15 +223,15 @@ mended; where it keeps them for the end, the mark stays amber until then.
 
 | It says | It means |
 |---|---|
-| **suggestion** | The work is not wrong without it |
+| **suggestion** | The work is not wrong without it, as with the wording of a message. It is mended too, but opens no new look |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
 | "left on purpose: …" | The Orchestrator left it as it is, and why |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
 | "being mended" | Somebody is on it now |
 | "open" | The answer is over, and the Orchestrator did not say what became of it |
 
-This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
-[all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
+This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told
+[to have all of it mended, and when to look again](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
 An agent sent to look again in a later answer is given what it found before, by number.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }

@@ -84,6 +84,9 @@ def test_an_agent_is_told_of_the_shell_it_has_and_of_changes_only_where_it_write
     assert mine in told and other not in told
     assert ("Commands run on this machine" in told) == (mine == KOLONIS)  # (KOLONİ's shell)
     assert "check your work. A non-zero exit code" in told or mine == KOLONIS
+    # K353: a refusal of its own shell was taken for one of the user's, and the product changed
+    assert "own: no server you start or write listens on it. What your shell is refused," in told
+    assert "may well work for the user: do not change the product for it, say what could" in told
     # (a Coder on a CLI is offered no write tool of KOLONİ's, and writes all the same)
     assert (CHANGES in told) == (role == "Coder")
     assert "Use the tools to inspect files before you answer questions about them" in told
@@ -94,7 +97,7 @@ def test_a_role_that_runs_no_commands_is_told_of_none(request, wait_run, project
     told = _told(request, wait_run, project_dir, runs, "Planner")
     assert "run_command" not in told.split("You are the Planner sub-agent.")[0]
     assert ITS_OWN not in told and "Commands run on this machine" not in told
-    assert "exit code" not in told
+    assert "exit code" not in told and "your shell is refused" not in told
     # (what stands before it and after it is as it was)
     assert "a command the user declined to run. When you are done, say briefly what you did" in told
 
@@ -175,10 +178,22 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
         "what shows on the screen, be it a page or two, once it is in the project, used by a "
         in (REVIEW_YOURS)
     )
-    assert "A small edit needs neither" in REVIEW_YOURS and LEAVE_ONLY in REVIEW_YOURS
-    assert LEAVE_ONLY in HAND_ON_PROMPT  # (one rule for when to stop)
+    assert "A small edit needs neither" in REVIEW_YOURS
     assert "says it did not check, is still open" in BRIEF_PROMPT
     assert "give it to a role that can" in BRIEF_PROMPT
+
+
+def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_once(
+    make_client, wait_run, project_dir
+):
+    for told in (HAND_ON_PROMPT, REVIEW_YOURS):
+        assert "a look finds nothing blocking" in told and "left to mend" not in told
+    assert "suggestions alone open no new look" in HAND_ON_PROMPT
+    client, model = make_client([text("ok")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls[0][0]["content"]
+    assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])

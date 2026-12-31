@@ -268,7 +268,7 @@ test('a turn in which an agent waits for a file is not marked as waiting for the
       board={null}
       every={60_000}
       onOpen={() => {}}
-      projects={[]}
+      onChats={() => {}}
       projectId={null}
     />,
   )

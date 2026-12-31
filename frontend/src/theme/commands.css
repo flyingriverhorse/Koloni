@@ -109,8 +109,10 @@
   white-space: normal;
 }
 
+/* (It may name a long path: that wraps too, it does not make the chat scroll sideways.) */
 .cmd-approval-note {
   font-size: var(--text-note);
+  overflow-wrap: anywhere;
 }
 
 /* The steps of a proposed plan, each a checkbox; one taken out is struck through (0.2.3). */
@@ -2230,6 +2232,23 @@ fieldset.choice > label .choice-note {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+/* One of all that was found: a line of it and of what became of it, till it is opened. */
+.found-one > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.found-one > summary::-webkit-details-marker {
+  display: none;
+}
+
+.found-one:not([open]) :is(.found-what, .found-end) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }
 
 /* All that was found on a job: under its answer, or at the foot of its map's last box. */

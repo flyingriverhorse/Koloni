@@ -795,6 +795,8 @@ def test_a_session_agent_messages_its_child(session_app, wait_run, project_dir):
             {"say": "All reviewed."},
         ],
         default_steps=[text("Looks fine."), text("There are none.")],
+        later_script=[{"say": "Read."}],  # (the reply comes later, as a report does)
+        later_when="There are none.",
     )
     local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": local["id"]})
@@ -803,10 +805,10 @@ def test_a_session_agent_messages_its_child(session_app, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = session_app.record()
     assert "message_agent" in seen["tools"]  # offered at the start, before anyone exists
-    assert [reported(r["content"][0]["text"]) for r in seen["results"]] == [
-        "Reviewer finished.\n\nLooks fine.",
-        "Reviewer replied:\n\nThere are none.",
+    (reply,) = [
+        m for m in snap["messages"] if "There are none." in m["content"] and m["role"] == "agent"
     ]
+    assert reported(reply["content"]) == "Reviewer replied:\n\nThere are none.", reply
     assert default.calls[1][-1]["content"] == (
         "Message from Orchestrator (the agent you work for):\n\nAnd the tests?"
     )

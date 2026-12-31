@@ -324,6 +324,12 @@ class LivingMixin:
             return self._copies[child.agent_id] is None
         return not self._git_holds(ctx.run_id)
 
+    def _to_branch(self: "AgentRunner", ctx: Ctx, agent_id: str) -> bool:
+        """Whether an agent the Orchestrator sent on, its copy not made yet, changes files on a
+        branch of its own."""
+        one = self._ctxs.get(agent_id)
+        return one is not None and self._gets_branch(one) and not self._in_project(ctx, one)
+
     def _stop_after(
         self: "AgentRunner", agent_id: str, name: str, at: tuple[str, str], by: Ctx | None
     ) -> None:
@@ -878,6 +884,8 @@ class LivingMixin:
                 self._wake_due.add((cid, run_id))
                 if busy is not None and (lead := self._lead_of(busy)) is not None:
                     self._notes_now(lead)
+                if (waits := self._word.get(busy or "")) is not None:
+                    waits.set()  # (it may wait for another agent: `answers_out._each_back`)
                 return "" if busy is not None else WAKE_STOPPED
             chain = chain_of(session, run_id)
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
@@ -1138,6 +1146,7 @@ class LivingMixin:
         self._plans_left.pop(run_id, None)
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
+        self._there.pop(run_id, None)
         self._git_late.pop(run_id, None)
         self._git_still_slow.discard(run_id)
         self._included.pop(run_id, None)

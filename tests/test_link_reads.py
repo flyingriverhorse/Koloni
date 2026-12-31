@@ -351,6 +351,7 @@ import json, sys
 from pathlib import Path
 from app.shell import link_reads
 root = Path(sys.argv[1])
+link_reads.MOST_NAMED = 256  # (the cap itself, on a line that keeps the input short)
 print(json.dumps([link_reads.leads_away(line, root) for line in json.loads(sys.argv[2])]))
 """
 

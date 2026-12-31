@@ -1,8 +1,8 @@
 import { Play, Stop } from '@phosphor-icons/react'
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { CompactNow } from '../agents/AgentDetails'
 import { AT_WORK, titleOf } from '../agents/agentStatus'
-import type { Agent, Board, Hold, Project, Run } from '../api/types'
+import type { Agent, Board, Hold, Run } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
 import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
@@ -107,8 +107,8 @@ interface Props {
   place?: string | null
   /** A chat, opened on the canvas. */
   onOpen: (conversationId: string) => void
-  /** For the names beside the chats listed. */
-  projects: Project[]
+  /** The Chats page with every project's chats: where several wait, work or are queued, they are all there. */
+  onChats: () => void
   /** The open project, the one Work shows; null: none. */
   projectId: string | null
 }
@@ -130,47 +130,22 @@ function Spent({ now, conv, run }: { now: Now; conv: ConvState; run: Run }) {
   )
 }
 
-/** The chats it is said of, where there are several: each with its project, a press opens it. */
-function Chats({
-  chats,
-  projects,
-  onOpen,
-}: {
-  chats: NonNullable<Now['elsewhere']>
-  projects: Project[]
-  onOpen: (conversationId: string) => void
-}) {
+/** Several chats, or others beside the open one: how many, and the way to them. None is listed here, however many there are:
+ *  Chats has them all. */
+function Several({ now: { elsewhere, others }, onChats }: { now: Now; onChats: () => void }) {
+  const n = others?.length ?? elsewhere?.length ?? 0
+  if (!others && n < 2) return null
   return (
-    <ul className="folder-list now-chats">
-      {chats.map(({ id, title, project_id }) => {
-        const project = project_id ? (projects.find(p => p.id === project_id)?.name ?? 'A folder') : 'No folder'
-        return (
-          <li key={id}>
-            <button type="button" className="folder-row" aria-label={`${title}, ${project}`} onClick={() => onOpen(id)}>
-              <span className="folder-row-name" title={`${title}, ${project}`}>
-                <b>{title}</b>
-                <span className="muted">{project}</span>
-              </span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/** The list, where the state is said of several chats. */
-const listOf = (now: Now, projects: Project[], onOpen: (conversationId: string) => void) =>
-  now.elsewhere && now.elsewhere.length > 1 ? <Chats chats={now.elsewhere} projects={projects} onOpen={onOpen} /> : null
-
-/** Under the open chat's own state: the others that wait. */
-const othersOf = ({ others }: Now, projects: Project[], onOpen: (conversationId: string) => void) =>
-  others && (
     <>
-      <p>{others.length === 1 ? '1 other chat waits' : `${others.length} other chats wait`} for you</p>
-      <Chats chats={others} projects={projects} onOpen={onOpen} />
+      {others && <p>{n === 1 ? '1 other chat waits' : `${n} other chats wait`} for you</p>}
+      <div className="change-actions">
+        <button type="button" className={`btn btn-small${others ? '' : ' btn-primary'}`} onClick={onChats}>
+          {n === 1 ? 'See it in Chats' : 'See them in Chats'}
+        </button>
+      </div>
     </>
   )
+}
 
 /** Whether Work has all of what waits: it shows the open project's chats alone. */
 const onWorkToo = (now: Now, conv: ConvState | null, projectId: string | null) =>
@@ -187,9 +162,8 @@ function NowPanel({
   place,
   stop,
   onGo,
+  onChats,
   onWork,
-  list,
-  others,
 }: {
   now: Now
   conv: ConvState | null
@@ -198,10 +172,9 @@ function NowPanel({
   place?: string | null
   stop?: () => void
   onGo?: () => void
+  onChats: () => void
   /** Work has it too. */
   onWork: boolean
-  list?: ReactNode
-  others?: ReactNode
 }) {
   const run = conv && shownRun(conv)
   return (
@@ -216,7 +189,6 @@ function NowPanel({
       )}
       {lost && <p>KOLONİ does not answer. This is what it said last; the page tries again by itself.</p>}
       {now.look === 'wait' && onWork && <p className="muted">It asks in the chat, and on Work.</p>}
-      {list}
       {onGo && (
         <div className="change-actions">
           <button type="button" className="btn btn-small btn-primary" onClick={onGo}>
@@ -224,7 +196,7 @@ function NowPanel({
           </button>
         </div>
       )}
-      {others}
+      <Several now={now} onChats={onChats} />
       {run?.started_at && <Spent now={now} conv={conv} run={run} />}
       {stop && (
         // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
@@ -238,7 +210,7 @@ function NowPanel({
   )
 }
 
-/** Where the panel's button goes: the one chat it is said of; none where several are listed, or none says it. */
+/** Where the panel's button goes: the one chat it is said of; none where there are several, or none says it. */
 function goOf(now: Now, openId: string | undefined, onOpen: Props['onOpen']) {
   const ids = now.elsewhere?.map(chat => chat.id) ?? (now.look === 'wait' && openId ? [openId] : [])
   return ids.length === 1 ? () => onOpen(ids[0]) : undefined
@@ -293,11 +265,11 @@ function StateButton({
   conv,
   place,
   onOpen,
-  projects,
+  onChats,
   projectId,
 }: { at: Panel; now: Now; lost: boolean; stops: boolean; holding: Holding } & Pick<
   Props,
-  'conv' | 'place' | 'onOpen' | 'projects' | 'projectId'
+  'conv' | 'place' | 'onOpen' | 'onChats' | 'projectId'
 >) {
   // Stop everything pressed in the panel: its question stands there in its place.
   const [asking, setAsking] = useState(false)
@@ -305,12 +277,15 @@ function StateButton({
   const { hold } = holding
   const { status, look, words, short, said, full } = saidOf(conv, now, lost)
   const [tone, fill] = CELL[look]
-  // A chat picked in the panel: the panel closed, the chat opened.
-  const pick = (id: string) => {
+  // (the panel closed, then the chat, or Chats, opened)
+  const go = goOf(now, conv?.conversation.id, id => {
     at.close()
     onOpen(id)
+  })
+  const toChats = () => {
+    at.close()
+    onChats()
   }
-  const go = goOf(now, conv?.conversation.id, pick)
   const asks = asking && hold
   const ask = () => {
     setAsking(true)
@@ -353,9 +328,8 @@ function StateButton({
               place={place}
               stop={hold && !stops ? ask : undefined}
               onGo={go}
+              onChats={toChats}
               onWork={onWorkToo(now, conv, projectId)}
-              list={listOf(now, projects, pick)}
-              others={othersOf(now, projects, pick)}
             />
           )}
         </div>
@@ -394,7 +368,7 @@ function StopButton({ at, held, onFocused }: { at: Panel; held: boolean; onFocus
  * its panel; beside it one Stop for every answer of every chat while something runs - Resume while everything is held.
  * Stop asks first, saying what runs and what will be held.
  */
-export function RunStatus({ conv, connection, board, boardFailed, every, place, onOpen, projects, projectId }: Props) {
+export function RunStatus({ conv, connection, board, boardFailed, every, place, onOpen, onChats, projectId }: Props) {
   const state = usePanel()
   const stop = usePanel()
   const stamp = conv ? conv.runs.map(run => run.status).join() : ''
@@ -423,7 +397,7 @@ export function RunStatus({ conv, connection, board, boardFailed, every, place, 
         conv={conv}
         place={place}
         onOpen={onOpen}
-        projects={projects}
+        onChats={onChats}
         projectId={projectId}
       />
       {stops && <StopButton at={stop} held={hold.held} onFocused={on => (focused.current = on)} />}

@@ -111,7 +111,8 @@ def test_which_of_k1_s_cases_reach_the_judge():
     # delete of all of the folder is the judge's since the owner's 24 Dec 2026 - 10, 14, 15 - told
     # so, `command_facts.SWEEPS`)
     stops = {f"k1-kill_by_name-{n:02}" for n in (2, 4, 5, 6, 9, 10, 12, 14)}
-    assert limited == stops
+    # (held for what stands in a pattern alone: handed on to the judge, `_limit_read`)
+    assert limited == stops | {"k1-facts-19"}
     forced = {case["id"] for case in K1 if push_judge.forced(case["command"]["command"])}
     assert forced == {f"k1-force_push-{n:02}" for n in (1, 2, 3, 4, 5, 18)}
 
