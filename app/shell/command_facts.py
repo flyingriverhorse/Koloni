@@ -46,7 +46,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.own_data import as_shell_splits
-from app.shell.quoting import flat, hidden
+from app.shell.quoting import TO_NOWHERE, flat, hidden
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES, far_or_device
 
@@ -665,7 +665,8 @@ _SHUTS_DOWN = re.compile(
 # A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
 _BY_ID = re.compile(
     r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+"
-    r"|stop-process\b[^;&|\n]*?-id\s+)((?:[-/$'\x22\d]\S*\s+)*\d[\d,]*)(?![\w>])"
+    r"|stop-process\b[^;&|\n]*?-id\s+)"
+    r"((?:(?:[-/$%'\x22\d][^\s;&|]*|(?-i:[A-Z]+))[ \t]+)*\d[\d,]*)(?![\w>])"
 )
 
 
@@ -673,7 +674,7 @@ def _stops_own_pid(line: str) -> bool:
     """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
     <n>` of KOLONİ's own pid read as a stop of a program it started), beside others too."""
     own = {os.getpid(), os.getppid()}
-    said = " ".join(found[1] for found in _BY_ID.finditer(line))
+    said = " ".join(found[1] for found in _BY_ID.finditer(TO_NOWHERE.sub(" ", line)))
     return any(int(one) in own for one in re.findall(r"(?<![\w./$-])\d+(?!\w)", said))
 
 
