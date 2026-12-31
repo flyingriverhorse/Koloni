@@ -109,8 +109,10 @@
   white-space: normal;
 }
 
+/* (It may name a long path: that wraps too, it does not make the chat scroll sideways.) */
 .cmd-approval-note {
   font-size: var(--text-note);
+  overflow-wrap: anywhere;
 }
 
 /* The steps of a proposed plan, each a checkbox; one taken out is struck through (0.2.3). */
