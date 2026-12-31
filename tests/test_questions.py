@@ -36,7 +36,7 @@ def test_the_answer_goes_back_to_the_agent_and_the_turn_goes_on(make_client, wai
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     assert "ask_user" in names(model.tool_args[0])
-    assert "ask with ask_user" in model.calls[0][0]["content"]
+    assert "at once or at the end, ask with ask_user" in model.calls[0][0]["content"]
 
     (question,) = snap["questions"]
     assert (question["question"], question["options"], question["status"], question["answer"]) == (

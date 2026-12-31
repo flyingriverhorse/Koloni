@@ -121,8 +121,8 @@ NAMED_FOLDERS = (
 # --- Asking, remembering, talking to other agents -------------------------------------------------
 
 ASK_PROMPT = (
-    "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
-    "instead of guessing; do not ask what you can find out yourself. A word in it you cannot "
+    "When the request is ambiguous, or a decision is the user's to make, ask instead "
+    "of guessing; do not ask what you can find out yourself. A word in it you cannot "
     "place may be the name of something in the project: look there before you ask. Where there is "
     "a usual answer that can be changed later, take it and say which you took."
 )

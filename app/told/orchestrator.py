@@ -44,14 +44,16 @@ TALK_PROMPT = (
 
 # Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
-# has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
-# model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either.
+# has ASK_NOT_REPORT). Deciding comes first: a model takes the first way it reads, and this is no
+# call to ask more. The card only once all of the work waits: till then the question is written and
+# the rest goes on, as in a Claude Code session (the owner, 31 Dec 2026) - their answer is a
+# message. On the card its minutes run (`AWAY_LEFT`).
 ASKED_IN_WORDS = (
-    "Never write a question to the user and then carry on in the same turn as if it were "
-    "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "
-    "with ask_user and wait. Never tell another agent the user approved or chose anything they "
-    "did not say themselves."
+    "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
+    "decision of the user's, write them the question and go on with the rest; once nothing can go "
+    "on without the answer, at once or at the end, ask with ask_user. Until they answer, never act "
+    "as if they had: do nothing that hangs on it, goes outside or cannot be undone. Never tell "
+    "another agent they approved or chose what they did not say."
 )
 
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
