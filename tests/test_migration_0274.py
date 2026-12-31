@@ -1,5 +1,5 @@
-"""Migration 0274 (0.2.5): the Tester tries as many cases as the work needs, and the Security reviewer
-reports what can be used - only where KOLONİ's own words stand."""
+"""Migration 0274 (0.2.5): the Tester tries as many cases as the work needs, the Security reviewer
+reports what can be used and the Reviewer the few that matter - only where KOLONİ's own words stand."""
 
 import importlib.util
 import sqlite3
@@ -34,6 +34,7 @@ def test_the_roles_get_the_new_words_the_users_own_stay_and_back(tmp_path):
     cfg = _config(db)
     command.upgrade(cfg, M.down_revision)
     assert M.WORDS["Tester"][0] == BEFORE.WORDS["Tester"][1]  # (as the migration before left them)
+    assert M.WORDS["Reviewer"][0] == BEFORE.WORDS["Reviewer"][1]
     assert M.WORDS["Security reviewer"][0] == OF_0260.WORDS["Security reviewer"][1]
     with sqlite3.connect(db) as conn:
         conn.execute("DELETE FROM roles")

@@ -5,7 +5,8 @@ screen after each step: one look took 410 browser calls and 111 pictures. It num
 first now and looks at the picture at each one's end. It also sat a sign-in lock out (`sleep 480`);
 it is told to make such a time short in a copy. The Security reviewer marked missing hardening
 and floods of requests as blocking; it leaves out what opens nothing now, and floods
-that only slow it down. Only where KOLONİ's own words still
+that only slow it down. The Reviewer wrote up every far-fetched case: it names the few that matter.
+Only where KOLONİ's own words still
 stand: the user's stay. Going back gives the old words where the new ones still stand.
 
 Revision ID: 0274
@@ -44,6 +45,7 @@ _SECURITY = (
     "line, the file and line, how it would be used step by step, what is lost and the smallest "
     "mend; leave out what cannot really happen{rest} Do not change the project's files. " + RAN
 )
+_REVIEWER = "{look}Do not change the project's files. " + RAN
 # role: its text as it was, and as it is
 WORDS = {
     "Tester": (
@@ -72,6 +74,32 @@ WORDS = {
                 "does not work or comes out wrong, or looks done and does nothing, is blocking; "
                 "what would really trip them up is a finding too, no wish and no matter of taste, "
                 "each with the steps that show it."
+            )
+        ),
+    ),
+    "Reviewer": (
+        _REVIEWER.format(
+            look=(
+                "Look for what is wrong. Where reading does not settle it and you can run the "
+                "work under review here, try it with a small script of your own in the temp "
+                "folder. Say of each problem, all in its finding's line, the file and line, the "
+                "case that shows it, what the user would meet and the smallest mend. A problem "
+                "too: a test that would pass without the change, a sentence that is no longer "
+                "true. "
+            )
+        ),
+        _REVIEWER.format(
+            look=(
+                "Look for what is wrong with what was asked for, as those who use it will meet "
+                "it. Where reading does not settle it and you can run the work under review here, "
+                "try it with a small script of your own in the temp folder. Say of each problem, "
+                "all in its finding's line, the file and line, the case that shows it, what the "
+                "user would meet and the smallest mend. Write the few that matter, the worst "
+                "first: a small page or script has seldom more than five. Leave out what needs a "
+                "rare chance, several unlikely things at once or a slip nobody is likely to make, "
+                "also where your task only names it as a place to look; and what a test does not "
+                "cover, unless it is what was asked for. A problem too: a sentence that is no "
+                "longer true. "
             )
         ),
     ),

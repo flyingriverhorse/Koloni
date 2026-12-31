@@ -73,9 +73,10 @@ EACH_ASKED = (
 
 # What is a finding, for both ways to hand them in.
 _WORTH_IT = (
-    "Write down what you tried or read yourself and its users would trip over, on unusual input "
-    "too, each with its case; what may be serious but is untried, said so; and code or options "
-    "nobody asked for, with the lines that can go. No taste and no ideas. Blocking: a bug, what "
+    "Write down what you tried or read yourself and those who use this would really meet, each "
+    "with its case; what may be serious but is untried, said so; and code or options nobody asked "
+    "for, with the lines that can go. Leave out what takes several unlikely things at once, and "
+    "taste and ideas: small work has few findings. Blocking: what they meet in ordinary use, what "
     "was asked and not done, a security hole that can be used, a failing test or command. "
     "Suggestion: a fault it can live with. "
 )

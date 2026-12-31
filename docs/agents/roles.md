@@ -59,11 +59,11 @@ change. There is no limit on the rounds:
   wrote it. It need not wait where one thing blocks all the rest.
 - After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
   nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
-- Whoever looks is told to write down only what it tried or read itself and what those who use the work would trip over, on unusual
-  input too, or code or options nobody asked for. What may be serious but was not tried is written down as untried. Taste and
-  ideas are left out.
-- A fault in the software, a security hole that can be used, a test or command that fails, and what you asked for and did not get must change. A
-  fault the work can live with is a suggestion.
+- Whoever looks is told to write down only what it tried or read itself and what those who use the work would really meet, or code or
+  options nobody asked for. What may be serious but was not tried is written down as untried. What takes several unlikely things
+  at once, taste and ideas are left out: small work has few findings.
+- What people meet in ordinary use, a security hole that can be used, a test or command that fails, and what you asked for and did
+  not get must change. A fault the work can live with is a suggestion.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
   what you asked for, the Orchestrator is told to stop and tell you. A security hole that can be used is mended all the same.
 

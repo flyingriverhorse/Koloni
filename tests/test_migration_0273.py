@@ -53,7 +53,7 @@ def test_the_roles_get_the_new_words_the_users_own_stay_and_back(tmp_path):
     after = _said(db)
     for name, (_was, new) in M.WORDS.items():
         assert after[name] == new, name
-        if name != "Tester":  # (as a new install; the Tester's went on: 0274)
+        if name not in ("Tester", "Reviewer"):  # (as a new install; those two's went on: 0274)
             assert new == BUILTIN_ROLES[name].instructions, name
     assert after["Reviewer (built-in)"] == after["Reviewer"]
     assert (after["Coder (built-in)"], after["Mine"]) == (MINE, before["Mine"])
