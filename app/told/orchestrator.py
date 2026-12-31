@@ -423,8 +423,8 @@ REVIEW_TESTS_WHERE = (
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
-# "Not to be run again": 56 of a Tester's 177 s of commands went to the 29 tests its Orchestrator had
-# just seen pass (31 Dec 2026).
+# "Not to be run again": 56 of a Tester's 177 s of commands went to the 29 tests its Orchestrator
+# had just seen pass (31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
 # had it look at all four mends of a small script, two of them small (169 s of 516, Session).
