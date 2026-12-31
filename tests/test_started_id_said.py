@@ -81,7 +81,7 @@ def test_an_id_said_in_a_string_makes_no_other_stop_the_lines_own(command):
 
 
 # sh's own form (refused live, 31 Dec 2026): the variable set once, from `$!`; what throws the
-# stop's words away is no target of it, and a `wait` or an `echo` of the id changes nothing.
+# stop's words away is no target of it, and a `wait` for it changes nothing.
 BEHIND = "python server.py & S=$!; sleep 2; "
 
 
@@ -95,7 +95,11 @@ BEHIND = "python server.py & S=$!; sleep 2; "
         BEHIND + 'kill -9 "$S" 2>/dev/null || true',
         BEHIND + "kill $S >/dev/null 2>&1; ls",
         BEHIND + "kill $S; wait $S 2>/dev/null",
-        BEHIND + 'echo "$S"; curl -s localhost:5000; kill $S; wait "$S"',
+        BEHIND + 'curl -s localhost:5000; kill $S; wait "$S"',
+        BEHIND + "kill $S 2>$null",
+        BEHIND + "kill $S &>/dev/null; wait $S",
+        "$p = Start-Process x -PassThru; Stop-Process -Id $p.Id 2>$null",
+        "$p = Start-Process x -PassThru; Stop-Process -Id $p.Id -Force *>$null; ls",
         BEHIND.replace("; ", "\n") + "kill $S 2>/dev/null",
         "python server.py >/dev/null 2>&1 & S=$! && sleep 2 && kill $S 2> /dev/null",
         "python server.py & sleep 2; kill $! 2>/dev/null",
@@ -124,6 +128,11 @@ def test_a_program_sent_behind_is_stopped_by_its_id(command):
         "kill $T 2>/dev/null",
         "kill $S2>/dev/null",  # (the variable S2)
         "kill $S 2>$(pgrep python)",
+        "kill $S 2>$null $(pgrep python)",
+        "kill $S 2>$nul",
+        "kill 2>$null",
+        "Stop-Process -Name python 2>$null",
+        'echo "$S"; kill $S',  # (kept so: small)
         "pgrep python | xargs kill 2>/dev/null",
         "pkill python 2>/dev/null",
         "S=5; kill $S",
@@ -154,5 +163,39 @@ def test_koloni_s_own_id_is_found_beside_another():
         assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
     for line in (f"kill 5 {own}", f"taskkill /F /PID 5 /PID {own}", f"Stop-Process -Id 5,{own}"):
         assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
-    for line in (f"kill 5; echo {own}", f"kill 5 2>/dev/null; ls {own}", f"kill 5{own}"):
+    # (its words thrown away before it, too)
+    for line in (
+        f"kill >/dev/null {own}",
+        f"kill 5 > /dev/null {own}",
+        f"kill -9 >/dev/null 2>&1 {own}",
+        f"kill 2>$null {own}",
+        f"kill -s KILL {own} 2>/dev/null",
+        f"kill %1 {own} 2>/dev/null",
+        f"{BEHIND}kill $S &>/dev/null {own}",
+        f"{BEHIND}kill $S >&2 {own}",
+        f"Stop-Process 2>&1 -Id {own}",
+        f"Stop-Process -Id *>$null {own}",
+        f"taskkill /F /PID >/dev/null {own}",
+        f"Stop-Process {own} 2>$null",
+        f"spps -Force {own}",
+        f"Stop-Process -Id:{own}",
+        f'Stop-Process -Id "{own}"',
+        f"kill '{own}' 2>/dev/null",
+        f"taskkill /PID:{own}",
+        f"kill -s TERM {own}",
+    ):
+        assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
+
+
+def test_another_commands_number_is_no_id_of_the_stops():
+    own = os.getpid()
+    for line in (
+        f"kill 1234; /bin/sleep {own}",
+        f"kill 1234\n/bin/sleep {own}",
+        f"kill 5; echo {own}",
+        f"kill 5 2>/dev/null; ls {own}",
+        f"kill 5{own}",
+        f"git commit -m 'kill {own}'",
+        f"echo done, no kill; ls {own}",
+    ):
         assert command_facts.limit(line) == "", line

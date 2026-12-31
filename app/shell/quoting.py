@@ -14,8 +14,8 @@ _JOINS = ";&|\r\n"
 _STAND_INS = ""
 _HIDE = str.maketrans(_JOINS, _STAND_INS)
 _JOIN = re.compile("[;&|\r\n]")
-# A redirection that writes no file (`2>/dev/null`).
-TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null)(?=[\s;|)]|$)")
+# What throws a program's words away, no target of a stop's (`kill $S 2>/dev/null`, `2>$null`).
+TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*&]?>(?:&[12]|\s*(?:/dev/null|\$null))(?=[\s;|)]|$)")
 _ESCAPED_JOIN = re.compile("[\\\\`^][;&|\r\n]")
 _QUOTES = re.compile("['\"\u2018-\u201e]")
 # A run of backslashes before anything but a quote, a backtick, a join or a line's end: a path's.

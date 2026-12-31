@@ -337,15 +337,15 @@ _GITS = re.compile(r"\s*git\s[^|(){}`]*")
 _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
 
-# A folder a line gives a variable as it begins, whole and in quotes: PowerShell's `$t = "C:\x";`
-# (no `&&`: its `=` takes in what follows) and sh's `t="$TEMP/x" &&` (Git Bash has Windows' TEMP
-# and TMP); only by a name no shell gives a meaning of its own (`$home`, zsh's `path`).
-# shortcut: one in no quotes, or given after another command, is not read; add it if met.
+# A folder a line gives a variable as it begins, whole and in double quotes: PowerShell's
+# `$t = "C:\x";` (no `&&`: its `=` takes in what follows) and sh's `t="$TEMP/x" &&` (Git Bash has
+# Windows' TEMP and TMP); only by a name that means nothing to a shell (`$home`, zsh's `path`).
+# shortcut: one in other quotes or none, or given after another command, is not read; add it if met.
 _BELOW = r"(?:[\\/][\w.][\w. -]*)+"
 _HOLDS = re.compile(
     r"\s*(\$)?((?:[A-Za-z]|(?i:tmp|temp|dir|work|base|root))\d?)(?(1)[ \t]*=[ \t]*|=)"
-    r"([\"'])((?:[A-Za-z]:|(?i:\$env:te?mp)|\$(?:TE?MP|TMPDIR)|\$\{(?:TE?MP|TMPDIR)\})?"
-    rf"{_BELOW})\3[ \t]*(;|&&|\r?\n)\s*+(?!\|)"
+    r"\"((?:[A-Za-z]:|(?i:\$env:te?mp)|\$(?:TE?MP|TMPDIR)|\$\{(?:TE?MP|TMPDIR)\})?"
+    rf"{_BELOW})\"[ \t]*(;|&&|\r?\n)\s*+(?!\|)"
 )
 _JOINED = re.compile(r"(?i)(=\s*)join-path +(\$env:te?mp) +([\"'])([\w.-]+)\3")
 
@@ -354,21 +354,23 @@ def _held_known(root: Path, line: str) -> str:
     """`line` past the folders it begins by giving variables (`_HOLDS`), with each in place of its
     variable where a path in double quotes starts with it, up to the end of the first command that
     does more than read (`first_run`). As it is where one may be another by then: given twice,
-    named but to read it, a block, PowerShell's `trap`, a quote before it - or where the path is
-    there without the folder too: a shell to which the line's beginning says nothing runs that."""
+    named but to read it, a block, PowerShell's `trap` or `--%`, a quote before it, none replaced -
+    or where the path is there without the folder too: a shell to which the line's beginning says
+    nothing runs that."""
     rest, held = _JOINED.sub(r'\1"\2/\4"', line, count=1), dict[str, str]()
     while found := _HOLDS.match(rest):
-        powershell, name, quote, folder, end = found.groups()
-        ours = folder.lower().startswith("$env:") == bool(powershell) and quote == '"'
+        powershell, name, folder, end = found.groups()
+        ours = folder.lower().startswith("$env:") == bool(powershell)
         again = name.lower() in map(str.lower, held) or name in TEMP_NAMES
         if again or "$" in folder and not ours or powershell and end == "&&":
             return line
         held[name] = re.sub(r"^\$\{?(TE?MP)\b\}?", r"$env:\1", folder)
         rest = rest[found.end() :]
     at = command_facts.first_run(rest)
-    if not held or re.search(r"[(){}`]", flat(rest, True)[:at]) or re.search(r"(?i)\btrap\b", rest):
+    if re.search(r"[(){}`]", flat(rest, True)[:at]) or re.search(r"(?i)\btrap\b|--%", rest):
         return line
-    runs, rest = rest[:at], rest[at:]
+    was, rest = rest[:at], rest[at:]
+    runs = was
     for name, folder in held.items():
         path = re.compile(rf'(?<!\S)"\${name}({_BELOW})"(?!\S)')
         read = re.compile(rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+-[A-Za-z]|\s*$)")
@@ -378,7 +380,8 @@ def _held_known(root: Path, line: str) -> str:
             if "'" in runs[: one.start()] or os.path.lexists(Path(root, one[1])):
                 return line
         runs = path.sub(lambda one, folder=folder: f'"{folder}{one[1]}"', runs)
-    return runs + rest
+        rest = read.sub("$_", rest)  # (`rm -r $tmp` moves no TMP: `temp_known`)
+    return runs + rest if runs != was else line
 
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:

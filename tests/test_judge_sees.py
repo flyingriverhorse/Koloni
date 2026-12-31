@@ -811,7 +811,8 @@ HELD = [
     '$t = "$env:TEMP/ara_eval"; python -I "$t/compare.py" a',
     '$t="$env:TMP/ara_eval"\npython -I "$t/compare.py" a',
     '$dir = "$env:TEMP/ara_eval";\r\npython "$dir/compare.py" | Select-Object -First 3',
-    "$t = '{d}'; python \"$t/compare.py\"",
+    '$tmp = "$env:TEMP/ara_eval"; python "$tmp/compare.py"; Remove-Item $tmp -Recurse',
+    'tmp="$TEMP/ara_eval"; python "$tmp/compare.py"; cat "$tmp/o.json"; rm -rf $tmp',
     '$t = "{d}"; python "$t/compare.py" --out "$t/o.json"; Remove-Item "$t" -Recurse',
     '$t = Join-Path $env:TEMP "ara_eval"; python "$t/compare.py"; if ($?) { "ok" }',
     '$a = "/x"; $t = "$env:TEMP/ara_eval"; git status --short; python "$t/compare.py"',
@@ -836,7 +837,7 @@ def test_and_by_a_windows_path(notes, temp):
     for line in (
         '$t = "$env:TEMP\\ara_eval"; python -I "$t\\compare.py" a',
         f'$t = "{at}\\ara_eval"; python -I "$t\\compare.py" a',
-        f"t='{at}\\ara_eval'; python -I \"$t/compare.py\" a",
+        f't="{at}\\ara_eval"; python -I "$t/compare.py" a',
         '$t = Join-Path $env:TEMP "ara_eval"\npython -I "$t\\compare.py"',
     ):
         ((_part, path, may_change),) = _line_files(notes, line, ".")
@@ -847,6 +848,17 @@ def test_and_one_of_the_project_marked_where_it_may_change(notes):
     line = f'$t = "{notes.resolve().as_posix()}"; python "$t/olcum.py"'
     assert marks_of(notes, line) == {"olcum.py": False}
     assert marks_of(notes, f"{line} & cp a olcum.py") == {"olcum.py": True}
+
+
+def test_a_line_whose_variable_stands_before_no_path_is_read_as_it_was(notes):
+    for line in ('a="/x"; python olcum.py', '$a = "/x"; python olcum.py --out $a'):
+        assert marks_of(notes, line) == {"olcum.py": True}, line
+
+
+def test_nor_is_another_script_later_on_the_line_taken_for_one_at_the_top(notes, temp):
+    line = 't="$TEMP/ara_eval"; python "$t/compare.py"; python "$t/b.py"; python olcum.py'
+    found = [(path.name, may) for _part, path, may in _line_files(notes, line, ".")]
+    assert found == [("compare.py", False), ("olcum.py", True)]
 
 
 PS, SH = '$t = "$env:TEMP/ara_eval"', 't="$TEMP/ara_eval"'
@@ -935,6 +947,8 @@ SH_AGAIN = [
         f'TEMP="/x"; {SH}; {RUN}',
         f"[string]{PS}; {RUN}",
         # (no variable where it stands, or another)
+        f'{PS}; python --% "$t/compare.py"',
+        f'{PS}; python -I --% "$t/compare.py" a',
         f"{PS}; python '$t/compare.py'",
         f"{PS}; python '\"$t/compare.py\"'",
         f'{PS}; python \'" "$t/compare.py" "\'',
