@@ -119,8 +119,11 @@ class JudgeRoomMixin:
 
     def _held_unlooked(self: "AgentRunner", ctx: Ctx, record: dict) -> bool:
         """Whether a line the judge could not look at is not run after all, so is not said as one
-        that ran: KOLONİ's measure on a way on its CLI's own check (`_run_in_copy`)."""
-        return ctx.own_check and command_facts.MEASURE in record.get("facts", ())
+        that ran: KOLONİ's measure on a way on its CLI's own check (`_run_in_copy`), and a line a
+        code limit holds where no judge read it (`_limit_read`)."""
+        facts = record.get("facts", ())
+        held = any(one.startswith(command_facts.HELD_SAYS) for one in facts)
+        return held or ctx.own_check and command_facts.MEASURE in facts
 
     def _unasked_said(
         self: "AgentRunner", cid: str, run_id: str, why: str, coming: bool = True

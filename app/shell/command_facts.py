@@ -9,6 +9,7 @@ import glob
 import itertools
 import os
 import re
+import sys
 from collections.abc import Collection, Sequence
 from pathlib import Path, PureWindowsPath
 
@@ -174,6 +175,18 @@ KOLONI_WRITE = f"it changes {_SHUT} -, which no agent changes; the rest of .kolo
 KOLONI_REACH = f"it reaches {_SHUT} - in a way KOLONİ cannot read as only a look"
 STOPS_KOLONI = "it may stop KOLONİ itself"
 IN_TEXTS = (KOLONI_REACH, STOPS_KOLONI)  # (the limits `IN_TEXT` is said of)
+# A stop the code cannot tell for one of KOLONİ or of another program (`surely_stops`): the
+# judge's to read, told what KOLONİ knows of itself; refused as `STOPS_KOLONI` where none does.
+MAY_STOP = (
+    "a part of the line reads as a stop of a process, and KOLONİ could not read which one, nor "
+    "whether this line or this agent started it. KOLONİ itself is process {pid}, run as {run}, and "
+    "answers on port {port}: the line writes neither number. KOLONİ starts the shell this line "
+    "runs in; its other agents and the user's own programs run on this machine too"
+)
+# The kinds of fact told of a line a limit holds where no judge read it: first, and it read whole.
+HELD = ("text", "stops")
+# ...and how such a fact begins on a record (`JudgeRoomMixin._held_unlooked`).
+HELD_SAYS = (MAY_STOP.partition(",")[0], *(f"{why}, as KOLONİ's look" for why in IN_TEXTS))
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
@@ -755,9 +768,38 @@ def _stops_another_port(line: str) -> bool:
     ports = {
         int(one) for one in re.findall(r"\d+", found["ports"] or found["port"] or found["tcp"])
     }
+    return not ports & _own_ports()
+
+
+def _own_ports() -> set[int]:
+    """The ports KOLONİ listens on, as its environment says them."""
     own = {int(os.environ.get("KOLONI_PORT") or 8790)}
-    own |= {5173} if os.environ.get("KOLONI_DEV") == "1" else set()
-    return not ports & own
+    return own | ({5173} if os.environ.get("KOLONI_DEV") == "1" else set())
+
+
+def surely_stops(
+    command: str, cwd: str | None, root: Path | None = None, port: int | None = None
+) -> bool:
+    """Whether a line held for a stop (`STOPS_KOLONI`) surely stops KOLONİ: by a name it or an
+    agent's CLI runs as, by everyone's id, or with a number of KOLONİ's own anywhere in it - its
+    process, its parent's (`$PPID` too), its port. Any other is the judge's (`may_stop`).
+    shortcut: a look-up by name handed on (`Get-Process python | Stop-Process`) and a number the
+    line works out are the judge's; read them here if a judge lets one go. Blocking."""
+    # (a parent's id of 0 or 1 is an init's: a number any line may hold)
+    own = {os.getpid(), *(one for one in (os.getppid(), port) if one and one > 1), *_own_ports()}
+    if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)):
+        return True
+    return bool(re.search(r"\$\{?PPID\b", command)) or any(
+        _stops_koloni(without_code(as_shell_splits(with_cwd(window, cwd))), surely=True)
+        for window in _windows(own_data.without_written(command, root))
+    )
+
+
+def may_stop(port: int | None) -> tuple[str, str]:
+    """The fact of a stop that is not surely KOLONİ's (`MAY_STOP`)."""
+    run = " ".join([Path(sys.executable).name, *sys.orig_argv[1:]])
+    said = MAY_STOP.format(pid=os.getpid(), run=as_json(run[:NAME_CHARS]), port=port)
+    return "stops", said
 
 
 # A listing of the folder's top handed to a delete (A4: K1's sweep look missed these): `ls -A |

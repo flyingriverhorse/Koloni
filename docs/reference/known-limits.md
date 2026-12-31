@@ -59,6 +59,9 @@ where the judge cannot look, it runs:
   that calls it.
 - **Code handed on** through `find -exec sh -c`, `script -c` or a git alias, a shutdown or a stop of KOLONİ hidden there,
   and a stop written unusually (`Stop-Process <id>` without `-Id`).
+- **A stop KOLONİ cannot read** (`Get-Process python | Stop-Process`, `kill $(cat x.pid)`) goes to the judge at Full
+  auto, told what KOLONİ runs as. If the judge wrongly calls it fine, KOLONİ and its agents may be stopped. Unlike the
+  others here it does not run where no judge reads it.
 - **Long lines**: past 16,000 characters, past a single command longer than 4,000, or past a first quote KOLONİ cannot
   read surely. The judge is told that the line was not read whole.
 - **`.koloni` itself**: `rm -rf *`, `git clean -fdx` and `rm -rf .koloni` delete your rules, specs and plans, and the

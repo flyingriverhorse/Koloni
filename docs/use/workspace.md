@@ -152,7 +152,7 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
     - writes in the linked `node_modules`, `.venv` or `venv`, or installs into them (in a chat you watch);
     - stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and
       stops it (`lsof -ti:8000 | xargs kill`, `fuser -k`). By its id (`taskkill /PID`, `kill 1234`), or one the line
-      itself started (`kill $!`), is fine. A stop that may stop KOLONİ itself never runs
+      itself started (`kill $!`), is fine. A stop of KOLONİ itself never runs
       ([What never runs](permissions.md#what-never-runs)).
 
     Your project's own `.venv` Python by its full path is fine where it starts the command or a part of its first line,

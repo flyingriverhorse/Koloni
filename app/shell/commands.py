@@ -633,6 +633,7 @@ _KOLONIS_WORDS = (
     " winlogon services git"
 )
 _KOLONIS_PROGRAMS = tuple(_KOLONIS_WORDS.split())
+_STOP_KINDS = ("", "soft", "koloni", "sure")  # (`_stop_kind`'s answers: the last found counts)
 _KOLONIS_NAMES = re.compile(
     "(?i)(?:"
     + "|".join(re.escape(name) for name in _KOLONIS_PROGRAMS if name not in ("pythonw", "py"))
@@ -739,19 +740,22 @@ def _own_id(word: str, started: set[str], jobs: bool = False) -> bool:
 
 
 def _named(names: list[str], pattern: bool = False) -> str:
-    """A stop by these names (a word may list them: `a,b`): "koloni" where one may be KOLONİ
-    itself or another agent's CLI (`_KOLONIS_NAMES`), or none is written; else "soft".
-    `pattern`: pkill's - a regular expression found anywhere in a process's name (`pkill thon`)."""
+    """A stop by these names (a word may list them: `a,b`): "sure" where one is, or as a wildcard
+    takes, what KOLONİ itself or an agent's CLI runs as (`_KOLONIS_PROGRAMS`); "koloni" where one
+    may be (`_KOLONIS_NAMES`: `$n`), or none is written; else "soft". `pattern`: pkill's - a
+    regular expression found anywhere in a process's name (`pkill thon`)."""
     names = [name for word in names for one in word.split(",") if (name := one.strip("'\" "))]
-    if not names or any(map(_KOLONIS_NAMES.fullmatch, names)):
-        return "koloni"
-    for name in names if pattern else ():
+    for name in names:
+        bare = re.sub(r"(?i)(?<![\d.])[\d.]*(?:\.exe)?$", "", name).casefold()  # (python3.12.exe)
         try:
-            if any(re.search(name, program, re.I) for program in _KOLONIS_PROGRAMS):
-                return "koloni"
+            if any(
+                fnmatch.fnmatchcase(one, bare) or pattern and re.search(name, one, re.I)
+                for one in _KOLONIS_PROGRAMS
+            ):
+                return "sure"
         except re.error:
             return "koloni"
-    return "soft"
+    return "koloni" if not names or any(map(_KOLONIS_NAMES.fullmatch, names)) else "soft"
 
 
 def _stop_process(said: list[str], started: set[str], stands: bool) -> str:
@@ -784,8 +788,8 @@ def _stop_process(said: list[str], started: set[str], stands: bool) -> str:
 def _kill(said: list[str], started: set[str], stands: bool) -> str:
     """`_part_stop`'s answer for `kill`: PowerShell's by `-Name` (`-n x`, `-name:x`); sh's by its
     pids after its signal (`-9`, `-s KILL`, `--`), each a pid written out, a job, or one the line
-    started (`$!`); everyone's (`-1`), a group's (`0`, a negative pid), one in another variable
-    (`$PPID`) or none written (what `xargs` hands it) may be KOLONİ itself."""
+    started (`$!`); everyone's (`-1`) is KOLONİ's too; a group's (`0`, a negative pid), one in
+    another variable or none written (what `xargs` hands it) may be."""
     low = [word.casefold() for word in said]
     if low[:1] in (["-l"], ["--list"]):
         return ""  # (it lists the signals)
@@ -808,7 +812,8 @@ def _kill(said: list[str], started: set[str], stands: bool) -> str:
         at += 1
     if not targets:
         return _bare(stands)
-    return "" if all(_own_id(one, started, jobs=True) for one in targets) else "koloni"
+    known = all(_own_id(one, started, jobs=True) for one in targets)
+    return "" if known else "sure" if "-1" in targets else "koloni"
 
 
 def _taskkill(said: list[str], started: set[str]) -> str:
@@ -838,24 +843,24 @@ def _taskkill(said: list[str], started: set[str]) -> str:
 def _pkill(program: str, said: list[str]) -> str:
     """`_part_stop`'s answer for pkill and killall: by their names (pkill's a pattern found
     anywhere in a name, but with `-x`); a selection by owner, parent, session, terminal, group,
-    command line or pattern (`_SELECTS`) is of whatever it finds."""
-    names, exact, at = [], program == "killall", 0
+    command line or pattern (`_SELECTS`) is of whatever it finds, but for a name written whole."""
+    names, exact, selects, at = [], program == "killall", False, 0
     while at < len(said):
         word = said[at]
         if word.startswith("--"):
-            if word.split("=")[0] in _SELECTS_LONG:
-                return "koloni"
+            selects = selects or word.split("=")[0] in _SELECTS_LONG
             exact = exact or word == "--exact"
         elif re.fullmatch(r"-(?:\d+|SIG[A-Z0-9]+|[A-Z]{2,}[A-Z0-9]*)", word):
             pass  # (a signal: -9, -KILL, -SIGTERM)
         elif word.startswith("-"):
-            if set(word[1:]) & _SELECTS[program]:
-                return "koloni"
+            selects = selects or bool(set(word[1:]) & _SELECTS[program])
             exact = exact or "x" in word[1:]
             at += 1 if word == "-s" and program == "killall" else 0  # (its signal's value)
         else:
             names.append(word)
         at += 1
+    if selects:
+        return "sure" if _named(names) == "sure" else "koloni"
     return _named(names, pattern=not exact)
 
 
@@ -938,8 +943,8 @@ def _stands(command: str, names: frozenset[str] = _STOP_PROGRAMS, depth: int = 4
 
 def _part_stop(program: str, rest: list[str], started: set[str], stands: bool = True) -> str:
     """Whether a part stops a process otherwise than by an id the line knows: "" (none, or by
-    such an id), "soft" (by a name not KOLONİ's) or "koloni" (what may be KOLONİ itself, another
-    agent's CLI, or what is not said). `started`: the line's own processes (`_started`)."""
+    such an id), "soft" (by a name not KOLONİ's), "sure" (by a name KOLONİ or an agent's CLI runs
+    as) or "koloni" (what may be, or is not said). `started`: the line's own (`_started`)."""
     said = [word.strip("'\"") for word in rest]
     method = program.rpartition(".")[2] if "." in program else ""
     if method in _STOP_METHODS:  # (`$p.Kill()`, `(...).Terminate()`)
@@ -951,18 +956,14 @@ def _part_stop(program: str, rest: list[str], started: set[str], stands: bool = 
     ):
         return "koloni"
     if program in _KILL_PACKAGES or program in _CIM_REMOVES or _runs_kill_package(program, said):
-        return "koloni"
+        return "sure" if _named(said) == "sure" else "koloni"
     if program == "fuser":
         return "koloni" if any(_cluster(word, "k") or word == "--kill" for word in said) else ""
     if program == "tskill":
         target = next((word for word in said if not word.startswith("/")), "")
-        return (
-            ""
-            if _own_id(target, started)
-            else "koloni"
-            if re.fullmatch(r"-?\d+", target)
-            else _named([target])
-        )
+        if _own_id(target, started):
+            return ""
+        return "koloni" if re.fullmatch(r"-?\d+", target) else _named([target])
     if program == "taskkill":
         return _taskkill(said, started)
     if program in _SELECTS:
@@ -974,8 +975,8 @@ def _part_stop(program: str, rest: list[str], started: set[str], stands: bool = 
 
 def _stop_kind(command: str) -> str:
     """Whether a line stops processes otherwise than by an id it knows, in any part a shell is
-    handed too: "koloni" where one may stop KOLONİ itself, "soft" by another name, "" for none.
-    WMI's stops (`_WMI_STOPS`) are read in the line as written; a continued line, joined too.
+    handed too: "sure" where one stops KOLONİ itself, "koloni" where one may, "soft" by another
+    name, "" for none. WMI's (`_WMI_STOPS`) are read as written; a continued line, joined too.
     shortcut: a command run out of the line's sight is not read:
     `find -exec kill {} ;`, `git submodule foreach '...'`, `script -q -c '...'`, `at`; a line
     kept in a variable or an alias first (`c='B'; $c`, `eval "$c"`, `iex $c`, `alias i='B'; i`,
@@ -984,14 +985,13 @@ def _stop_kind(command: str) -> str:
     ':!...'`, `gdb -ex 'shell ...'`, `sqlite3 '.shell ...'`, `psql -c '\\! ...'`, `git -c
     core.pager=` / `alias.x='!...'`, `tar --checkpoint-action=exec=`); `ssh host '...'` (another
     machine's); a name in smart quotes PowerShell takes for quotes. Read them when one is seen."""
-    kinds = {_stop_kind_of(line) for line in _readings(command)}
-    return "koloni" if "koloni" in kinds else "soft" if "soft" in kinds else ""
+    return max(map(_stop_kind_of, _readings(command)), key=_STOP_KINDS.index, default="")
 
 
 def _stop_kind_of(command: str) -> str:
     """`_stop_kind`'s answer for one reading of a line (`kill $S 2>/dev/null`: of `$S` alone)."""
     if _too_deep(command := quoting.TO_NOWHERE.sub(" ", command)):
-        return "koloni"
+        return "sure"  # (not read: a sure stop may stand in it)
     started, stands = _started(command), _stands(command)
     # (`stands` acts only on a stop with no target, `_bare`: a stop with one, cut by the
     # quote-blind split out of a line a shell is handed - `echo "x; pkill y" | bash` - is asked,
@@ -1017,8 +1017,8 @@ def _stop_kind_of(command: str) -> str:
         or _CODE_STOPS.search(command)
         and (_INLINE.search(command) or _AWK.search(command) or _STDIN_CODE.search(command))
     ):
-        return "koloni"
-    return "koloni" if "koloni" in kinds else "soft" if "soft" in kinds else ""
+        kinds.add("koloni")
+    return max(kinds, key=_STOP_KINDS.index, default="")
 
 
 def _stops_by_name(command: str) -> bool:
@@ -1026,9 +1026,9 @@ def _stops_by_name(command: str) -> bool:
     return bool(_stop_kind(command))
 
 
-def _stops_koloni(command: str) -> bool:
-    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`)."""
-    return _stop_kind(command) == "koloni"
+def _stops_koloni(command: str, surely: bool = False) -> bool:
+    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`); `surely`: whether it does."""
+    return _stop_kind(command) in (("sure",) if surely else ("sure", "koloni"))
 
 
 def _after_options(rest: list[str], takes_value: frozenset[str]) -> list[str]:

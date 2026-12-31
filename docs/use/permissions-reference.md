@@ -43,6 +43,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | is run by KOLONİ to [measure a way](best-way.md#what-is-measured) of a Best way | by what its script does, which is shown whoever wrote it. It is told that KOLONİ runs it, and on what: your project as it was before the ways, or a way, whose own the script may be. For a way it is also told where the script is not as it was in the commit that way's branch began from, or was not in it |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
+| stops a process, where KOLONİ cannot read which one, nor rule out that it is KOLONİ ([below](#a-stop-koloni-cannot-read)) | fine if this line, its script or an earlier step of the agent started that process, or if it is picked by what only the agent's work has. Risky, whatever your words, if KOLONİ or another agent may be among what it stops |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
 | changes a branch, or git state, that another agent's work stands on | risky, unless your words ask for it |
 | runs a script of a skill that changed since it was added | risky, unless your words ask for that skill's script now |
@@ -83,7 +84,20 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 | **The internet**, while web access is off on the Tools page, as far as the line's words show it | A script, an alias or an encoded line that reaches the internet inside |
 | **More than a look into KOLONİ's folders in `.koloni/`** ([below](#the-folders-koloni)), and any opening of the browser's profile | `ls`, `cat` or a search in `worktrees/` and `copies/`; the browser's `shots/` |
 | **Shutting this machine or your session down**: `shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock, sleep | `shutdown /a`, which cancels one |
-| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop of what the same line started, by its id (`python server.py & S=$!; …; kill $S 2>/dev/null`). A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
+| **A stop of KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id or `$PPID`, by its own port, or of everything (`kill -1`). A stop KOLONİ cannot read, where no judge reads it ([below](#a-stop-koloni-cannot-read)) | A stop of what the same line started, by its id (`python server.py & S=$!; …; kill $S 2>/dev/null`). A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
+
+### A stop KOLONİ cannot read { #a-stop-koloni-cannot-read }
+
+An agent closes the server or the browser its own script started, and the line does not show whose process it is: an id
+in a variable that the line also prints (`S=$!; echo $S; kill $S`), a look-up (`lsof -ti:8022 | xargs kill`,
+`Get-CimInstance … | % { Stop-Process -Id $_.ProcessId }`), a part of a command line (`pkill -f "python server.py"`). At
+Full auto the judge decides each time. It is told KOLONİ's own process id, how KOLONİ was started and its port, and that
+KOLONİ could not read which process the line stops. `Get-Process python | Stop-Process` is such a line too: the judge is
+to call it risky. The line does not run where no judge reads all of it: at Full access, with the judge off or not
+answering, or when it is longer than 32,000 characters. Nor does it run as a CLI's own command where that CLI runs
+Native, or as a line typed with **Use this computer**. The agent can always stop a program by its id written as a number.
+
+### How the limits read a line
 
 These limits read a line's words: up to 16,000 characters, up to its first single command longer than 4,000, and, where
 its quoting cannot be read surely, up to its first quote. The judge is told what was not read. A port or a host name
