@@ -833,7 +833,9 @@ class TakeInMixin(TakeInWaysMixin):
         (`COMMIT_FIRST`). Where git will not, nothing is done: the next card says it still clashes.
         Its worktree is pictured as it begins there, last (`_same`).
         shortcut: git runs on the event loop, as a go-on's other steps do, and what it ignores is
-        walked there; a thread if felt."""
+        walked there; a thread if felt.
+        shortcut: that the merge is KOLONİ's own is held in memory alone (`_withdrawn`): killed
+        meanwhile, the next start commits it with its marks; on its card's record if ever met."""
         from app.agent import RESOLVE_WORDS  # (it imports this)
 
         into, before, said, marked = card.get("into"), None, "", []

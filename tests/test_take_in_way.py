@@ -41,7 +41,7 @@ from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, finished, line, worktrees
-from tests.test_take_in_scenarios import edit, git, lines, needs_git
+from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
 from tests.test_take_in_tool import LONG, model_of, result_of
 
 pytestmark = needs_git
@@ -172,8 +172,47 @@ def test_a_question_to_its_agent_leaves_a_waiting_card_as_it_was(
     assert line(project_dir) == "TWO-agent" and card(snap)["status"] == "applied"
 
 
+@pytest.mark.parametrize("how", ["stopped", "closed"])
+def test_an_agent_cut_short_at_a_question_goes_on_with_its_work(
+    make_client, wait_run, project_dir, how
+):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    was, gate = card(snap), Gate()
+    handle = f"Coder #{was['id'][:HANDLE_LEN]}"
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
+    model_of(client).by_agent["Lead"] += [asks]
+    model_of(client).by_agent["Coder"] += [gate.step(text("because"))]
+    run_id = said_later(client, cid, "ask Coder why")
+    gate.wait_partial()
+    if how == "stopped":
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+        wait_run(client, cid, run_id, timeout=LONG)
+    else:
+        client.__exit__(None, None, None)
+        client, _model = make_client({"Lead": [], "Coder": []})
+        client.headers["Origin"] = ORIGIN
+    for at, to in enumerate(["Coder", handle]):  # (a question, then work)
+        goes = step(call("message_agent", {"to": to, "message": "go on"}, f"g{at}"))
+        model_of(client).by_agent["Lead"][:] = [goes, text("ok")]
+        more = [step(edit("three", "THREE-agent", "e3"))] if at else []
+        model_of(client).by_agent["Coder"][:] = [*more, text("went on")]
+        snap = wait_run(client, cid, said_later(client, cid, "go on"), timeout=LONG)
+        assert "went on" in result_of(model_of(client), f"g{at}")
+        (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+        assert (kept["id"] == was["id"]) is not bool(at)
+    held = git(project_dir, "show", "koloni/two:lines.txt")
+    assert "TWO-agent" in held and "THREE-agent" in held
+
+
 @pytest.mark.parametrize(
-    "wrote", ["nothing", "stopped", "the clash put right", "a file of the user's"]
+    "wrote",
+    [
+        "nothing",
+        "stopped",
+        "the merge taken back",
+        "the clash put right",
+        "a file of the user's",
+    ],
 )
 def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
     make_client, wait_run, project_dir, wrote
@@ -194,6 +233,8 @@ def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
     assert b"<<<<<<<" in file.read_bytes()  # (its agent sees the clash, as before)
     if wrote == "the clash put right":
         file.write_bytes(theirs.replace(b"TWO-user", b"TWO-both"))
+    elif wrote == "the merge taken back":
+        git(file.parent, "merge", "--abort")
     elif wrote == "stopped":
         assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     elif wrote != "nothing":
@@ -201,7 +242,8 @@ def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
     gate.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     on_branch = git(project_dir, "show", "koloni/two:lines.txt")
-    if wrote in ("nothing", "stopped"):
+    assert "<<<<<<<" not in on_branch
+    if wrote in ("nothing", "stopped", "the merge taken back"):
         now = card(snap)
         for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
             assert now[one] == was[one], one
@@ -212,9 +254,10 @@ def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
     (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert kept["id"] != was["id"] and git(project_dir, "rev-parse", "koloni/two") != tip
     if wrote == "the clash put right":
-        assert "TWO-both" in on_branch and "<<<<<<<" not in on_branch
+        assert "TWO-both" in on_branch and not kept["branch"]["conflicts"]
     else:
         assert "meanwhile" in git(project_dir, "show", "koloni/two:mine.txt")
+        assert "TWO-agent" in on_branch and kept["branch"]["conflicts"] == ["lines.txt"]
 
 
 def test_what_the_user_changed_in_its_folder_before_a_question_comes_on_its_card(

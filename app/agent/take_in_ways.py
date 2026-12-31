@@ -405,22 +405,24 @@ class TakeInWaysMixin(OnTopMixin):
     ) -> tuple | None:
         """The worktree (`waiting.picture`) of an agent sent on that left it as it was: as its
         waiting work's was pictured (`_bring_up`), else with nothing beside its branch's `tip`.
-        KOLONİ's own merge there (`_bring_up`'s) is taken back first: a question's answer never
-        commits its marks. (A way's before it is measured, too.) None: it changed something."""
+        KOLONİ's own merge there (`_bring_up`'s) is taken back first, unless a file git has was
+        written since (a new one stays where it is): a question's answer never commits its marks.
+        (A way's before it is measured, too.) None: it changed something."""
         merge_id, row, was, before = self._withdrawn.get(me, (None, {}, None, None))
 
         def same() -> tuple | None:
-            now_is = waiting.picture(copy)
-            if now_is != (was or (tip, [], [])):
+            now_is, as_was = waiting.picture(copy), was or (tip, [], [], [])
+            if now_is is None or _off_branch(copy.project, copy.root, copy.branch or ""):
                 return None
-            if _off_branch(copy.project, copy.root, copy.branch or ""):
-                return None
-            if before:
+            alike = now_is == as_was
+            if before and now_is[:2] == as_was[:2]:
                 hooks = self.settings.runtime_root / "no-hooks"
                 git.undo_merge_in(copy.root, copy.branch or "", before, hooks)
                 now_is = waiting.picture(copy)
-                self._withdrawn[me] = merge_id, row, now_is, None
-            return now_is
+                self._withdrawn[me] = merge_id, row, now_is if alike else as_was, None
+            elif before and git.unsaved(copy.root) is None:  # (its agent took it back itself)
+                alike = now_is == (as_was[0], [], *as_was[2:])
+            return now_is if alike else None
 
         with contextlib.suppress(git.Refused):
             return await to_its_end(asyncio.to_thread(same))
@@ -451,16 +453,17 @@ class TakeInWaysMixin(OnTopMixin):
         tip = state.get("tip") or copy.snapshot_sha or (copy.start and copy.start[1])
         asked = merge is not None or me in best_way._again(self)
         same = await self._same(me, copy, tip) if asked else None
+        left = same is not None and not past and same[:3] == (tip, [], [])
+        gone = await to_its_end(self._secret_branch_gone(owner, copy)) if left else None
+        if gone or left and merge is not None:  # (gone: a secret given since)
+            ended()  # (raises where it was gone on with since: the card is that one's to put back)
         self._withdrawn.pop(me, None)
-        if same is None or past or same[:2] != (tip, []):
-            return None
-        if gone := await to_its_end(self._secret_branch_gone(owner, copy)):  # (given since)
-            ended()
+        if gone:
             return gone
-        best_way.stands(self, owner)
-        if merge is None or whose is None:
+        if left:
+            best_way.stands(self, owner)
+        if not left or merge is None or whose is None:
             return None
-        ended()
         if merge_id:
             self._given_back.discard(me)
             with self._factory() as session:
@@ -475,7 +478,8 @@ class TakeInWaysMixin(OnTopMixin):
             self._keep_branches.add(copy.branch or "")
             self._drop_copy(me)
         if me != whose.id:  # (a later go-on finds the work with its own agent: `work_of`)
-            self._set_agent(cid, me, copy={"state": "own"})
+            # (Its tip: one stopped is gone on with only where its work is kept, `continuable`.)
+            self._set_agent(cid, me, copy={"state": "own", "tip": tip})
         if merge_id:
             return await self._waits_again(owner, merge_id)
         return STAYS_LEFT.format(name=_handle_of(merge, whose))
