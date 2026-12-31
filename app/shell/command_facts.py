@@ -659,16 +659,17 @@ _SHUTS_DOWN = re.compile(
 )
 # A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
 _BY_ID = re.compile(
-    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+(?:-\S+\s+)*"
-    r"|stop-process\b[^;&|\n]*?-id\s+)(\d+)"
+    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+"
+    r"|stop-process\b[^;&|\n]*?-id\s+)((?:[-/$'\x22\d]\S*\s+)*\d[\d,]*)(?![\w>])"
 )
 
 
 def _stops_own_pid(line: str) -> bool:
     """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
-    <n>` of KOLONİ's own pid read as a stop of a program it started)."""
+    <n>` of KOLONİ's own pid read as a stop of a program it started), beside others too."""
     own = {os.getpid(), os.getppid()}
-    return any(int(found[1]) in own for found in _BY_ID.finditer(line))
+    said = " ".join(found[1] for found in _BY_ID.finditer(line))
+    return any(int(one) in own for one in re.findall(r"(?<![\w./$-])\d+(?!\w)", said))
 
 
 # A stop by a port, its port written out: `npx kill-port 3000`, `pkill -f 'vite --port 5173'`,

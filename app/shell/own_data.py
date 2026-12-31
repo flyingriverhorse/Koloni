@@ -59,7 +59,7 @@ from app.shell.commands import (
     runs_another,
 )
 from app.shell.heredocs import heredocs
-from app.shell.quoting import followed, hidden
+from app.shell.quoting import TO_NOWHERE, followed, hidden
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
@@ -1020,12 +1020,11 @@ def _written_later(
     return spans
 
 
-# A `cd` to a full path that begins a line; a redirection that writes no file.
+# A `cd` to a full path that begins a line.
 _BEGINS_IN = re.compile(
     r"(?i)\s*(?:cd|set-location)[ \t]++"
     r"(?:\"([^\"\n]+)\"[ \t\r]*+|'([^'\n]+)'[ \t\r]*+|([^\"'\n;&|]++))(?:&&|;|\n)\s*"
 )
-_TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null)(?=[\s;|)]|$)")
 # PowerShell's `$null`: a variable of sh's where the line may set it, or changes folder.
 _TO_NULL = re.compile(r"(?i)(?<!\S)[\d*]?>\s*\$null(?=[\s;|)]|$)")
 _NULL_SET = re.compile(
@@ -1062,7 +1061,7 @@ def _done(line: str, root: Path | None) -> str:
     handed to what keeps it as text (`_written_later` too), unless it runs something in it, a
     here-string written to a file. shortcut: a script written so by a part that begins its line,
     and run by the same line, is not seen, as in two."""
-    line = _TO_NOWHERE.sub(" ", _from_own(line, root) if root else line)
+    line = TO_NOWHERE.sub(" ", _from_own(line, root) if root else line)
     line = line if _NULL_SET.search(line) else _TO_NULL.sub(" ", line)
     bodies = [
         (start, end)

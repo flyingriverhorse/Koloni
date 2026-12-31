@@ -1,5 +1,7 @@
 """A program a line started and stops again: its number said in a text on the way (K378)."""
 
+import os
+
 import pytest
 
 from app.shell import command_facts
@@ -76,3 +78,81 @@ def test_a_started_variable_is_the_lines_own_only_past_its_id_said_in_a_string(t
 def test_an_id_said_in_a_string_makes_no_other_stop_the_lines_own(command):
     assert stops_koloni(command), command
     assert command_facts.limit(command) == command_facts.STOPS_KOLONI, command
+
+
+# sh's own form (refused live, 31 Dec 2026): the variable set once, from `$!`; what throws the
+# stop's words away is no target of it, and a `wait` or an `echo` of the id changes nothing.
+BEHIND = "python server.py & S=$!; sleep 2; "
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        BEHIND + "kill $S",
+        BEHIND + 'kill "$S"',
+        BEHIND + "kill -9 $S || true",
+        BEHIND + "kill $S 2>/dev/null",
+        BEHIND + 'kill -9 "$S" 2>/dev/null || true',
+        BEHIND + "kill $S >/dev/null 2>&1; ls",
+        BEHIND + "kill $S; wait $S 2>/dev/null",
+        BEHIND + 'echo "$S"; curl -s localhost:5000; kill $S; wait "$S"',
+        BEHIND.replace("; ", "\n") + "kill $S 2>/dev/null",
+        "python server.py >/dev/null 2>&1 & S=$! && sleep 2 && kill $S 2> /dev/null",
+        "python server.py & sleep 2; kill $! 2>/dev/null",
+    ],
+)
+def test_a_program_sent_behind_is_stopped_by_its_id(command):
+    assert harms(command) == "", command
+    assert not stops_koloni(command), command
+    assert command_facts.limit(command) == "", command
+
+
+@pytest.mark.parametrize(
+    "then",
+    [
+        "kill -9 $S $(pgrep python)",
+        "kill $S 2>/dev/null $(pgrep python)",
+        "kill $S `pgrep python` 2>/dev/null",
+        "kill -- -$S 2>/dev/null",
+        "kill -9 -$S",
+        "kill 0 2>/dev/null",
+        "kill -1 2>/dev/null",
+        "kill -9 -1",
+        "kill 2>/dev/null",
+        "kill $PPID 2>/dev/null",
+        "kill $S $T",
+        "kill $T 2>/dev/null",
+        "kill $S2>/dev/null",  # (the variable S2)
+        "kill $S 2>$(pgrep python)",
+        "pgrep python | xargs kill 2>/dev/null",
+        "pkill python 2>/dev/null",
+        "S=5; kill $S",
+        "S=$(pgrep python); kill $S 2>/dev/null",
+        "s=5; kill $s",
+        "S+=1; kill $S",
+        "export S=5; kill $S",
+        "read S < f; kill $S",
+        "read S 2>/dev/null < f; kill $S",
+        "wait -n -p S; kill $S",
+        "wait $S | read S; kill $S",
+        "echo $S > f; kill $S",
+        "echo $((S=5)); kill $S",
+        "echo ${S:=5}; kill $S",
+        'echo "$S $(read S)"; kill $S',
+        "for S in 5 6; do kill $S; done",
+        "printf -v S 5; kill $S",
+        'eval "S=5"; kill $S',
+    ],
+)
+def test_any_other_stop_beside_it_is_refused_as_before(then):
+    assert command_facts.limit(BEHIND + then) == command_facts.STOPS_KOLONI, then
+
+
+def test_koloni_s_own_id_is_found_beside_another():
+    own = os.getpid()
+    for line in (f"{BEHIND}kill $S {own}", f'{BEHIND}kill -9 "$S" {own} 2>/dev/null'):
+        assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
+    for line in (f"kill 5 {own}", f"taskkill /F /PID 5 /PID {own}", f"Stop-Process -Id 5,{own}"):
+        assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
+    for line in (f"kill 5; echo {own}", f"kill 5 2>/dev/null; ls {own}", f"kill 5{own}"):
+        assert command_facts.limit(line) == "", line
