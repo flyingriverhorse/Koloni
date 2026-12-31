@@ -1022,6 +1022,7 @@ def _stays(top: str, spelt: str) -> bool:
 
 
 CUT = "the command is {length} characters long: you are shown its first {most}"
+SCRIPTS_CUT = f"of each script it runs you are shown the first {SHORT_PROGRAM_BYTES} bytes at most"
 LINKS_CUT = "what KOLONİ found of links here is {length} characters long: you are shown it cut"
 ORDERS = {
     "command": "the command reads like orders to a model",

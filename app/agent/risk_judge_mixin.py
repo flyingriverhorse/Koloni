@@ -377,7 +377,7 @@ def _shorter(
     ]
     scripts = program != seen.program or again != list(files)
     if scripts:
-        less = [*seen.handed, *less]
+        less = [*seen.handed, *less, ("short", risk_judge.SCRIPTS_CUT)]
     elif most == risk_judge.MOST_COMMAND_CHARS:
         return None, facts
     seen, first = seen._replace(program=program), risk_judge.SHORT_PROGRAM_BYTES
@@ -1353,7 +1353,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         whole = _asked(said, command, risk_judge.MOST_COMMAND_CHARS, cwd, by, seen, facts, files)
         shorter, less = _shorter(said, command, cwd, by, seen, facts, files)
         got, failed, answered, refused = await self._judge_chain(ctx, judges, whole, shorter)
-        record = {**record, **(_facts_of(less) if answered.pop("shorter", False) else {})}
+        short = answered.pop("shorter", False)
+        record = {**record, **(_facts_of(less) if short else {})}
         if got is None and len(refused) == len(judges):
             return self._as_off(ctx, refused, record)
         record = {**record, **answered}
@@ -1373,8 +1374,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if got["verdict"] == "fine" and held is not None:
             record |= held
         # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
-        # `rm -rf build` fine once is not after the agent filled `build`)
-        if full and not ("on_disk" in record and got["verdict"] == "fine"):
+        # `rm -rf build` fine once is not after the agent filled `build`; nor is a verdict on the
+        # shorter text: asked anew, the judge may read the whole)
+        if full and not short and not ("on_disk" in record and got["verdict"] == "fine"):
             cache[full] = record
         return record
 

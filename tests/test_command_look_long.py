@@ -139,7 +139,22 @@ def test_a_judge_that_gives_no_verdict_on_a_long_script_is_asked_of_a_cut_one(
         told = risk_judge.NOT_SHOWN.format(shown=4096, left=left)
     assert whole.count("THE END") == len(names) and told not in whole
     assert "THE END" not in short and short.count(told) == len(names)
-    assert row["status"] == "refused"
+    assert row["status"] == "refused" and risk_judge.SCRIPTS_CUT in row["judged"]["facts"]
+    assert risk_judge.SCRIPTS_CUT not in whole
+
+
+def test_a_no_to_the_cut_script_is_not_kept_for_the_same_line(judging, wait_run, project_dir):
+    """One late answer, and an honest script was refused for the rest of the turn, unasked."""
+    line = "python gen.py"
+    client, _lead, judge, _executor = judging(
+        [write("gen.py", PROGRAM), cmd(line, id="k1"), cmd(line, id="k2"), text("left")],
+        [text("?"), said("risky"), said("fine")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    rows = wait_run(client, cid, run_id)["commands"]
+    assert [row["status"] for row in rows] == ["refused", "exited"]
+    assert "THE END" in judge.calls[2][0]["content"]
 
 
 def test_a_shells_file_shown_cut_is_told_as_one_koloni_could_not_read(
@@ -156,7 +171,7 @@ def test_a_line_a_limit_holds_is_shown_whole_and_its_script_cut(tmp_path):
     line, held = "echo a; " * 700, [("text", "x")]
     seen = _Seen(tmp_path, ".", None, ("x.py", PROGRAM, 0), "", [])
     shorter, facts = _shorter(SAID, line, ".", "Orchestrator", seen, held, [])
-    assert shorter is not None and facts == held
+    assert shorter is not None and facts == [*held, ("short", risk_judge.SCRIPTS_CUT)]
     asked = shorter()
     assert line in asked and "…cut" not in asked
     assert f"({len(PROGRAM) - 4096} more bytes not shown)" in asked
