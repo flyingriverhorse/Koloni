@@ -5,7 +5,7 @@ const HEAP = 20
 /** So few beside them, elsewhere, keep their rows: the files the command was run for. */
 const HANDFUL = 10
 
-/** The deepest folder that holds all of `paths` but a handful; '' for the project itself. */
+/** The deepest folder that holds all of `paths` but a handful, and a heap of them; '' for the project itself. */
 function folderOf(paths: string[]): string {
   for (let folder = ''; ;) {
     const inside = new Map<string, number>()
@@ -14,9 +14,15 @@ function folderOf(paths: string[]): string {
       if (next) inside.set(path.slice(0, next), (inside.get(path.slice(0, next)) ?? 0) + 1)
     }
     const [most] = [...inside].sort(([, a], [, b]) => b - a)
-    if (!most || paths.length - most[1] > HANDFUL) return folder
+    if (!most || most[1] < HEAP || paths.length - most[1] > HANDFUL) return folder
     folder = most[0]
   }
+}
+
+/** Where a heap of no one folder is, by its top folders: "check.tmp, src and 2 more". */
+function topsOf(paths: string[]): string {
+  const tops = [...new Set(paths.map(path => (path.includes('/') ? path.split('/')[0] : 'the project folder')))]
+  return tops.slice(0, 3).join(', ') + (tops.length > 3 ? ` and ${tops.length - 3} more` : '')
 }
 
 export interface Heap {
@@ -48,7 +54,8 @@ export function heapsOf(calls: ToolCall[], fileChanges: FileChange[]): (ToolCall
     if (files.length < HEAP) continue
     const folder = folderOf(files.map(([, path]) => path))
     const its = files.filter(([, path]) => path.startsWith(folder)).map(([call]) => call)
-    const line = `${look.endsWith(' delete') ? 'deleted' : 'made'} ${its.length} files${folder && ` in ${folder.slice(0, -1)}`}`
+    const where = folder.slice(0, -1) || topsOf(files.map(([, path]) => path))
+    const line = `${look.endsWith(' delete') ? 'deleted' : 'made'} ${its.length} files in ${where}`
     for (const call of its) heapOf.set(call, { line, calls: its })
   }
   return calls.flatMap((call): (ToolCall | Heap)[] => {

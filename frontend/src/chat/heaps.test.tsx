@@ -25,7 +25,7 @@ const profile = [...many('check.tmp/prof/Default', 100), ...many('check.tmp/prof
 const shown = (calls: ToolCall[], changes: FileChange[]) =>
   heapsOf(calls, changes).map(one => ('line' in one ? one.line : (JSON.parse(one.arguments) as { path: string }).path))
 
-test('K359: the files one command made are one line, those it deleted another; what it was run for keeps its name', () => {
+test('K359: files made at one go are one line, those deleted another; the few elsewhere keep their names', () => {
   const made = look('m1', 'create', ['bill.pdf', ...profile, 'src/print.js'])
   const gone = look('m2', 'delete', profile)
   expect(shown([...made.calls, ...gone.calls], [...made.changes, ...gone.changes])).toEqual([
@@ -34,6 +34,17 @@ test('K359: the files one command made are one line, those it deleted another; w
     'src/print.js',
     'deleted 130 files in check.tmp/prof',
   ])
+})
+
+test.each([
+  [[...many('src', 12), ...many('tests', 8)], 'made 20 files in src, tests'],
+  [[...many('src', 10), ...many('tests', 10)], 'made 20 files in src, tests'],
+  [[...profile, ...many('src', 12)], 'made 142 files in check.tmp, src'],
+  [['a', 'b', 'c', 'd', 'e'].flatMap(top => many(top, 5)), 'made 25 files in a, b, c and 2 more'],
+  [Array.from({ length: 20 }, (_, i) => `${i}.txt`), 'made 20 files in the project folder'],
+])('a heap of no one folder says its top folders', (paths, line) => {
+  const { calls, changes } = look('m1', 'create', paths)
+  expect(shown(calls, changes)).toEqual([line])
 })
 
 test('a handful of files, those of several steps, edits, and files by whom is not known keep a row each', () => {
