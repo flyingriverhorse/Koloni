@@ -444,6 +444,11 @@ def test_a_remembered_refusal_is_not_asked_and_a_provider_that_recovers_is(
         # (a limit's words at the start of another status's message: only a 429 is a rate limit)
         ModelUnavailable(f"model server returned 400: {LIMIT_WORDS}"),
         ModelUnavailable("model server returned 500: rate limit reached"),
+        # (too large for what a minute holds, not a used up one: the shorter request is asked)
+        ModelUnavailable(
+            "model server returned 429: Request too large for gpt-x on tokens per min (TPM): "
+            "Limit 30000, Requested 50000."
+        ),
     ],
 )
 def test_only_the_clients_own_class_of_its_answer_is_a_refusal_for_room(exc):

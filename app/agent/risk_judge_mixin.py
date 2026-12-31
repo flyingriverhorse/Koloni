@@ -323,15 +323,16 @@ def _asked(
 ) -> str:
     """The judge's one message of a line (`_risk_asked`), its first `most` characters shown and the
     `first` bytes of each script (cut so before), what it reads masked (`raw.hidden`)."""
-    program, few = seen.program, risk_judge.SHORT_CHARS
+    # (Hidden, then cut: of a secret across the cut the first half would be left in sight.)
+    program, few, line = seen.program, risk_judge.SHORT_CHARS, raw.hidden(command)
     return risk_judge.prompt(
         said,
         {
-            "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
+            "command": line[:most] + (" …cut" if len(line) > most else ""),
             "where": raw.hidden(cwd) if cwd else "not known",
             "by": by,
-            **({"links": raw.hidden(seen.links[:few])} if seen.links else {}),
-            **({"leads": raw.hidden(seen.leads[:few])} if seen.leads else {}),
+            **({"links": raw.hidden(seen.links)[:few]} if seen.links else {}),
+            **({"leads": raw.hidden(seen.leads)[:few]} if seen.leads else {}),
             **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
         },
         seen.earlier,
