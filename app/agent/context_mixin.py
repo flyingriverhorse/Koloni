@@ -51,6 +51,7 @@ from app.agent.words import (
     LOOK_AT_IT,
     NAMED_FOLDERS,
     OWN_TESTS,
+    PICTURES_BACK,
     REVIEW_TESTS_WHERE,
     TALK_PROMPT,
     TEAM_PROMPT,
@@ -179,27 +180,28 @@ NOTE_PROMPT = (
     "When you hand work on, or finish a step others build on, first leave a short note with "
     "post_note: what was done, and where."
 )
+# What is a finding, for both ways to hand them in.
+_WORTH_IT = (
+    "Write down what you tried or read yourself and its users would trip over, on unusual input "
+    "too, each with its case; what may be serious but is untried, said so; and code or options "
+    "nobody asked for, with the lines that can go. No taste, wording or ideas. Blocking: a bug, "
+    "what was asked and not done, a security problem, a failing test or command. Suggestion: a "
+    "fault it can live with. "
+)
 FINDINGS_PROMPT = (
     f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role the one of these to take it: "
-    "{roles}. Mark blocking only what must change before the work is done: a bug, and always what "
-    "was asked and not done, a security problem, a failing test or command. The wording of a "
-    "message, what you would call cosmetic, an idea or a case its users would hardly meet is a "
-    "suggestion. Code, options or limits nobody asked for are findings too: say which lines can "
-    "go. Nothing found is a good result: end it with `Findings: none`. What failed before the work "
-    "is no finding: say it on a line before that section, `Already failing before: <what>`."
+    f"{{roles}}. {_WORTH_IT}Nothing found is a good result: end it with `Findings: none`. What "
+    "failed before the work goes on a line before that section: `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
     f"{EACH_ASKED} Hand your report in with StructuredOutput. `report` is your report in words, "
     "with no finding in it: each goes in `findings` only - what it is, its kind (one of "
-    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`: "
-    "true only for what must change before the work is done: a bug, and always what was asked and "
-    "not done, a security problem, a failing test or command. The wording of a message, what you "
-    "would call cosmetic, an idea or a case its users would hardly meet is not. Code, options or "
-    "limits nobody asked for are findings too: say which lines can go. Nothing found is a good "
-    "result: `findings` is empty. What failed before the work is no finding: `failing_before`."
+    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`. "
+    f"{_WORTH_IT}Nothing found is a good result: `findings` is empty. What failed before the work "
+    "goes in `failing_before`."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -215,11 +217,19 @@ NO_CHANGE_TOLD = (
 )
 # Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
-    "A sub-agent's report may end with findings. Where the work was asked for, mend all, "
-    "suggestions too, each by the smallest change: a few lines yourself where you may write, more "
-    "by the one who made it (message_agent) or the role named there (spawn_agent, findings_from "
-    "set to who found it). Once something blocking was mended, that one looks again, until a look "
-    f"finds nothing blocking; suggestions alone open no new look. {LEAVE_ONLY}, each by name and "
+    "A sub-agent's report may end with findings: its claims, yours to judge. Wait until every "
+    "look still open has reported, unless one finding blocks all the rest. Then see of each "
+    "whether it is so, by looking, and whether it would trouble those who use this (a security "
+    "hole always does). A security finding is not so only where you saw that yourself. What you "
+    "cannot settle is mended only where the harm would be serious, and else named as not settled. "
+    "Where the work was asked for, mend in one go what is so and would trouble them, each by the "
+    "smallest change: a few small ones yourself where you may write, more by the one who made it "
+    "(message_agent) or the role named there (spawn_agent; findings_from hands on all of them), "
+    "two writers in one reply. Where something you judge blocking was mended, have one look taken "
+    "at that and what it touched, once it is in the project, by who found it (message_agent), "
+    "unless the user wants it quick. Once a look finds nothing blocking, you are through: mend "
+    "small things from it yourself or leave them, and open no new look. "
+    f"{LEAVE_ONLY}, each by name and "
     "with why, never summed up (mark_findings, your answer). Where only a look was asked for, "
     "change nothing. One that reported has finished: never tell the user it waits for them unless "
     "its ask_user question is open. A question in its report is yours: "
@@ -1386,6 +1396,7 @@ class ContextMixin:
             # (the whole suite is the Orchestrator's to run)
             words = OWN_TESTS if "run_command" in looks else LOOK_AT_IT
             system += "\n\n" + looked_at(words, has)
+            system += PICTURES_BACK if "browser_screenshot" in has else ""
         if (
             ctx.agent_id in self._review_commands
             and "run_command" in ctx.tools

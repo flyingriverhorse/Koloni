@@ -337,7 +337,7 @@ LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
     "shows it too; look at its browser_screenshot. "
     "In the final answer put ![Before](.koloni/browser/shots/<name>.png) and "
     "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
-    "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
+    "(new page: After only). "
 )
 # (haiku, told "A program: use it" alone, ran its tests and opened no window, 28 Dec 2026)
 LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
@@ -361,9 +361,10 @@ LOOK_AT_IT = (
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
     "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
-    "look at. For code with nothing to see and several files changed, give one sentence per file "
-    "in the answer, with its path in backticks."
+    "look at."
 )
+# After it, to a sub-agent with a browser: its pictures are the Orchestrator's to show.
+PICTURES_BACK = " Report the paths of your pictures to the Orchestrator."
 
 
 def looked_at(told: str, tools: Collection[str]) -> str:
@@ -424,10 +425,11 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
-# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too.
+# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too - as
+# is when and by whom it is mended, and when it is looked at again: said there alone.
 LEAVE_ONLY = (
-    "Leave only a matter of taste, what adds to what was asked for or costs more than the harm (as "
-    "a case no user or attacker would meet), or the user's to decide"
+    "Leave what is not so, a wish for something nobody asked for, marked blocking too, "
+    "what costs more than the harm, and what is the user's to decide"
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -439,27 +441,23 @@ REVIEW_TESTS_WHERE = (
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
-    "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
-    "that others send, or outside input that reaches a command, a query, a path or a page is "
-    "not done when its tests pass. The next step is always spawn_agent with the role Security "
-    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
+    "Work that carries sign-in, permissions, secrets, money, files or addresses others send, or "
+    "outside input that reaches a command, a query, a path or a page others see is not done when "
+    "its tests pass: spawn_agent with the role Security reviewer, small work and your own too, "
+    "once, and again only after a security fault it found was mended. An offline page or a script "
+    "on one's own files needs none. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
-    "as a user would, also where the user only asks that somebody else look: tell it what was "
+    "as a user would, also where the user only asks that somebody else look: tell each what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
-    "where both are worth it, open them in one reply. Then mend what they found and see that it is "
-    "in the project before one looks again (message_agent: it knows what it saw), unless the user "
-    "wants it quick. A later look is at what was mended and what that touched. You are through "
-    "when a look finds nothing blocking and nothing is left to check, not after a number of looks. "
+    "where both are worth it, open them in one reply. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
-    "it (a security problem is mended all the same). A wish for something new beside the request "
-    "goes in your answer or on the To-do list and starts no new look. One you stop "
-    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
-    "your answer what they found and what you did about it, in a sentence, and each thing "
-    "still open by name: with a suggestion among it, never that they found no problems. Either "
-    "reviewer is told not to change files, and its commands are judged as any agent's: name the "
-    "branch the work is on in its task, and what was asked for, not what you think of the "
-    "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "it (a security problem is mended all the same). A wish for something new goes in your answer "
+    "or on the To-do list. One you stop before its report has checked nothing: open it again once "
+    "what it looks at is ready. Say in your answer what they found and what you did about it, in a "
+    "sentence, and each thing still open by name: with a suggestion among it, never that they "
+    "found no problems. In a reviewer's task name the branch the work is on, not what you think of "
+    "the work; its commands are judged as any agent's. " + REVIEW_TESTS_WHERE
 )
 # ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,
 # but Codex run Native opened a Reviewer to try web pages 3 times of 3 (29 Dec 2026).
@@ -467,8 +465,8 @@ CAN_OPEN_PAGES = "Of the roles you can open, only these can open a page: {roles}
 # Told to one that checks another's work, before how it says what it found (`FINDINGS_PROMPT`). (A
 # luna Tester asked for eight things tried two and reported, 29 Dec 2026.)
 EACH_ASKED = (
-    "Go through all you were asked to check, one by one, and report only once each has its result: "
-    "holds, fails, or could not be tried, and why."
+    "Check all you were asked to, and report only once each has its result: holds, fails, or "
+    "could not be tried, and why."
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`). Asked to change one word on a

@@ -1,0 +1,89 @@
+"""The Tester tries as many cases as the work needs (0.2.5)
+
+It was given a long list of things to try whatever the size of the work, and to look at the whole
+screen after each step: one look took 410 browser calls and 111 pictures. It numbers a few cases
+first now and looks at the picture at each one's end. Only where KOLONİ's own words still stand: the
+user's stay. Going back gives the old words where the new ones still stand.
+
+Revision ID: 0274
+Revises: 0273
+"""
+
+import re
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "0274"
+down_revision = "0273"
+branch_labels = None
+depends_on = None
+
+# As they were and are when this was written: a migration does not follow later code.
+RAN = (
+    'Say "verified" or "works" only of what you ran yourself in this turn, and list each test '
+    'or command under "ran:" in your report; say "not run" of anything else. Asked to look '
+    "again, try first what you found, then what the mending may have broken, and say plainly "
+    "when nothing is left to mend."
+)
+_TESTER = (
+    "Run the checks you are asked to run and report the results exactly. Asked to use the app, be "
+    "the person it is made for, without reading its code. {use} Do not change files. "
+    + RAN
+    + " Asked about accessibility, hold the site to WCAG 2.2 AA, find the line in the code "
+    "afterwards and name the criterion each finding fails. Asked about a model, put its numbers "
+    "beside the previous model's and look for test data leaking into training."
+)
+# role: its text as it was, and as it is
+WORDS = {
+    "Tester": (
+        _TESTER.format(
+            use=(
+                "First note what they would do with it, or with the part you are given, from the "
+                "first minute to weeks of use, and the other side where there is one (a guest "
+                "books, the owner looks for it). Do each from start to end in the running app, in"
+                " a wide and a narrow window, the way real use goes: odd and empty input in their"
+                " language, another order, twice, a change of mind, coming back later. After each"
+                " step look at the whole screen. What does not work or comes out wrong, or looks "
+                "done and does nothing, is blocking; what they would trip over is a finding too, "
+                "each with the steps that show it."
+            )
+        ),
+        _TESTER.format(
+            use=(
+                "First number your cases, as many as the work needs, a handful for a small page "
+                "or script: what was asked, done from start to end the way they will use it, and "
+                "the other side where there is one (a guest books, the owner looks for it); then "
+                "the few ways it would most likely break for them. Looking again, try only what "
+                "was mended. Send all the clicks, typing and reads of a case in one reply, with "
+                "one picture at the end, wide and narrow, and look at the whole of it with your "
+                "own eyes, not only whether a thing is there. What does not work or comes out "
+                "wrong, or looks done and does nothing, is blocking; what would really trip them "
+                "up is a finding too, no wish and no matter of taste, each with the steps that "
+                "show it."
+            )
+        ),
+    ),
+}
+
+
+def _give(back: bool) -> None:
+    db = op.get_bind()
+    for row in db.execute(sa.text("SELECT id, name, instructions FROM roles WHERE builtin")).all():
+        words = WORDS.get(re.sub(r" \(built-in(?: \d+)?\)$", "", row.name))
+        if words is None:
+            continue
+        was, now = reversed(words) if back else words
+        if row.instructions == was:
+            db.execute(
+                sa.text("UPDATE roles SET instructions = :words WHERE id = :id"),
+                {"words": now, "id": row.id},
+            )
+
+
+def upgrade() -> None:
+    _give(back=False)
+
+
+def downgrade() -> None:
+    _give(back=True)

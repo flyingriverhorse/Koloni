@@ -16,6 +16,7 @@ from app.teams.roles import BUILTIN_ROLES, seed_builtin_roles
 from tests.conftest import OF_023 as READY_023
 from tests.test_migration_0002 import _config
 from tests.test_migration_0273 import M as SMALLEST
+from tests.test_migration_0274 import M as CASES
 from tests.test_migration_upgrade_path import FIXTURE
 
 # Read off the migration itself: it is renumbered when the slices are merged.
@@ -30,8 +31,10 @@ STAY = BUILTIN_ROLES.keys() - {"Worker"}
 
 
 def newer(words):
-    """A role's words as they went on since (migration 0273)."""
-    return dict(SMALLEST.WORDS.values()).get(words, words)
+    """A role's words as they went on since (migrations 0273 and 0274)."""
+    for went_on in (SMALLEST, CASES):
+        words = dict(went_on.WORDS.values()).get(words, words)
+    return words
 
 
 MINE = "As I like it."

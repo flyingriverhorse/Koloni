@@ -679,6 +679,12 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # here: the chain then fit whole, so the filler grew two phrases, and the budget with them:
         # 700 to 1300 pass)
         + 1000
+        # (0.2.5: who opens agents is told to judge each finding, and to mend in one go, some 650
+        # characters more: 800 to 1000 pass)
+        + 900
+        # (0.2.5: OWN_TESTS lost 180 characters, counted twice above, and a sentence on the pictures
+        # came after it)
+        + 240
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.

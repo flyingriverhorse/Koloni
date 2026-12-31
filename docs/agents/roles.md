@@ -32,7 +32,7 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 | **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
-| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
+| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked, once, where the work carries sign-in, permissions, secrets, money, files others send or input from outside, however small it is, and not for an offline page or a script on your own files; a small model may leave it out, so ask for it where it matters |
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
@@ -43,18 +43,30 @@ from start to end, as the person it is made for would. A Reviewer reads any othe
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
 does it itself, or tells you that it was not checked.
 
-The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, each by the smallest change. There is
-no limit on the rounds:
+A Tester is told to number its cases first, as many as the work needs: what you asked for, used from start to end, then the few ways it
+would most likely break. At the end of each it looks at a picture of the whole screen, wide and narrow.
 
-- After something that must change was mended, the one who found it looks again, until a look finds nothing more that must change. A
-  later look keeps to what was mended and what that touched. Mended suggestions alone open no new look.
-- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. The
-  wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
-  too, with the lines that can go.
+What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
+so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only
+where it saw that itself. What it cannot settle is mended only where the harm would be serious, and else named as not settled.
+
+It is told to have mended what is so and would trouble them, small things too where a line or two does it, each by the smallest
+change. There is no limit on the rounds:
+
+- It waits until all who look have reported, then has that mended in one go: a few small things itself, more by who
+  wrote it. It need not wait where one thing blocks all the rest.
+- After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
+  nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
+- Whoever looks is told to write down only what it tried or read itself and what those who use the work would trip over, on unusual
+  input too, or code or options nobody asked for. What may be serious but was not tried is written down as untried. Taste,
+  wording and ideas are left out.
+- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. A
+  fault the work can live with is a suggestion.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
   what you asked for, the Orchestrator is told to stop and tell you. A security problem is mended all the same.
 
-Only a matter of taste, what adds to what you asked for or costs more than the harm, or what is yours to decide is left: the answer says which and why, and the chat says it
+The rest is left: what is not so, a wish for something you did not ask for, what would trouble
+nobody, what costs more than the harm, or what is yours to decide. The answer says which and why, and the chat says it
 [beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
 longer: say so where you want it quick.
 
