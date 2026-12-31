@@ -988,17 +988,18 @@ def key_warning(kind: str, key: str | None) -> str | None:
     return None
 
 
-def most_at_once(provider: Provider) -> int:
+def most_at_once(provider: Provider, lead: bool = False) -> int | None:
     """The most agents at work on a provider at once, in the whole app.
-    It is the user's number, else by its kind: a CLI 3 (each spends the user's subscription), a
-    llama-server its slots as its `/props` said them (1 unsaid), any other service 8.
+    It is the user's number, else by its kind: a CLI 3 (each spends the user's subscription; None
+    for a `lead`: the user's own question does not wait for three agents to end), a llama-server its
+    slots as its `/props` said them (1 unsaid), any other service 8.
     shortcut: a server on this machine counts as a service until a client of it has read its
     `/props` (its first agent's start, before its first step) - and `-np` in the local server's
     arguments is not read; read them, or `/props` at Save, if a burst before that is seen."""
     if provider.max_running:
         return provider.max_running
     if provider.kind in CLI_KINDS:
-        return CLI_AT_ONCE
+        return None if lead else CLI_AT_ONCE
     return SLOTS.get(server_of(provider.base_url), SERVICE_AT_ONCE)
 
 

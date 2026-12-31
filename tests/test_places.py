@@ -683,11 +683,14 @@ def test_the_limits_are_read_once_for_the_whole_line(make_client, wait_run, proj
 class Line:
     """The runner's line with agents that are nothing but where they belong, on the
     app's event loop: a project is its conversation's id in capitals, the limits are
-    what the test says (KOLONİ's, by provider), and nothing is written down."""
+    what the test says (KOLONİ's, by provider; `leads`: the Orchestrators' there, where another),
+    and nothing is written down."""
 
-    def __init__(self, client, most: int | None, providers: dict):
+    def __init__(self, client, most: int | None, providers: dict, leads: dict | None = None):
         self.runner, self.ids = client.app.state.runner, itertools.count()
-        self.runner._limits = lambda ctxs: (most, providers)
+        each = {(name, False): n for name, n in providers.items()}
+        each |= {(name, True): n for name, n in (providers | (leads or {})).items()}
+        self.runner._limits = lambda ctxs: (most, each)
         self.runner._set_agent = lambda *args, **fields: None
 
     def one(self, cid, provider, run="r", depth=1):
@@ -773,6 +776,26 @@ def test_orchestrators_stand_before_sub_agents_each_in_the_order_they_came(told)
                 line.leave(at_work)
                 assert line.placed(one)
                 at_work = one
+        finally:
+            line.away()
+
+    on_loop(client, work)
+
+
+def test_an_orchestrator_does_not_wait_for_the_three_agents_a_cli_lets_work(told):
+    # (31 Dec 2026, live: a user's short question stood in line for 3 minutes behind three ways)
+    client, _model = told()
+
+    def work():
+        line = Line(client, None, {"p": 3}, leads={"p": None})
+        try:
+            ways = [line.arrive("x", "p") for _ in range(3)]
+            late, lead = line.arrive("x", "p"), line.arrive("y", "p", depth=0)
+            assert line.placed(lead) and not line.placed(late)
+            line.leave(ways[0])  # (it counts beside them: three are at work still)
+            assert not line.placed(late)
+            line.leave(lead)
+            assert line.placed(late)
         finally:
             line.away()
 

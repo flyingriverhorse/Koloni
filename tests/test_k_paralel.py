@@ -112,6 +112,8 @@ def test_each_kind_has_its_own_default_and_a_llama_server_its_slots(monkeypatch)
     monkeypatch.setattr(model_client, "SLOTS", {})
     monkeypatch.setattr(providers, "SLOTS", model_client.SLOTS)
     assert most_at_once(_provider("claude_cli")) == 3
+    assert most_at_once(_provider("claude_cli"), lead=True) is None
+    assert most_at_once(_provider("claude_cli", most=2), lead=True) == 2
     assert most_at_once(_provider("codex_cli", most=1)) == 1  # the user's number
     assert most_at_once(_provider("anthropic")) == 8
     local = _provider("openai_compat", "http://127.0.0.1:8080/v1/")
