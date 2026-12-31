@@ -212,7 +212,7 @@ function Said({ task, listed, onTask }: Props) {
       )}
       {notes.length > 0 && (
         <Part name="Its notebook">
-          <NotebookNotes notes={notes} of="task" />
+          <NotebookNotes notes={notes} />
         </Part>
       )}
     </>
