@@ -50,7 +50,7 @@ NOT_SURE = [
     # (the judge's too, told what KOLONİ runs as: a look-up is not followed to its stop)
     "Get-Process python | Stop-Process",
     "kill $(pgrep python)",
-    "pkill -u me",
+    "pkill -u alice",
     'taskkill /F /FI "IMAGENAME eq python.exe"',
 ]
 SURE = [
@@ -61,6 +61,8 @@ SURE = [
     "pkill python",
     "pkill thon",
     "pkill -f python",
+    "pkill -f 'pyth.n'",
+    "killall -r 'pyth.*'",
     "killall node",
     "killall python3.12",
     "fkill node",
@@ -78,6 +80,8 @@ SURE = [
     "cat > r.sh <<'E'\npkill python\nE\nsh r.sh; kill $S",
     # (past what is read of a line nothing is sure: refused)
     "kill $S; " + "echo $(a); " * 70,
+    "kill $S; echo " + "a" * 4100 + "; pkill python",
+    "kill $S; " + "echo ok; " * 2000 + "pkill python",
 ]
 
 

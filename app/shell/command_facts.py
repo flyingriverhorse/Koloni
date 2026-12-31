@@ -782,16 +782,21 @@ def surely_stops(
 ) -> bool:
     """Whether a line held for a stop (`STOPS_KOLONI`) surely stops KOLONİ: by a name it or an
     agent's CLI runs as, by everyone's id, or with a number of KOLONİ's own anywhere in it - its
-    process, its parent's (`$PPID` too), its port. Any other is the judge's (`may_stop`).
+    process, its parent's (`$PPID` too), its port - or may, in what `_windows` does not read of
+    it. Any other is the judge's (`may_stop`).
     shortcut: a look-up by name handed on (`Get-Process python | Stop-Process`) and a number the
     line works out are the judge's; read them here if a judge lets one go. Blocking."""
     # (a parent's id of 0 or 1 is an init's: a number any line may hold)
     own = {os.getpid(), *(one for one in (os.getppid(), port) if one and one > 1), *_own_ports()}
     if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)):
         return True
-    return bool(re.search(r"\$\{?PPID\b", command)) or any(
+    text = own_data.without_written(command, root)
+    windows = _windows(text)
+    if re.search(r"\$\{?PPID\b", command) or "".join(windows) != text:
+        return True
+    return any(
         _stops_koloni(without_code(as_shell_splits(with_cwd(window, cwd))), surely=True)
-        for window in _windows(own_data.without_written(command, root))
+        for window in windows
     )
 
 

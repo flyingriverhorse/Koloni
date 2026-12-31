@@ -843,7 +843,7 @@ def _taskkill(said: list[str], started: set[str]) -> str:
 def _pkill(program: str, said: list[str]) -> str:
     """`_part_stop`'s answer for pkill and killall: by their names (pkill's a pattern found
     anywhere in a name, but with `-x`); a selection by owner, parent, session, terminal, group,
-    command line or pattern (`_SELECTS`) is of whatever it finds, but for a name written whole."""
+    command line or pattern (`_SELECTS`) is of whatever it finds, KOLONİ's name in it or not."""
     names, exact, selects, at = [], program == "killall", False, 0
     while at < len(said):
         word = said[at]
@@ -860,7 +860,7 @@ def _pkill(program: str, said: list[str]) -> str:
             names.append(word)
         at += 1
     if selects:
-        return "sure" if _named(names) == "sure" else "koloni"
+        return "sure" if _named(names, pattern=True) == "sure" else "koloni"
     return _named(names, pattern=not exact)
 
 

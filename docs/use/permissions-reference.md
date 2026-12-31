@@ -94,10 +94,10 @@ in a variable that the line also prints (`S=$!; echo $S; kill $S`), a look-up (`
 Full auto the judge decides each time. It is told KOLONİ's own process id, how KOLONİ was started and its port, and that
 KOLONİ could not read which process the line stops. `Get-Process python | Stop-Process` is such a line too: the judge is
 to call it risky. The line does not run where no judge reads all of it: at Full access, with the judge off or not
-answering, or when it is longer than 32,000 characters. Nor does it run as a CLI's own command where that CLI runs
-Native, or as a line typed with **Use this computer**. The agent can always stop a program by its id written as a number.
+answering, or when KOLONİ cannot read the line to its end ([below](#how-the-limits-read-a-line)). Nor does it run as a
+CLI's own command where that CLI runs Native, or as a line typed with **Use this computer**. The agent can always stop a program by its id written as a number.
 
-### How the limits read a line
+### How the limits read a line { #how-the-limits-read-a-line }
 
 These limits read a line's words: up to 16,000 characters, up to its first single command longer than 4,000, and, where
 its quoting cannot be read surely, up to its first quote. The judge is told what was not read. A port or a host name
