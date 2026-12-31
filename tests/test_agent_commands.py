@@ -507,3 +507,19 @@ def test_a_models_call_id_named_as_kolonis_own_is_never_kolonis(make_client, wai
 )
 def test_a_server_refused_for_starting_out_of_sight_says_how_one_is_left_on(command, hides):
     assert (AS_SERVER in refused_by_rule({}, command)) is hides
+
+
+def test_a_file_dotnet_writes_in_the_temp_folder_is_no_place_built_at_run_time():
+    # (31 Dec 2026, live: a Coder's list of what the old program printed was refused for it)
+    from app.shell.commands import BUILT_TARGET, reaches_shared_git
+
+    write_to = "[IO.File]::WriteAllText({}, ((python old.py) -join '-'))"
+    assert reaches_shared_git(write_to.format('"$env:TEMP\\old.txt"'), "koloni/x") == ""
+    for place in (
+        '"$env:TEMP\\..\\x"',
+        '"$env:TEMP\\$d\\HEAD"',
+        '"$(git rev-parse --git-dir)\\HEAD"',
+    ):
+        assert reaches_shared_git(write_to.format(place), "koloni/x") == BUILT_TARGET, place
+    moved = "$env:TEMP = $d; " + write_to.format('"$env:TEMP\\HEAD"')
+    assert reaches_shared_git(moved, "koloni/x") == BUILT_TARGET

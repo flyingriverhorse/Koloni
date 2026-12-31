@@ -1651,12 +1651,12 @@ def _writes_built(line: str, depth: int = 0, outer: frozenset[str] = frozenset()
     line = _uncommented(
         _blanked(line, ((start, end) for start, end, _quoted in _data_bodies(line)))
     )
+    cured = _curing(line, outer)
     for found in _IO_WRITE.finditer(line):
-        first = _shell_words(line[found.end() :])[:1]
-        if first and _BUILT.search(first[0]):
+        if any(_BUILT.search(cured(one)) for one in _shell_words(line[found.end() :])[:1]):
             return True
     given = outer | _assigned(line)  # (what a line it hands a shell is read with)
-    moved, part, cured = False, [], _curing(line, outer)
+    moved, part = False, []
     for word in [*_shell_words(line), ";"]:
         if word not in (";", "&", "|", "\n"):
             part.append(word)
