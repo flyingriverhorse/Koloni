@@ -1002,21 +1002,25 @@ class AtWorkMixin:
         return "; ".join(said)
 
     def _unread_messages(self: "AgentRunner", ctx: Ctx) -> list[str]:
-        """The user's messages queued behind this turn (their own turns
-        start after it) that this agent was not handed yet - handed here, once, in place of
-        a new question card.
+        """The user's messages queued behind this turn (their own turns start after it), and those
+        sent into it that its Orchestrator has not read (one may answer what it wrote them), that
+        this agent was not handed yet - handed here, once, in place of a new question card.
         shortcut: their turns still run after this one; fold them into it if they are seen
         to answer the same thing twice."""
+        sent = [] if ctx.depth or ctx.answering or ctx.discussion else self._unheard.get(ctx.run_id)
         with self._factory() as session:
             rows = session.execute(
                 select(Message.id, Message.content)
                 .join(Run, Run.id == Message.run_id)
                 .where(
-                    Run.conversation_id == ctx.cid, Run.status == "queued", Message.role == "user"
+                    Run.conversation_id == ctx.cid,
+                    (Run.status == "queued") | Message.id.in_(sent or ()),
+                    Message.role == "user",
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             ).all()
         told = self._read_first.setdefault(ctx.agent_id, set())
+        told.update(self._seen_by.get(ctx.agent_id, ()))  # (what its run began with)
         unread = [(id_, content) for id_, content in rows if id_ not in told]
         told.update(id_ for id_, _ in unread)
         return [content for _, content in unread]

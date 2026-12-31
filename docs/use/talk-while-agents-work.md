@@ -47,7 +47,10 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 
 ### A question waits for you
 
-When the Orchestrator asks you something, its question card waits, and the work waits with it. The agent that asked only
+Where only part of the work hangs on your answer, the Orchestrator writes its question in the chat and goes on with the rest.
+Answer it with **Send now**, as any message. What hangs on it, goes out or cannot be undone is to wait for you.
+
+Once nothing can go on without your answer, the question is a card, and the work waits with it. The agent that asked only
 reads until you answer.
 
 **You can answer in the message box**: what you type and send with **Send now** answers the question. The Orchestrator

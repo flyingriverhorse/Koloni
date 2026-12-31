@@ -1120,7 +1120,7 @@ _OPERATOR = re.compile(
     r"(?i)(?<![\w-])(?:-[ci]?(?:replace|(?:not)?match|split)|-pattern)" + _QUOTED
 )
 # (PowerShell ends one at a curly quote too: with one in it, what stands after may run)
-_HERE_TEXT = re.compile("@'\r?\n[^\u2018-\u201b]*?\n'@")
+HERE_TEXT = re.compile("@'\r?\n[^\u2018-\u201b]*?\n'@")
 
 
 def past_texts(line: str, powershell: bool) -> str:
@@ -1129,7 +1129,7 @@ def past_texts(line: str, powershell: bool) -> str:
     run a line, only to have the judge read one a limit holds (`RiskJudgeMixin._limit_read`): what
     a shell makes of such a text no look at its words can tell. `powershell`: it runs the line; to
     sh its here-strings and operators are none, but words of the command before them."""
-    spans = [found.span() for found in _HERE_TEXT.finditer(line) if powershell]
+    spans = [found.span() for found in HERE_TEXT.finditer(line) if powershell]
     looks = (CODE, _PATTERN, _OPERATOR) if powershell else (CODE, _PATTERN)
     spans += [found.span(1) for look in looks for found in look.finditer(line)]
     spans += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]

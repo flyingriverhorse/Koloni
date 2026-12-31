@@ -436,7 +436,9 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
             words, marked = found.get(path, (" ".join(stage.split()), False))
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, marked or beside)
-        reads = only_reads(whole)
+        reads = command_facts.changes_nothing(stages[0]) and all(
+            map(command_facts.shapes_text, stages[1:])
+        )
         if not reads and _ELSEWHERE.search(whole) and not _GITS.fullmatch(whole):
             break
         changed = changed or not reads

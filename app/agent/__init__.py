@@ -360,8 +360,8 @@ CANARY_WATCHED = frozenset(
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "try_ways"))
 # An agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
-    "The user has written to you; read their message first - their own word: {words} "
-    "(It also starts a turn of its own once this one ends.)"
+    "The user wrote to you before this question; read that first, their own word: {words} Ask "
+    "again if it is no answer. (One they queued also starts its own turn once this one ends.)"
 )
 # Why a sub-agent's copy is kept when it did not finish - or, finished, where it waits on no
 # branch card (`_into_project`: none in a turn that takes work in).

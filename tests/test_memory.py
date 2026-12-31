@@ -24,6 +24,7 @@ from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams.roles import BROWSER, DIAGRAM
+from app.told import everyone
 from app.told.everyone import BRIEF_PROMPT, HAND_ON_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, looked_at
 from app.told.memory import CORE_HEAD, HANDED_ON_HEAD, LEARNED_HEAD
 from app.told.orchestrator import (
@@ -125,10 +126,10 @@ def plain(value, root: str):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
         # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
-        # sub-agent gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no
-        # question in words (B-204); a turn's end (S2); a source to learn is no note (0.2.4).
+        # sub-agent gets; "ran:" (K-kanit); one report a turn (K-r152); no question in words (B-204);
+        # a turn's end (S2); a source to learn is no note (0.2.4); Windows' own sentence (0.2.5).
         for later in (
-            *(NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
+            *(everyone.BY_NUMBER, NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
             *(
                 "\n\n" + one
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
@@ -222,8 +223,7 @@ def without_memory(tools):
             tool["function"]["parameters"]["properties"].pop("tier", None)
             # And how hard its model thinks (slice 59a): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("effort", None)
-            # And whose findings it carries (slice 84c): one more input, no other word.
-            tool["function"]["parameters"]["properties"].pop("findings_from", None)
+            tool["function"]["parameters"]["properties"].pop("findings_from", None)  # (84c)
             # And who makes a role (0.2.4): the last line.
             fn["description"] = fn["description"].removesuffix(f"\n{ROLES_BY_THE_USER}")
             # And what each role can do, by its tools (0.2.5): the end of its line.

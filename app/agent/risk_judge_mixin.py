@@ -909,8 +909,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if files and made_here.since_branch(self._copy_of(ctx), root, names):
             return {}, [command_facts.context_fact("made", made_here.SINCE_BRANCH, names=names)]
         if not in_copy and made_here.since_began(self._there.get(ctx.run_id), root, names, files):
-            return {}, [command_facts.context_fact("made", made_here.SINCE_BEGAN, names=names)]
-        return {}, []
+            with self._factory() as session:
+                ran = made_here.as_one_ran(session, ctx.cid, root, files)
+            said = made_here.SINCE_RAN if ran else made_here.SINCE_BEGAN
+            return {}, [command_facts.context_fact("made", said, names=names)]
+        with self._factory() as session:
+            return {}, made_here.temp_ran(session, ctx.cid, command)
 
     async def _there_read(self: "AgentRunner", ctx: Ctx) -> None:
         """The project's files as an answer begins to work in it (`made_here.there`), read once:

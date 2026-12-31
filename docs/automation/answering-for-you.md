@@ -3,7 +3,8 @@
 Agents ask questions while they work. This page says who answers them, and what happens when you are not at the screen.
 
 - **An agent's question** goes to the Orchestrator, never to a card for you.
-- **The Orchestrator's own question** is a card in the chat. It waits for you, for the minutes you set.
+- **The Orchestrator's own question** is written in the chat while there is other work to go on with. Answer it in a message. Once
+  nothing can go on without your answer, it is a card. The card waits for you, for the minutes you set.
 
 ## When you are not at the screen
 

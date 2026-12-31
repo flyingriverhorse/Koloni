@@ -3,15 +3,18 @@ same work, and nobody else since - told to Full auto's judge as a fact (`app.age
 refused an agent three times the deletion of a page that agent had written only to look at. Told
 only where there is no doubt: a wrong one lets the user's work go (the review of 28 Dec 2026)."""
 
+import json
 import os
+import sys
 import time
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import made_here
 from app.agent.risk_judge_mixin import CHANGED
-from app.db.models import FileChange
+from app.db.models import FileChange, ToolCall
 from app.judge import risk_judge
 from app.shell.command_runner import SAME_EFFECT
 from app.workspace import sha256_text
@@ -225,6 +228,23 @@ GONE_THEN_KEPT = (
 NEW = "no file of these names was in the project as this answer began to work"
 
 
+class Later:
+    """`as_one_ran` of files that came a minute after the last command."""
+
+    def __init__(self, real):
+        self.real, self.asked = real, []
+
+    def __call__(self, session, cid, root, files):
+        self.asked += files
+        for row in session.query(ToolCall):
+            row.started_at -= timedelta(minutes=1)
+            row.ended_at = row.ended_at and row.ended_at - timedelta(minutes=1)
+        session.flush()
+        said = self.real(session, cid, root, files)
+        session.rollback()
+        return said
+
+
 def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT):  # noqa: F811
     """The judge's question on `line`, after a command of the agent's that wrote `writes`."""
     client, _lead, judge, _executor = judging(
@@ -239,8 +259,72 @@ def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT): 
 
 def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, project_dir):  # noqa: F811
     asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
-    assert NEW in asked
-    assert "Who made them it did not see" in asked  # (never that it was the agent)
+    assert NEW in asked and "came to be there while a command of an agent" in asked
+
+
+CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env:TEMP\\$n\" }"
+
+
+@pytest.mark.parametrize(
+    ("line", "told"),
+    [
+        (CLEARED, True),
+        (CLEARED.replace("$env:TEMP", "drafts"), False),
+        ("ls $env:TEMP/zz-look", False),
+        ('T="$TEMP/zz-look"; rm -rf "$T"', True),
+        ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", True),
+        # (the project's own folder of that name, or another's: not that one)
+        ("rm -rf zz-look tmp", False),
+        ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", False),
+        ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", False),
+    ],
+)
+def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_deletes(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    line,
+    told,
+):
+    """Not one that was there before: `zz-old`."""
+    temp = tmp_path / "temp"
+    (temp / "zz-old").mkdir(parents=True)
+    monkeypatch.setattr(made_here.tempfile, "gettempdir", lambda: str(temp))
+    time.sleep(0.1)
+    new = {f"{temp}/zz-look/a.txt": "x"}
+    asked = ran_then_gone(judging, wait_run, project_dir, new, line)
+    assert (json.dumps([str(temp / "zz-look")]) in asked) == told
+    assert (made_here.TEMP_RAN[:40] in asked) == told
+
+
+def test_what_a_folder_there_holds_counts_too(tmp_path):
+    """An older thing in it, a link in it: it is not all of a command's making."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "new.txt").write_text("x")
+    old = tmp_path / "old.txt"
+    old.write_text("x")
+    os.utime(old, (1, 1))
+    assert made_here._first_made(tmp_path / "a") is not None
+    assert made_here._first_made(tmp_path / "none") is None
+    if not hasattr(old.stat(), "st_birthtime"):  # (Linux)
+        assert made_here._first_made(tmp_path) == str(old)
+    if sys.platform != "win32":  # (a link there needs a right)
+        (tmp_path / "a" / "away").symlink_to(old)
+        assert made_here._first_made(tmp_path / "a") is None
+
+
+def test_nor_that_an_agent_made_one_that_came_between_its_commands(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    monkeypatch.setattr(made_here, "as_one_ran", later := Later(made_here.as_one_ran))
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+    assert later.asked == ["look.html"]
+    assert NEW in asked and "Who made them it did not see" in asked
 
 
 def test_the_users_file_written_over_by_a_command_is_not(judging, wait_run, project_dir):  # noqa: F811

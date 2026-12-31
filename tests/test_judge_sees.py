@@ -761,6 +761,24 @@ def test_a_pattern_in_quotes_is_no_pipe_beside_a_windows_path(temp):
     assert not any("hands a line" in one for one in unread(LIVE_TEMP))
 
 
+@pytest.mark.parametrize(
+    ("before", "changed"),
+    [
+        ("ls $env:TEMP\\ara_eval | select Name,Length; ", False),
+        ("ls C:\\q | sort; ls src | Format-Table; ", False),
+        ("ls src | select Name > olcum.py; ", True),
+        ("ls src | tee olcum.py; ", True),
+        ("ls src | sort -o olcum.py; ", True),
+        ("sort -o olcum.py b.txt; ", True),
+    ],
+)
+def test_a_listing_before_it_hides_and_changes_no_script(notes, temp, before, changed):
+    """Live (31 Dec 2026): a Tester's own `dump.py` was "a script whose contents I cannot see"."""
+    assert marks_of(notes, f"{before}python olcum.py") == {"olcum.py": changed}
+    found = _line_files(notes, before + RUNS[0], ".")
+    assert [path.name for _part, path, _may in found] == ([] if changed else ["compare.py"])
+
+
 SETS = [
     '$env:TEMP = "/x"; ',
     "$env:TEMP += '/x'; ",

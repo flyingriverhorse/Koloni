@@ -44,14 +44,16 @@ TALK_PROMPT = (
 
 # Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
-# has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
-# model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either.
+# has ASK_NOT_REPORT). Deciding comes first: a model takes the first way it reads, and this is no
+# call to ask more. The card only once all of the work waits: till then the question is written and
+# the rest goes on, as in a Claude Code session (the owner, 31 Dec 2026) - their answer is a
+# message. On the card its minutes run (`AWAY_LEFT`).
 ASKED_IN_WORDS = (
-    "Never write a question to the user and then carry on in the same turn as if it were "
-    "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "
-    "with ask_user and wait. Never tell another agent the user approved or chose anything they "
-    "did not say themselves."
+    "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
+    "decision of the user's, write them the question and go on with the rest; once nothing can go "
+    "on without the answer, at once or at the end, ask with ask_user. Until they answer, do "
+    "nothing that hangs on it, and never tell another agent they approved or chose what they did "
+    "not say."
 )
 
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
@@ -415,25 +417,30 @@ REVIEW_TESTS_WHERE = (
 
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
+# "While they look": three small jobs were written and tried in 101 to 201 s, then waited 128 to
+# 285 s for their checkers (31 Dec 2026).
 # "What to look for they know": told only to leave out how it was made, Opus asked two checkers of
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
-# jobs, and none of that day's six found anything that blocks.
+# jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
+# had it look at all four mends of a small script, two of them small (169 s of 516, Session).
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
-    "pass: spawn_agent with the role Security reviewer, small work and your own too, once, and "
-    "again only after a hole was mended that let someone in, or read, change or run what is not "
-    "theirs; any smaller mend you try yourself. An offline page or a script on one's own files "
-    "with none of that needs none. Have any other big change read by a Reviewer, and "
+    "pass: spawn_agent with the role Security reviewer, small work and your own too, once. "
+    "What was mended after it you try yourself, by the very way in it gave; it looks again only at "
+    "a hole that let someone in, or read, change or run what is not theirs, and only where you "
+    "cannot try that. An offline page or a script on one's own files with none of that needs none. "
+    "Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
     "each only what was asked for, in the user's words, who will use it for what, and what is "
     "known and stays. What to look for they know; each thing you name to them comes back as a "
     "finding. A small edit needs neither; "
-    "where both are worth it, open them in one reply. "
+    "where both are worth it, open them in one reply. Small work they look at with medium effort, "
+    "opened as soon as it first runs: do your own trying while they look, not before. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security hole that can be used is mended all the same). A wish for something new goes "

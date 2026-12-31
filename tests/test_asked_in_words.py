@@ -1,5 +1,5 @@
-"""B-204: the Orchestrator alone is told never to ask the user in words and go on as if they
-had answered, and to say first how it understood an open job (`AS_UNDERSTOOD`) - on an API model,
+"""B-204: the Orchestrator alone is told never to go on as if the user had answered a question it
+wrote them, and to say first how it understood an open job (`AS_UNDERSTOOD`) - on an API model,
 as a CLI session and as a native CLI; a sub-agent is not."""
 
 import json
@@ -16,12 +16,13 @@ from tests.test_session_agent import (
 from tests.test_spawn import role_id, spawn
 
 
-def test_the_rule_decides_first_and_gives_no_leave_to_end_a_turn_on_a_question():
+def test_the_rule_decides_first_then_writes_the_question_and_the_card_comes_last():
     # Review: a model takes the first remedy it reads (a card for every "is this OK?" would be
-    # more asking); and a leave to end the turn on a question goes against a recipe's Lead
-    # (RECIPE_RULES: never end your turn to ask) and a night job's, which nobody answers.
-    assert ASKED_IN_WORDS.index("decide yourself") < ASKED_IN_WORDS.index("ask_user")
-    assert "in the same turn" in ASKED_IN_WORDS and "fine" not in ASKED_IN_WORDS, ASKED_IN_WORDS
+    # more asking). The question that only part of the work hangs on is written, no card (the
+    # owner, 31 Dec 2026).
+    ways = ("Decide yourself", "write them the question", "ask_user")
+    assert sorted(ways, key=ASKED_IN_WORDS.index) == list(ways), ASKED_IN_WORDS
+    assert "do nothing that hangs on it" in ASKED_IN_WORDS, ASKED_IN_WORDS
 
 
 def instructions(stdin: str) -> str:

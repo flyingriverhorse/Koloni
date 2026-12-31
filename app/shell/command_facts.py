@@ -28,6 +28,7 @@ from app.shell.commands import (
     UNREAD,
     _as_read,
     _commands_in,
+    _filters,
     _outside,
     _readings,
     _reasons,
@@ -45,6 +46,7 @@ from app.shell.commands import (
     standing_names,
     with_cwd,
 )
+from app.shell.heredocs import heredocs
 from app.shell.own_data import as_shell_splits
 from app.shell.quoting import TO_NOWHERE, flat, hidden
 from app.shell.web_reach import reaches_network
@@ -528,13 +530,32 @@ _TEMP_MOVED = re.compile(
 )
 
 
+# A listing of one place by its plain name, in the project or not: it leaves what it lists.
+_LISTS_ONE = re.compile(
+    r"(?i)\s*(?:ls|dir|gci|get-childitem)(?:\s+(?:[a-z]:|\$env:te?mp)?[\w.\\/~-]+)?\s*"
+)
+
+
+def changes_nothing(command: str) -> bool:
+    """Whether a command (no pipe's stage) leaves every file and variable as it is: it only reads
+    (`only_reads`), or lists one place, outside the project too. Never: it may be run unasked."""
+    return only_reads(command) or _LISTS_ONE.fullmatch(command) is not None
+
+
+def shapes_text(stage: str) -> bool:
+    """Whether a pipe's later stage only shapes the text it is handed, and writes it to no file."""
+    seen = flat(stage, True)
+    return _filters(seen) and ">" not in seen
+
+
 def first_run(line: str) -> int:
-    """Where the first command of a line that does more than read ends (the line's end for none)."""
-    start = 0
-    for cut in re.finditer(r"&&|[|;&\r\n]", hidden(line, True)):
-        if not only_reads(line[start : cut.start()]):
+    """Where the first command of a line that may change something ends (none: the line's end)."""
+    start, piped = 0, False
+    for cut in re.finditer(r"&&|\|\||[|;&\r\n]", hidden(line, True)):
+        part = line[start : cut.start()]
+        if not (changes_nothing(part) or piped and shapes_text(part)):
             return cut.start()
-        start = cut.end()
+        start, piped = cut.end(), cut[0] == "|"
     return len(line)
 
 
@@ -559,13 +580,48 @@ def temp_known(line: str) -> str:
     return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
+# What takes a text that stands on the line as Python or JavaScript: its program, or its file...
+_TAKES_CODE = re.compile(
+    r"(?i)(?<![\w-])(?:python[\d.]*|py|node)(?:\.exe)?(?=\s|$)|\.(?:py|m?js|ts)\b"
+)
+# ...and what runs one as a shell does.
+_TAKES_LINES = re.compile(r"(?i)(?<![\w-])(?:\w*sh|cmd|powershell|iex|invoke-expression)\b")
+_STATEMENT_ENDS = re.compile(r"\|\||;|(?<!>)&+")
+# In code a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`).
+_NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")
+
+
+def _names_apart(line: str) -> str:
+    """`line` with those names taken out of each text of its own on it (a here-document, a
+    here-string of PowerShell's) that its own statement hands to Python or JavaScript."""
+    if not _NAME_COLON.search(line) or not _TAKES_CODE.search(line):
+        return line
+    texts = [
+        (one.start, one.end, one.head[: one.mark[0]], one.head[one.mark[1] :])
+        for one in heredocs(line)
+    ]
+    for found in own_data.HERE_TEXT.finditer(line):
+        before = line[line.rfind("\n", 0, found.start()) + 1 : found.start()]
+        texts.append((*found.span(), before, line[found.end() :].partition("\n")[0]))
+    said, at = "", 0
+    for start, end, before, after in sorted(texts):
+        if start < at:  # (it stands in the one before)
+            continue
+        taker = _STATEMENT_ENDS.split(before)[-1] + " " + _STATEMENT_ENDS.split(after)[0]
+        code = _TAKES_CODE.search(taker) and not _TAKES_LINES.search(taker)
+        text = line[start:end]
+        said += line[at:start] + (_NAME_COLON.sub(" ", text) if code else text)
+        at = end
+    return said + line[at:]
+
+
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
     """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
     the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
     in `roots`. Of a line that harms, those in its parts that harm or change its folder, an
     option's value too; of any other, whole words - and of a plain read (`only_reads`), only a
     private place's (`_private`)."""
-    plain = _COMMENT.sub("", plain)
+    plain = _COMMENT.sub("", plain if harmful else _names_apart(plain))
     # (a change of folder too: `cd ..; Remove-Item -Recurse x` deletes outside the project)
     parts = [
         part
