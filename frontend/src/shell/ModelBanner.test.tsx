@@ -6,6 +6,7 @@ import { ModelBanner } from './ModelBanner'
 
 const health = (over: Partial<Health>): Health => ({
   model_reachable: true,
+  state: 'ready',
   model_id: 'qwen',
   tools_supported: true,
   model_base_url: 'http://127.0.0.1:8080/v1',

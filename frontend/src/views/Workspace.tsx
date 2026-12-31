@@ -15,7 +15,7 @@ import { CLOSED, LIVE, PLACE, changeRows, changeTree, standsOn } from './changeG
 import { COPIES, PREVIEWS, fileTree } from './fileTree'
 import { type FoldersRead, useFolders, useFound, useGitList, useStamp } from './projectFiles'
 import { CANVAS, SPACE, copyOf } from './tabs'
-import { FOLDER, type Item, PREVIEW_OF, keyOf, outside, shownIn } from './views'
+import { FOLDER, type Item, PREVIEW_OF, handedOn, keyOf, shownIn } from './views'
 
 interface Props {
   project: { id: string; root_path: string }
@@ -238,7 +238,7 @@ export function Workspace({
   // Show in folder and Open (0.1.12): on a row of a file of the project's own - not a branch's, a copy's or a server's.
   const rowTools = (file: TreeFile, current: boolean) => {
     const path = /^(copy|preview):/.test(file.id) || branch ? undefined : named.get(file.id)
-    if (!path || outside(path)) return null
+    if (!path || !handedOn(path)) return null
     return <FileButtons projectId={project.id} path={path} tabIndex={current ? 0 : -1} />
   }
   const gitAt = gitList?.at ?? ''

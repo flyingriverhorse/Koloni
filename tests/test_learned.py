@@ -65,6 +65,8 @@ def test_a_sentence_is_kept_by_itself_said_in_the_chat_and_given_to_the_next(
     )
     # every agent that holds the tool is told when to use it, in what it is told of how to work
     assert REMEMBER_PROMPT in model.calls[0][0]["content"]
+    # K360: a Tester kept one refusal as "Judge refuses … any command writing files", for all after it
+    assert "what KOLONİ or your own tools refused or cannot do: that is no fact" in REMEMBER_PROMPT
     ((status, said),) = result(snap, "remember")
     assert status == "succeeded" and "Undo" in said
     (note,) = memory(client, pid)["journal"]

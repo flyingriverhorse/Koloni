@@ -263,6 +263,23 @@ def test_agy_native_is_refused_its_own(agy_app, wait_run, project_dir):  # noqa:
     assert not {"write_file", "edit_file", "run_command"} & {*done}, snap["tool_calls"]
 
 
+def test_with_the_computers_tools_alone_off_a_tester_is_told_that_nothing_else_is(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """K351 (live, 30 Dec 2026): it wrote "browser tools are switched off in the Tools page"."""
+    monkeypatch.setattr(computer, "supported", lambda: True)
+    client, model, _pid, cid = began(
+        make_client, project_dir, [spawn("Tester"), text("tried it"), text("done")]
+    )
+    switch(client, "computer")
+    wait_run(client, cid, send(client, cid, "go"))
+    told = model.calls[1][0]["content"].rpartition("for every agent in every project: ")[2]
+    off, _, rest = told.partition(". ")
+    assert off.split(", ") == list(COMPUTER)
+    assert rest.startswith("No other tool of yours is off: use them for the work, but never get")
+    assert "browser_open" in names(model.tool_args[1])
+
+
 @pytest.mark.parametrize("role", ["Coder", "Reviewer"])
 def test_a_role_named_for_what_is_off_is_told_so_in_its_own_words(
     make_client, wait_run, project_dir, role

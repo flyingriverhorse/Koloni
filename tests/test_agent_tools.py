@@ -132,6 +132,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         FAULTS_YOURS,
         ONBOARDING_PROMPT,
         REVIEW_YOURS,
+        SHELL_REFUSED,
         TALK_PROMPT,
         TALKS_PROMPT,
         TESTS_YOURS,
@@ -160,6 +161,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         1442
         + 77
         + len(SHELL_WRITES)
+        + len(SHELL_REFUSED)
         + len(BUILTIN_ROLES["Lead"].instructions)
         + len(" " + ASKED_IN_WORDS)
         + len("\n\n" + AS_UNDERSTOOD)

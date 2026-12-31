@@ -205,7 +205,7 @@ const inFolders = (ids: string[]) =>
     project_id: folders[id],
     kept: false,
     backlog_task: null,
-    wrote: false,
+    answered: false,
     reports: 0,
   }))
 function readsFolders() {

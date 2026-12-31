@@ -8,7 +8,9 @@ import fnmatch
 import json
 import os
 import re
+import sys
 from collections.abc import Callable, Collection
+from functools import partial
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -138,6 +140,16 @@ HELD_NOW = (
 LEFT_TO_ITS_CHECK = "not judged by KOLONİ: left to Claude Code's own check"
 # (while it runs: a Copilot command's end says what its check said)
 LEFT_TO = {"copilot": copilot_own.LEFT, "agy": agy_own.LEFT}
+
+
+def own_shell(cli: str, tool: str) -> str:
+    """The shell a CLI's own command runs in, as the judge is told it: Claude Code's Bash and
+    Monitor are bash on Windows too, Codex and Copilot run PowerShell there; else not known."""
+    if cli == "claude":
+        return "PowerShell" if tool == "PowerShell" else "bash"
+    known = sys.platform == "win32" and cli in ("codex", "copilot")
+    return "PowerShell" if known else "a shell KOLONİ does not know"
+
 
 OUTSIDE_THE_COPY = (
     "{path} is outside your working copy ({root}): you work on the copy of the project "
@@ -679,6 +691,12 @@ class ApprovalsMixin:
         # own check decides (on its own push too).
         seen = copy.root if copy is not None else root
         judged = await self._limited(ctx, command, at, urls, seen)
+        if judged is not None and not web_off:
+            # (held for a text in it alone: KOLONİ's judge reads that one, then its own check)
+            ask = partial(self._risk_judged, ctx, command, at, seen, exempt=False)
+            ask = partial(ask, known=at is not None)
+            shell = own_shell(getattr(ctx.model, "command", ""), tool)
+            judged = await self._limit_read(ctx, judged, (command, at, seen), (), ask, shell)
         if judged is None:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked

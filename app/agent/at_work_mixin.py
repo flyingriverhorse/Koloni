@@ -21,7 +21,7 @@ from app.agent import best_way, best_way_plans, lead_questions
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
-from app.agent.message_modes import HOW_PROPERTY
+from app.agent.message_modes import HOW_PROPERTY, on_a_cli
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.summary import _ById
@@ -36,6 +36,7 @@ from app.agent.words import (
     END_UNREAD,
     NOT_HEARD,
     OF_THE_USER,
+    OPENERS,
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
@@ -424,17 +425,17 @@ class AtWorkMixin:
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
     ) -> str | None:
         """Stop one agent of the turn - by the user from its box (`by` None), or by the Orchestrator
-        that opened it with spawn_agent (`by`). Its own work ends at once (its task:
+        that opened it, or went on with it (`by`). Its own work ends at once (its task:
         `_see_through_run`), the helpers it opened with it (`_halt`): its cards close; what it
         changed in a copy of its own is not taken in - kept for the user's Take in, as where it
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
-        of the turn goes on - any agent opened with spawn_agent, at any depth (the page's
-        `canStop`). Returns None once stopped, else why not: STOP_NONE (no such agent),
-        STOP_NOT_YOURS (not one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended,
+        of the turn goes on - any agent opened with spawn_agent or gone on with (`OPENERS`), at any
+        depth (the page's `canStop`). Returns None once stopped, else why not: STOP_NONE (no such),
+        STOP_NOT_YOURS (not one `by` opened or went on with in this turn), STOP_FINISHED (it ended,
         or a stop of it is under way: the first stop stands - the user's Stop and KOLONİ's at one
-        moment), STOP_NOT_SPAWNED (with no `by`: one not opened with spawn_agent - gone on with by
-        message: the turn's Stop stops it), or
+        moment), STOP_NOT_SPAWNED (with no `by`: one an older KOLONİ opened another way: the turn's
+        Stop stops it), or
         STOP_ASKED (no work of its own under way, `_own_work`: opened, its place or its copy still
         being made, or it works on a message). `failed` (`_agent_due`, an idle agent that works on
         after its answer): KOLONİ's own stop - it ends failed with that why, which only its opener
@@ -451,7 +452,7 @@ class AtWorkMixin:
             )
         if agent is None:
             return STOP_NONE.format(name="that")
-        mine = call is not None and call.name == "spawn_agent"
+        mine = call is not None and call.name in OPENERS
         if by is not None and not (mine and opened):
             return STOP_NOT_YOURS.format(name=agent.name)
         work = self._own_work.get(agent_id)
@@ -1115,11 +1116,14 @@ class AtWorkMixin:
         it may start - and the CLI goes on;
         what came of it comes later as a note, as a request not waited for does
         (`answers_out`): with the CLI's next tool result (`_deliver`), or - its turn over -
-        in one step more, which `answers_out.woken` holds the turn open for until every one
+        in one step more, which `answers_out.woken` holds the turn open for, till every one
         is back. The call's own record still ends with the report. One refused before it is
         opened, or one its opener waits for (`_see_through`), is answered as it ends - so is,
-        `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
-        if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
+        `unless`, a default spawn's (`_background`) agent that may not outlive the answer.
+        The Orchestrator's message_agent goes the same way: one that goes on with an agent of an
+        earlier answer opens it (`_go_on`); any other is answered by `_message` itself."""
+        opens = request.name == "spawn_agent" or (request.name == "message_agent" and on_a_cli(ctx))
+        if not opens or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
         told = lead_questions.opening(self, call_id)
         work = asyncio.ensure_future(

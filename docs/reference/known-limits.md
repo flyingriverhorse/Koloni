@@ -21,8 +21,10 @@ ordinary. It is a net, not a wall:
 - **Text can sway it.** Text aimed at the judge in a command, a program or an agent's earlier action may work. It never
   sees what a tool gave back (a file, a page, an output) but for a script of the project a command runs, and an agent can copy such text into what it writes.
 - **It sees only a part.** It reads the first 16,000 characters of a command (the first 4,000 where it
-  gave no answer on more), the first 4 KB of a script (one an
-  agent wrote, or one git has), and the agent's last 8 actions, 300 characters of each. It does not see what a program imports, a tool the agent changed
+  gave no answer on more), the first 16 KB of a script (4 KB where it gave no answer on more; one an
+  agent wrote, or one git has), and the agent's last 8 actions, with up to 4 of the 300 before
+  them that name a file or folder of the command's, 300 characters of each. A name with no slash in the command
+  (`rm -rf trial`), or that a step names only through a variable, is not looked for. It does not see what a program imports, a tool the agent changed
   without writing it, or a file made by a command (`cp x.txt x.py`, `tar`, `git clone`, a download).
 - **Tests and builds run an agent's code with no judge.** `pytest`, `cargo build` and the like load a `conftest.py`, a test
   file, a plugin or a `build.rs` an agent wrote.
@@ -75,7 +77,7 @@ judge, told where the links lead. Your own test command does not go. What is not
 - a link that git does not track: one made by hand, by an unpacked archive, by a package's install script, or in a
   repository an agent cloned into the project;
 - a link pointed elsewhere at the very moment the command starts;
-- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 256,
+- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 4,096,
   and what a glob (`*/data.txt`) reaches.
 
 ??? note "More on links"

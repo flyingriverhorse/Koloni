@@ -74,10 +74,15 @@ test('on an empty install the first steps are one path - a provider, a folder, a
           ...(await response.json()),
           provider_name: 'Local',
           model_reachable: false,
+          state: 'down',
           error: 'model server unreachable: refused',
         },
       })
     },
+  )
+  await page.route(
+    url => url.pathname === '/api/first-steps',
+    route => route.fulfill({ json: { providers: [], only_seeded: false, make_in: '/home/me' } }),
   )
   await page.goto(LINK)
   const items = steps(page).getByRole('listitem')
@@ -85,7 +90,7 @@ test('on an empty install the first steps are one path - a provider, a folder, a
   await expect(items.nth(0)).toHaveAttribute('aria-current', 'step')
   await expect(steps(page).locator('[aria-current]')).toHaveCount(1)
   await expect(steps(page).getByText(/^To do:/)).toHaveCount(3)
-  await expect(items.nth(0)).toContainText("Local isn't answering - add another provider, or start its model server.")
+  await expect(items.nth(0)).toContainText("Local isn't answering.")
   // only the card takes a click: the canvas around it is the canvas's
   const card = (await steps(page).boundingBox())!
   const stage = (await page.locator('.canvas-flow').boundingBox())!
@@ -93,13 +98,22 @@ test('on an empty install the first steps are one path - a provider, a folder, a
   // the current step and the ones after it read at 4.5 or more too
   expect((await steps(page).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   if (process.env.KOLONI_SHOTS) await shot(page, '38f1-first-steps')
-  // the current step alone has a button: the Models page, on its form for a new provider
-  await expect(steps(page).getByRole('button')).toHaveText(['Add a provider', 'Hide the first steps'])
-  await steps(page).getByRole('button', { name: 'Add a provider' }).click()
-  await expect(page.getByRole('complementary', { name: 'Add a provider' })).toBeVisible()
+  // nothing over the box says "is ready": what is missing stands there
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.locator('.composer-status')).toHaveText("Local isn't answering")
+  // the current step alone has buttons; what the user has leads to its own part of the Models page
+  const ways = ['Open its settings', 'Check again', 'Use something else', 'Hide the first steps']
+  await expect(steps(page).getByRole('button')).toHaveText(ways)
+  await steps(page).getByRole('button', { name: 'Use something else' }).click()
+  await steps(page)
+    .getByRole('button', { name: /^An API key/ })
+    .click()
+  const adding = page.getByRole('complementary', { name: 'Add a provider' })
+  await expect(adding.getByText('An API key, paid per token')).toBeVisible()
+  await expect(adding.getByText('A plan you already pay for')).toHaveCount(0)
 })
 
-test('the first steps go once a message is written, and come back from Help, all three done, until hidden', async ({
+test('the first steps go once a message is answered, and come back from Help, all three done, until hidden', async ({
   page,
   request,
 }) => {

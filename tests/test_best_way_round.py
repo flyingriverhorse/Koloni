@@ -1157,14 +1157,14 @@ def test_a_stop_of_one_sent_on_ends_the_round_and_no_more(make_client, wait_run,
 
 
 @pytest.mark.parametrize("held", [False, True], ids=["", "held since before"])
-def test_a_call_the_cli_let_go_of_ends_the_one_it_sent_on_and_no_more(
+def test_stopping_the_one_a_later_answer_sent_on_ends_it_and_no_more(
     session_app,  # noqa: F811
     project_dir,
     tmp_path,
     held,
 ):
-    """A later answer's message_agent opens the candidate again; its CLI gives that call up. (It read
-    as the turn's Stop: the round was over, though nobody pressed one.)"""
+    """A later answer's message_agent opens one of the round's agents again, and its CLI stops it. (It
+    read as the turn's Stop: the round was over, though nobody pressed one.)"""
     go, gates = tmp_path / "go", [Gate() for _ in range(3)]
     spawn = {"call": "spawn_agent", "args": {"role": "Coder", "task": "write a.py"}}
     client, provider, _model = session_app(
@@ -1191,7 +1191,7 @@ def test_a_call_the_cli_let_go_of_ends_the_one_it_sent_on_and_no_more(
         [
             {"send": "message_agent", "args": {"to": "Coder", "message": "make it longer"}},
             {"wait_for": str(go)},
-            {"cancel": True},
+            {"call": "stop_agent", "args": {"name": "Coder"}},
             {"say": "Went on."},
         ]
     )

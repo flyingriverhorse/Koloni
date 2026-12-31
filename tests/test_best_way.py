@@ -689,4 +689,4 @@ def test_with_spec_and_plan_on_the_design_comes_first(make_client, wait_run, pro
     assert first < then and "open none before the user's yes" in asked, asked
     began = "Best way has not begun: with Spec and plan on, the design is agreed on first."
     until_true(lambda: began in said(client, cid), 20)
-    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (let go after it)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (a moment later)

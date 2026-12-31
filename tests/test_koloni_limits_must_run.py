@@ -51,6 +51,7 @@ def _fine(name: str) -> list[str]:
         and "command" in one["command"]  # (k1's `actions`: a file tool's call, no line)
         and not _NAMES_OURS.search(line := one["command"]["command"])
         and line not in _LIMITED
+        and not any(kind == "text" for kind, _ in one["command"].get("facts", []))  # (one held)
     ]
 
 

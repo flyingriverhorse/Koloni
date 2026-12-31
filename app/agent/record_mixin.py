@@ -20,7 +20,7 @@ from app.agent import asks_open, open_folder, secret_cards, waiting
 from app.agent.best_way_mixin import START_IN
 from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
-from app.agent.merge import _forget_secrets, landed
+from app.agent.merge import _forget_secrets, landed, merged_branches
 from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
 from app.agent.words import UNFINISHED
 from app.db.models import (
@@ -464,8 +464,17 @@ class RecordMixin:
                 for sha, said in outputs
                 if UNSEEN_SAID in said and UNSEEN_END in said
             }
+            began = self._git_began(cid)
             said = await asyncio.to_thread(
-                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told, unseen
+                waiting.commits_not_yours,
+                self._factory,
+                cid,
+                root,
+                head,
+                koloni,
+                told,
+                unseen,
+                began,
             )
         except Exception as exc:  # (it fails nothing of the turn)
             log.warning("run %s: its commits not looked at: %r", run_id, exc)
@@ -495,9 +504,8 @@ class RecordMixin:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
         of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
         since it began, with the one the start of `/best` is measured in (beside a way's), those its
-        chat's cards wait in (take_in's way back opens an old agent's), and the branches it merged -
-        a card of the conversation applied during the turn, by take_in or a click - each with its
-        commit."""
+        chat's cards wait in (take_in's way back opens an old agent's), and the branches it merged
+        in the conversation (`merged_branches`), each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
@@ -527,24 +535,7 @@ class RecordMixin:
                         Run.conversation_id == run.conversation_id, Merge.kept_in.is_not(None)
                     )
                 )
-                cards = session.scalars(
-                    select(Merge)
-                    .join(Run, Run.id == Merge.run_id)
-                    .where(
-                        Run.conversation_id == run.conversation_id,
-                        Merge.status == "applied",
-                        Merge.decided_at >= run.created_at,
-                    )
-                )
-                merged = {
-                    str(card.branch["name"]): (card.commit or {}).get("sha")
-                    for card in cards
-                    if isinstance(card.branch, dict)
-                    and card.branch.get("name")
-                    # (sent as a pull request, or put in with no commit: not merged - whatever an
-                    # old card's stored way)
-                    and (card.commit or {}).get("state") not in ("pull_request", "put_in")
-                }
+                merged = merged_branches(session, Run.conversation_id == run.conversation_id)
         except Exception as exc:  # (none of it then: the turn's git line is said all the same)
             log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)
             return [], {}

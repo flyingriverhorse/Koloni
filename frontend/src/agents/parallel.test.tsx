@@ -59,7 +59,7 @@ test('the top bar says how many agents are at work', () => {
       board={null}
       every={60_000}
       onOpen={() => {}}
-      projects={[]}
+      onChats={() => {}}
       projectId={null}
     />,
   )

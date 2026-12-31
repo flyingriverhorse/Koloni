@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import type { Agent } from '../api/types'
+import { HeapRows } from '../chat/HeapRows'
 import { Markdown } from '../chat/Markdown'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
@@ -120,15 +121,18 @@ function More({ title, open, children }: { title: string; open: boolean; childre
   )
 }
 
-const changeRows = ({ state, phase, onOpenChange }: BodyProps) =>
-  phase.calls.map(call => {
-    const change = state.fileChanges.find(f => f.tool_call_id === call.id)
-    return change ? (
-      <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
-    ) : (
-      <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
-    )
-  })
+const changeRows = ({ state, phase, onOpenChange }: BodyProps) => (
+  <HeapRows calls={phase.calls} fileChanges={state.fileChanges}>
+    {call => {
+      const change = state.fileChanges.find(f => f.tool_call_id === call.id)
+      return change ? (
+        <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
+      ) : (
+        <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
+      )
+    }}
+  </HeapRows>
+)
 
 const toolRows = ({ state, phase, open }: BodyProps) => (
   <More title="What it did" open={open}>

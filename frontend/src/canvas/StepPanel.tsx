@@ -3,9 +3,14 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ChosenBy } from '../agents/AgentDetails'
 import { PanelQuestion } from '../chat/AskCard'
 import { AT_WORK } from '../agents/agentStatus'
+import { Found } from '../agents/Found'
+import { looksOf } from '../agents/foundLooks'
+import { FoundMark } from '../agents/FoundMark'
+import { foundState } from '../agents/foundWords'
 import { agentWhere } from '../agents/AgentWindow'
 import type { Agent } from '../api/types'
 import { appendDraft } from '../chat/askAbout'
+import { Markdown } from '../chat/Markdown'
 import { InspectorFrame } from '../inspector/Inspector'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -69,7 +74,55 @@ function Who({ state, agent }: { state: ConvState; agent: Agent }) {
           <ChosenBy state={state} agent={agent} />
         </span>
       </p>
+      <Found state={state} agent={agent} />
     </div>
+  )
+}
+
+/** One that did something for the step and is on another now. */
+const WentOn = ({ one }: { one: StepDetails['box']['gone'][number] }) => (
+  <p>
+    <b>{one.name}</b>, went on with step {one.to}
+    {one.line && (
+      <>
+        : {one.found && <FoundMark look={one.found} />}
+        {one.line}
+      </>
+    )}
+  </p>
+)
+
+/** What was handed to one of the step's agents, each as it stands now. */
+function Handed({ state, message }: { state: ConvState; message: StepDetails['findings'][number] }) {
+  const by = sourceName(state, message.from_agent_id)
+  const finder = state.agents.find(one => one.id === message.from_agent_id)
+  const looks = finder ? looksOf(state, finder) : []
+  const markOf = (what: string) => {
+    for (const look of [...looks].reverse()) {
+      const one = look.findings.find(f => f.what === what)
+      if (one) return <FoundMark look={foundState([one], look).look} />
+    }
+    return null
+  }
+  const found = findingsOf(message.content)
+  return (
+    <section>
+      <h3>{by ? `What the ${by} found` : 'Findings'}</h3>
+      {found.length ? (
+        <ul>
+          {found.map((one, i) => (
+            <li key={i}>
+              {markOf(one)}
+              <div className="markdown">
+                <Markdown written>{one}</Markdown>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{message.content}</p>
+      )}
+    </section>
   )
 }
 
@@ -137,10 +190,13 @@ function Work({ state, details }: Details) {
           <p>{step.why}</p>
         </section>
       )}
-      {(intended || agents.length > 0) && (
+      {(intended || agents.length > 0 || box.gone.length > 0) && (
         <section>
           <h3>Who</h3>
           {intended && <p>{intended}</p>}
+          {box.gone.map(one => (
+            <WentOn key={one.id} one={one} />
+          ))}
           {other.map(agent => (
             <Who key={agent.id} state={state} agent={agent} />
           ))}
@@ -160,24 +216,9 @@ function Work({ state, details }: Details) {
           ))}
         </section>
       )}
-      {details.findings.map(message => {
-        const by = sourceName(state, message.from_agent_id)
-        const found = findingsOf(message.content)
-        return (
-          <section key={message.id}>
-            <h3>{by ? `What the ${by} found` : 'Findings'}</h3>
-            {found.length ? (
-              <ul>
-                {found.map((one, i) => (
-                  <li key={i}>{one}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>{message.content}</p>
-            )}
-          </section>
-        )
-      })}
+      {details.findings.map(message => (
+        <Handed key={message.id} state={state} message={message} />
+      ))}
       <Files state={state} agents={other} />
     </>
   )
@@ -289,7 +330,7 @@ function Actions({ details, onSelect }: { details: StepDetails; onSelect: Props[
 
 const labels = {
   wait: 'Not started',
-  begun: 'Not ticked',
+  begun: 'Begun',
   run: 'At work',
   asks: 'Waits for you',
   done: 'Done',

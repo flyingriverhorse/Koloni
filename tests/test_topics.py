@@ -657,7 +657,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
 ):
     from app.agent import ASK_NOT_REPORT, TRUST_RECORD
     from app.agent.context_mixin import NO_CHANGE_TOLD
-    from app.agent.words import OWN_TESTS, looked_at
+    from app.agent.words import OWN_TESTS, SHELL_REFUSED, looked_at
     from app.executors.host import SHELL_WRITES
     from app.teams.handoff import REPORT_PROMPT
     from app.toolbox.tools_at_work import REMEMBER_PROMPT
@@ -681,6 +681,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
+        + 2 * len(SHELL_REFUSED)
         + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(told) + 2)
         + len(REMEMBER_PROMPT)
         # (0.2.3: the filler grew two phrases, and each link names the Orchestrator, no longer the

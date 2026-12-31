@@ -107,7 +107,7 @@ def test_a_bug_in_koloni_s_own_look_runs_the_line_and_says_so_in_the_chat(
     def broken(*_args, **_more):
         raise KeyError("a bug")
 
-    monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_risk_earlier", staticmethod(broken))
+    monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_not_asked", broken)
     client, _lead, judge, executor = judging(
         [cmd("rm -rf ../other"), cmd("rm -rf ../more"), text("left")], [], [Script([])] * 2
     )

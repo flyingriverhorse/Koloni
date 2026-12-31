@@ -99,8 +99,9 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
         whole = Path(skill.folder, script).read_bytes()
     except OSError:
         return None
-    head = whole[: risk_judge.PROGRAM_BYTES]
-    return f"{skill.name}/{script}", head.decode("utf-8", "replace"), len(whole) - len(head)
+    most = risk_judge.PROGRAM_BYTES
+    text = raw.first_bytes(whole, most).decode("utf-8", "surrogateescape")
+    return f"{skill.name}/{script}", text, max(0, len(whole) - most)
 
 
 # Told, with each one's name and line, to an agent that has skills...

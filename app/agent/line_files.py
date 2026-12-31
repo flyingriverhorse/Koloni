@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -17,8 +18,9 @@ from app import git
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof
 from app.db.models import Conversation, FileChange, Run, ToolCall
-from app.judge import risk_judge
+from app.judge import LONE, risk_judge
 from app.judge.outside_read import TEMP_NAMES
+from app.llm import raw
 from app.shell import command_facts, commands, planted
 from app.shell.commands import (
     _INTERPRETER,
@@ -130,9 +132,11 @@ def _first_of(code: str) -> _Files:
 
 
 def _by_path(name: str, exact: bool) -> _Files:
-    """A program by its path (`.\\x`), which may be a binary of that name too."""
+    """A program by its path (`.\\x`), which may be a binary of that name too - on Windows whatever
+    else it runs by that name."""
     names = _endings(name, _RUN_ENDINGS)
-    return _Files(names, exact, [name + one for one in (".exe", ".com")] if names[1:] else [])
+    rivals = planted.RUNNABLE if sys.platform == "win32" else (".exe", ".com")
+    return _Files(names, exact, [name + one for one in rivals] if names[1:] else [])
 
 
 def _loads_nothing(program: str, word: str) -> bool:
@@ -322,6 +326,11 @@ _ELSEWHERE = re.compile(
 )
 # What may stand before a program on its part of the line: variables set for it, `time`, `env`.
 _BEFORE = re.compile(r"\s*(?:(?:(?:time|env)|\w+=(?:[^\s'\"]|'[^']*'|\"[^\"]*\")*)\s+)+")
+# A program by a variable that is handed a script as PowerShell or cmd is (`& $ps5 -File x.ps1`,
+# `& $c /c x.bat`): which program it is is not known, the file it is handed is.
+_BY_VARIABLE = re.compile(
+    r"""(?i)^\s*(?:&\s*)?(?:"\$\{?[\w:]+\}?"|\$\{?[\w:]+\}?)(?=\s(?:[^'"]*\s)?(-file|/[ck])\s)"""
+)
 # A part that is git's alone: it moves no shell, whatever it says (`git commit -m 'cd x'`).
 _GITS = re.compile(r"\s*git\s[^|(){}`]*")
 # A part that goes on over its line's end: sh's `\` there, a pipe that begins the next line.
@@ -330,10 +339,11 @@ _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
     """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
-    each once: its part's words, the file, and whether anything KOLONİ does not know to only read
-    stands before it or beside it (it may be another by the time it runs: the judge is told) - a
-    part, a pipe's stage, a bracket or a backtick (in a command of several lines, on any: a
-    here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
+    each once - in any stage of a pipe, and one handed to a program a variable names
+    (`_BY_VARIABLE`) -: its part's words, the file, and whether anything KOLONİ does not know to
+    only read stands before it or beside it (it may be another by the time it runs: the judge is
+    told) - a part, a pipe's stage, a bracket or a backtick (in a command of several lines, on any:
+    a here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
     beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
     after a `cd` (`_ELSEWHERE`): which file a name is is not known there. One in the temporary
     folder too, by its variable or not (`temp_known`)."""
@@ -350,22 +360,31 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     for at, (part, joined) in enumerate(
         zip(parts, [*commands._CHAIN.findall(line), ""], strict=True)
     ):
-        first, *stages = map(shown, part.split("|"))
+        stages = list(map(shown, part.split("|")))
         if not (whole := shown(part).strip()):
             continue
-        before = _BEFORE.match(first)
-        path = _named_file(root, first[before.end() :] if before else first, cwd, temp=True)[0]
-        beside = (
-            changed
-            or before is not None
-            or bool(re.search(r"[{}()`]", flat(whole, True)))
-            or any(not commands._filters(flat(stage, True)) for stage in stages)
-            or path is not None
-            and joined == "&"
-            and any(one.strip() and not only_reads(shown(one)) for one in parts[at + 1 :])
-        )
-        if path and not is_secret(_said(root, path)):
-            words, marked = found.get(path, (" ".join(first.split()), False))
+        odd = bool(re.search(r"[{}()`]", flat(whole, True)))
+        shapes = [commands._filters(flat(stage, True)) for stage in stages]
+        for on, stage in enumerate(stages):
+            before = _BEFORE.match(stage)
+            called = _BY_VARIABLE.sub(
+                lambda by: "powershell" if by[1][0] == "-" else "cmd",
+                stage[before.end() :] if before else stage,
+            )
+            path = _named_file(root, called, cwd, temp=True)[0]
+            if not path or is_secret(_said(root, path)):
+                continue
+            beside = (
+                changed
+                or odd
+                or before is not None
+                or not all(shapes[1:on] + shapes[on + 1 :])
+                or on > 0
+                and not only_reads(stages[0])
+                or joined == "&"
+                and any(one.strip() and not only_reads(shown(one)) for one in parts[at + 1 :])
+            )
+            words, marked = found.get(path, (" ".join(stage.split()), False))
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, marked or beside)
         reads = only_reads(whole)
@@ -373,6 +392,60 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
             break
         changed = changed or not reads
     return [(words, path, may) for path, (words, may) in found.items()]
+
+
+# A whole line that hands a shell one file's name and nothing else: cmd's `/c .\x.bat`, PowerShell's
+# `-c "& .\x.ps1"` or `-File x.ps1`, a POSIX shell's `-c ./x.sh` or `x.sh`. Only a name the shell
+# reads as it stands, and as that file: cmd takes a `/` for an option and a `'` for a letter, sh
+# takes a `\` out, and all three look for a bare name on PATH (cmd too, as KOLONİ starts it:
+# `host.no_cwd_search`). The shell by its bare name: `./cmd` is another.
+# shortcut: a name with a space, `-ExecutionPolicy Bypass` and `& cmd /c .\x.bat` keep the fact;
+# add them if a judge refuses one for it.
+_ONE_FILE = re.compile(
+    r"""(?ix)[ ]*(?P<shell>["']?)(?:
+      cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck]
+        [ ]+(?P<a>"?)[\w.:-]*\\[\w.:\\-]*\.(?:bat|cmd)(?P=a)
+    | (?:powershell|pwsh)(?:\.exe)?(?P=shell)
+      (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo))* [ ]+(?:
+        -c(?:ommand)? [ ]+(?P<b>["']?)(?:&[ ]+)?[\w.:-]*[\\/][\w.:\\/-]+(?P=b)
+      | -f(?:ile)? [ ]+(?P<c>["']?)[\w.:\\/-]+(?P=c))
+    | (?:ba|z)?sh(?:\.exe)?(?P=shell) (?:[ ]+-[eilux]+)* [ ]+(?:
+        -[eilux]*c [ ]+(?P<d>["']?)[\w.:-]*/[\w.:/-]+(?P=d)
+      | (?P<e>["']?)[\w.:/][\w.:/-]*(?P=e))
+    )[ ]*"""
+)
+
+
+def _not_as_shown(file: risk_judge.Shown, shell: str) -> bool:
+    """Whether a file's text may not be all of what a shell reads in it: cut, one that may change,
+    no text, or bytes that are no UTF-8. And a `.ps1` past ASCII with no mark at its start, in
+    Windows' own `powershell` (`pwsh` reads UTF-8): it goes byte by byte, where half of an `Ó` is a
+    curly quote that ends a string."""
+    unsaid = not (file.text.isascii() or file.text.startswith("\ufeff"))
+    odd = "\0" in file.text or "\ufffd" in file.text or bool(LONE.search(file.text))
+    odd = odd or unsaid and shell == "powershell" and file.path.lower().endswith(".ps1")
+    return bool(file.left or file.may_change or odd)
+
+
+def runs_script(program: str) -> bool:
+    """Whether a program opened by itself (computer_open) is a script or runs one: a picture or a
+    README opened is no program of the agent's."""
+    name = _program(program)
+    script = PurePosixPath(program.replace("\\", "/")).suffix.lower() in _SCRIPT_ENDINGS
+    return script or name in _SHELLS or bool(_INTERPRETER.fullmatch(name))
+
+
+def without_handed(
+    command: str, files: Sequence[risk_judge.Shown], facts: Sequence[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """`facts` without "KOLONİ could not read what this runs: a part hands a line to a shell", where
+    that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
+    that file, all of it, as text."""
+    shell = _program((_words(command) or [""])[0])
+    if len(files) != 1 or _not_as_shown(files[0], shell) or not _ONE_FILE.fullmatch(command):
+        return list(facts)
+    part = command_facts.HANDED_PART.partition("{")[0]  # (as it is said of a line in a subfolder)
+    return [one for one in facts if one[1] != command_facts.HANDED and not one[1].startswith(part)]
 
 
 def _git_has(root: Path, commit: str, path: Path) -> bool:
@@ -507,11 +580,14 @@ def _digest(path: Path) -> str:
 
 
 def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
-    """A program a line runs: its path from `root`, the text of its first PROGRAM_BYTES and the
-    bytes left - and the digest of all of it, which the line's key holds (a change past what is
-    shown is a change too, and so is one no write on record made).
+    """A program a line runs: its path from `root`, the text of its first PROGRAM_BYTES (a byte that
+    is no UTF-8 a lone surrogate, so that it can be cut again by its bytes) and the bytes left - and
+    the digest of all of it, which the line's key holds (a change past what is shown is a change
+    too, and so is one no write on record made).
     shortcut: the whole file hashed at each judged command; cap it if a big one slows a turn."""
+    most = risk_judge.PROGRAM_BYTES
     with path.open("rb") as file:
-        head = file.read(risk_judge.PROGRAM_BYTES)
-    left = max(0, path.stat().st_size - len(head))
-    return (_said(root, path), head.decode("utf-8", "replace"), left), _digest(path)
+        read = file.read(2 * most)  # (past the cut: a secret across it is found whole)
+    left = max(0, path.stat().st_size - min(len(read), most))
+    text = raw.first_bytes(read, most).decode("utf-8", "surrogateescape")
+    return (_said(root, path), text, left), _digest(path)

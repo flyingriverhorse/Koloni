@@ -64,6 +64,39 @@ function gpuOf({ gpu }: LocalServer): string {
 const modelChoices = (named: string, inFolder: string[]) =>
   named && !inFolder.includes(named) ? [named, ...inFolder] : inFolder
 
+/** Its other arguments: open where one of them is set, else out of the way of who starts it for the first time. */
+function MoreArguments({ form, set }: { form: ServerForm; set: (field: keyof ServerForm) => (value: string) => void }) {
+  const [open] = useState(() => FIELDS.slice(1).some(([field]) => form[field] !== ''))
+  return (
+    <details className="more" open={open}>
+      <summary>More settings (optional)</summary>
+      <div className="local-server-fields">
+        {FIELDS.slice(1).map(([field, label]) => (
+          <div className="field" key={field}>
+            <label htmlFor={`local-server-${field}`}>{label}</label>
+            <input
+              id={`local-server-${field}`}
+              className="input mono"
+              value={form[field]}
+              onChange={e => set(field)(e.target.value)}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="field">
+        <label htmlFor="local-server-advanced">Advanced: every other argument, as given</label>
+        <textarea
+          id="local-server-advanced"
+          className="input mono"
+          rows={3}
+          value={form.advanced}
+          onChange={e => set('advanced')(e.target.value)}
+        />
+      </div>
+    </details>
+  )
+}
+
 const POLL_MS = 3000
 
 /**
@@ -150,7 +183,7 @@ export function LocalServerTab({
       {running && <p className="muted">{gpuOf(told)}</p>}
       <p className="muted provider-note">
         It starts only when you press Start, and stops when KOLONİ closes. No agent can start it; Start runs exactly
-        what is shown here.
+        what is set here.
       </p>
       <div className="field">
         <label htmlFor="local-server-exe">Program</label>
@@ -172,29 +205,7 @@ export function LocalServerTab({
           ))}
         </select>
       </div>
-      <div className="local-server-fields">
-        {FIELDS.slice(1).map(([field, label]) => (
-          <div className="field" key={field}>
-            <label htmlFor={`local-server-${field}`}>{label}</label>
-            <input
-              id={`local-server-${field}`}
-              className="input mono"
-              value={form[field]}
-              onChange={e => set(field)(e.target.value)}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="field">
-        <label htmlFor="local-server-advanced">Advanced: every other argument, as given</label>
-        <textarea
-          id="local-server-advanced"
-          className="input mono"
-          rows={3}
-          value={form.advanced}
-          onChange={e => set('advanced')(e.target.value)}
-        />
-      </div>
+      <MoreArguments form={form} set={set} />
       {error && (
         <div role="alert" className="alert">
           {error}

@@ -363,7 +363,7 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
     board: null,
     every: 60_000,
     onOpen: () => {},
-    projects: [],
+    onChats: () => {},
     projectId: null,
   }
   const { container } = render(<RunStatus conv={asking} {...bar} />)
@@ -386,7 +386,7 @@ test('a turn that ended well says "done" in the top bar, as its agents, its row 
       board={{ conversations: [] } as unknown as Board}
       every={60_000}
       onOpen={() => {}}
-      projects={[]}
+      onChats={() => {}}
       projectId={null}
     />,
   )

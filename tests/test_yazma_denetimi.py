@@ -8,7 +8,7 @@ older KOLONİ is closed at the start as interrupted, and nothing on disk is touc
 
 import json
 
-from app.agent import _git_parts
+from app.agent.merge import _git_parts
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.workspace.project_view import standing

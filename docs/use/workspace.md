@@ -164,6 +164,10 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
 the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.
 
+An agent with no tool that writes files (a Reviewer, a Tester, a Researcher) waits for nobody: several look at the project at
+the same time. If a file changes there while a CLI run **Native** looks, and no CLI says it wrote it, KOLONİ may record
+the change as not known whose.
+
 Agents that share one place take turns: an agent and the agents it opens, and agents that work in the project itself. The
 first to change a file holds it until its work is over. Another that wants it waits ("waits for Coder · notes.txt" on its
 box), then reads it again before its change. When the answer and its agents have all ended, also by Stop, every file is let
@@ -542,6 +546,7 @@ agents changed: your own edits are not listed. The same is shown when git does n
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
 read a file it waits in its tab, with a mark. So it does when you go to the Canvas yourself while an answer is being written.
+A picture an agent took only to look at itself, such as a screenshot of a page it tests, always waits in its tab.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when
@@ -575,9 +580,10 @@ you trust it. Office opens a file made on this computer without Protected View, 
 
     Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
     card. Both refuse KOLONİ's own keys and data, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
-    in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
+    in `.koloni/` (the agents' working copies, their browser's files), a file with a second name on the disk (a hard link), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
-    is shown over the file, or beside the button.
+    is shown over the file, or beside the button. A picture the agents' browser took is the exception in `.koloni/`: you can
+    show and open it. For the rest of those folders the two are not offered.
 
 ### A page's scripts { #page-scripts }
 

@@ -107,6 +107,7 @@ _HELD_WORD = re.compile(
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
 # quadratic, 1.3 s on 16 KB)
 _INTERPRETER = r"(?:[^\s;&|(]*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
+_INTERPRETS = re.compile(f"(?i){_INTERPRETER}")
 _FED = re.compile(rf"(?i)(?:^|[\s;&|(]){_INTERPRETER}\b[^\n]*?<<")
 _PIPED = re.compile(rf"(?i)\|\s*{_INTERPRETER}(?:\s|$)")
 # The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
@@ -936,13 +937,39 @@ _GROUPED = re.compile(r"[(){}`]|(?:^|[;&|\n])\s*(?:done|fi|esac)(?![\w-])")
 _LEADS = re.compile(r"\w+=.*|time|env|nohup|command|sudo|nice|timeout|\d+\w?|-\S+")
 
 
-def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, int]]:
+# A call that only gives a place, and runs nothing it is handed: `$(cygpath -m "$PWD")`.
+_PLACE_CALL = re.compile(
+    r"\$\((?:mktemp|cygpath|pwd)(?![\w./-])"
+    r"(?:[^()'\"`\\;&|<>\n]|\"[^()'\"`\\;&|<>\n]*\"|'[^()'\"`\\;&|<>\n]*')*\)"
+)
+
+
+def without_written(line: str, root: Path | None) -> str:
+    """A line without the here-documents' bodies that are only text, for the looks for a stop: one
+    a file or a message keeps, one an interpreter is handed (`p.kill()` in it is the judge's to
+    read, as in `node -e`); a body a shell runs, or may later in the line, or that is not read
+    surely stays (`_written_later`).
+    shortcut: a file handed on by its name to what is no shell there (`make -f x`, `find -exec`,
+    `fish x`) is the judge's; a here-string (`Set-Content x.mjs @'...'@`) is read as before."""
+    own = _from_own(line, root) if root else line
+    text = own  # (each such call a variable of its length: the quotes' readings follow none)
+    while (less := _PLACE_CALL.sub(lambda one: "$" + "_" * (len(one[0]) - 1), text)) != text:
+        text = less
+    spans = _written_later(text, [], every=True)
+    return _blanked(own, spans) if spans else line
+
+
+def _written_later(
+    line: str, bodies: list[tuple[int, int]], every: bool = False
+) -> list[tuple[int, int]]:
     """Where the here-documents stand that a later part of their line writes as text: `mkdir -p t &&
     cat > t/a.js <<'EOF'` (one that begins its line: `bodies`, found already). It is a
     file's content, as a file tool's is; what then runs the file is another matter (the judge is
     shown this line whole). None where KOLONİ does not follow the line's quotes, or where the line
     may take the text up itself: a shell in it (`_TAKES_UP`), a group (`_GROUPED`), the file run by
-    its path."""
+    its path. `every` (`without_written`): one that begins its line, one a message keeps and one an
+    interpreter is handed too; none where the line runs anything by a path or a variable but an
+    interpreter (`$T`, `./x`: it may be the file, by another name)."""
     spans: list[tuple[int, int]] = []
     names: set[str] = set()
     past = 0  # (a `<<` in another's body is that one's text)
@@ -956,15 +983,24 @@ def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, 
         first = max(after for _before, after in joins if after <= mark[0])
         last = min((before for before, _after in joins if before > mark[0]), default=len(head))
         words = _words(read[first:last].strip())
+        keeps = words[:1] in (["cat"], ["tee"]) and first
+        fed = False
+        if every:
+            leads = list(itertools.takewhile(_LEADS.fullmatch, words))
+            led = " ".join(words[len(leads) :][:1]).strip("'\"")
+            keeps = _KEEPS_TEXT.match(read, first)
+            # (after a lead's option, the word may be its value: `env -u python csh`)
+            fed = not any(lead.startswith("-") for lead in leads) and _INTERPRETS.fullmatch(led)
         if (
-            words[:1] in (["cat"], ["tee"])
-            and first
+            (keeps or fed)
             and followed(read)
-            and not re.search(r"[|&()`]|\\$", bare[first:last])
+            # (an interpreter's output is not the text: what stands after its `<<` is `rest`'s)
+            and not re.search(r"(?:[|&()`]|\\$)", bare[first : mark[0] if fed else last])
             and (quoted or not _RUNS_IN.search(line[start:end]))
         ):
             spans.append((start, end))
-            names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
+            if not fed:  # (a text an interpreter is handed is in no file)
+                names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
     rest, past = "", 0
     for start, end in sorted([*bodies, *spans]):
         rest, past = rest + line[past:start], max(past, end)
@@ -972,8 +1008,14 @@ def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, 
     if not followed(rest) or _TAKES_UP.search(rest) or _GROUPED.search(QUOTED.sub("", rest)):
         return []
     for part in _PARTS.split(rest):
-        led = itertools.dropwhile(_LEADS.fullmatch, _words(part.strip()))
-        if re.split(r"[\\/]", next(led, "").strip("'\""))[-1] in names - {""}:
+        words = _words(part.strip())
+        leads = list(itertools.takewhile(_LEADS.fullmatch, words))
+        led = " ".join(words[len(leads) :][:1]).strip("'\"")
+        if re.split(r"[\\/]", led)[-1] in names - {""}:
+            return []
+        # (after a lead's option, the word may be its value: `sudo -u me ./x`; `! ./x`, `> log ./x`)
+        runs = part if any(lead.startswith("-") for lead in leads) else led
+        if every and re.search(r"[\\/$*?\[!<>]", runs) and not _INTERPRETS.fullmatch(led):
             return []
     return spans
 
@@ -1067,6 +1109,32 @@ _CHECKS = re.compile(
 def _looks(part: str) -> bool:
     """Whether a part of a line only looks at what it names in a `.koloni`."""
     return _looks_only(part) or bool(_CHECKS.fullmatch(part))
+
+
+# A quoted text right after what looks by a pattern: sed, a searcher, an operator of PowerShell's.
+_QUOTED = r"\s+('[^'\n]*'|\"[^\"\n]*\")"
+_PATTERN = re.compile(
+    r"(?i)(?<![\w-])(?:sed|rg|grep|egrep|fgrep|sls|select-string|findstr)(?:\s+-[\w-]+)*" + _QUOTED
+)
+_OPERATOR = re.compile(
+    r"(?i)(?<![\w-])(?:-[ci]?(?:replace|(?:not)?match|split)|-pattern)" + _QUOTED
+)
+# (PowerShell ends one at a curly quote too: with one in it, what stands after may run)
+_HERE_TEXT = re.compile("@'\r?\n[^\u2018-\u201b]*?\n'@")
+
+
+def past_texts(line: str, powershell: bool) -> str:
+    """A line with what looks like a script's text or a pattern in it blank - a here-string, the
+    code an interpreter is handed, `_PATTERN` -, but one that names `.koloni`. Never a reason to
+    run a line, only to have the judge read one a limit holds (`RiskJudgeMixin._limit_read`): what
+    a shell makes of such a text no look at its words can tell. `powershell`: it runs the line; to
+    sh its here-strings and operators are none, but words of the command before them."""
+    spans = [found.span() for found in _HERE_TEXT.finditer(line) if powershell]
+    looks = (CODE, _PATTERN, _OPERATOR) if powershell else (CODE, _PATTERN)
+    spans += [found.span(1) for look in looks for found in look.finditer(line)]
+    spans += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
+    named = re.compile(f"(?i){_KOLONI}")
+    return _blanked(line, [(a, b) for a, b in spans if not named.search(line[a:b])])
 
 
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:

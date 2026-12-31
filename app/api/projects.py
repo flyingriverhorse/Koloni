@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent import branch_held
 from app.agent.chain import busy_runs, outlived
+from app.agent.merge import merged_branches
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.db.models import (
     Agent,
@@ -392,9 +393,11 @@ MOST_REPORTS = 20
 
 def _reports(session: Session, project: Project, seen: dict) -> list[dict]:
     """What agents of the project said with report_git, latest first and one per branch or
-    worktree, each with whether git shows it now. The agent's words, as text."""
+    worktree, each with whether git shows it now, or KOLONİ merged it and it is gone: its worktree
+    went with it. The agent's words, as text."""
     root = Path(project.root_path)
     folders = {git.folder_key(one["path"], root) for one in seen["worktrees"]}
+    merged = merged_branches(session, Conversation.project_id == project.id)
     found, had = [], set()
     for arguments, at, agent in session.execute(
         select(ToolCall.arguments, ToolCall.started_at, Agent.name)
@@ -426,7 +429,8 @@ def _reports(session: Session, project: Project, seen: dict) -> list[dict]:
                 "commits": said.get("commits"),
                 "agent": agent,
                 "at": at,
-                "seen": (not branch or branch in seen["names"])
+                "seen": (branch in merged and branch not in seen["names"])
+                or (not branch or branch in seen["names"])
                 and (not worktree or git.folder_key(worktree, root) in folders),
             }
         )

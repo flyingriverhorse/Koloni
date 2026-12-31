@@ -415,6 +415,22 @@ test('a file that was there before comes on its tab as an agent shows it, and ag
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
 }, 15_000)
 
+// K346: a chat opened while its checker works: each picture it takes to look is a new tab, never the one in front.
+test.each(['.koloni/browser/shots/a.png', '.koloni/images/a1-t1/a.png'])(
+  'a picture an agent took to look (%s) comes on a tab, marked, behind the one left in front, till it is shown',
+  async path => {
+    const conv = opened()
+    render(<Page />)
+    await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
+    shows(conv, path, 1)
+    const tab = await screen.findByRole('tab', { name: 'a.png new' }, { timeout: 3000 })
+    expect(screen.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+    const show = { ...toolCall('t9', 'r1', 'show', 'succeeded'), result: `shown: ${path} is in the view` }
+    act(() => useApp.setState({ conv: { ...conv, toolCalls: [show] } }))
+    await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+  },
+)
+
 test('on a phone the first tab is the chat, always open; what an agent shows comes on a tab beside it, marked, not over what you write', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
   const conv = opened()

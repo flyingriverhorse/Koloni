@@ -226,7 +226,7 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"
-    assert results["x6"] == "error: Earlier is not one you opened in this turn"
+    assert results["x6"] == "error: Earlier has finished"  # (gone on with: its to stop, too)
 
 
 @pytest.mark.usefixtures("kept_roles")

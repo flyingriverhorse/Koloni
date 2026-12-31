@@ -696,7 +696,12 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
     writes = [step(write("leak.txt", "x")), text("A done")]
     client, _model = make_client(
         {
-            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("read")],
+            # (held until the Coder wrote, else a slow machine ends the answer first: CI, 31 Dec 2026)
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                text("Coder is at work on it") if ended else gate.step(text("Coder is at work")),
+                text("read"),
+            ],
             "Coder": [gate.step(writes[0]), writes[1]] if ended else writes,
         }
     )
@@ -710,6 +715,8 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
     monkeypatch.setattr(AgentRunner, "_gets_branch", lambda self, ctx: False)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     if not ended:  # (its answer still at work: it waits for the Coder, as before)
+        until(client, cid, lambda s: (project_dir / "leak.txt").exists())
+        gate.release()
         snap = wait_run(client, cid, run_id)
         assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
         assert (project_dir / "leak.txt").exists() and not living(client, run_id)

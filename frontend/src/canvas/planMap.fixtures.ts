@@ -163,6 +163,41 @@ export const lookedAnew = (over: Partial<Agent> = {}) => {
   }
 }
 
+/** A long job, over: a Tester's six looks - 39 mended, 15 left, one of the fourth seen again in the fifth - and a Reviewer's
+ *  two, seven and three, all handed back to the Orchestrator, which mended them itself. */
+export const sixLooks = () => {
+  const [fixed, open] = [mended(), finding()]
+  const left = { ...open, became: 'left' as const, by: null, why: 'you decide' }
+  const of = (m: number, l: number, o = 0) => [
+    ...Array.from({ length: m }, () => fixed),
+    ...Array.from({ length: l }, () => left),
+    ...Array.from({ length: o }, () => open),
+  ]
+  const looks: [string, ReturnType<typeof of>[]][] = [
+    ['Tester', [of(16, 0), of(7, 3), of(4, 4), of(5, 3, 1), of(4, 4), of(3, 1)]],
+    ['Reviewer', [of(4, 0, 3), of(2, 0, 1)]],
+  ]
+  return planWork(
+    [shows([row(1, 'completed'), row(2, 'completed', { after: [1] }), row(3, 'completed', { after: [1] })])],
+    [
+      worker('Coder', 1, 1, 5),
+      ...looks.map(([name, all], i) => worker(name, i + 2, 40, 58, { role_name: name, findings: all.at(-1) })),
+    ],
+    {
+      runs: [run('w', 'completed', { started_at: at(0), ended_at: at(59) })],
+      fileChanges: [fileChange('made', 'w', { agent_id: 'Coder', created_at: at(4) })],
+      channelMessages: handed(
+        ...looks.flatMap(([name, all]) =>
+          all.flatMap((found, i): Handed[] => [
+            ['w', name, i ? 'message' : 'task'],
+            [name, 'w', i ? 'reply' : 'report', 'x', found],
+          ]),
+        ),
+      ),
+    },
+  )
+}
+
 /** The user's map of 28 Dec: one step, its Coder sent back by a message after each of three found something, and at work on
  *  what the last one found. */
 export const sentBack = (over: Partial<ConvState> = {}) =>

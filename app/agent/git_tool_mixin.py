@@ -777,7 +777,8 @@ class GitToolMixin:
             # (a file named like a secret is said above: no diff of it to look at; nor is one a
             # merge brings, settled: unstaged, the commit would drop the other branch's side)
             open_ = [one for one in taken if not is_secret(one) and one not in brought]
-            others = waiting.not_yours(self._factory, cid, root, open_)
+            began = self._git_began(cid) if cid else None
+            others = waiting.not_yours(self._factory, cid, root, open_, began)
             files = waiting.paths_said([path for path, _whose in others])
             mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
             return (
@@ -818,7 +819,9 @@ class GitToolMixin:
             secrets = [one["path"] for one in ours if one["secret"]]
             staged = [one["path"] for one in ours]
             cid = ctx.cid if ctx else None
-            others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
+            began = self._git_began(ctx.cid) if ctx else None
+            asked = waiting.not_yours(self._factory, cid, root, staged, began)
+            others = [one for one, _whose in asked]
             partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
             # (one whose own changes alone the tool staged is no part whose lines are not known)
             unseen = [

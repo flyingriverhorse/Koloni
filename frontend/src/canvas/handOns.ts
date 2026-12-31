@@ -1,5 +1,13 @@
 import { ORCHESTRATOR } from '../agents/agentStatus'
-import { type Finding, foundWords, isMended } from '../agents/foundWords'
+import {
+  type Finding,
+  type FoundLook,
+  foundShort,
+  foundState,
+  isMended,
+  mustChange,
+  plural,
+} from '../agents/foundWords'
 import type { Agent, FileChange } from '../api/types'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
@@ -52,18 +60,31 @@ export function handOns({ agents, channelMessages, fileChanges, runs }: Read): H
 
 const nameOf = (one: HandOn) => [one.from, one.to, one.look].join('|')
 
-export const mustChange = (one: Finding) => one.blocking !== false
+/** Whether it is `its` that mended what `from` found, in the Orchestrator's word.
+ *  shortcut: a mark from before 30 Dec 2026 has the name alone, which one opened after it may have too: the finder's own name
+ *  is the finder, any other the first given work since. Drop that once no such chat is looked at. */
+const mendedBy = ({ by, by_id: id }: Finding, from: Agent, its: Agent) =>
+  id ? id === its.id : by === its.name && (by !== from.name || its.id === from.id)
+
 /** A suggestion counts once it is mended: before that nobody has to take it up. */
 const counts = (one: Finding) => mustChange(one) || isMended(one)
 
 /** What the Orchestrator said became of them leaves nothing to be mended. */
 const isOver = (which: Finding[]) => which.some(one => one.became) && !which.some(one => mustChange(one) && !one.became)
 
-/** What a line says it carries: as many as the box of the one that found them, and once some are mended in its words. */
-export function countOf(all: HandOn[]): { found: number; said?: string } {
+/** How many must change of what a line carries on its way, and what it says: that, and once something was said of them how far
+ *  their mending is; `over`: so is the request, and nobody goes on with them. */
+export function onTheWay(
+  all: HandOn[],
+  over: boolean,
+): { found: number; said: string; look: FoundLook; whys?: string } {
   const which = all.flatMap(one => one.which)
-  if (which.some(isMended)) return { found: which.length, said: foundWords(which) }
-  return { found: all.reduce((sum, one) => sum + one.found, 0) }
+  const found = all.reduce((sum, one) => sum + one.found, 0)
+  if (!over && !which.some(one => one.became)) return { found, said: plural(found, 'finding'), look: 'mending' }
+  if (!which.length) return { found, said: `${plural(found, 'finding')}, ${found > 1 ? 'all ' : ''}open`, look: 'open' }
+  const stand = { on: new Set(which), over }
+  const { look, whys } = foundState(which, stand)
+  return { found, said: foundShort(which, stand), look, whys }
 }
 
 /** The agents one goes on from, answer by answer. */
@@ -130,7 +151,10 @@ function read(state: Read): HandOn[] {
     // (What it wrote down for its own role, such as what it could not try, is counted with the rest: nobody is sent it.)
     const own = (from.findings ?? []).filter(
       one =>
-        one.role === from.role_name && !given.has(one) && !its.includes(one) && (!isMended(one) || one.by === to.name),
+        one.role === from.role_name &&
+        !given.has(one) &&
+        !its.includes(one) &&
+        (!isMended(one) || mendedBy(one, from, to)),
     )
     const which = [...its, ...own]
     const must = handedOn + own.filter(mustChange).length
@@ -152,7 +176,7 @@ function read(state: Read): HandOn[] {
     if (row.kind === 'findings') {
       // (Handed to it, and mended by another in the Orchestrator's word: that is not its own.)
       const handed = namedIn(by, to)
-      const its = handed.filter(one => !isMended(one) || one.by === to.name)
+      const its = handed.filter(one => !isMended(one) || mendedBy(one, by, to))
       const others = handed.filter(one => mustChange(one) && !its.includes(one)).length
       hand(by, to, i, its, Math.max(0, carried(row.content) - others))
     }
@@ -266,7 +290,7 @@ function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
           one,
           // (Said to be mended: by whom is said too.)
           to: isMended(one)
-            ? new Set(here.filter(its => its.name === one.by).map(its => its.id))
+            ? new Set(here.filter(its => mendedBy(one, from, its)).map(its => its.id))
             : one.role === from.role_name
               ? new Set<string>()
               : isFor(one.role, stepOf(from)),

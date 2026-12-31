@@ -167,8 +167,10 @@ class OnTopMixin:
         told too whether this work could go in beside them)."""
         if not look["dirty"]:
             return None
-        root = copy.project
-        said = await asyncio.to_thread(waiting.in_the_way, self._factory, cid, look["dirty"], root)
+        root, began = copy.project, self._git_began(cid) if cid else None
+        said = await asyncio.to_thread(
+            waiting.in_the_way, self._factory, cid, look["dirty"], root, began
+        )
         return said if cid is None else told(said, top)
 
     def _whose_told(self: "AgentRunner", merge_id: str, why: str) -> str:
