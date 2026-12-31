@@ -85,7 +85,7 @@ def test_an_agent_is_told_of_the_shell_it_has_and_of_changes_only_where_it_write
     assert ("Commands run on this machine" in told) == (mine == KOLONIS)  # (KOLONİ's shell)
     assert "check your work. A non-zero exit code" in told or mine == KOLONIS
     # K353: a refusal of its own shell was taken for one of the user's, and the product changed
-    assert "own: no server you start or write listens on it. What an agent's shell is not" in told
+    assert "own: no server you start or write listens on it. What your shell is refused," in told
     assert "may well work for the user: do not change the product for it, say what could" in told
     # (a Coder on a CLI is offered no write tool of KOLONİ's, and writes all the same)
     assert (CHANGES in told) == (role == "Coder")
@@ -97,7 +97,7 @@ def test_a_role_that_runs_no_commands_is_told_of_none(request, wait_run, project
     told = _told(request, wait_run, project_dir, runs, "Planner")
     assert "run_command" not in told.split("You are the Planner sub-agent.")[0]
     assert ITS_OWN not in told and "Commands run on this machine" not in told
-    assert "exit code" not in told and "an agent's shell" not in told
+    assert "exit code" not in told and "your shell is refused" not in told
     # (what stands before it and after it is as it was)
     assert "a command the user declined to run. When you are done, say briefly what you did" in told
 

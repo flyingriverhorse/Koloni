@@ -860,19 +860,24 @@ def _on_ref(session) -> tuple[list[str], list[str]]:
 def merged_branches(session, where) -> dict[str, str | None]:
     """The branches KOLONİ merged into the project, by take_in or a click, each with its commit, of
     the conversations `where` says. Whenever it was: an agent sent on in a later answer still names
-    a branch that came in, and was deleted, in an earlier one. Not one sent as a pull request, nor
-    one put in with no commit: those are not merged, whatever way an old card stored."""
-    return {
-        branch["name"]: (commit or {}).get("sha")
-        for branch, commit in session.execute(
-            select(Merge.branch, Merge.commit)
+    a branch that came in, and was deleted, in an earlier one. A name used again is as its newest
+    work ended. Not one sent as a pull request, nor one put in with no commit: those are not
+    merged, whatever way an old card stored."""
+    newest = {
+        branch["name"]: (status, commit or {})
+        for branch, status, commit in session.execute(
+            select(Merge.branch, Merge.status, Merge.commit)
             .join(Run, Run.id == Merge.run_id)
             .join(Conversation, Conversation.id == Run.conversation_id)
-            .where(where, Merge.status == "applied")
-            .order_by(Merge.decided_at)
+            .where(where)
+            .order_by(Merge.created_at)
         )
         if (branch or {}).get("name")
-        and (commit or {}).get("state") not in ("pull_request", "put_in")
+    }
+    return {
+        name: commit.get("sha")
+        for name, (status, commit) in newest.items()
+        if status == "applied" and commit.get("state") not in ("pull_request", "put_in")
     }
 
 

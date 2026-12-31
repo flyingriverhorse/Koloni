@@ -299,8 +299,8 @@ KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
 # At its end, to whoever runs commands. (Codex's sandbox refused a write to %LOCALAPPDATA%: the
 # Orchestrator took it that the user could not run the program, and moved its data, 30 Dec 2026.)
 SHELL_REFUSED = (
-    " What an agent's shell is not allowed to do, such as writing outside the project, may well "
-    "work for the user: do not change the product for it, say what could not be tried."
+    " What your shell is refused, such as a write outside the project, may well work for the "
+    "user: do not change the product for it, say what could not be tried."
 )
 
 

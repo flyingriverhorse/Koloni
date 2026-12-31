@@ -9,9 +9,11 @@ import asyncio
 import os
 import subprocess
 import threading
+from functools import partial
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app import git as kgit
 from app.agent import card_closed
@@ -24,6 +26,7 @@ from app.agent.take_in_texts import (
     ON_BRANCH,
     WAITS,
 )
+from app.db.models import Merge
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
@@ -334,6 +337,22 @@ def test_a_branch_merged_in_an_earlier_answer_is_no_branch_not_seen(
     pid = snap["conversation"]["project_id"]
     (report,) = client.get(f"/api/projects/{pid}/git").json()["reports"]
     assert report["branch"] == "koloni/two" and report["seen"], report
+    # (there again, it hides no worktree git does not show)
+    git(project_dir, "branch", "koloni/two")
+    (report,) = client.get(f"/api/projects/{pid}/git").json()["reports"]
+    assert not report["seen"], report
+
+
+def test_a_branch_name_used_again_is_as_its_newest_work_ended(make_client, wait_run, project_dir):
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
+    merged = partial(client.app.state.runner._koloni_git, snap["runs"][0]["id"])
+    assert list(merged()[1]) == ["koloni/two"]
+    with client.app.state.session_factory() as session:  # (its later work thrown away)
+        was = session.scalars(select(Merge)).one()
+        later = {"run_id": was.run_id, "agent_id": was.agent_id, "branch": was.branch, "files": []}
+        session.add(Merge(**later, status="discarded"))
+        session.commit()
+    assert merged()[1] == {}
 
 
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):

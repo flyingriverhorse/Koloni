@@ -42,8 +42,9 @@ BROWSER_SCHEMAS = [
         "window or in the dark, and stay so for every step until you set them again or the browser "
         "starts anew. The result says the size and theme, and whether the page is wider than its "
         "window. The picture is shown to you if your model takes images - the result says so - "
-        "and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where "
-        "given. For a model that takes no images, browser_read gives the page's text and outline.",
+        "and saved in .koloni/browser/shots/ for the user, on a tab beside the chat that stays "
+        "behind, and at path too where given: that one comes to the front. For a model that takes "
+        "no images, browser_read gives the page's text and outline.",
         {
             "path": {"type": "string", "description": "Also save it here, a .png in the project."},
             "width": {
