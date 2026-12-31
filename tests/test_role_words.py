@@ -211,8 +211,8 @@ def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_le
 
 def test_the_tester_plays_numbered_cases_and_still_looks_at_the_screen():
     tester = BUILTIN_ROLES["Tester"].instructions
-    assert "in a wide and a narrow window" in tester and "numbered cases" in tester
-    assert "with your own eyes, the whole screen" in tester and "After each step" not in tester
+    assert "number your cases, as many as the work needs" in tester and "wide and narrow" in tester
+    assert "with your own eyes" in tester and "After each step" not in tester
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])

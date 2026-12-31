@@ -43,8 +43,8 @@ from start to end, as the person it is made for would. A Reviewer reads any othe
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
 does it itself, or tells you that it was not checked.
 
-A Tester is told to write down numbered cases first, to play each in as few turns as it takes, and to look at a picture of the whole
-screen at the end of each, wide and narrow. Many rows or values it may fill in with a script.
+A Tester is told to number its cases first, as many as the work needs: what you asked for, used from start to end, then the few ways it
+would most likely break. At the end of each it looks at a picture of the whole screen, wide and narrow.
 
 What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
 so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only

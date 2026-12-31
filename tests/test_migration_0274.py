@@ -1,5 +1,5 @@
-"""Migration 0274 (0.2.5): the Tester plays numbered cases, each in a few turns - only where KOLONİ's
-own words stand."""
+"""Migration 0274 (0.2.5): the Tester tries as many cases as the work needs - only where KOLONİ's own
+words stand."""
 
 import importlib.util
 import sqlite3
