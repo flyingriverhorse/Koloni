@@ -48,7 +48,7 @@ on every push: six jobs that each reached their 45-minute limit, about 400 bille
 On one Ubuntu runner pytest alone took 42 minutes (run 42038019264), so `backend.yml` splits it into
 six parts (`.github/scripts/test_parts.py`: each test file in exactly one part, the largest first
 into the part with the fewest bytes so far, so the parts take about as long), each limited to 30
-minutes (45 on Windows or with coverage). That shortens the wait (about 10 minutes
+minutes (45 on Windows, on macOS or with coverage). That shortens the wait (about 10 minutes
 instead of 17 with three parts), not the bill: a push costs about 70 billed minutes (pytest's ~45
 spread over six runners, plus each runner's ~2 minutes of setup, the lint part, the frontend, the
 guide and actionlint). More parts would add setup minutes faster than they cut the wait. With `SONAR_TOKEN` set, coverage slows the
