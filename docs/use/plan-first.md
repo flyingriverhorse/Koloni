@@ -151,7 +151,7 @@ Once you approve, the [map](chat-and-canvas.md#the-map-of-the-steps) shows what 
 and what was left out or added. Where the Orchestrator said what would show the job was done, that stands under the last step.
 A step that a review sent back has a line to it:
 
-![The same plan later: one step left out, with why, one more step in it that is done, and a line from the Reviewer's step back to the one that mends its two findings](../images/canvas-steps-back.png)
+![The same plan later: one step left out, with why, one more step in it that is done, and a line from the Reviewer to the agent that mends its two findings](../images/canvas-steps-back.png)
 
 A plan with no list of steps has a **Plan** node beside the Orchestrator instead.
 
