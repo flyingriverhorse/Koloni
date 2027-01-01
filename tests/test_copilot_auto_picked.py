@@ -123,6 +123,26 @@ def test_its_own_tool_search_goes_on_to_koloni_s_tools(
     assert "koloni-read_file here" in seen["stdin"] and "mcp__koloni__" not in seen["stdin"]
 
 
+@pytest.mark.parametrize("name", ["read_file", "mcp__koloni__read_file", "koloni-no_such"])
+def test_a_tool_of_koloni_s_named_wrong_does_not_end_the_run(
+    settings_env, tmp_path, project_dir, wait_run, name
+):
+    # (F1139, F1140, live: haiku wrote list_dir, or mcp__koloni__list_dir, and got no answer)
+    client, _snap, seen = ran_on_auto(
+        settings_env,
+        tmp_path,
+        project_dir,
+        wait_run,
+        script=[
+            {"wrong": name},
+            {"call": "read_file", "args": {"path": "hello.py"}},
+            {"say": "OK"},
+        ],
+    )
+    client.__exit__(None, None, None)
+    assert "print('hi')" in json.dumps(seen["results"])
+
+
 def test_what_auto_picked_is_on_record_also_when_the_session_is_stopped(
     settings_env, tmp_path, project_dir, wait_run
 ):

@@ -4063,13 +4063,13 @@ class CopilotNativeClient(CodexNativeClient):
     effort_flag = CopilotSessionClient.effort_flag
     effort_words = CopilotSessionClient.effort_words
     own_web = False  # no web tool of its own given: KOLONİ's are bridged (`NativeMixin`)
-    # Seen live: it sent its patch as a command (`git apply`), refused, and gave up the
-    # change. Its own file tools are file cards - create and edit, or apply_patch on models that
-    # have no others; KOLONİ's write tools it has only read-only.
+    # Seen live: its patch sent as a command (`git apply`) was refused, and it gave up. Its own
+    # file tools are file cards: create and edit, or apply_patch on models that have no others.
     rules = NATIVE_RULES + (
-        "\n\nKOLONİ's tools are named koloni-… here (koloni-ask_user). To change a file, "
-        "use your own: create and edit, or apply_patch where that is yours (KOLONİ's write_file / "
-        "edit_file where you have them), not a shell command (git apply, a patch piped into one)."
+        "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
+        "is yours (KOLONİ's write_file / edit_file where you have them), not a patch run as a "
+        "shell command (git apply, a patch piped into apply_patch in the shell). "
+        "KOLONİ's tools are named koloni-… here: ask_user is koloni-ask_user."
     )
 
     def __init__(

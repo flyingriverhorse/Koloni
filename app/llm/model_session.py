@@ -1044,9 +1044,15 @@ def raise_if_not_on_account(said: str, model: str | None, sent: bool = False) ->
         raise OwnStop(f"Copilot can't use {model} on your account: pick another model")
 
 
-def _finds(said: dict, key: str) -> bool:
-    """Copilot's own tool search (`COPILOT_FINDS`): by its name, and of no MCP server's."""
-    return said.get(key) in COPILOT_FINDS and said.get("mcpServerName") is None
+def _its_own(said: dict, key: str, kolonis: set[str]) -> bool:
+    """Whether Copilot names a tool of its own: none of KOLONİ's server, nor its tool search
+    (`COPILOT_FINDS`), nor one of `kolonis` its model got the name of wrong, bare or as in Claude
+    Code. Copilot has none of that name and tells its model so (measured, 1 Jan 2027)."""
+    name, server = str(said.get(key)), said.get("mcpServerName")
+    if server is None:
+        wrong = name in kolonis or name.startswith((PREFIX, COPILOT_PREFIX))
+        return not wrong and name not in COPILOT_FINDS
+    return server != SERVER
 
 
 # Copilot's routings of its own models, as its 1.0.114 package types them: Auto's tier
@@ -1134,6 +1140,7 @@ class CopilotSessionClient(CliSessionClient):
         self._sessions, self._provider = sessions, provider
         self._base_url, self._api_key, self._options = base_url, api_key, dict(options or {})
         self._context = context  # the model row's tier
+        self._kolonis: set[str] = set()  # KOLONİ's tools given, by their bare names (`_its_own`)
         # The model row's routing: only its auto's or fusion's own, only on GitHub's account.
         self._routing = (
             routing
@@ -1264,6 +1271,7 @@ class CopilotSessionClient(CliSessionClient):
         # Code gets MCP_TOOL_TIMEOUT, Codex tool_timeout_sec: 24 h) - a run_command, which has no
         # time limit unless the user set a Longest command, may be given up on by it;
         # measure it and set one where it has one.
+        self._kolonis |= {name.removeprefix(PREFIX) for name in allowed}
         names = [COPILOT_PREFIX + name.removeprefix(PREFIX) for name in allowed]
         arguments = [
             "--output-format",
@@ -1364,11 +1372,7 @@ class CopilotSessionClient(CliSessionClient):
             return [{"type": "koloni.usage", "counted": copilot_counts(data)}]
         if kind == "session.compaction_complete":  # (as natively; not seen with -p)
             return [{"type": "koloni.line", "item": copilot_compacted(data, self._hide)}]
-        if (
-            kind == "tool.execution_start"
-            and data.get("mcpServerName") != SERVER
-            and not (_finds(data, "toolName"))
-        ):
+        if kind == "tool.execution_start" and _its_own(data, "toolName", self._kolonis):
             raise OwnStop(
                 f"{self.label} used a tool of its own ({data.get('toolName')}); "
                 "the session was stopped"
@@ -1377,16 +1381,15 @@ class CopilotSessionClient(CliSessionClient):
             blocks: list[dict] = []
             if data.get("content"):
                 blocks.append({"type": "text", "text": str(data["content"])})
-            # (Its tool search is no tool of KOLONİ's: nothing comes to its server for it.)
-            asked = [_dict(one) for one in data.get("toolRequests") or []]
-            for request in [one for one in asked if not _finds(one, "name")]:
-                if request.get("mcpServerName") != SERVER:
+            for request in map(_dict, data.get("toolRequests") or []):
+                if _its_own(request, "name", self._kolonis):
                     raise OwnStop(
                         f"{self.label} asked for a tool of its own ({request.get('name')}); "
                         "the session was stopped"
                     )
-                name = PREFIX + str(request.get("mcpToolName"))
-                blocks.append({"type": "tool_use", "name": name})
+                if request.get("mcpServerName") == SERVER:  # (else nothing comes to its server)
+                    name = PREFIX + str(request.get("mcpToolName"))
+                    blocks.append({"type": "tool_use", "name": name})
             return [{"type": "assistant", "message": {"content": blocks}}] if blocks else []
         if kind == "session.error":
             raise_if_not_on_account(str(data.get("message")), self._model)
