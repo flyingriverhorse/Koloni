@@ -442,14 +442,14 @@ REVIEW_TESTS_WHERE = (
 # found both (one run each, 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
-# had it look at all four mends of a small script, two of them small (169 s of 516, Session).
+# had it look at all four mends of a small script, two of them small (169 s of 516, Session). Said
+# of it alone, a Tester was opened again for two lines of a page's look: 152 s, more than its first
+# look cost, and nothing found (1 Jan 2027).
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
     "pass: spawn_agent with the role Security reviewer, small work and your own too, once. "
-    "What was mended after it you try yourself, by the very way in it gave; it looks again only at "
-    "a hole that let someone in, or read, change or run what is not theirs, and only where you "
-    "cannot try that. An offline page or a script on one's own files with none of that needs none. "
+    "An offline page or a script on one's own files with none of that needs none. "
     "Have any other big change read by a Reviewer, and "
     "anything new that shows on the screen or on paper, be it one box or one list, once it is in "
     "the project, used by a Tester "
@@ -460,6 +460,9 @@ REVIEW_YOURS = (
     "finding. A small edit needs neither; "
     "where both are worth it, open them in one reply. Small work they look at with medium effort, "
     "opened as soon as it first runs: do your own trying while they look, not before. "
+    "What is mended after any of them you try yourself, by the very steps or way in it gave, and "
+    "that is enough: one looks again only at a security hole that let someone in, or read, change "
+    "or run what is not theirs, where you cannot try it, or at mending as big as new work. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security hole that can be used is mended all the same). A wish for something new goes "

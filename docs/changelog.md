@@ -23,6 +23,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Orchestrator**: it runs the project's whole tests once, when the work is finished and what its checkers found is mended, and only the tests near its change before that; a small thing a checker finds in an agent's work it mends itself, and tries the mend itself: nobody looks a second time but at a serious security hole. On a sign-in page the same tests had run four times, 170 of 578 seconds. It says at the end what a checker could not try, and an agent deletes the copies its own trials left in the temporary folder.
 - **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](getting-started/quick-start.md#2-add-a-model)).
 - **Models**: on a fresh install, KOLONİ makes the first CLI that is ready the one new chats run on, once, and names its model with **Change** beside it. An existing installation keeps its default, also with every chat deleted ([docs](getting-started/quick-start.md#2-add-a-model)).
 - **Models**: on a new installation the Orchestrator is a strong model by itself: with no model picked, a chat runs on the first **Strongest** model of the provider's list, and with an empty list on the CLI's own default. The agents it opens go on as before, on cheaper ones, and so does a source of **Memory** with no model under **Learn with** (**KOLONİ's choice**). A chat of an existing installation and a **Default model** you set are not changed ([docs](models/providers.md#which-model-a-chat-uses)).
@@ -79,6 +80,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Full auto**: a checker may put made-up records into the trial server it started. The judge is shown where that server was started and with what, and is no longer told that code standing on the line could not be read. It had taken such a trial for your real records.
 - **Computer** (Windows): a path an agent writes into a save window is where the file goes. Before, the window showed it and saved under its own proposed name, in your Documents.
 - **Claude Code**: what Opus 5.5 and 5.6, Sonnet 5.5 and 5.6 and Fable 5 write between their steps is in the chat again: how the work goes, an answer to what you asked meanwhile, a question to you. Claude Code hands it on in another form since those models, and KOLONİ dropped it. The same goes for an Anthropic key.
 - **Chat**: what you write while the Orchestrator works is answered before its next step, and the work goes on. In a trial a question had reached it in 14 seconds and was never answered.

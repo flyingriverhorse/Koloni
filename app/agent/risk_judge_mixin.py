@@ -1208,6 +1208,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         deletes = "".join(f' "./{one}"' for one in made_here.deleted(line, ""))
         older, more = older_steps.picked(line + deletes, steps) if line else ({}, 0)
         said = older_steps.MORE_ONE if more == 1 else older_steps.MORE
+        port = older_steps.port(line)
         # (what is further back was not looked at)
         least = "at least " if before == older_steps.MOST_STEPS else ""
         shown = [
@@ -1223,7 +1224,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             *shown,
             *([said.format(least=least, more=more)] if more else []),
             *(
-                failed.get(call_id, "") + _step(session, call_id, name, head[:read])
+                failed.get(call_id, "")
+                + (
+                    older_steps.around(_older_step(session, call_id, name), port)
+                    if port and port.search(head)
+                    else _step(session, call_id, name, head[:read])
+                )
                 for call_id, name, head, _status in done[before:]
             ),
         ]

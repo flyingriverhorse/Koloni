@@ -23,6 +23,8 @@ MOST_STEPS, READ, SHOWN_READ = 300, 4000, 16_000
 MOST_NAMES = 48  # (of a line: a script handed to a shell has thousands)
 # Of a step cut round a name: its beginning, and what stands before the name (a file's address).
 _START, _BEFORE, _GAP = 150, 90, " … "
+# An address on this machine, by its port: what listens there is told by the step that started it.
+_HERE = re.compile(r"(?i)(?<![\w.-])(?:127\.0\.0\.1|localhost|\[::1\]):(\d{4,5})(?!\d)")
 
 
 def _names(line: str) -> list[str]:
@@ -32,7 +34,7 @@ def _names(line: str) -> list[str]:
     (`_risk_earlier`); add it if it is missed (a script's `os.path.join` is such a word too)."""
     words = re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", line)
     words += re.findall(r"[^\s'\"`|&;<>(){}\[\],=]+", line)
-    found: dict[str, None] = {}
+    found: dict[str, None] = dict.fromkeys(_HERE.findall(line)[:OLDER])
     for word in words:
         parts = [one.strip(" '\"").rstrip(".") for one in re.split(r"[\\/:]", word)]
         *_above, folder, last = ["", "", *(one for one in parts if one)]
@@ -46,6 +48,14 @@ def _names(line: str) -> list[str]:
         if last:
             found |= {f"{folder}/{last}": None, last: None} if folder else {last: None}
     return list(found)[:MOST_NAMES]
+
+
+def port(line: str) -> re.Pattern[str] | None:
+    """The port of this machine that a line speaks to, as a step has it that started what listens
+    there (`serve(Book("trial/t.db"), 51577)`): shown that step's first characters alone, the judge
+    took a Tester's own trial server for the user's real records (1 Jan 2027). None: none."""
+    at = _HERE.search(line)
+    return re.compile(rf"(?<![\w.-]){at[1]}(?![\w-]|\.\w)") if at else None
 
 
 def _reads(tool: str, arguments: str) -> bool:
