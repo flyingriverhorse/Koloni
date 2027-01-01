@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.agent import on_top, waiting
+from app.agent import on_top, own_stage, waiting
 from app.agent.take_in_texts import (
     BRANCH_OVER_USERS_LEAD,
     BRANCH_USERS_LEAD,
@@ -827,6 +827,7 @@ at = pathlib.Path("dist/assets")
 (at / "index-old.js").unlink(missing_ok=True)
 (at / f"index-{sys.argv[1]}.js").write_text("new\\n")
 pathlib.Path("dist/index.html").write_text(sys.argv[1] + "\\n")
+pathlib.Path("report.txt").write_text("sizes\\n")
 """
 
 
@@ -856,6 +857,7 @@ def test_what_a_command_built_is_the_chats_and_the_users_edits_beside_it_are_sti
     make_client,
     wait_run,
     repo,  # noqa: F811
+    monkeypatch,
 ):
     # K365 (the user, 31 December 2026): "also holds uncommitted changes that were in
     # frontend/dist/assets/index-C7Da0gzW.js and that KOLONİ has no record of the Orchestrator
@@ -869,7 +871,9 @@ def test_what_a_command_built_is_the_chats_and_the_users_edits_beside_it_are_sti
         aged(repo, "dist/mine.css", b"the user's too\n")
         return step(call("git", {"action": "stage", "paths": ALL}, "g1"))
 
-    ours = ["dist/index.html", "dist/assets/index-new.js", "dist/assets/index-old.js"]
+    # (in Session each is on record too, as seen to change while the CLI worked: K442)
+    monkeypatch.setattr(own_stage, "watched", lambda *_args: True)
+    ours = ["dist/index.html", "dist/assets/index-new.js", "dist/assets/index-old.js", "report.txt"]
     theirs = ["dist/early.css", "dist/mine.css", "notes.txt"]
     ALL = [*ours, *theirs]
     lead = [
@@ -949,9 +953,9 @@ def test_only_a_command_that_ended_in_the_project_in_this_chat_since_it_began_bu
         session.commit()
         since = began - 2 * minute
         ask = (repo, ["dist/a.js", "a.js"])
-        # (one outside a build folder is the watcher's to know, never told by its time)
-        assert waiting.built(factory, cid, *ask, (since, set())) == {"dist/a.js"}
-        assert waiting.built(factory, cid, *ask, (since, {"dist/a.js"})) == set()
+        # (in any folder: a script makes a file where it is asked to, K442)
+        assert waiting.built(factory, cid, *ask, (since, set())) == {"dist/a.js", "a.js"}
+        assert waiting.built(factory, cid, *ask, (since, {"dist/a.js"})) == {"a.js"}
         assert waiting.built(factory, cid, *ask, None) == set()
         if shape == "copy":
             agent.copy = {"state": "own"}

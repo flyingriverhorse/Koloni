@@ -91,7 +91,8 @@ STAGED_BESIDE = (
     "{refused} - one that covers a file staged here too does not apply to what is staged now."
 )
 THEIRS = (
-    "{path}: nothing of it was staged - KOLONİ has no record of you changing it in this chat: its "
+    "{path}: nothing of it was staged - KOLONİ has no record of you changing it in this chat. "
+    "Where a command of yours made it, stage it without own; else its "
     "uncommitted changes are not yours."
 )
 # The blob each file's own changes went into the index as, by (project, `path_key`): a commit of

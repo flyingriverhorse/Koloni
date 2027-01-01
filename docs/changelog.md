@@ -82,7 +82,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back ([docs](use/source-control.md#your-own-unfinished-work)).
+- **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back. The Orchestrator is no longer told so of them either ([docs](use/source-control.md#your-own-unfinished-work)).
 - **Chat**: what you write while the Orchestrator works stands where you said it, with its answer under it. Before, all you wrote during one answer stood in a row over it, and the answers came far below.
 - **Canvas**: a step whose work you threw away on its card says **Thrown away by you**. Before, it stayed ticked with no
   word of it.
