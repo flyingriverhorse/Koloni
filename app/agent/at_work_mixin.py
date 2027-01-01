@@ -937,7 +937,9 @@ class AtWorkMixin:
                 )
             )
             spoken = [self._word_spoken.pop(word.id, None) for word in words]
-            runs = requeued(session, session.get_one(Run, run_id), words, spoken)
+            turn = session.get_one(Run, run_id)
+            joined = self.work_joined(session, cid, turn.topic_id)
+            runs = requeued(session, turn, words, spoken, joined)
             session.commit()
             sent = [
                 (run_out(run), message_out(word)) for run, word in zip(runs, words, strict=True)

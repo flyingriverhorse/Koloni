@@ -23,7 +23,7 @@ KOLONİ's own words, as they appear on screen.
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
   their changes. It can end while agents it opened work on. The canvas draws one request at a time: your message, its
-  answer, the agents, and the answers their reports started. **Stop** ends the answer, not the agents it opened in the
+  answer, the agents, the answers their reports started, and what you wrote while they worked. **Stop** ends the answer, not the agents it opened in the
   background. See [Chat and canvas](../use/chat-and-canvas.md).
 
 **Background agent**

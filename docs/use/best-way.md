@@ -109,7 +109,8 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
-   The Canvas stays on them when you write something else meanwhile; that other work is under **Recent**. Once the Best way is over, the Canvas goes to it
+   The Canvas stays on them when you write something else meanwhile. What you write while they work is [drawn with them](talk-while-agents-work.md#into-the-work);
+   work of another topic is under **Recent**. Once the Best way is over, the Canvas goes to that
    where it is still at work or waits for you, and otherwise stays on the ways until your next message.
 5. **It throws the others away** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).

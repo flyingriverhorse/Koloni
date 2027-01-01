@@ -1188,7 +1188,7 @@ def _goes_on(runner: "AgentRunner", wish: Wish) -> bool:
             session.scalar(
                 select(Run.id)
                 .where(
-                    Run.id.in_(wish.runs) | Run.woken_by.in_(wish.runs),
+                    Run.id.in_(wish.runs) | (Run.woken_by.in_(wish.runs) & Run.woken),
                     Run.status.not_in(TERMINAL),
                 )
                 .limit(1)

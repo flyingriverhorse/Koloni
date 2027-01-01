@@ -20,7 +20,7 @@ from app import git
 from app import memory as kept
 from app.agent import asks_open, best_way, findings_marked, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
-from app.agent.chain import chain_of
+from app.agent.chain import request_of
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.git_tool_mixin import NOT_IN_TIME
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
@@ -871,8 +871,8 @@ class SpawnMixin(OpenHereMixin):
         """`_spawn_one`'s findings_from: the agent's id and the findings it hands on, checked, the
         task with them under it, and what its opener is told of a later look (`_looked_after`)."""
         with self._factory() as session:
-            # (of an answer a report woke, the earlier answers' of its message too: newest first)
-            chain = chain_of(session, ctx.run_id)
+            # (of the earlier answers of its request too: newest first)
+            chain = request_of(session, ctx.run_id)
             found = next(
                 (one for run in reversed(chain) if (one := _agent_named(session, run, source))),
                 None,

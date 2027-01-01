@@ -16,7 +16,7 @@ choices:
 | Choose it when | you know what you want, and want to see the steps before they are done | you are not sure yet what you want, or there is more than one way |
 | Before the card | a question only where it cannot plan without you | one question at a time, each with what it recommends; for a big job also the two or three ways there are |
 | The card | **Approve this plan?** | **Approve this design?**: the steps too, and under **Details** why, what is left out, the ways weighed, the decisions and **Done when** |
-| Which jobs | every message | any but a question or a job with one obvious result |
+| Which jobs | every message, but what you write [into approved work that goes on](#after-you-approve) | any but a question or a job with one obvious result |
 | Kept in the project | `.koloni/plans/` | `.koloni/specs/` |
 
 `/plan` and `/spec` alone turn their choice on, and off again. **With a job after it**, the message is sent at once: `/plan add a CSV
@@ -100,15 +100,17 @@ runs as it does for any message:
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
 - **With 2 to 30 steps left in one numbered list**, KOLONİ puts them over the message box as soon as you approve.
   It includes your added lines. Otherwise, and with agy before 1.4.9, the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
-- **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
-  says is not needed stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One
+- **No approved step gets lost while that work goes on**, in its answer, in those its agents' reports start and in those to what you write
+  into it. One the Orchestrator says is not needed stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One
   it only forgot to list stays as it was. One your plan did not have says "Added on the way". Steps it sends in other words and
-  without their numbers are not taken: KOLONİ shows it the numbered list and asks again. If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
+  without their numbers are not taken: KOLONİ shows it the numbered list and asks again. If you write "go on" after a **Stop**, with no agent at work any more, the Orchestrator starts a new list; the old one stays in
   its answer.
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.
-- To put something right on the way, write it and press **Send now**: it goes into the work, which reads it at its next step.
+- **To add, change or drop something on the way, write it.** It goes into the work, with no new plan and no second approval:
+  with **Send now** while an answer runs, and with **Send** while only agents are at work
+  ([more](talk-while-agents-work.md#into-the-work)). For a job of its own write `/plan` and the job.
 - No test runs by itself at the end. Say "run the tests" if you want to be sure of it.
 
 **A push needs your own words.** "Add a CSV export and push it to origin" lets the push go. The plan's text does not count, even
@@ -126,7 +128,7 @@ neither is named by the first words of your request.
 - It holds the text you approved, word for word, with your edits.
 - Each step is a checkbox. KOLONİ ticks it when the Orchestrator marks the step done in
   [your list](#after-you-approve), and clears it when the step goes back to work. A line you reworded in the file is left alone.
-- While that work goes on the boxes follow the list, so a tick you set by hand is cleared too. After **Stop** and "go on" nobody ticks.
+- While that work goes on the boxes follow the list, so a tick you set by hand is cleared too. Once a new list took its place nobody ticks.
 - Where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself. In a
   design it always marks **Done when** itself.
 - An agent the Orchestrator opens gets the path to read, not to mark.

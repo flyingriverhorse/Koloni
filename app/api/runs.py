@@ -52,7 +52,8 @@ def stop(session: Session, request: Request, run: Run) -> None:
     if run.status != "queued" and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
-    was_queued = run.status == "queued"
+    if was_queued := run.status == "queued":
+        run.woken_by = None  # (taken out of the queue, it is no answer of the work it waited for)
     run.status = "cancelled" if was_queued else "interrupted"
     run.ended_at = now()
     settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)

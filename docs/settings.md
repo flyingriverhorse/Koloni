@@ -189,7 +189,7 @@ The secret variables that commands may see are on the [Project page](use/project
 | Setting | What it does | At first |
 |---|---|---|
 | **Monthly budget** | How much all of KOLONİ may spend this calendar month, in the currency of your prices. At 80% you are told; at 100% a new message asks first. Work on a model with no price is not counted. | None |
-| **Tokens one message's work may take** | A limit for all the agents that work on one message, and the answers their reports wake. Over it, the work stops as failed and says so. A message that goes on with it starts from zero. | None |
+| **Tokens one message's work may take** | A limit for all the agents that work on one message, the answers their reports wake, and [what you write while they work](use/talk-while-agents-work.md#into-the-work). Over it, the work stops as failed and says so. A message that goes on with it starts from zero. | None |
 
 Only what a model reports is counted. See [Usage and budgets](money/usage.md#a-jobs-budget). A provider's own limits are on
 its [Limits](models/limits.md) tab.

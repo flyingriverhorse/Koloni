@@ -295,7 +295,8 @@ only the levels are set, and then only each agent's time limits hold a chain of 
 
 ## Plan first { #plan-first }
 
-With **Plan first** on, each new message first gets a plan. While it plans, an agent can only read, search and ask you.
+With **Plan first** on, each new message first gets a plan. What you write while agents carry out a plan you approved goes
+[into that work](talk-while-agents-work.md#into-the-work) instead, with no new plan. While it plans, an agent can only read, search and ask you.
 The work you approve runs at the chat's level. The plan's words are the model's, not yours: a push or a pull request it
 mentions still needs your own word ([After you approve](plan-first.md#after-you-approve)).
 

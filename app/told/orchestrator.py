@@ -119,6 +119,14 @@ STEPS_SO_FAR = (
     "First bring it up to date with update_plan, by what the reports show: the same list, the done "
     "ones marked completed. Keep it so while you go on."
 )
+# ...and in an answer to what the user wrote while that request's agents work on (`work_joined`).
+STEPS_GO_ON = (
+    "The user wrote while the work on your list of steps goes on:\n{steps}\n"
+    "What they ask for now is part of that work: send the same list with update_plan, the done "
+    "ones marked completed, and go on. What they add is a new step of it. What they no longer "
+    "want is left_out, with why, and you stop the agent at work on it (stop_agent). Ask for no "
+    "new approval. A question changes nothing in the list: answer it."
+)
 
 # A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the
 # one who does the work needs goes under `DETAILS`, folded on the page (frontend `planParts`).

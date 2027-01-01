@@ -20,7 +20,7 @@ from app.db.models import Conversation, Message, Run
 from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from app.told.orchestrator import STEPS_SO_FAR, WOKEN
+from app.told.orchestrator import STEPS_GO_ON, STEPS_SO_FAR, WOKEN
 from tests.conftest import Gate, answer_question
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -38,6 +38,7 @@ from tests.test_outlive_scenarios import (
     until_true,
 )
 from tests.test_parallel import statuses, until
+from tests.test_send_now import now as send_now
 from tests.test_session_agent import _local, session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import call, role_id, step
@@ -129,6 +130,27 @@ def test_a_woken_cli_answer_is_given_the_requests_steps(cli_chat, monkeypatch, r
     assert seen["thread_method"] == ("thread/resume" if resumes else "thread/start")
     told = STEPS_SO_FAR.format(steps="- Mend it (inProgress)\n- Test it (pending)")
     assert (seen["stdin"] + json.dumps(seen["thread"])).count(json.dumps(told)[1:-1]) == 1
+
+
+@pytest.mark.parametrize("resumes", [True, False])
+def test_what_they_write_into_the_work_is_answered_with_its_steps(cli_chat, monkeypatch, resumes):
+    steps = [{"step": "Mend it", "status": "inProgress"}, {"step": "Test it", "status": "pending"}]
+    client, cid, run_id, gate, rescript, record = cli_chat(
+        {"koloni": "update_plan", "args": {"steps": steps}}
+    )
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    if not resumes:
+        monkeypatch.setattr(CodexNativeClient, "resumes", property(lambda _self: False))
+    rescript({"say": "A button too, then."})
+    run = send_now(client, cid, "and a button").json()["run"]
+    assert (run["woken_by"], run["woken"]) == (run_id, False)
+    until(client, cid, lambda s: s["runs"][-1]["status"] == "completed", timeout=30)
+    seen = record()
+    assert seen["thread_method"] == ("thread/resume" if resumes else "thread/start")
+    told = STEPS_GO_ON.format(steps="- Mend it (inProgress)\n- Test it (pending)")
+    assert (seen["stdin"] + json.dumps(seen["thread"])).count(json.dumps(told)[1:-1]) == 1
+    gate.release()
+    settled(client, cid, 30)
 
 
 def test_a_clis_question_it_escaped_twice_is_read_in_letters(cli_chat):

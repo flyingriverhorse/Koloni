@@ -497,9 +497,10 @@ def test_a_chain_over_its_limit_holds_back_no_other_chain_and_says_so_once(
     )
     cid, first = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, first)
-    second = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "and B"}, headers=ORIGIN
-    ).json()["run"]["id"]
+    # (a topic of its own: else it goes into the first one's work, and its limit - K454)
+    body = {"content": "and B", "new_topic": True}
+    second = client.post(f"/api/conversations/{cid}/messages", json=body, headers=ORIGIN)
+    second = second.json()["run"]["id"]
     wait_run(client, cid, second)
     pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
     assert (

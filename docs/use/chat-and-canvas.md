@@ -185,7 +185,8 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.
-- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
+- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. So is the
+  answer to what you write [while its agents work](talk-while-agents-work.md#into-the-work). A new list
   takes the older one's place; a list of one step is not shown.
 - **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
   done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have

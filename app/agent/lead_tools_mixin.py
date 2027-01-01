@@ -21,7 +21,7 @@ from app import git
 from app import memory as kept
 from app.agent import findings_marked, open_folder, plan_document, plan_list, tell_user, waiting
 from app.agent.cards import _answer
-from app.agent.chain import chain_of, plan_work, work_message
+from app.agent.chain import plan_work, request_of, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
@@ -61,6 +61,7 @@ from app.told.orchestrator import (
     ROLE_OPEN_HERE,
     SPEC_AND_PLAN,
     STANDING_NOTED,
+    STEPS_GO_ON,
     STEPS_SO_FAR,
     TALKS_PROMPT,
     WAYS_PROMPT,
@@ -337,7 +338,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
-            runs = chain_of(session, ctx.run_id)
+            runs = request_of(session, ctx.run_id)
             before, points, approved = self._list_so_far(session, runs)
             on_steps = select(Agent.id).where(Agent.run_id.in_(runs), Agent.step.is_not(None))
             begun = plan_list.begun((*given, *before)) or session.scalar(on_steps.limit(1))
@@ -373,7 +374,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         with self._factory() as session:
             old = session.execute(
                 select(Agent.id, Agent.name, Agent.status).where(
-                    Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                    Agent.run_id.in_(request_of(session, ctx.run_id)),
                     Agent.step.is_not(None),
                 )
             ).all()
@@ -475,7 +476,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return
         step, role = plan_list.number(args.get("step")), title_of(agent.role)
         with self._factory() as session:
-            steps, _points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            steps, _points, approved = self._list_so_far(session, request_of(session, ctx.run_id))
             sent = _as_sent(session, ctx) if step and approved else {}
         step = plan_list.meant(steps, sent, step, role)
         if step is None and opened:
@@ -491,24 +492,25 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         haiku gave two of step 3 the number 4, and the map showed them at a later step."""
         if (step := session.get_one(Agent, agent.agent_id).step) is None:
             return ""
-        steps, _points, _approved = self._list_so_far(session, chain_of(session, agent.run_id))
+        steps, _points, _approved = self._list_so_far(session, request_of(session, agent.run_id))
         words = next((one["step"] for one in steps if one.get("id") == step), None)
         return plan_list.ON_STEP.format(id=step, words=words) if words else ""
 
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke
-        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
-        newest, and one step is no list), with all it said of them. The same at each step of the
-        answer. "" where none was shown, all are done - and every point of `done_when` met - or it
-        has no update_plan."""
+        (`STEPS_SO_FAR`) or the user's message into its work started (`STEPS_GO_ON`): its own list
+        to go on with, as the page has it (`stepList.ts`: the newest, and one step is no list),
+        with all it said of them. The same at each step of the answer. "" where none was shown, all
+        are done - and every point of `done_when` met - or it has no update_plan."""
         if not self._at_work_open(ctx):
             return ""
-        earlier = [one for one in chain_of(session, ctx.run_id) if one != ctx.run_id]
+        earlier = [one for one in request_of(session, ctx.run_id) if one != ctx.run_id]
         steps, points, _approved = self._list_so_far(session, earlier)
         over = all(one["status"] in plan_list.OVER for one in steps)
         if len(steps) < 2 or (over and all(one["met"] for one in points)):
             return ""
-        return STEPS_SO_FAR.format(steps=plan_list.told(steps, points))
+        told = STEPS_SO_FAR if session.get_one(Run, ctx.run_id).woken else STEPS_GO_ON
+        return told.format(steps=plan_list.told(steps, points))
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 

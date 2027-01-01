@@ -227,7 +227,8 @@ class Run(Base):
     # work in as a plain chat's turn - its message is never the user's word.
     users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # An agent's report, or the end of GitHub's checks it watched (`CiWatch`), started it, no
-    # message; `woken_by`: that agent's - or watch's - turn (`app.agent.chain`);
+    # message; `woken_by`: that agent's - or watch's - turn (`app.agent.chain`), or, not `woken`,
+    # the answer whose work the user's message went into (`LivingMixin.work_joined`);
     # `outlived`: an agent of it worked on past its answer - that, or its watch, may wake one.
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     woken_by: Mapped[str | None] = mapped_column(String(32), default=None)

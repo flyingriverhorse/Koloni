@@ -470,7 +470,7 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     const agents = groups.get(run.id) ?? []
     const turn = turnOfRun(state, run)
     if (turn !== run.id) drawnIn.set(run.id, turn)
-    const requestId = requestIdOf(run, turn)
+    const requestId = `request:${run.id}`
     const attached = requestNodes(state, run, request, turn, requestId, nodes, edges)
     approvedPlan(state.runs[index - 1], run, agents, nodes, edges)
 
@@ -515,10 +515,8 @@ function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edg
   }
 }
 
-/** The message an answer hangs from: its turn's - or your own words sent into a woken answer. */
-const requestIdOf = (run: Run, turn: string) => `request:${run.woken ? run.id : turn}`
-
-/** Of a woken answer drawn in an earlier one's turn: its Orchestrator, before which your words into it stand. */
+/** Of an answer drawn in an earlier one's turn - a report woke it, or your message went into work going on: its
+ *  Orchestrator, before which your words stand. */
 function wordsInto(state: ConvState, run: Run, turn: string): Pick<GraphNode, 'into'> {
   const lead = turn !== run.id && state.agents.find(a => a.run_id === run.id && a.depth === 0)
   return lead ? { into: lead.id } : {}
@@ -534,27 +532,26 @@ function requestNodes(
   nodes: GraphNode[],
   edges: GraphEdge[],
 ) {
-  const words = turn === run.id || run.woken ? request : undefined
   const into = wordsInto(state, run, turn)
-  if (words) {
+  if (request) {
     nodes.push({
       id: requestId,
       ...into,
       kind: 'request',
       runId: run.id,
-      refId: words.id,
+      refId: request.id,
       data: {
-        text: shortWords(words.content).slice(0, 140),
-        time: words.created_at,
+        text: shortWords(request.content).slice(0, 140),
+        time: request.created_at,
         queued: run.status === 'queued',
-        trigger: words.role === 'trigger' ? (run.trigger_name ?? '') : null,
+        trigger: request.role === 'trigger' ? (run.trigger_name ?? '') : null,
       },
     })
   }
 
   // The files the user attached to it (slice 85b): small nodes beside its request - more than FOLD_FILES, a box of
   // them, folded - each joined by a dashed line to the agents it was handed to (drawn below, once they are).
-  const attached = words ? state.attachments.filter(a => a.message_id === words.id && !a.frame_of) : []
+  const attached = request ? state.attachments.filter(a => a.message_id === request.id && !a.frame_of) : []
   const box = attached.length > FOLD_FILES ? `files:${run.id}` : undefined
   if (box) {
     const data: GroupData = {
@@ -564,7 +561,7 @@ function requestNodes(
       finished: true,
       open: true,
     }
-    nodes.push({ id: box, ...into, kind: 'files', runId: run.id, refId: words!.id, data })
+    nodes.push({ id: box, ...into, kind: 'files', runId: run.id, refId: request!.id, data })
   }
   for (const file of attached) {
     const { label, colour, meta } = shown(file)

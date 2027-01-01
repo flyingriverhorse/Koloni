@@ -18,6 +18,23 @@ While an answer runs, the message box has two ways to send:
 
 With no answer running there is only **Send**, also while agents work on in the background.
 
+### What you write goes into the work going on { #into-the-work }
+
+While agents of an earlier answer still work, your message goes into that work, whichever way you send it. It gets an answer
+of its own, but the same [list of steps](chat-and-canvas.md#the-steps-of-a-job) and the same map on the canvas go on:
+
+- What you add becomes a step of it. In a plan you approved it says "Added on the way".
+- What you drop stays in the list, struck through: "Left out", with why. The Orchestrator is told to stop the agent at work on it.
+- With [Plan first](plan-first.md) on, work you approved gets no new plan and asks for no second approval.
+- It counts toward the same [token limit](#what-a-wake-costs) as that work.
+
+??? note "What stays a job of its own"
+    - `/plan` or `/spec` with a job after it, and `/best`.
+    - A message in a new or another topic.
+    - A message while a plan is being written or waits for your word: it is about that plan.
+    - With Plan first or Spec and plan on, a message while work goes on that has no plan you approved. It is planned first, as any.
+    - A message sent once no agent is at work any more.
+
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
@@ -153,7 +170,8 @@ first".
 Each report wakes one full run on your plan or your bill, and so does a message an agent sends to the Orchestrator.
 Nothing counts them. What stops a chain is measured:
 
-- the token limit for one message (Settings › Limits and money), which counts every answer its agents woke,
+- the token limit for one message (Settings › Limits and money), which counts every answer its agents woke
+  and [what you wrote into that work](#into-the-work),
 - the month's budget,
 - your provider's own limit.
 

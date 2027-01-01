@@ -1011,6 +1011,32 @@ test('the answers a report woke are one Orchestrator, the list the last of them 
   expect(jobOf(state)).toBe('1 of 2 done')
 })
 
+test('your message into the work going on: its map goes on, with the step you added and the one you dropped', () => {
+  const after = [
+    row(1, 'inProgress'),
+    row(2, 'left_out', { why: 'you dropped it' }),
+    row(3, 'pending', { added: true }),
+  ]
+  const state = planWork(
+    [shows([row(1, 'inProgress'), row(2)]), shows(after, undefined, 'x')],
+    [worker('Coder', 1, 1), agent('x')],
+  )
+  state.runs = [
+    state.runs[0],
+    run('w', 'completed', { started_at: at(0), ended_at: at(2) }),
+    run('x', 'running', { woken_by: 'w', by_user: true, started_at: at(3) }),
+  ]
+  state.messages.push(userMessage('x', 'no 2, but 3 too'))
+  const { nodes, edges, box } = mapOf(state)
+  expect(nodes.filter(node => node.kind === 'request').map(node => node.id)).toEqual(['request:w', 'request:x'])
+  expect(edges.filter(edge => ['request:w', 'request:x'].includes(edge.source)).map(edge => edge.target)).toEqual([
+    'agent:x',
+    'agent:x',
+  ])
+  expect(box(1).team.map(one => one.name)).toEqual(['Coder'])
+  expect([2, 3].map(id => box(id).said)).toEqual(['Left out: you dropped it', 'Not begun. Added on the way'])
+})
+
 test('when it is done: a box under what nothing waits for, a point not met as it was said', () => {
   const points = [
     { point: 'It is kept', met: true, shown_by: '5 tests' },

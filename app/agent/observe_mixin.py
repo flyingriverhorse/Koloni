@@ -23,7 +23,7 @@ from app.agent.cards import (
     _only_looks,
     _unasked_note,
 )
-from app.agent.chain import chain_of
+from app.agent.chain import request_of
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
     TooLarge,
@@ -570,7 +570,7 @@ class ObserveMixin:
         an approved plan's work that plan's steps are the request's: it only marks those it has in
         their words (`marked`), and shows as it is in its window alone."""
         with self._factory() as session:
-            last, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            last, points, approved = self._list_so_far(session, request_of(session, ctx.run_id))
         # (Codex numbers none: one that goes on with a numbered list keeps its numbers.)
         steps = marked(steps, last) if approved else brought_up(steps, last, {})[0]
         if steps != last or not approved:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import false, func, select
 
-from app.agent.chain import chain_of
+from app.agent.chain import request_of
 from app.agent.ctx import Ctx, _Slow
 from app.agent.words import AGENT_TERMINAL, MINUTE, STOPPED_BY, KoloniWord
 from app.api.usage import month_spend
@@ -187,9 +187,9 @@ class LimitsMixin:
     @staticmethod
     def _turn_spent(session, run_id: str) -> tuple[int, bool]:
         """What a turn is on record as having spent - its agents, and what KOLONİ asked
-        itself for them (`OwnRequest`), with the rest of its message's chain (`chain_of`) - and
+        itself for them (`OwnRequest`), with the rest of its request (`request_of`) - and
         whether any of that was cut short."""
-        runs = chain_of(session, run_id)
+        runs = request_of(session, run_id)
         spent = [
             session.execute(
                 select(func.sum(tokens), func.max(of.cut_short)).where(of.run_id.in_(runs))

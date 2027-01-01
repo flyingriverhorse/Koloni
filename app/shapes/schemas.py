@@ -397,7 +397,8 @@ class RunOut(Out):
     # again (`app.api.runs.send_again`).
     by_user: bool
     # Started by its agents' reports, with no message of the user's (`Run.woken`), and the answer
-    # whose agent it was (`Run.woken_by`): the canvas draws a message's answers as one picture.
+    # whose agent it was (`Run.woken_by`; of a message of the user's, the one whose work it went
+    # into): the canvas draws a request's answers as one picture.
     woken: bool = False
     woken_by: str | None = None
 
