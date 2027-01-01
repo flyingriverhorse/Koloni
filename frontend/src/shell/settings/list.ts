@@ -453,7 +453,7 @@ const LIMITS: Setting[] = [
     find: 'once limit everywhere',
     says: () => 'When that many are at work, a new one waits for its turn.',
     save: value => saveSettings({ max_agents: value as number | null }),
-    more: 'When that many are at work, a new agent (a conversation’s Orchestrator too) waits for a slot and starts in its turn when one is free. An agent that waits for you, for a file or for its sub-agents holds no slot. The Chats list shows which chats are at work.',
+    more: 'When that many are at work, a new agent (a conversation’s Orchestrator too) waits and starts in its turn. An agent that waits for you, for a file or for its sub-agents does not count. The Chats list shows which chats are at work.',
     doc: GUIDE.settingsLimits,
     control: 'number',
     numbers: { low: 1, high: 1000, empty: 'No limit' },

@@ -39,7 +39,7 @@ here. How long a command may take is in
 |---|---|
 | **Project map** | The parts of your project, each with its test command |
 
-**Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them when the work is together
+**Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them once, when the work is together and what its checkers found is mended
 and it judges them worth running, and says how they ended. KOLONİ runs no tests of its own.
 
 1. Find the part in the **Project map**. KOLONİ finds parts by their files, such as `pyproject.toml` or `package.json`, and asks no model.

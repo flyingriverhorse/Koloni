@@ -225,7 +225,7 @@ for (const theme of ['light', 'dark'] as const) {
     // A short explanation behind ⓘ opens from its button over the page, inside the window however narrow it is; Esc closes it alone.
     await section('Limits and money').click()
     await rarelyNeeded(settings)
-    const hint = settings.locator('.hint', { hasText: /waits for a slot/ })
+    const hint = settings.locator('.hint', { hasText: /starts in its turn/ })
     const bubble = hint.locator('.hint-bubble')
     await hint.getByRole('button', { name: 'About this' }).click()
     await expect(bubble).toBeVisible()

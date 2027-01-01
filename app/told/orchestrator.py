@@ -186,7 +186,8 @@ REPORT_ONCE = (
 )
 
 AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
-    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
+    " A small thing found in an agent's work you mend yourself once it is in the project; work "
+    "that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
     "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
     "obvious result. Where the work matters, take one of another maker than wrote it, if one is "
@@ -395,13 +396,15 @@ BRING_PROMPT = (
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
-# "with run_command": a CLI Orchestrator runs tests in its own shell.
+# "with run_command": a CLI Orchestrator runs tests in its own shell. "Once": on a sign-in page the
+# whole suite (36-46 s) was run four times, 170 of 578 s (1 Jan 2027).
 TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
     "counts. Code you change yourself gets its test from you in the same answer, unasked: add or "
     "update one (for a fault, one you saw fail without the repair), or say why none fits, unless "
-    "the user wants none. When the work is together and its tests are worth running, run the "
-    "project's tests yourself - the user's test command where "
+    "the user wants none. While you work, run only the tests near your change; the project's "
+    "whole tests, where they are worth running, once: when the work is together and what its "
+    "checkers found is mended - the user's test command where "
     "one is given, else as the project's own files (README, CI, package.json) run them - and say "
     "plainly what ran, how it ended, what failed and what was not run; where the user said not to "
     'run tests, do not. When the user ties a step to the tests ("if the tests pass, commit / push '
@@ -439,14 +442,14 @@ REVIEW_TESTS_WHERE = (
 # found both (one run each, 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
-# had it look at all four mends of a small script, two of them small (169 s of 516, Session).
+# had it look at all four mends of a small script, two of them small (169 s of 516, Session). Said
+# of it alone, a Tester was opened again for two lines of a page's look: 152 s, more than its first
+# look cost, and nothing found (1 Jan 2027).
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
     "pass: spawn_agent with the role Security reviewer, small work and your own too, once. "
-    "What was mended after it you try yourself, by the very way in it gave; it looks again only at "
-    "a hole that let someone in, or read, change or run what is not theirs, and only where you "
-    "cannot try that. An offline page or a script on one's own files with none of that needs none. "
+    "An offline page or a script on one's own files with none of that needs none. "
     "Have any other big change read by a Reviewer, and "
     "anything new that shows on the screen or on paper, be it one box or one list, once it is in "
     "the project, used by a Tester "
@@ -457,12 +460,16 @@ REVIEW_YOURS = (
     "finding. A small edit needs neither; "
     "where both are worth it, open them in one reply. Small work they look at with medium effort, "
     "opened as soon as it first runs: do your own trying while they look, not before. "
+    "What is mended after any of them you try yourself, by the very steps or way in it gave, and "
+    "that is enough: one looks again only at a security hole that let someone in, or read, change "
+    "or run what is not theirs, where you cannot try it, or at mending as big as new work. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security hole that can be used is mended all the same). A wish for something new goes "
     "in your answer or on the To-do list. One you stop before its report has checked nothing: open "
     "it again once what it looks at is ready. Say in your answer what they found and what you did "
-    "about it, in a sentence, and each thing still open by name: with a suggestion among it, never "
+    "about it, in a sentence, and each thing still open or not tried by name: with a suggestion "
+    "among it, never "
     "that they found no problems. In a reviewer's task name the branch the work is on, not what "
     "you think of "
     "the work; its commands are judged as any agent's. " + REVIEW_TESTS_WHERE

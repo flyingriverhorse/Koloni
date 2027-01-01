@@ -373,7 +373,10 @@ def _held_known(root: Path, line: str) -> str:
     runs = was
     for name, folder in held.items():
         path = re.compile(rf'(?<!\S)"\${name}({_BELOW})"(?!\S)')
-        read = re.compile(rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+-[A-Za-z]|\s*$)")
+        # (`\\d+`: a pattern's digit)
+        read = re.compile(
+            rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+(?!(?i:in)\b)[-\w*.\"$](?!=)|\s*$)|\\{name}(?=[+?{{)\]])"
+        )
         if re.search(rf"(?i)(?<!\w){name}(?!\w)", read.sub("", path.sub("", runs) + rest)):
             return line
         for one in path.finditer(runs):

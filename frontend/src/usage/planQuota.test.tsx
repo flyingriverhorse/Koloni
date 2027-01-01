@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { dayAndTime } from '../agents/failure'
 import type { Limits, Project, Provider } from '../api/types'
 import { readingOf } from '../models/cards'
@@ -130,6 +130,8 @@ test('Copilot’s chat requests and premium are said apart; premium of none is n
 
 test('Copilot’s AI credits are said in number on its card’s face, with their reset, the bar kept; a step down reads them', () => {
   // As `/api/providers/{id}/limits` answers an account billed by tokens (22 Dec 2026).
+  vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00Z'), toFake: ['Date'] }) // (a past reset is not said)
+  onTestFinished(() => void vi.useRealTimers())
   const resets_at = '2027-01-01T12:00:00Z'
   const [credits] = reading([
     { name: 'AI credits', minutes: null, used_percent: 6.8, resets_at, stale: false, limit: 1500, remaining: 1398 },
