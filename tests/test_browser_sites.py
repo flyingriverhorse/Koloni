@@ -1023,3 +1023,38 @@ def test_an_ask_first_site_and_a_form_run_where_the_judge_cannot_look_or_is_off(
     assert [rows[one]["status"] for one in ("b1", "b2")] == ["succeeded", "succeeded"]
     end = JUDGE_OFF if off else "could not look"
     assert all(end in rows[one]["why_asked"] for one in ("b1", "b2")), rows
+
+
+def test_a_file_opens_at_a_part_of_it_by_the_same_rules(tmp_path):
+    """`page.html#programme`, `page.html?day=2` (live: "is not a file of the project"): the file is
+    looked up without it, the address opened with it - and nothing more is let through by it."""
+    for name in ("docs/index.html", "C#/a.html", "secret.key"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("<p>hi</p>", encoding="utf-8")
+    ws, whole = Workspace(str(tmp_path)), tmp_path / "docs" / "index.html"
+    page = whole.resolve().as_uri()
+    for tail in ("#programme", "?day=2", "?day=2#a/../b%20c"):
+        for named in ("docs/index.html", str(whole), page):
+            assert browser.allowed(named + tail, ws, set()) == page + tail
+    # (one in a name is the name's, as before)
+    sharp = (tmp_path / "C#" / "a.html").resolve().as_uri()
+    assert "C%23" in sharp and browser.allowed("C#/a.html", ws, set()) == sharp
+    assert browser.allowed(f"{sharp}#a", ws, set()) == f"{sharp}#a"
+    outside = "outside the project|never opened"
+    refused = {
+        "../outside.html#a": outside,
+        "docs/missing.html#a": "is not a file of the project",
+        "docs/missing.html#/../../../outside.html": outside,
+        "docs#a": "is not a file of the project",
+        "secret.key?x#a": "secret",
+        "https://example.com/#a": "is not on this machine",
+        "file://host/share/x.html#a": "is not a file of the project",
+        "//host/share/x.html#a": outside,
+        "\\\\host\\share\\x.html?a": f"{outside}|is not a file",  # (a name, off Windows)
+        f"{tmp_path.as_uri()}/docs/%2e%2e/%2e%2e/elsewhere.html#a": outside,
+        # (decoded once: a folder named %2e%2e, which is not there)
+        f"{tmp_path.as_uri()}/docs/%252e%252e/docs/index.html#a": "is not a file of the project",
+    }
+    for url, why in refused.items():
+        with pytest.raises(browser.BrowserError, match=why):
+            browser.allowed(url, ws, set())
