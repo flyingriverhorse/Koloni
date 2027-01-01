@@ -78,8 +78,8 @@ first steps** brings them back once hidden.)
 KOLONİ is free; the AI model behind it comes from you. KOLONİ looks by itself for what is on this computer, and the first
 step says what it found:
 
-- **"Claude Code is ready. New chats run on claude-opus-5-5, with your own plan."** Nothing to do. The same goes for Codex;
-  the model named is the one that runs there. **Change** opens the place over the message box where the chat's model is
+- **"Claude Code is ready. New chats run on claude-opus-5-5, with your own plan."** Nothing to do. The same goes for Codex and
+  GitHub Copilot; the model named is the one that runs there. **Change** opens the place over the message box where the chat's model is
   picked. **Use something else** asks what else you have: another plan, a key, a model on this computer.
 - **"Claude Code is installed, but not signed in."** Press **Open a terminal to sign in**. A window opens with Claude Code's
   own sign-in already typed in (Codex works the same). You sign in there yourself; KOLONİ never does it for you. Come back

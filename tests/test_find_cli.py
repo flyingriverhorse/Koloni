@@ -59,6 +59,16 @@ def test_one_path_already_finds_stays_the_one(places):
     assert host.with_node(at, env) is env  # (its commands' PATH is as it was)
 
 
+def test_vs_codes_stand_in_is_not_copilot_and_hides_none(places, monkeypatch):
+    old, new = places
+    shim = old / "copilot-shim"
+    program(shim, "copilot")
+    monkeypatch.setenv("PATH", f"{shim}{os.sep}")
+    assert not catalog.installed("copilot_cli", None)
+    at = program(new, "copilot")
+    assert same(host.find_cli("copilot"), at)
+
+
 def test_only_nodes_folder_is_added_and_no_empty_entry(places):
     _old, new = places
     at = program(new, "claude")

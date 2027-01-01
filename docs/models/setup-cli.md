@@ -18,7 +18,8 @@ you. Read [Subscription rules](subscription-rules.md) first.
 6. Press **Test**, then **Try a real run**. **Test** looks for the command and does not run it. **Try a real run** asks
    the CLI one short question, on your plan.
 
-At its first start KOLONİ adds Claude Code and Codex by itself where they are installed. It never adds Copilot or agy.
+At its first start KOLONİ adds Claude Code, Codex and Copilot by itself where they are installed. It never adds
+agy. Copilot starts on its model `fusion`, which costs little; pick another on the **Models** page.
 
 | CLI | Command | Sign in, in your own terminal |
 |---|---|---|

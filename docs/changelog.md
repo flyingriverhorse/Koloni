@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **First steps**: on a new install KOLONİ adds GitHub Copilot by itself too where its CLI is installed, as it does Claude Code and Codex. It starts on its model `fusion`, which costs little ([docs](models/setup-cli.md#steps)).
 - **First steps**: a CLI that is installed but not signed in says so, and **Open a terminal to sign in** opens a window with its own sign-in typed in (Claude Code and Codex). You sign in there yourself, and the step completes when you come back. Where no window can be opened, the command stands there to copy ([docs](getting-started/quick-start.md#2-add-a-model)).
 - **First steps**: **Make me an empty one** makes a new, empty folder to start in, and shows where before you press ([docs](getting-started/quick-start.md#3-choose-a-folder)).
 - **First steps**: three small first jobs fill the message box; you send them yourself ([docs](getting-started/quick-start.md#4-write-your-first-message)).
@@ -83,6 +84,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Fixed
 
 - **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back. The Orchestrator is no longer told so of them either ([docs](use/source-control.md#your-own-unfinished-work)).
+- **Copilot**: run **Native** on a Claude model, which `fusion` may pick too, it reaches KOLONİ's tools again. Before, KOLONİ refused its search for them, so it could not commit or open an agent.
+- **Chat**: an answer is not written twice where a command the agent left running in Claude Code, run **Native**, ends after it. What the agent still says then is a sentence in a paragraph of its own, and it is told to stop what it no longer needs, such as a server it tried a page on, before it answers.
 - **Chat**: what you write while the Orchestrator works stands where you said it, with its answer under it. Before, all you wrote during one answer stood in a row over it, and the answers came far below.
 - **Canvas**: a step whose work you threw away on its card says **Thrown away by you**. Before, it stayed ticked with no
   word of it.

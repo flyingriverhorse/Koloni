@@ -260,7 +260,8 @@ class _Transcript:
         runner, ctx = self._runner, self._ctx
         if (between := isinstance(text, Commentary)) != self._between:
             self.end()
-            text = text.lstrip()  # (the blank line between them: it begins here)
+        if not self._open:
+            text = text.lstrip("\n")  # (the blank line between two messages: it begins here)
         self._between = between
         message_id = self._open or self._begin()
         if self._between:

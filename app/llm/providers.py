@@ -840,9 +840,8 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental) - open to agents, as one the user adds
-    (the page's own rule: `ProviderEditor.tsx`). After that the list is the user's and is left
-    alone."""
+    installed, except agy (experimental) - open to agents, as one the user adds (the page's own
+    rule: `ProviderEditor.tsx`). After that the list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     # (Chats there: an older install whose providers were all deleted, not a new one.)
@@ -861,10 +860,9 @@ def seed_providers(
         )
     )
     if settings.detect_cli:
-        # Copilot is not offered by itself: the user adds it on the Models page. Nor is agy:
-        # experimental, and Google's Antigravity terms (section 6) forbid using it through
-        # another app.
-        seeded = [kind for kind in CLI_KINDS if kind not in ("copilot_cli", "agy_cli")]
+        # agy is not offered by itself: experimental, and Google's Antigravity terms (section 6)
+        # forbid using it through another app.
+        seeded = [kind for kind in CLI_KINDS if kind != "agy_cli"]
         for position, kind in enumerate(seeded, 1):
             if which(CLI_COMMANDS[kind]):
                 session.add(
@@ -873,6 +871,8 @@ def seed_providers(
                         kind=kind,
                         position=position,
                         mode=new_mode(kind, False),
+                        # (With none named, Copilot's own spent 7.12 credits where this took 0.18.)
+                        default_model="fusion" if kind == "copilot_cli" else None,
                         for_agents=True,
                     )
                 )

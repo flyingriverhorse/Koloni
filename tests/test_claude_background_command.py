@@ -95,10 +95,14 @@ def test_a_command_in_the_background_holds_the_answer_till_it_ended(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: "The tests run." in said_of(s), 20)
     assert (snap["commands"][0]["status"], snap["runs"][0]["status"]) == ("running", "running")
+    if code:  # (it changed a file: a step of its own, and what is said on it a new message)
+        (project_dir / "report.txt").write_text("3 failed\n")
     gate.write_text("x")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert "They are over." in said_of(snap)
+    said = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
+    apart = ["The tests run.", "They are over."]
+    assert said == (apart if code else ["\n\n".join(apart)])
     (row,) = snap["commands"]
     assert (row["command"], row["status"], row["exit_code"]) == ("npm test", "exited", code)
     assert calls_by_name(snap)["run_command"]["result"].startswith(f"exit code {code}")

@@ -324,9 +324,15 @@ def python_words(
     return [base] if base and os.path.isfile(base) else None
 
 
+# VS Code puts this folder on the user's PATH: its `copilot` starts the real one where there is one,
+# else offers to install it (seen on Windows, 1 Jan 2027). It is no sign that Copilot is there.
+COPILOT_SHIM = "copilot-shim"
+
+
 def _first(name: str, folders: Iterable[str]) -> str | None:
-    """The program `name` in the first of `folders` that has it."""
-    return next(filter(None, (shutil.which(os.path.join(one, name)) for one in folders)), None)
+    """The program `name` in the first of `folders` that has it (`COPILOT_SHIM` is passed over)."""
+    real = (one for one in folders if Path(one).name.lower() != COPILOT_SHIM)
+    return next(filter(None, (shutil.which(os.path.join(one, name)) for one in real)), None)
 
 
 # Where a CLI's own installer or npm puts it, though PATH may not name it: Claude Code's (seen on

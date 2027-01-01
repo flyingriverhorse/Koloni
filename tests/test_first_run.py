@@ -4,6 +4,7 @@ the sign-in in a terminal, and a new folder to work in."""
 import ntpath
 import os
 import shlex
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -205,6 +206,20 @@ def test_only_the_first_start_of_a_new_database_is_recorded_as_new(fresh):
         seed_providers(session, settings, lambda name: None)
         assert session.scalar(select(Provider.name)) == "Local"
         assert session.get(Flag, FRESH) is None  # (its chats are there)
+
+
+def test_the_first_start_adds_each_cli_it_finds_but_agy_and_copilot_on_its_cheap_model(fresh):
+    settings = replace(fresh.app.state.settings, detect_cli=True)
+    with fresh.app.state.session_factory() as session:
+        session.execute(delete(Provider))
+        session.commit()
+        seed_providers(session, settings, lambda name: name)
+        rows = session.scalars(select(Provider).order_by(Provider.position)).all()
+    assert [(one.kind, one.default_model) for one in rows[1:]] == [
+        ("claude_cli", None),
+        ("codex_cli", None),
+        ("copilot_cli", "fusion"),
+    ]
 
 
 @pytest.mark.parametrize(

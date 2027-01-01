@@ -1007,10 +1007,9 @@ COPILOT_PREFIX = f"{SERVER}-"  # how the Copilot CLI names an MCP server's tools
 # Seen live: on a Claude model (its auto picked one) it first asks for its own
 # `tool_search_tool`, which finds the tools it may call - here only KOLONİ's
 # (`--available-tools`); each one it then calls comes over KOLONİ's server, asked and recorded
-# as any. Let through by its name: a search acts on nothing.
-# shortcut: that it only lists tools is read off its name and Claude Code's ToolSearch (measured
-# on 2.1.311), not measured for Copilot, and no flag that turns it off is known; check its
-# arguments and result live, and stop it again if it reads a file or reaches anything else.
+# as any. Let through by its name, natively too (`COPILOT_QUIET`): a search acts on nothing. All it
+# is given is a pattern for tools' names (seen 1 Jan 2027, sonnet: {"pattern": "^koloni-git$"}).
+# shortcut: no flag that turns it off is known; stop it again if it ever reads a file.
 COPILOT_FINDS = ("tool_search_tool",)
 
 
