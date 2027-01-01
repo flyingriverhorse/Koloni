@@ -106,7 +106,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
-- **Models**: with no model listed, the page names the CLIs that are signed in and says that they can be used already. Before, it said "No model yet".
+- **Models**: with no model listed, the page names the CLIs on this computer that work without one. Before, it said "No model yet".
 - **Agents**: on a phone, "commands" in a role's panel no longer breaks in the middle of the word.
 - **Chat** and **Canvas**: a step that came after work on the list had begun says **Added on the way** also where you approved no plan. Before, only a step your approved plan did not have said so ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Canvas**: in the box that says what a job is done by, the line that some of the work was undone since stands under the heading. Before, the two ran into each other.

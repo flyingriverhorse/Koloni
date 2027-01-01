@@ -264,9 +264,10 @@ function firstOf(providers: Provider[], gone: Shown | null): Shown {
   return first ? { at: 'model', provider: first.id, name: first.models[0].name } : { at: 'new' }
 }
 
-/** Whether it can be used with no model on its list: a CLI signed in, on the model it picks by itself. */
+/** Whether it can be used with no model on its list: a CLI on this computer, on the model it picks by itself. (Its sign-in
+ *  is mostly not known here: as the page opens no CLI is asked.) */
 const runsUnlisted = (p: Provider, avail: Availability | null | undefined) =>
-  p.enabled !== false && !p.only_listed && avail?.signed_in === true
+  p.enabled !== false && !p.only_listed && avail?.installed === true && avail.signed_in !== false
 
 /** What stands over the frames; `ready`: those that can be used with no model listed. */
 function leadOf(some: boolean, ready: string[]): [head: string, says: string] {
@@ -278,7 +279,7 @@ function leadOf(some: boolean, ready: string[]): [head: string, says: string] {
   if (ready.length)
     return [
       'No model listed yet',
-      `Signed in, and can be used already: ${ready.join(', ')}. Add models to say what each is good for.`,
+      `Once you are signed in, these work without one: ${ready.join(', ')}. Add models to say what each is good for.`,
     ]
   return [
     'No model yet',

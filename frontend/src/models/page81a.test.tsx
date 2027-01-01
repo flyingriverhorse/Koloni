@@ -493,15 +493,16 @@ test('a model whose provider does not run now is said so in its list; a list of 
   )
 })
 
-test('with no model listed, a CLI that is signed in is said to be usable; with none signed in there is no model yet', async () => {
+test('with no model listed, a CLI that is installed is said to be usable; with none signed in there is no model yet', async () => {
+  // (null: as the page opens, no CLI is asked for its sign-in)
   const signedIn = (...ids: string[]) =>
-    vi.fn(async (id: string) => ({ installed: true, signed_in: ids.includes(id), models: [] })) as never
+    vi.fn(async (id: string) => ({ installed: true, signed_in: ids.includes(id) ? null : false, models: [] })) as never
   const page = (onAvailability: never) => (
     <ModelsPage providers={[codex, claude]} {...handlers()} onAvailability={onAvailability} />
   )
   const { unmount } = render(page(signedIn('cx', 'cc')))
   expect(await screen.findByRole('heading', { name: 'No model listed yet' })).toBeInTheDocument()
-  expect(screen.getByText(/^Signed in, and can be used already: Codex, Claude Code\. /)).toBeInTheDocument()
+  expect(screen.getByText(/^Once you are signed in, these work without one: Codex, Claude Code\. /)).toBeInTheDocument()
   unmount()
   render(page(signedIn()))
   expect(await screen.findAllByRole('button', { name: /^Sign in to/ })).toHaveLength(2)
