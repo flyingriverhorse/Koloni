@@ -462,3 +462,34 @@ def test_a_command_that_goes_on_over_its_lines_end_is_one(tmp_path, line, shut):
     assert own_data.reaches_shut(line.replace("{at}", ".koloni/worktrees"), tmp_path) is shut
     code = f'"{(own_data.REPO_ROOT / "app").as_posix()}"'
     assert own_data.reaches_own(line.replace("{at}", code), tmp_path) is shut
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        (r"$s=$s.Replace('a','/\p{L}.* .*\p{L}/u.test(s)')", False),
+        (r"$s -replace 'a', '(.*\w+)'", False),
+        (r"$s=$s.Replace('a','.*\d+/u')", False),
+        (r"ri '.*\w*'", True),  # (it fits `worktrees`)
+        (r"rm -rf .*\w+(orktrees)", True),
+        (r"ri ('.*\w{0}' -f 'orktrees')", True),
+        ("rm -rf .*/worktrees", True),
+        (r"ri .koloni\d+\..\worktrees", True),
+        (r"ri .koloni\\d+\..\worktrees", True),
+        (r"ri .*\p{L}\..\worktrees", True),
+        (r"""python -c "rmtree('.koloni/\p{a}'.format(a='/../w'+'orktrees'))" """, True),
+        (r"ri .*\w+\worktrees", False),  # (`.koloni/w+/worktrees`)
+    ],
+)
+def test_a_regular_expressions_signs_are_no_folder(line, shut, tmp_path):
+    assert own_data.reaches_shut(line, tmp_path) is shut
+
+
+@pytest.mark.parametrize("landed", ["/p/.koloni/x/../worktrees", "/p/.koloni/a/../../b/worktrees"])
+def test_a_climb_sh_takes_for_a_name_is_read_as_both(landed, monkeypatch):
+    # (off Windows `normpath` leaves `\..`: as `_plain` gives it there, on every platform)
+    plain, met = own_data._plain, []
+    monkeypatch.setattr(own_data, "_plain", lambda p: plain(p) if met else met.append(p) or p)
+    after = own_data._in_koloni(landed, Path("/p"))
+    assert after[0] == landed.split("/")[3:]
+    assert (["worktrees"] in after) is ("/x/" in landed)

@@ -876,9 +876,11 @@ def surely_stops(
     if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)) or _looked_up(command):
         return True
     text = own_data.without_written(command, root)
-    windows = _windows(text)
+    windows, whole = _windowed(text)
     parent = r"\$\{?PPID\b|(?i:(?<!\$_)\.Parent(?:ProcessId)?\b|\bppid=\s)"
-    if re.search(parent, command) or "".join(windows) != text:
+    # (`whole`, not the windows joined: each says the `cd`s before it again - and a script's `await
+    # sl(500)` passes for one: 1 Jan 2027, live, an agent's own `child.kill()` was refused)
+    if re.search(parent, command) or not whole:
         return True
     return any(
         _stops_koloni(without_code(as_shell_splits(with_cwd(window, cwd))), surely=True)
@@ -1017,6 +1019,11 @@ def _cut(command: str) -> str:
 
 
 def _windows(command: str) -> list[str]:
+    """`command` in the windows the limits read it by (`_windowed`)."""
+    return _windowed(command)[0]
+
+
+def _windowed(command: str) -> tuple[list[str], bool]:
     """`command` for the limits in windows of about MOST_READ characters (M2 of the security
     re-check: padding of 4 KB hid what came after it): whole, where it is no longer as the limits
     read it (`as_shell_splits`: a long commit message is one word); else its whole commands
@@ -1024,29 +1031,30 @@ def _windows(command: str) -> list[str]:
     paired its stray quote with the next window's around a command), each after every `cd` command
     before it - as far as the first command longer than a window, MOST_LIMITED read, or `cd`s that
     fill a quarter of one; where its quoting cannot be read surely (a quote escaped, doubled or
-    left open), only the commands before its first quote."""
+    left open), only the commands before its first quote. And whether they hold all of it."""
     if len(as_shell_splits(command)) <= MOST_READ:
-        return [command]
-    if own_data.quotes_unsure(command):
+        return [command], True
+    if unsure := own_data.quotes_unsure(command):
         first = re.search(r"[\\'\"`]", command)  # (its first quote or escape)
         head = command[: first.start()] if first else command
         pieces = _parts_of(head)[:-1]  # (the command its first quote stands in: not whole)
     else:
         pieces = _parts_of(command)
     windows: list[str] = []
-    cds, now, read = "", "", 0
+    cds, now, read, whole = "", "", 0, not unsure
     for piece in pieces:
         if len(piece) > MOST_READ or read + len(piece) > MOST_LIMITED:
+            whole = False
             break
         if now and len(cds) + len(now) + len(piece) > MOST_READ:
             windows.append(cds + now)
             cds += "".join(one for one in _parts_of(now) if _CD.search(one))
             now = ""
             if len(cds) > MOST_READ // 4:
-                return windows
+                return windows, False
         now += piece
         read += len(piece)
-    return [*windows, cds + now] if now else windows
+    return ([*windows, cds + now] if now else windows), whole
 
 
 def _parts_of(text: str) -> list[str]:

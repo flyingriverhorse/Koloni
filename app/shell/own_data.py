@@ -793,6 +793,13 @@ def _in_koloni(path: str, root: Path) -> list[list[str]]:
     - but not in the working copy the line runs in (`root`), nor that copy itself, which stands in
     one: it is the agent's; [] in the list: the folder itself."""
     landed = _plain(path)
+    # (off Windows `\..` is left in it: a name to sh, a climb to PowerShell - read as both)
+    climbed = _koloni_parts(_plain(landed), root) if "/.." in landed else []
+    return [*_koloni_parts(landed, root), *climbed]
+
+
+def _koloni_parts(landed: str, root: Path) -> list[list[str]]:
+    """`_in_koloni`, of a path as `_plain` gives it."""
     # (wherever it stands in a word: `PYTHONPATH=<copy>`, `r'<copy>'` - its `..` are resolved)
     for top in _tops(root):
         landed = re.sub(re.escape(top) + r"(?![\w.-])", "", landed)
@@ -1186,8 +1193,17 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     return any(_shut_reached(one, root, runtime) for one in _both_ways(_done(line, root)))
 
 
+# A sign of a regular expression whose marks no shell reads (`\w+`, `\p{L}`): after a `.*` it
+# passed for a folder's name that is yet to be built (1 Jan 2027, live: a page's own line, mended by
+# `.Replace(...)`, was refused). Read without its marks, as a name of one letter, so that what
+# stands around it lands where it did. Not `\w*`, which fits `worktrees`, nor bash's `w+(orktrees)`.
+_SIGN = re.compile(r"(\\(?:[dws](?=\+(?!\())|[pP](?=\{[A-Za-z]{1,2}\})))(?:\+|\{\w+\})")
+
+
 def _shut_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
     """`reaches_shut`, of one way to read a line."""
+    if not re.search(f"(?i){_KOLONI}", _as_read(line)):  # (there `\p{a}` may be a format's field)
+        line = _SIGN.sub(r"\1", line)
     line = "".join(
         " "
         if _looks(one.split("|")[0])

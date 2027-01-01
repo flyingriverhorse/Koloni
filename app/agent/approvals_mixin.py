@@ -223,19 +223,24 @@ def koloni_tool(tool: str) -> bool:
     return rest != tool and rest[:1] not in ("", "_")
 
 
-def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None:
+def _kept_from_a_copy(
+    named: str, target: Path, copy: copies.Copy, reads: bool = False
+) -> str | None:
     """Why a CLI at work in a working copy may not read or write the path outside it that it names;
     None: decided as the Orchestrator's own step there is. Kept from it: the project itself by any
     spelling or link (the other agents' copies and worktrees in its `.koloni` with it), a folder
     that holds it (a search there reads it), and what KOLONİ's own file tools never open - a
-    secret, a key folder, a share, KOLONİ's own places."""
+    secret, a key folder, a share, KOLONİ's own places. `reads`, of one file: what the copy left
+    out is read in the project (`Copy.left_out`; git may be asked: for a thread)."""
     try:
         real = opened(str(target), judged=True)
     except WorkspaceError as exc:
         return str(exc)
     at, project = _cased(real), _cased(copy.project.resolve())
     own = _cased(copy.root.resolve())
-    if at.is_relative_to(project) or project.is_relative_to(at) or at.is_relative_to(own):
+    inside = at.is_relative_to(project) or project.is_relative_to(at) or at.is_relative_to(own)
+    # (Copilot lists a folder by the tool that reads a file)
+    if inside and not (reads and not real.is_dir() and copy.left_out(real)):
         return OUTSIDE_THE_COPY.format(path=named, root=copy.root)
     if is_secret(str(target)) or is_secret(str(real)):
         return f"{named!r} is never opened: it is a secret"
@@ -1053,7 +1058,9 @@ class ApprovalsMixin:
             for one in named:
                 target, in_copy = inside(one)
                 if in_copy is None:
-                    why = why or _kept_from_a_copy(one, target, copy)
+                    why = why or await asyncio.to_thread(
+                        _kept_from_a_copy, one, target, copy, tool == "Read"
+                    )
                 elif (
                     copy.part
                     and one not in globbed

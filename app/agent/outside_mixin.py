@@ -1166,8 +1166,7 @@ class OutsideMixin:
         part holds, or of the project's `.koloni/` (a plan) - this last with no copy too: one that
         only reads has none, nor one that answers a message after its work. A read alone, never a
         change or a command.
-        shortcut: KOLONİ's own read tools; a CLI's own Read there - another part's too - is as
-        any read outside its copy: let its hook through too if CLIs are seen to need it."""
+        (A CLI's own Read of one file there: `_kept_from_a_copy`.)"""
         if name not in READ_TOOLS:
             return False
         if (copy := self._copy_of(ctx)) is None:
