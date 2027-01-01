@@ -398,14 +398,14 @@ agents. The file in your folder is not touched, and `git diff` shows what stays.
 - **Where it cannot be done exactly**, nothing of that file is staged and it says why. The Orchestrator then stages the whole file if all of it
   is its own, stages a patch of its lines (the judge looks at that), or asks you.
 
-A plain `stage` takes whole files. Where a file it stages holds changes KOLONİ has no record of the Orchestrator making, it is told so. If
+A plain `stage` takes whole files. Where a file it stages holds changes that neither the Orchestrator nor a command of its agents made, it is told so. If
 work of yours that was there before the answer began went into its commit, KOLONİ says it above the answer, with how to take the commit
 back:
 
 > The commit 3f2a91c… (Add lastWord) also holds changes that were in lib/text.js before this answer began. If they were yours and
 > not ready, git reset --soft 3f2a91c…~1 takes this commit and any after it back, with no change lost.
 
-What you save while the answer runs is not said there: KOLONİ cannot tell it from what a command of the agents wrote. The commit
+What you save while the answer runs is not said there: KOLONİ cannot always tell it from what a command of the agents wrote. The commit
 itself shows it, under **Changes**.
 
 ??? note "When its own lines cannot be told apart"

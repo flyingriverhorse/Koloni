@@ -474,25 +474,19 @@ CLOCKS = timedelta(milliseconds=50)
 
 
 def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Began) -> set[str]:
-    """K365: of `paths`, the build output (`UNREAD_FOLDERS`) a command of the chat's agents wrote or
-    deleted in the project since `began`. No look keeps a record of what changes in those folders,
-    so by what the disk says: it held no change of others' as the answer began, and was written
+    """K365: of `paths`, what a command of the chat's agents wrote in the project since `began`: a
+    build's output, a file a script made or mended (K442). No record names these, so by what the
+    disk says: it held no change of others' as the answer began, and was written
     last while such a command ran - not a server, nor one of an agent in a working copy. A deleted
-    one has no time of its own: its folder's stands in, the nearest one left of the build folder.
-    shortcut: one the user saved, or deleted, in a build folder while a command ran is taken for
+    one has no time of its own: in a build folder (`UNREAD_FOLDERS`) its folder's stands in, the
+    nearest one left of it; elsewhere it is not known.
+    shortcut: one the user saved while a command ran is taken for
     the command's - over its whole run: minutes, or most of the turn for one a CLI has in the
-    background; and any folder of such a name counts, one of hand-written files too. And what a
-    command changed outside those folders is not looked at: where no record says whose it is, the
-    user may have saved it in their editor meanwhile (told, as ever); a look at the project
-    before and after each command could say, if that is told too often."""
+    background; a look at the project before and after each command could say, if that is missed."""
     if cid is None or began is None:
         return set()
     since, dirty = began
-    asked = [
-        path
-        for path in paths
-        if (key := path_key(path)) not in dirty and UNREAD_FOLDERS & {*key.split("/")[:-1]}
-    ]
+    asked = [path for path in paths if path_key(path) not in dirty]
     if not asked:
         return set()
     with factory() as session:
@@ -600,8 +594,8 @@ def _whose_now(
 
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
-    others = [path for path, one in by.items() if one != "yours"]
-    by |= dict.fromkeys(built(factory, cid, root, others, began), "yours")
+    made = built(factory, cid, root, paths, began)
+    by |= dict.fromkeys(made, "yours")
     until = time.monotonic() + own_stage.MOST_SECONDS
     for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
         left = None
@@ -611,7 +605,12 @@ def _whose_now(
             own_lines.UNTIL.reset(token)
         by[path] = {True: "mixed", False: "theirs", None: "unsure"}[left]
     for path in paths:  # (one only seen to change while its CLI worked: maybe the user's save)
-        if cid and by[path] == "yours" and own_stage.watched(factory, cid, root, path):
+        if (
+            cid
+            and by[path] == "yours"
+            and path not in made
+            and own_stage.watched(factory, cid, root, path)
+        ):
             by[path] = "unsure"
     return by
 
