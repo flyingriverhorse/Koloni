@@ -5,6 +5,7 @@ only where there is no doubt: a wrong one lets the user's work go (the review of
 
 import json
 import os
+import shutil
 import sys
 import time
 from datetime import timedelta
@@ -82,6 +83,29 @@ def test_the_files_a_plain_delete_names(line, cwd, files):
 )
 def test_any_other_delete_is_not_read(line):
     assert made_here.deleted(line, ".") == []
+
+
+def test_a_star_at_a_names_end_is_read_as_what_it_fits(tmp_path):
+    (tmp_path / "src").mkdir()
+    for name in ("shop.db", "shop.db.trial", "Shop.db.trial-wal", "src/a.py"):
+        (tmp_path / name).write_text("x")
+
+    def names(line, cwd="."):
+        return made_here.deleted(line, cwd, tmp_path)
+
+    both = ["Shop.db.trial-wal", "shop.db.trial"]
+    assert names("Remove-Item shop.db.trial*; git status") == both
+    assert names("rm -f './shop.db.tr*'") == both
+    assert names("rm shop.db*") == [both[0], "shop.db", both[1]]  # (the user's own among them)
+    assert names("rm a*", "src") == ["src/a.py"]
+    for line in ("rm *", "rm src/*", "rm *.trial", "rm shop*trial", "rm s*/a.py", "rm none*"):
+        assert names(line) == [], line
+    assert made_here.deleted("rm shop.db.trial*", ".") == []
+    # (bash fits it to the first too: no fact, as its name is not a plain one)
+    for name in ("gu\u0308ncel.db", "gu_x.db"):
+        (tmp_path / name).write_text("x")
+    assert names("rm gu*") == []
+    assert names("rm gu_*") == ["gu_x.db"]
 
 
 def test_a_long_line_that_fits_nothing_is_read_at_once():
@@ -262,6 +286,18 @@ def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, p
     assert NEW in asked and "came to be there while a command of an agent" in asked
 
 
+def test_also_by_a_name_with_a_star(judging, wait_run, project_dir):  # noqa: F811
+    line = "Remove-Item look.h*; git status"
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE}, line)
+    assert NEW in asked and '["look.html"]' in asked
+
+
+def test_not_where_the_star_fits_one_of_the_users(judging, wait_run, project_dir):  # noqa: F811
+    (project_dir / "look.hbs").write_text("the user's\n", encoding="utf-8")
+    line = "Remove-Item look.h*; git status"
+    assert NEW not in ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE}, line)
+
+
 IN_CODE = (
     '$code = @\'\nimport os, shutil, tempfile\nfor n in ("zz-look", "zz-old", "d.db"):\n'
     "    shutil.rmtree(os.path.join(tempfile.gettempdir(), n))\n'@\npython -X utf8 -c $code"
@@ -395,6 +431,17 @@ def test_what_a_project_held(tmp_path):
     os.utime(tmp_path / "a.txt", ns=(old, old))
     (tmp_path / "a.txt").rename(tmp_path / "moved.txt")
     assert not new("moved.txt")
+    # A copy keeps it too: told of while a file that was there holds the same.
+    shutil.copy2(tmp_path / "Out/b.txt", tmp_path / "copy.txt")
+    os.utime(tmp_path / "copy.txt", ns=(old, old))
+    assert new("copy.txt")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(made_here, "MOST_READ", 1)
+        assert not new("copy.txt")
+    (tmp_path / "Out/b.txt").write_text("y")
+    (tmp_path / "moved.txt").write_text("z")
+    os.utime(tmp_path / "moved.txt", ns=(old, old))
+    assert not new("copy.txt")  # (`new.txt` holds the same, but was not there)
     # ...and its id on the disk, also once it was touched; a disk that gives none says nothing.
     os.utime(tmp_path / "moved.txt")
     assert not new("moved.txt")

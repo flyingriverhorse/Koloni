@@ -922,7 +922,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`made_here`): those on record as an agent's, held to their digests till the judge
         answered, and the fact; or that a branch's worktree, or in the project itself this answer,
         began without them. Blocking."""
-        names = made_here.deleted(command, cwd)
+        names = made_here.deleted(command, cwd, root)
         files = (made_here.files_in(root, names) if names else None) or []
         for said, came in ((made_here.MADE, False), (made_here.CAME, True)):
             with self._factory() as session:
@@ -1427,7 +1427,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return False
         if seen.made and not made_here.stand(seen.root, seen.made):
             return True
-        names = made_here.deleted(command, seen.cwd) if seen.made else []
+        names = made_here.deleted(command, seen.cwd, seen.root) if seen.made else []
         if names and set(made_here.files_in(seen.root, names) or ()) != set(seen.made):
             return True
         now = [path for _part, path, _may in _line_files(seen.root, command, seen.cwd)]

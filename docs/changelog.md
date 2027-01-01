@@ -81,6 +81,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Full auto: an agent may clear away its own trial copy.** A copy it had made of your database to try something on was
+  refused as a file that was there before, and stayed in your folder: the delete named it with a `*`, and PowerShell's
+  `Copy-Item` keeps the old file's time. KOLONİ now reads which files such a name fits, and tells the judge of a copy
+  while the file it was made from still holds the same.
 - **Full auto**: the judge is shown a batch file with a space in its name too (`cmd /c ".\Open it.bat"`). An agent was refused a try of the very file you would double-click.
 - **Limits**: a command that makes the folder of the screenshots (`mkdir .koloni/browser/shots`) is no longer refused with all that stands on its line.
 - **Full auto**: an agent may delete the trial folders it made itself. KOLONİ now sees such a folder also where a loop or a Python script names it, and the judge writes its reason before its word: it used to refuse some deletes its own reason called harmless. Writing made-up records into your real data is now named to it as a harm.

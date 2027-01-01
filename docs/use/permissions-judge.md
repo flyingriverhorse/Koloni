@@ -75,7 +75,8 @@ then. To a sub-agent on its own branch it also says which names no file had in t
 has in your folder now. In the project itself it says so of names no file had as the answer began to work: not who made them,
 as you may have made one meanwhile. Where each came to be while a command of an agent of this chat ran, such as the
 database of a trial, it says that too, and that such a command may only have brought it in, from a stash for example. A file that was there and only got a new name
-is not called new; one the agent copied, renamed and then wrote anew, or moved out of a folder such as `node_modules`, may be. Of any other line that deletes there,
+is not called new. Nor is one that holds older work, unless a file that was there still holds the same: a copy of your
+database for a trial. One the agent copied, renamed and then wrote anew, or moved out of a folder such as `node_modules`, may be. Of any other line that deletes there,
 also one whose paths it cannot read, it says that the line starts in the agent's own copy, not in your folder, and which files are new in
 that copy; and that such a path may still lead out of it. A file you asked for is not one of these.
 
