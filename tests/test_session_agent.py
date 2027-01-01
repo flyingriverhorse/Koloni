@@ -161,6 +161,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "tell_user",  # (0.2.5: its words to the user while it works)
+        "canvas",  # (0.2.6: what it draws on the user's Canvas)
         "suggest_preference",  # (the user's words, a line for their preferences)
         "note_model",  # (0.2.3: the user's words on a model, its note)
         "learn_source",  # (0.2.4: a source the user named, learned in the background)

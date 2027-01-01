@@ -396,6 +396,38 @@ TELL_USER_SCHEMA = _fn(
     ["words"],
 )
 
+# What it puts on the user's Canvas (`app.agent.canvas_tool`).
+CANVAS_SCHEMA = _fn(
+    "canvas",
+    "Put things of your own on the user's Canvas, in an area beside the map of the work: text "
+    "(Markdown: a table, a list, a ```mermaid drawing), a group with a title, an arrow between two "
+    "of them. They stay for the whole chat, and the user writes, moves and deletes there too. "
+    "`put` adds a thing, or changes only what you send of the one with that id; `remove` takes "
+    "things off. Called with neither it reads: what is there, which of it is the user's, and how "
+    "each kind is written - call it so first. Send what belongs together in one call. Agents, "
+    "steps and how far they are KOLONİ draws itself: never draw those. It changes no file.",
+    {
+        "put": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    **{
+                        key: {"type": "string"}
+                        for key in ("id", "text", "title", "from", "to", "in", "near")
+                    },
+                    **{
+                        key: {"type": "array", "items": {"type": "number"}}
+                        for key in ("at", "size")
+                    },
+                },
+                "required": ["id"],
+            },
+        },
+        "remove": {"type": "array", "items": {"type": "string"}, "description": "Their ids."},
+    },
+    [],
+)
 # A decision the Orchestrator noted for the user (`LeadToolsMixin._note_decision`).
 NOTE_DECISION_SCHEMA = _fn(
     "note_decision",
@@ -770,6 +802,7 @@ LEAD_TOOLS = frozenset(
         "learn_source",
         "open_folder",
         "mark_findings",
+        "canvas",
     }
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
