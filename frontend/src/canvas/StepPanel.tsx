@@ -129,7 +129,7 @@ function Handed({ state, message }: { state: ConvState; message: StepDetails['fi
 function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number] }) {
   const { line, cards, taken, tried, origin } = way
   const decision = taken ?? cards.find(card => card.status === 'discarded')
-  const holds = holdsOf(tried)
+  const holds = holdsOf(tried, !!taken)
   const words = (taken && tried?.why) || (decision && decisionWords(state, decision, origin.name))
   return (
     <section className="step-way">
