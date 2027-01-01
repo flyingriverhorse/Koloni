@@ -548,7 +548,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
         (`ask`), told what the limit saw and the shell that runs it (`shell`; "":
         KOLONİ's own). So is a stop that is not surely KOLONİ's (`command_facts.surely_stops`). The
-        limit stands where no judge read all of the line."""
+        limit stands where no judge read all of the line, why it could not kept (`unjudged`)."""
         line, cwd, root = place
         if (
             held["why"] not in command_facts.IN_TEXTS
@@ -579,7 +579,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             saw = command_facts.may_stop(port)
         judged = await ask([saw, *context])
         read = judged and (judged["verdict"] == "refuse" or judged.get("looked"))
-        return judged if judged and read else held
+        if judged and read:
+            return judged
+        return {**held, "unjudged": why} if (why := (judged or {}).get("unjudged")) else held
 
     def _unlooked(
         self: "AgentRunner", ctx: Ctx, record: dict, why: str, asked: bool = True

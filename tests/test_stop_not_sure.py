@@ -232,6 +232,8 @@ def test_where_no_judge_read_it_it_is_refused_as_before(
     (row,), judge, started = ran(judging, wait_run, project_dir, [SH], answers, **more)
     assert started == [] and row["status"] == "refused" and bool(judge.calls) == bool(answers)
     assert row["judged"]["why"] == STOPS and row["judged"]["not_run"] is True
+    # (why the judge asked could not read it is on record)
+    assert bool(row["judged"].get("unjudged")) == bool(answers), row["judged"]
 
 
 def test_with_no_judge_model_it_is_refused_told_the_way_out(make_client, wait_run, project_dir):
@@ -240,6 +242,7 @@ def test_with_no_judge_model_it_is_refused_told_the_way_out(make_client, wait_ru
     snap = wait_run(client, cid, run_id)
     (row,) = snap["commands"]
     assert row["status"] == "refused" and row["judged"]["why"] == STOPS
+    assert row["judged"]["unjudged"]
     told = risk_judge.NOT_RUN.format(why=STOPS) + command_facts.PID_WAY
     assert call_result(client, cid, "k1") == told
     # (nor does the chat say that it ran on the agent's own reading)
