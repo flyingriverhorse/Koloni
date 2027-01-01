@@ -96,6 +96,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Canvas**: a step whose work you threw away on its card says **Thrown away by you**. Before, it stayed ticked with no
+  word of it.
+- **Agents**: in Native with Claude Code, a Tester or another role that only looks is told from the start that a trial
+  script goes into the temp folder. Claude Code sometimes stopped one that found out on its own, and nothing was tried.
 - **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
   that reaches KOLONİ's own folder.
 - **Judge**: a script of more than 4,000 characters that ends a program it started itself goes to the judge, as a short

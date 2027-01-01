@@ -234,7 +234,7 @@ export function GoalNode({
     <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
       <Doors />
       <b>{over ? 'Done: what you asked for, and how it is known' : 'It is done when'}</b>
-      {over && undone && <small>Some of this work was undone since.</small>}
+      {over && undone && <small>Some of this work was undone or thrown away since.</small>}
       <ul>
         {points.map(({ point, met, shown_by: shown }, i) => (
           <li key={i} className={met ? 'plan-met' : over ? 'plan-unmet' : undefined}>
