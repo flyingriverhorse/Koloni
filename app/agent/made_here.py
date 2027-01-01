@@ -3,6 +3,7 @@
 agent had written for a look for the user's own. Told only where the record leaves no doubt (a
 fact that is wrong would let the user's work go); else the judge decides as before."""
 
+import hashlib
 import os
 import re
 import stat
@@ -102,7 +103,8 @@ MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not
 # none that is shown otherwise than it is (a line separator, a combining mark).
 _PLAIN = r"\w./\\-"
 _NAMED = r"\w[\w.-]*"  # (one thing in the temporary folder)
-_FILE = rf"(?:'[ {_PLAIN}]+'|\"[ {_PLAIN}]+\"|[{_PLAIN}]+)"
+# (...but for one `*` at its end, `trial.db*`: read as what it stands for, `_starting`)
+_FILE = rf"(?:'[ {_PLAIN}]+\*?'|\"[ {_PLAIN}]+\*?\"|[{_PLAIN}]+\*?)"
 _FLAG = r"(?:-(?:ErrorAction|EA)\s+\w+|-Confirm:\$false|--|-[A-Za-z]+)"
 _DELETES = re.compile(r"\s*(rm|del|erase|ri|remove-item)(?![\w-])", re.I)
 # (each word taken one way only, `(?>`: a long line that fits none is not tried in every way)
@@ -113,13 +115,15 @@ _PLAINLY = re.compile(
 )
 _ENDS = re.compile(r"[;\r\n]|&&|\|\|")  # (a bare \r ends a line too, to PowerShell)
 MOST_TEMP_LINE = 16_000  # (`temp_ran`'s: read in a quarter of a second at worst)
+MOST_READ = 200_000_000  # (bytes, to tell copies by: read in half a second)
 MOST_LINE = 2000  # (characters: a longer line is not read, it would hold the app up)
 
 
-def deleted(line: str, cwd: str) -> list[str]:
+def deleted(line: str, cwd: str, root: Path | None = None) -> list[str]:
     """The files `line` deletes, as the project names them: where each delete on it names whole,
     plain files, and nothing before one does more than read (`cd x`, `mv drafts/* .`: another file
-    by then). None where any does not."""
+    by then). One with a `*` at its end stands for the files of the project `root` it fits now.
+    None where any does not."""
     parts = _ENDS.split(line) if len(line) <= MOST_LINE else []
     while parts and not _DELETES.match(parts[-1]):
         parts.pop()
@@ -142,8 +146,33 @@ def deleted(line: str, cwd: str) -> list[str]:
             path = name.replace("\\", "/").removeprefix("./")
             if path.startswith("/") or ".." in path.split("/"):
                 return []
-            found.append(path if cwd in ("", ".") else f"{cwd.strip('/')}/{path}")
+            path = path if cwd in ("", ".") else f"{cwd.strip('/')}/{path}"
+            fits = _starting(root, path[:-1]) if path.endswith("*") else [path]
+            if not fits:
+                return []
+            found += fits
     return list(dict.fromkeys(found)) if len(found) <= MOST_FILES else []
+
+
+def _starting(root: Path | None, start: str) -> list[str]:
+    """What is in the project `root` by a name that starts as `start` does, blind to case (as not
+    every shell is); [] for a whole folder's (`src/*`)."""
+    folder, _, stem = start.rpartition("/")
+    if root is None or not stem:
+        return []
+    try:
+        here = os.listdir(root / folder)
+    except (OSError, ValueError):
+        return []
+    # (bash fits `gu*` to a name whose accent is a sign of its own after the u, too)
+    fits = [
+        one
+        for one in here
+        if _as_one(one).startswith(_as_one(stem)) or one.casefold().startswith(stem.casefold())
+    ]
+    if any(not re.fullmatch(rf"[ {_PLAIN}]+", one) for one in fits):
+        return []
+    return [f"{folder}/{one}" if folder else one for one in sorted(fits)]
 
 
 def files_in(root: Path, names: list[str]) -> list[str] | None:
@@ -267,16 +296,45 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
     """Whether `names` of the project `root` (`files`: `files_in`'s of them) are new since `had` was
     read: none was there, by its name or as the same file under another (its id; none where the disk
     gives no ids), nor holds what was last written before (its time only ever takes the fact back,
-    as an agent can set it)."""
+    as an agent can set it) - but as a copy, of a file that was there and still holds the same (1
+    Jan 2027, live: PowerShell's Copy-Item keeps the time, and a trial's copy of the user's
+    database could not be cleared away)."""
     if had is None or not files or _any_had(names, had.names):
         return False
     try:
         now = {_id(root / one) for one in files}
         if now & had.ids or any(not ino for _dev, ino in now | had.ids):
             return False
-        return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
+        old = [one for one in files if (root / one).stat().st_mtime_ns < had.at - CLOCK_NS]
+        return not old or _still_held(had, root, old)
     except (OSError, ValueError):
         return False
+
+
+def _still_held(had: There, root: Path, files: list[str]) -> bool:
+    """Whether files of the project that were there as `had` was read hold, each, what `files` do;
+    False too where that takes more than MOST_READ to tell."""
+    left, wanted = MOST_READ, dict[int, set[bytes]]()
+    for file in (root / one for one in files):
+        size = file.stat().st_size
+        if (left := left - size) < 0:
+            return False
+        wanted.setdefault(size, set()).add(_digest(file))
+    for folder, folders, names in os.walk(root):
+        folders[:] = [one for one in folders if one.casefold() not in (*UNREAD_FOLDERS, ".koloni")]
+        for one in (Path(folder, name) for name in names):
+            size = one.lstat().st_size
+            if not wanted.get(size) or _id(one) not in had.ids or _is_link(one):
+                continue
+            if (left := left - size) < 0:
+                return False
+            wanted[size].discard(_digest(one))
+    return not any(wanted.values())
+
+
+def _digest(path: Path) -> bytes:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").digest()
 
 
 def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
