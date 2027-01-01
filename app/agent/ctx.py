@@ -307,6 +307,8 @@ class _Watch:
         self.shared = False
         self.unasked: set[str] = set()  # its commands that ran unasked, by their row's id
         self.straight: set[str] = set()  # the project's files it was found to have changed
+        # Files it made that are on no record, past the most one look writes down (`_record_found`).
+        self.unwritten: set[str] = set()
         # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).
         self.koloni: frozenset[str] = frozenset()
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)

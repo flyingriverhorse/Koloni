@@ -483,6 +483,7 @@ def test_a_file_on_record_as_its_own_is_said_once_where_its_work_is(monkeypatch)
 
     monkeypatch.setattr(merge, "_drawn_in_project", lambda *_: [])
     monkeypatch.setattr(merge.request_kept, "as_on_disk", lambda _session, _run, went: went)
+    monkeypatch.setattr(merge.request_kept, "made_on_disk", lambda *_: [])
     assert merge.landed(Session(), "r") == (
         f"In the project: a.py (+1 −0). {merge.BESIDE_LANDED}: b.py (+1 −0)."
     )

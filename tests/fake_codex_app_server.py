@@ -561,7 +561,9 @@ def native() -> None:  # noqa: C901
             for named, content in action.get("touches", {}).items():  # it edits files
                 touched = os.path.expandvars(named)  # ("$TMP/x": in its temp folder)
                 (cwd / touched).parent.mkdir(parents=True, exist_ok=True)
-                (cwd / touched).write_bytes(content.encode("utf-8"))
+                # ("\xff" in it makes it no text, as a docx is none: latin-1 keeps each byte)
+                coded = "latin-1" if "\xff" in content else "utf-8"
+                (cwd / touched).write_bytes(content.encode(coded))
             for removed in action.get("removes", []):
                 (cwd / removed).unlink()
             item(
