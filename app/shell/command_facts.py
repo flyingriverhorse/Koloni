@@ -415,6 +415,7 @@ def _unread(plain: str) -> list[tuple[str, str]]:
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
         return [("unread", TOO_DEEP)]
+    plain = _without_code(plain)
     handed = [" ".join(part.split()) for part in hands_on(plain, texts=True)]
     if not handed:
         return []
@@ -606,28 +607,65 @@ _STATEMENT_ENDS = re.compile(r"\|\||;|(?<!>)&+")
 _NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")
 
 
-def _names_apart(line: str) -> str:
-    """`line` with those names taken out of each text of its own on it (a here-document, a
-    here-string of PowerShell's) that its own statement hands to Python or JavaScript."""
-    if not _NAME_COLON.search(line) or not _TAKES_CODE.search(line):
-        return line
+# The `|` that hands a text to Python or JavaScript itself, or to what writes it to a file; before
+# anything else it stays on the line.
+_TO_CODE = re.compile(
+    r"(?i)^[ \t]*\|(?=[ \t]*(?:(?:&[ \t]*)?[\w.:/\\-]*?(?<![\w-])(?:python[\d.]*|py|node)(?:\.exe)?"
+    r"|(?:set|add)-content|out-file)(?:\s|$))"
+)
+_QUOTED = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
+
+
+def _code_texts(line: str) -> list[tuple[int, int, bool]]:
+    """Each text of its own on a line (a here-document, a here-string of PowerShell's) that its own
+    statement hands to Python or JavaScript: where it starts and ends, and whether the shell leaves
+    it as it stands (a here-document with no quotes round its mark is worked out first)."""
+    if not _TAKES_CODE.search(line):
+        return []
     texts = [
-        (one.start, one.end, one.head[: one.mark[0]], one.head[one.mark[1] :])
+        (one.start, one.end, one.quoted, one.head[: one.mark[0]], one.head[one.mark[1] :])
         for one in heredocs(line)
     ]
     for found in own_data.HERE_TEXT.finditer(line):
         before = line[line.rfind("\n", 0, found.start()) + 1 : found.start()]
-        texts.append((*found.span(), before, line[found.end() :].partition("\n")[0]))
-    said, at = "", 0
-    for start, end, before, after in sorted(texts):
+        texts.append((*found.span(), True, before, line[found.end() :].partition("\n")[0]))
+    code, at = [], 0
+    for start, end, as_it_is, before, after in sorted(texts):
         if start < at:  # (it stands in the one before)
             continue
         taker = _STATEMENT_ENDS.split(before)[-1] + " " + _STATEMENT_ENDS.split(after)[0]
-        code = _TAKES_CODE.search(taker) and not _TAKES_LINES.search(taker)
-        text = line[start:end]
-        said += line[at:start] + (_NAME_COLON.sub(" ", text) if code else text)
+        if _TAKES_CODE.search(taker) and not _TAKES_LINES.search(taker):
+            code.append((start, end, as_it_is))
         at = end
-    return said + line[at:]
+    return code
+
+
+def _names_apart(line: str) -> str:
+    """`line` with those names taken out of each `_code_texts` of it."""
+    if not _NAME_COLON.search(line):
+        return line
+    for start, end, _ in reversed(_code_texts(line)):
+        line = line[:start] + _NAME_COLON.sub(" ", line[start:end]) + line[end:]
+    return line
+
+
+def _without_code(line: str) -> str:
+    """`line` without the code on it that the judge reads there as it runs (`_code_texts`), nor the
+    `|` that hands it on: told KOLONİ "could not read what this runs", it refused a Tester's own
+    made-up customers, sent to the trial server it had started (1 Jan 2027)."""
+    texts = _code_texts(line)
+    # (after a comment, or in a quote left open, no text starts: the line stays as it was)
+    bare, at = "", 0
+    for start, end, _ in [*texts, (len(line), 0, True)]:
+        bare, at = bare + line[at:start], end
+        if re.search(r"[#'\"]", _QUOTED.sub("", bare)):
+            return line
+    for start, end, as_it_is in reversed(texts):
+        if as_it_is:
+            after = _TO_CODE.sub("", line[end:])
+            text = "''" if line.startswith("@'", start) and after == line[end:] else ""
+            line = line[:start] + text + after
+    return line
 
 
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:

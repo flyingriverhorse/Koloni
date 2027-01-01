@@ -94,7 +94,9 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // The field is described by its line and by the rest, in that order, and not by the button that opens it - closed as
   // well as open (e2e/31 holds the browser to that).
   expect(field).toHaveAttribute('aria-describedby', `${first.parentElement!.id} ${rest.id}`)
-  expect(field).toHaveAccessibleDescription(/^When that many .* its turn\. When that many .* holds no slot\. The Chats/)
+  expect(field).toHaveAccessibleDescription(
+    /^When that many .* its turn\. When that many .* does not count\. The Chats/,
+  )
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
   const warnings: [string, RegExp][] = [

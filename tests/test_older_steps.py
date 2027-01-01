@@ -327,3 +327,23 @@ def test_a_step_is_asked_about_without_the_steps_before_it_where_they_cannot_be_
     assert len(judge.calls) == 2 and not executor.started
     assert not (project_dir / ".claude" / "settings.json").exists()
     assert all("what this agent did before" in one[0]["content"] for one in judge.calls)
+
+
+TRIAL = (
+    'New-Item -ItemType Directory trial | Out-Null; python -c "import importlib.util as u; '
+    + "x = 1; " * 300
+    + "make_server(Book('trial/t.db'), 51577).serve_forever()\""
+)
+
+
+@pytest.mark.parametrize("after", [1, 40])
+def test_what_listens_on_the_lines_port_is_shown_by_the_step_that_started_it(after):
+    steps = [ran(TRIAL), *between(after)]
+    line = "@'\nimport urllib.request as r\nr.urlopen('http://127.0.0.1:51577/add', b'n=Ada')\n'@"
+    told = [one for one in earlier(f"{line} | python -", steps) if "trial/t.db" in one]
+    assert len(told) == 1 and "New-Item" in told[0]
+    # (another port, or that of another machine, says nothing of it)
+    for other in ("http://127.0.0.1:5157/", "http://shop.invalid:51577/"):
+        assert older_steps.port(f"curl {other}") is None or "trial/t.db" not in str(
+            earlier(f"curl {other}", steps)
+        )
