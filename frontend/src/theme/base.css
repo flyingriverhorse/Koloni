@@ -564,9 +564,9 @@ ul.banner-why {
 }
 
 /* The open tab's own content: it scrolls in what the tabs above and the message box below
-   leave, so the message box, the model, More and Send are always in the box. Where a tab has
-   more than its list (Notes: the turn, the note box), the list is not squeezed to a line: it
-   is as tall as it is, and all of it scrolls together. */
+   leave, so the message box, the model, More and Send are always in the box. The list scrolls by
+   itself, whatever stands over it (MessageList keeps it at its end). Only the first steps on a
+   phone are tall: an empty chat's line is then as tall as it is, and all of it scrolls together. */
 .chat-pane {
   flex: 1;
   /* The messages' least, whatever else is in the box; `contain` makes this, not all of them,
@@ -578,7 +578,7 @@ ul.banner-why {
   overflow-y: auto;
 }
 
-.chat-pane > .msg-list:not(:only-child) {
+.chat-pane > .msg-empty {
   flex: 1 0 auto;
   overflow-y: visible;
 }
@@ -783,10 +783,6 @@ ul.banner-why {
 
 .chat-title {
   font-weight: var(--weight-strong);
-}
-
-.chat-count {
-  font-size: var(--text-meta);
 }
 
 .chat-summary {
@@ -1318,11 +1314,6 @@ a {
   min-height: 0;
   padding: 12px 14px;
   overflow-y: auto;
-}
-
-/* A long chat's older turns, not read yet: over its oldest one shown. */
-.msg-earlier {
-  padding: 8px 14px 0;
 }
 
 /* Back to the latest: sticks to the list's bottom right while the reader is scrolled up. */

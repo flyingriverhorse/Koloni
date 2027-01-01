@@ -216,19 +216,17 @@ function ClosedLine({
   )
 }
 
-/** The open chat's top: its tabs, how many messages it holds, and Hide. */
+/** The open chat's top: its tabs, and Hide. */
 function ChatTabs({
   tab,
   handoffs,
-  count,
   onHide,
   children,
 }: {
   tab: ChatTab
   handoffs: number
-  count: number
   onHide: () => void
-  /** At the row's right, before the count: what was decided for you. */
+  /** At the row's right: what was decided for you. */
   children?: ReactNode
 }) {
   const setTab = useApp(s => s.showChatTab)
@@ -253,9 +251,6 @@ function ChatTabs({
         ))}
       </div>
       {children}
-      <span className="mono muted chat-count" title="Messages in the chat">
-        {count}
-      </span>
       <button
         type="button"
         className="icon-btn"
@@ -320,7 +315,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   return { open, toggle, onKeyDown, box }
 }
 
-/** What the chat holds, counted for its top and its closed line: its messages, those unread, Talk's, the latest. */
+/** What the chat holds, for its top and its closed line: how many unread, how many of Talk's, the latest. */
 function useCounts(conv: ConvState | null, open: boolean) {
   const subAgents = new Set(conv?.agents.filter(a => a.depth > 0).map(a => a.id))
   // A note the lead was handed from the notebook is counted in Talk, not here; nor what the chat does not draw.
@@ -337,7 +332,6 @@ function useCounts(conv: ConvState | null, open: boolean) {
   if (convId && (!known || (open && inChat.some(m => !known.has(m.id)))))
     setSeen({ ...seen, [convId]: new Set(inChat.map(m => m.id)) })
   return {
-    count: inChat.length,
     unread: known ? unreadOf(inChat, known) : 0,
     handoffs: conv ? talkOf(conv).length : 0,
     latest: conv ? latestOf(conv, inChat) : '',
@@ -377,8 +371,8 @@ function ChatPane({
   if (tab === 'Talk') return <ChannelPanel state={conv} />
   return (
     <>
-      <Earlier conv={conv} />
       <MessageList
+        earlier={<Earlier conv={conv} />}
         state={conv}
         onRemoveQueued={runId => void useApp.getState().cancelRun(runId)}
         onOpenChange={app.openChange}
@@ -452,7 +446,7 @@ export function ChatPanel(panel: PanelProps) {
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
-  const { count, unread, handoffs, latest } = useCounts(conv, open)
+  const { unread, handoffs, latest } = useCounts(conv, open)
   // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
   const start = startOf(conv?.conversation, appSettings, providers)
   const { chosen } = chosenOf(providers, start)
@@ -469,7 +463,7 @@ export function ChatPanel(panel: PanelProps) {
       {/* Hidden, not gone, while closed: an answer, a draft or a choice half made in it stays. */}
       <div className="chat-body" hidden={!open}>
         <WidthEdge open={open} />
-        <ChatTabs tab={tab} handoffs={handoffs} count={count} onHide={toggle}>
+        <ChatTabs tab={tab} handoffs={handoffs} onHide={toggle}>
           {/* Decided for you, beside the tabs: the Work page says each (karar defteri). */}
           <DecidedChip conv={conv} />
         </ChatTabs>

@@ -32,6 +32,34 @@ test('a streaming answer updates its Markdown while earlier answers stay visible
   expect(screen.getByText('Started').tagName).toBe('STRONG')
 })
 
+test('what the user says while a turn works stands where it was said, its answer under it, as the turn runs and after', () => {
+  const messages = [
+    userMessage('r', 'Make the page'),
+    assistantMessage('one', 'r', 'I begin with the list.'),
+    { ...userMessage('r', 'How is it going'), id: 'asked' },
+    assistantMessage('told1', 'r', 'The list is done.'),
+    assistantMessage('two', 'r', 'Now the form.'),
+    assistantMessage('end', 'r', 'The page is ready.'),
+  ]
+  for (const status of ['running', 'completed'] as const) {
+    const { container, unmount } = render(
+      <MessageList
+        {...handlers}
+        state={convState({ runs: [run('r', status)], agents: [agent('r', status)], messages })}
+      />,
+    )
+    const words = container.textContent!
+    const at = ['Make the page', 'How is it going', 'The list is done.', 'The page is ready.'].map(one =>
+      words.indexOf(one),
+    )
+    expect(at, words).toEqual([...at].sort((a, b) => a - b))
+    expect(at).not.toContain(-1)
+    expect(screen.getByText('How is it going').closest('article.turn')).not.toBeNull()
+    expect(screen.getByText('Make the page').closest('article.turn')).toBeNull()
+    unmount()
+  }
+})
+
 test('the user’s fenced code is shown as an answer’s, coloured in its box; the rest of their words stay as written', () => {
   const said = '# not a heading, *not* bold\n```python\ndef greet():\n    return 1\n```\nand after'
   const { container } = render(

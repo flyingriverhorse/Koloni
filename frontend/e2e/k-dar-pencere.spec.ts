@@ -43,6 +43,9 @@ test('the message box grows with what is written, wrapped lines too, and the las
   const tall = () => box.evaluate(it => it.clientHeight)
   const under = () =>
     page.locator('.msg-list').evaluate(it => Math.round(it.scrollHeight - it.scrollTop - it.clientHeight))
+  // (The list itself scrolls: one as tall as all it holds is always "at its end", and the chat opened at its top.)
+  expect(await page.locator('.msg-list').evaluate(it => it.scrollHeight > it.clientHeight)).toBe(true)
+  await expect.poll(under).toBeLessThan(2)
   const one = await tall()
   const said = 'Have someone else look at this before we call it done, at the files themselves. '
   await box.fill(said.repeat(3))

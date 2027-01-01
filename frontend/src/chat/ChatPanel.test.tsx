@@ -730,12 +730,11 @@ test('the chat says what was decided for you beside its tabs - no line of its ow
   const said = '6 decisions made for you in this project wait for your OK. Open in Work'
   expect(chip).toHaveAttribute('title', said)
   expect(chip).toHaveAccessibleDescription(said)
-  // (after the tabs, before the count and Hide chat: at the row's right)
+  // (after the tabs, before Hide chat: at the row's right)
   expect(Array.from(row.children, one => one.className)).toEqual([
     'tabs chat-tabs',
     'link-btn decided-chip',
     'visually-hidden',
-    'mono muted chat-count',
     'icon-btn',
   ])
   expect(container.querySelector('.decided-line')).toBeNull()
