@@ -1124,6 +1124,20 @@ def test_a_script_a_command_just_wrote_is_shown(judging, wait_run, project_dir, 
 
 # --- a shell handed one file's name, and nothing else --------------------------------------------
 
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd's")
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_batch_file_with_a_space_in_its_name_is_shown(judging, wait_run, project_dir, beside):
+    """1 Jan 2027, live: an agent was refused a try of the file the user would double-click. With
+    an Open.bat beside it, which of the two runs is not sure: neither is shown."""
+    steps = [write("Open it.bat", "@echo 7731\n"), cmd('cmd /c ".\\Open it.bat"')]
+    steps = [write("Open.bat", "@echo 7732\n"), *steps] if beside else steps
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, steps)
+    _, _, shown = asked_of(judge)[-1].partition(risk_judge.PROGRAM_HEAD)
+    assert ("@echo 7731" in shown) is not beside
+    assert ("a line to a shell or a wrapper" in asked_of(judge)[-1]) is beside
+
+
 WIN = pytest.mark.skipif(sys.platform != "win32", reason="`\\` is a folder's sign on Windows alone")
 
 
@@ -1165,6 +1179,8 @@ def test_a_shell_handed_a_file_the_judge_reads_is_no_line_koloni_could_not(
         "cmd /c x.bat",  # (looked for on PATH, not here)
         "cmd /c '.\\x.bat'",  # (cmd reads a `'` as part of the name)
         "cmd /c .\\x",  # (x.vbs, where there is one)
+        'cmd /c ".\\x.bat a.bat"',  # (no file of that name: x.bat is run, handed a word)
+        'cmd /c ".\\x.bat & del a.bat"',
         "cmd /c .\\x.sh",
         "cmd /c .\\x.bat a",
         "cmd /c .\\x.bat & del a",

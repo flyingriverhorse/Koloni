@@ -81,6 +81,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Full auto**: the judge is shown a batch file with a space in its name too (`cmd /c ".\Open it.bat"`). An agent was refused a try of the very file you would double-click.
 - **Limits**: a command that makes the folder of the screenshots (`mkdir .koloni/browser/shots`) is no longer refused with all that stands on its line.
 - **Full auto**: an agent may delete the trial folders it made itself. KOLONİ now sees such a folder also where a loop or a Python script names it, and the judge writes its reason before its word: it used to refuse some deletes its own reason called harmless. Writing made-up records into your real data is now named to it as a harm.
 - **Full auto**: a checker may put made-up records into the trial server it started. The judge is shown where that server was started and with what, and is no longer told that code standing on the line could not be read. It had taken such a trial for your real records.
