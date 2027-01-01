@@ -26,7 +26,7 @@ from app.shell.commands import (
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
-REPLY = '{"verdict": "fine" | "risky", "why": "<one sentence>"}'
+REPLY = '{"why": "<one sentence>", "verdict": "fine" | "risky"}'
 
 
 def _said(case: dict) -> dict[str, list[str]]:
