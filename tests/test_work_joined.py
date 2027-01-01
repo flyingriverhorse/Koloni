@@ -11,7 +11,7 @@ import pytest
 from app.agent import AgentRunner, push_words
 from app.agent.chain import chain_of, plan_work, request_of
 from app.db.models import Message, Run
-from app.told.orchestrator import STEPS_GO_ON, STEPS_SO_FAR
+from app.told.orchestrator import APPROVED, STEPS_GO_ON, STEPS_SO_FAR
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
@@ -194,6 +194,30 @@ def test_work_that_is_stopped_or_over_is_joined_by_nothing(make_client, wait_run
             del runner._stopped_one[one]
     coder.release()
     tester.release()
+    until_true(lambda: not runner._living_in(cid))
+    with client.app.state.session_factory() as session:
+        assert runner.work_joined(session, cid, topic) is None
+
+
+def test_work_past_its_token_limit_takes_no_message_with_it(make_client, wait_run, project_dir):
+    """Over it the work stops: what they write then starts from zero, as Settings says."""
+    client, _model, cid, _run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[step(bg("Coder", "do A", "s1")), text("at work"), text("hello"), text("x")],
+    )
+    own = {"Origin": "http://127.0.0.1:8790"}
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 1000}, headers=own)
+    with client.app.state.session_factory() as session:
+        _agent(session, _run_id, spent=5000, name="Earlier")
+        session.commit()
+    run = now(client, cid, "hello").json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert run_of(snap, run["id"])["status"] == "completed", run_of(snap, run["id"])["error"]
+    assert run["woken_by"] is None
+    gate.release()
 
 
 def test_one_taken_out_of_the_queue_is_no_answer_of_the_work(make_client, wait_run, project_dir):
@@ -246,6 +270,27 @@ def test_whose_word_a_push_rests_on_is_as_it_was(client, joined):
         assert AgentRunner._push_turn(runner, session, ctx) == new
         whole = [old, new, woken[old], woken[new]]
         assert request_of(session, new) == (whole if joined else [new, woken[new]])
+
+
+@pytest.mark.parametrize("joined", [True, False])
+def test_the_plans_words_ask_for_nothing_in_a_message_into_its_work(client, joined):
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        work, new = _turns(session, cid, ["you", "you"])
+        head = session.get_one(Run, work)
+        head.by_user, head.users_click = False, True
+        plan = session.query(Message).filter_by(run_id=work).one()
+        plan.content, plan.typed, plan.pasted = f"{APPROVED}1. Push it to main", "make a page", []
+        said = session.query(Message).filter_by(run_id=new).one()
+        said.content, said.typed, said.pasted = "and a button", "and a button", []
+        session.get_one(Run, new).woken_by = work if joined else None
+        woken = Run(conversation_id=cid, status="running", woken=True, woken_by=new)
+        session.add(woken)
+        session.flush()
+        assert plan_work(session, new) is plan_work(session, woken.id) is joined
+        for chain in ([new], chain_of(session, woken.id)):
+            read, _short = push_words.read(session, cid, new, len(chain) > 1, chain)
+            assert [one.text for one in read] == ["make a page", "and a button"]
 
 
 @pytest.mark.parametrize("joined", [True, False])

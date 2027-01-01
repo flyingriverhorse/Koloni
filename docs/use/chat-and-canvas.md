@@ -120,7 +120,7 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
-  that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
+  that answer's box on the canvas opens its window. An answer to a message of yours always has its head.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
   skill letters", in an agent's window too. A command opens by itself while
   its output comes, or when it failed. Twenty files or more made at one go are one line too, such as "made 130

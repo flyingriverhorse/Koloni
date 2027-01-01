@@ -496,7 +496,7 @@ class LivingMixin:
         newest of its topic an agent of which works on past its answer - by its newest answer begun,
         the turn's `woken_by`. None where there is none, and where the message is about a plan:
         one is written or waits for their word, or the chat agrees on work first and this is no
-        approved one's."""
+        approved one's. None past its token limit too: what goes on with it starts from zero."""
         living = [one for one in self._living_in(cid) if one not in self._stopped_one]
         newest = (Run.created_at.desc(), literal_column("runs.rowid").desc())
         its = select(Run.id).where(Run.topic_id.is_not_distinct_from(topic_id)).order_by(*newest)
@@ -509,6 +509,8 @@ class LivingMixin:
             return None
         first = session.get_one(Conversation, cid).plan_first
         if first != "off" and not plan_work(session, run_id):
+            return None
+        if self._over_tokens(session, run_id):
             return None
         # (never one still queued: taken out of the queue, it is no answer to go on from)
         begun = its.where(Run.id.in_(request_of(session, run_id)), Run.started_at.is_not(None))
@@ -1037,7 +1039,7 @@ class LivingMixin:
         if ctx.depth or ctx.answering or ctx.discussion:
             return ""
         run = session.get(Run, ctx.run_id)
-        if run is None or not run.woken_by:
+        if run is None or not (run.woken or run.woken_by):
             return ""
         if run.by_user:
             return self._steps_told(session, ctx)

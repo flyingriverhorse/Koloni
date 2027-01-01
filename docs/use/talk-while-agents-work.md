@@ -34,6 +34,7 @@ of its own, but the same [list of steps](chat-and-canvas.md#the-steps-of-a-job) 
     - A message while a plan is being written or waits for your word: it is about that plan.
     - With Plan first or Spec and plan on, a message while work goes on that has no plan you approved. It is planned first, as any.
     - A message sent once no agent is at work any more.
+    - A message sent once that work is over its token limit. It starts from zero.
 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
