@@ -177,8 +177,9 @@ def save_rules(root: str, rules: str | None) -> None:
 # the file itself - so that none shows in `git status` (`?? .koloni/`) where the user keeps no other
 # `.koloni` file. (Not `.git/info/exclude`: a folder with no git gets them too. KOLONİ's worktrees
 # and copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
-# And those two - a git-less project's copies stay ignored if it gets git later.
-IGNORED = ("browser/", "images/", ".gitignore", "worktrees/", "copies/")
+# And those two - a git-less project's copies stay ignored if it gets git later. And an agent's
+# sketches for the user to choose from (the skill `brainstorming`): never what gets built.
+IGNORED = ("browser/", "images/", ".gitignore", "worktrees/", "copies/", "drafts/")
 
 
 def own_folder(root: str, name: str) -> None:
