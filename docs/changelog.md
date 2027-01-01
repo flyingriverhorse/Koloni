@@ -27,6 +27,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Open a folder**: folders whose name starts with a dot come after all the others. Before, about forty of them stood on top in your home folder.
+- **Canvas**: where not all that was looked for holds in the **Best way** that was taken in, the "3/4" on its box says, as you point at it and in the panel, that the Orchestrator judged it as it chose and that what was mended since is not counted.
+- **Best way**: `/best` in the menu says when it is worth it, for taste or where several ways could be good, and that it takes longer and costs more. The guide says the same, with two trials of ours ([docs](use/best-way.md)).
 - **Models**: a CLI you set no number for now runs 4 agents at once, not 3: the Orchestrator and three beside it. Before, a third helper waited in line for as long as the Orchestrator was writing. Put 3 into **At most this many agents at once** to have it as it was ([docs](models/providers.md#the-provider-window)).
 - **Orchestrator**: it runs the project's whole tests once, when the work is finished and what its checkers found is mended, and only the tests near its change before that; a small thing a checker finds in an agent's work it mends itself, and tries the mend itself: somebody looks a second time only at a serious security hole it cannot try, or where the mending is as big as new work. On a sign-in page the same tests had run four times, 170 of 578 seconds. It says at the end what a checker could not try, and an agent deletes the copies its own trials left in the temporary folder.
 - **Guide**: [Subscription rules](models/subscription-rules.md) says what Anthropic's page on Claude Code says now (read on 1 January 2027), and what it leaves open for a program like KOLONİ.
@@ -88,6 +91,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Models**: with no model listed, the page names the CLIs that are signed in and says that they can be used already. Before, it said "No model yet".
+- **Agents**: on a phone, "commands" in a role's panel no longer breaks in the middle of the word.
+- **Chat** and **Canvas**: a step that came after work on the list had begun says **Added on the way** also where you approved no plan. Before, only a step your approved plan did not have said so ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Canvas**: in the box that says what a job is done by, the line that some of the work was undone since stands under the heading. Before, the two ran into each other.
 - **Agents**: finished work no longer stops on its card because of a harmless `.gitattributes`. Where the file only says how lines end or which files are not text (`text`, `eol`, `binary`), the Orchestrator can take the work in itself; any other word in it, such as `filter=` or `merge=`, still waits for your click. And where a card does wait for you, the Orchestrator is told to ask you to write to it once the work is in, as your click alone starts nothing ([docs](use/permissions-reference.md)).
 - **Agents**: work that is finished is not looked at again for what hardly ever happens. The Orchestrator had been told two things on when somebody looks again after a mend; now it is one: it tries the mend itself, and another look is only for a security hole it cannot try, or for a mend as big as new work ([docs](agents/roles.md#the-roles)).
 - **Chat**: where a report comes after the Orchestrator's answer, the new answer no longer quotes KOLONİ's own note as if you had written it, and it is told to keep to your language.

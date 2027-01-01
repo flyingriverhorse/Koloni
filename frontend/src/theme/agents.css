@@ -1165,8 +1165,9 @@
     margin-inline: 4px;
   }
 
+  /* (A side takes what its longest word needs, so that none breaks.) */
   .ag-six {
-    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+    grid-template-columns: minmax(min-content, 1fr) 96px minmax(min-content, 1fr);
   }
 
   .ag-big {
@@ -1176,6 +1177,7 @@
 
   .ag-six-side {
     padding-inline: 2px;
+    overflow-wrap: break-word;
   }
 
   .ag-read {

@@ -2194,6 +2194,11 @@ button.plan-step:hover {
   font-size: var(--text-meta);
 }
 
+.plan-goal > b,
+.plan-goal > small {
+  display: block;
+}
+
 .plan-goal > small {
   color: var(--muted);
   font-size: var(--text-meta);

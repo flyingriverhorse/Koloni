@@ -1153,7 +1153,7 @@ const markOf = (way: Tried, round: Round, job?: string | null): WayMark => ({
   what: job || null,
   now: stood(way.tried, 'now'),
   seen: stood(way.tried, 'now').find(one => one.what === round.what),
-  holds: holdsOf(way.tried),
+  holds: holdsOf(way.tried, !!way.taken),
   taken: !!way.taken,
   why: way.taken?.taken?.tried?.why ?? null,
   left: !way.taken && way.agent.status === 'completed' && (round.taken || round.none),

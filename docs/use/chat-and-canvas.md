@@ -181,7 +181,9 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
   already". Where the Orchestrator gives no reason it reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done". A step of your approved plan that it only forgot to list stays as it was.
-- **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
+- **Added on the way** stands under a step your approved plan did not have, with the reason if one was given. In a list of the
+  Orchestrator's own it stands under a step that came after work on the list had begun. Where another step went from the list in the
+  same go, or where the steps have no numbers, it does not: the new one may be an old step in other words.
 - When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.
@@ -409,7 +411,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   or, where it said nothing there, "went on with step 3".
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
   own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
-  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
+  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged when it
+  chose. What was mended in the one taken since then is not counted.
   Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
