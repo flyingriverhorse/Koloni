@@ -38,7 +38,9 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
     if other := args.keys() - {"put", "remove"}:
         raise ToolError(f"canvas takes put and remove, not {', '.join(sorted(other))}.\n{WRITTEN}")
     with runner._factory() as session:
-        seq = None
+        was, seq = drawn.standing(session, ctx.cid), None
+        before = was.things if was else {}
+        left = drawn.model_left(session, ctx.cid)
         if patch := {key: value for key, value in args.items() if value}:
             try:
                 seq = drawn.change(session, ctx.cid, patch, "model")
@@ -48,46 +50,71 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         things = row.things if row else {}
     if not patch:
         return f"{said(things, READ_WHOLE)}\n\n{WRITTEN}"
-    if "put" in patch:
+    put = [one["id"] for one in patch.get("put", ())]
+    if put:
         taken = [
             {key: things[one["id"]].get(key, value) for key, value in one.items()}
             for one in patch["put"]
         ]
         kept = json.dumps({**patch, "put": taken}, ensure_ascii=False)
         runner._set_call(ctx.cid, call_id, arguments=kept)
-    if seq is None:
-        return f"That is how it stood already. {said(things)}"
-    runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
-    return f"Done; the user sees it. {said(things)}"
+    if seq is not None:
+        runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
+    parts = ["Done; the user sees it." if seq else "That is how it stood already."]
+    theirs = [own for own, one in before.items() if _users(one) != _users(left.get(own, {}))]
+    for what, ids in (
+        ("You put", put),
+        ("The user changed since you last drew", [own for own in theirs if own not in put]),
+    ):
+        if lines := [_line(own, things[own]) for own in ids if own in things]:
+            parts.append("\n".join([f"{what}:", *lines]))
+    for what, gone in (
+        ("Off the Canvas now", before.keys() - things.keys()),
+        ("The user had taken off", left.keys() - before.keys() - things.keys()),
+    ):
+        if gone:
+            parts.append(f"{what}: {', '.join(sorted(gone))}.")
+    return "\n".join(parts)
 
 
-def said(things: dict[str, dict], whole: int = 0) -> str:
-    """What stands on the Canvas, a line each: its id, kind, place, first words, and what of it is
-    the user's. `whole`: so many characters of the texts are given in full, under their line."""
-    if not things:
-        return EMPTY
-    lines = ["On the Canvas now:"]
+def _users(one: dict) -> dict:
+    """A thing as the user may have left it: not where the page alone had placed it."""
+    return one if one.get("placed_by") == "user" else {k: v for k, v in one.items() if k != "at"}
+
+
+def said(things: dict[str, dict], whole: int) -> str:
+    """All that stands on the Canvas; `whole`: so many characters of the texts are given in full,
+    each under its line."""
+    lines = ["On the Canvas now:"] if things else [EMPTY]
     for own, one in things.items():
-        line = f"- {own}: {drawn.kind_of(one)}"
-        if "from" in one:
-            line += f" {one['from']} → {one['to']}"
-        line += "".join(f", {key} {one[key]}" for key in ("in", "near", "at", "size") if key in one)
-        words, full = one.get("text") or one.get("title", ""), False
-        if words:
-            full = "text" in one and len(words) <= whole
-            first = " ".join(words.split())
-            cut = f"{first[:FIRST_WORDS]}…" if len(first) > FIRST_WORDS else first
-            line += ":" if full else f' "{cut}"'
-        theirs = [
-            what
-            for key, what in (("by", "the user's"), ("placed_by", "the user placed it"))
-            if one.get(key) == "user"
-        ]
-        lines.append(line + (f" ({'; '.join(theirs)})" if theirs else ""))
+        words = one.get("text", "")
+        full = 0 < len(words) <= whole
+        lines.append(_line(own, one, full))
         if full:
             whole -= len(words)
             lines += [f"    {each}" for each in words.splitlines()]
     return "\n".join(lines)
+
+
+def _line(own: str, one: dict, full: bool = False) -> str:
+    """A thing in a line: its id and kind, what of it is the user's - before any words, which could
+    say so too -, its place, and its first words where they do not follow in `full`."""
+    theirs = [
+        what
+        for key, what in (
+            ("by", "changed by the user" if one.get("changed") else "the user's"),
+            ("placed_by", "the user placed it"),
+        )
+        if one.get(key) == "user"
+    ]
+    line = f"- {own}: {drawn.kind_of(one)}" + (f" ({'; '.join(theirs)})" if theirs else "")
+    if "from" in one:
+        line += f" {one['from']} → {one['to']}"
+    line += "".join(f", {key} {one[key]}" for key in ("in", "near", "at", "size") if key in one)
+    first = " ".join((one.get("text") or one.get("title", "")).split())
+    if full or not first:
+        return line + (":" if full else "")
+    return f'{line} "{first[:FIRST_WORDS]}{"…" if len(first) > FIRST_WORDS else ""}"'
 
 
 def told(session: Session, ctx: Ctx, has: set[str]) -> str:

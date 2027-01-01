@@ -107,9 +107,9 @@ STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin: "
     "they watch it while you work. Mark each completed as soon as it is done, before you start the "
     "next, and the last one too, before your closing words. Say with the first list, in done_when, "
-    "how one will see that the job is done, and at its end what showed each point. In an answer "
-    "too, what is clearer side by side or drawn than in sentences (a comparison, a flow) goes on "
-    "the user's Canvas with canvas, and the chat says only what it comes to. When a check "
+    "how one will see that the job is done, and at its end what showed each point. What is "
+    "looked at again as the work goes on, or is easier seen than read, you may put on the user's "
+    "Canvas with canvas; an answer that a small table settles stays in the chat. When a check "
     "finds a fault in a completed step, that step is inProgress again, with why - no new step - "
     "and a step that has to check it again is pending. A small job or a question needs no steps."
 )

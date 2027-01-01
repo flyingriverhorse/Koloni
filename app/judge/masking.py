@@ -8,6 +8,7 @@ a secret's name); and the words are put on one line. This comes before any cut: 
 half would no longer be known to hide.
 shortcut: `decisions.said` keeps its own copy of the same reading; have it call `masked`."""
 
+import re
 import unicodedata
 from collections.abc import Iterable
 
@@ -17,6 +18,14 @@ from app.llm import raw
 # What shows as nothing and is no Cf: a braille blank, a Hangul filler (`stories.BLANK_LOOKING`),
 # the combining grapheme joiner and the emoji variation selector.
 _UNSEEN = frozenset("\u2800\u3164\uffa0\u115f\u1160\u034f\ufe0f")
+
+_BREAKS = re.compile(r"(?:(?:\r\n|\n|\r)[ \t]*)+")
+
+
+def _one_as_space(breaks: re.Match[str]) -> str:
+    """One line break as spaces; more, a new paragraph, as they are."""
+    one = max(breaks[0].count("\n"), breaks[0].count("\r")) == 1
+    return " " * len(breaks[0]) if one else breaks[0]
 
 
 def _shows(ch: str) -> bool:
@@ -59,5 +68,16 @@ def masked(text: str, also: Iterable[str] = ()) -> str:
 
 def masked_lines(text: str, also: tuple[str, ...] = ()) -> str:
     """`masked` with its lines and spaces kept, for words whose lines mean something (a table).
+    Looked at once more with each single line break as the space Markdown shows it as: a value may
+    stand on the line after its name.
     shortcut: a secret with a space in it, written across a line break, is not seen here."""
-    return _hide("".join(ch for ch in whole(text) if _shows(ch)), also)
+    from app.shell.commands import _ASSIGNED, _BEARER  # (as `masked`)
+
+    text = _hide("".join(ch for ch in whole(text) if _shows(ch)), also)
+    for shape in (_BEARER, _ASSIGNED):
+        joined = _BREAKS.sub(_one_as_space, text)  # (as long as `text`: a place is in both)
+        for found in reversed([*shape.finditer(joined)]):
+            start, end = found.end(1), found.end()
+            if any(ch.isalnum() for ch in text[start:end]):  # (not the line under a table's head)
+                text = text[:start] + raw.HIDDEN + text[end:]
+    return text

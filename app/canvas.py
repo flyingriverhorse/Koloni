@@ -7,7 +7,6 @@ too. Called from the event loop's thread with no await between the read and the 
 at once are one after the other."""
 
 import json
-import math
 import re
 
 from sqlalchemy import func, select
@@ -26,7 +25,7 @@ SIZES = (80, 4_000)  # pixels
 KINDS = {"text": {"text"}, "group": {"title"}, "arrow": {"from", "to"}}
 _CONTENT = {"text", "title", "from", "to"}
 _PLACE = {"in", "near", "at", "size"}
-_OWN = {"by", "placed_by"}  # KOLONİ's alone: let go of wherever they come in
+_OWN = {"by", "placed_by", "changed"}  # KOLONİ's alone: let go of wherever they come in
 _ID = re.compile(r"[\w-]{1,40}")
 
 
@@ -105,6 +104,11 @@ def _put(now: dict[str, dict], given: object, by: str) -> None:
         one.pop("near", None)
     _is_one_kind(own, one)
     if any(one.get(key) != was.get(key) for key in _CONTENT):
+        # `changed`: the user's words in place of the model's.
+        if by == "user" and was.get("by") == "model":
+            one["changed"] = True
+        elif by == "model":
+            one.pop("changed", None)
         one["by"] = by
     if any(one.get(key) != was.get(key) for key in said.keys() & _PLACE):
         one["placed_by"] = by
@@ -139,9 +143,7 @@ def _value(own: str, key: str, value: object):
 
 def _pair(own: str, key: str, value: object, least: int, most: int) -> list[int]:
     two = value if isinstance(value, list) and len(value) == 2 else []
-    numbers = [
-        n for n in two if type(n) in (int, float) and math.isfinite(n) and least <= n <= most
-    ]
+    numbers = [n for n in two if type(n) in (int, float) and least <= n <= most]
     if len(numbers) != 2:
         raise NotTaken(f"{own}: {key} is two numbers from {least} to {most}")
     return [round(n) for n in numbers]
@@ -173,6 +175,14 @@ def standing(session: Session, cid: str) -> CanvasRevision | None:
     """The chat's newest row; None where nothing was ever drawn."""
     newest = select(CanvasRevision).where(CanvasRevision.conversation_id == cid)
     return session.scalar(newest.order_by(CanvasRevision.seq.desc()).limit(1))
+
+
+def model_left(session: Session, cid: str) -> dict[str, dict]:
+    """The things as the model's newest change left them; {} where it made none."""
+    its = select(CanvasRevision.things).where(
+        CanvasRevision.conversation_id == cid, CanvasRevision.by == "model"
+    )
+    return session.scalar(its.order_by(CanvasRevision.seq.desc()).limit(1)) or {}
 
 
 def last_seq(session: Session, cid: str) -> int:

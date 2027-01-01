@@ -99,8 +99,8 @@ def test_the_orchestrator_draws_and_reads_what_the_user_did(drawn, wait_run):
     assert canvas_tool.HOLDS in first[0]["content"]
     assert all(canvas_tool.HOLDS not in sent[0]["content"] for sent in lead[:4])
     told = tool_result(last, "again")
-    assert "- mine: text: (the user's)\n    a\n    b" in told
-    assert "- pick: text, at [9, 9]: (the user placed it)" in told
+    assert "- mine: text (the user's):\n    a\n    b" in told
+    assert "- pick: text (the user placed it), at [9, 9]:\n" in told
 
 
 def test_only_the_orchestrator_has_it(make_client, wait_run, project_dir):
@@ -137,6 +137,28 @@ def test_a_chat_with_no_folder_and_a_plan_turn_have_it(make_client, wait_run, pr
     assert [one["id"] for one in read(client, cid)["things"]] == ["a"]
 
 
+def test_a_change_answers_with_what_it_touched_and_what_the_user_did_since(drawn, wait_run):
+    client, model, cid, _snap = drawn
+    title = {"id": "g", "title": "Mine (the user's)"}
+    model.by_agent["Lead"][:0] = [
+        draws("two", put=[title, {"id": "third", "text": "x"}]),
+        draws("three", put=[{"id": "third", "text": "y"}], remove=["g"]),
+    ]
+    change(client, cid, put=[{"id": "pick", "text": "Not Ak"}], laid={"offers": [0, 0]})
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    lead = model.calls_of["Lead"]
+    assert tool_result(lead[-2], "two") == (
+        "Done; the user sees it.\nYou put:\n"
+        '- g: group "Mine (the user\'s)"\n- third: text "x"\n'
+        "The user changed since you last drew:\n"
+        '- pick: text (changed by the user), near offers "Not Ak"'
+    )
+    assert tool_result(lead[-1], "three") == (
+        'Done; the user sees it.\nYou put:\n- third: text "y"\nOff the Canvas now: g.'
+    )
+
+
 @WAYS
 def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
     if (kind, native) == ("claude", True):
@@ -151,7 +173,7 @@ def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
 def test_what_it_is_told_is_short():
     told = CANVAS_SCHEMA["function"]["description"]
     assert len(told) <= 700
-    start = STEPS_PROMPT.index("In an answer too")
+    start = STEPS_PROMPT.index("What is looked at again")
     sentence = STEPS_PROMPT[start : STEPS_PROMPT.index("When a check")]
     assert "canvas" in sentence and len(sentence) <= 200
     assert len(canvas_tool.HOLDS) <= 60
