@@ -32,7 +32,8 @@ Two more fields matter from the start:
 
 - **Agents may use this provider** is on for a new CLI account, so the Orchestrator may give it work. Turn it off if
   only you should pick it ([Agents may use](tiers.md#agents-may-use)).
-- **At most this many agents at once** is 3 for a CLI, because each agent spends your subscription.
+- **At most this many agents at once** is 4 for a CLI, because each agent spends your subscription: the
+  Orchestrator and three beside it.
 
 ## The Setup box
 

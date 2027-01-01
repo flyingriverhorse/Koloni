@@ -68,8 +68,10 @@ IMAGE_CLIS = ("claude_cli", "codex_cli")
 # The CLIs that can run on a model server of the user's, by its address on the provider
 # (measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
 SERVER_CLIS = ("claude_cli", "codex_cli")
-# Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
-CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
+# Agents at work at once on a provider the user set no number for (`Providers.most_at_once`). A
+# CLI's: an Orchestrator and three beside it (at 3, a third helper stood in line for six minutes
+# while the Orchestrator wrote: 1 Jan 2027).
+CLI_AT_ONCE, SERVICE_AT_ONCE = 4, 8
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
 # switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`); agy's own tools
@@ -990,8 +992,8 @@ def key_warning(kind: str, key: str | None) -> str | None:
 
 def most_at_once(provider: Provider, lead: bool = False) -> int | None:
     """The most agents at work on a provider at once, in the whole app.
-    It is the user's number, else by its kind: a CLI 3 (each spends the user's subscription; None
-    for a `lead`: the user's own question does not wait for three agents to end), a llama-server its
+    It is the user's number, else by its kind: a CLI 4 (each spends the user's subscription; None
+    for a `lead`: the user's own question does not wait for agents to end), a llama-server its
     slots as its `/props` said them (1 unsaid), any other service 8.
     shortcut: a server on this machine counts as a service until a client of it has read its
     `/props` (its first agent's start, before its first step) - and `-np` in the local server's

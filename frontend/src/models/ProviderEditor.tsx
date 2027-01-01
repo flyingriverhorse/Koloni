@@ -146,7 +146,7 @@ function atOnceOf(provider: Provider | null, kind: ProviderKind, address: string
     kind === 'openai_compat' && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i.test(address.trim())
   const asSaved =
     provider && provider.max_running == null && provider.kind === kind && (provider.base_url ?? '') === address.trim()
-  const usualAtOnce = (asSaved && provider.most_at_once) || (kind.endsWith('_cli') ? 3 : 8)
+  const usualAtOnce = (asSaved && provider.most_at_once) || (kind.endsWith('_cli') ? 4 : 8)
   return { onThisMachine, usualAtOnce }
 }
 

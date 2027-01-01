@@ -42,6 +42,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Models**: a CLI you set no number for now runs 4 agents at once, not 3: the Orchestrator and three beside it. Before, a third helper waited in line for as long as the Orchestrator was writing. Put 3 into **At most this many agents at once** to have it as it was ([docs](docs/models/providers.md#the-provider-window)).
 - **Orchestrator**: it runs the project's whole tests once, when the work is finished and what its checkers found is mended, and only the tests near its change before that; a small thing a checker finds in an agent's work it mends itself, and tries the mend itself: somebody looks a second time only at a serious security hole it cannot try, or where the mending is as big as new work. On a sign-in page the same tests had run four times, 170 of 578 seconds. It says at the end what a checker could not try, and an agent deletes the copies its own trials left in the temporary folder.
 - **Guide**: [Subscription rules](docs/models/subscription-rules.md) says what Anthropic's page on Claude Code says now (read on 1 January 2027), and what it leaves open for a program like KOLONİ.
 - **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](docs/getting-started/quick-start.md#2-add-a-model)).

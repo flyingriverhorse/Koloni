@@ -167,7 +167,7 @@ test('a provider’s own limit is set on the Models page and sent only when it w
   expect(handlers.onSave).toHaveBeenLastCalledWith('p1', expect.objectContaining({ max_running: null }))
 })
 
-test('an empty provider limit says what it is by kind: a CLI 3, a service out there 8', async () => {
+test('an empty provider limit says what it is by kind: a CLI 4, a service out there 8', async () => {
   const base: Provider = {
     id: 'p1',
     name: 'X',
@@ -182,7 +182,7 @@ test('an empty provider limit says what it is by kind: a CLI 3, a service out th
     models: [],
     only_listed: false,
     max_running: null,
-    most_at_once: 3,
+    most_at_once: 4,
     plan: false,
     step_down_at: null,
     day_limit: null,
@@ -199,8 +199,8 @@ test('an empty provider limit says what it is by kind: a CLI 3, a service out th
     return [screen.getByLabelText('At most this many agents at once'), shown.unmount] as const
   }
   const [cli, gone] = await field(base)
-  expect(cli).toHaveAttribute('placeholder', 'Default: 3')
-  expect(cli).toHaveAccessibleDescription(/Empty: 3, the default for a CLI/)
+  expect(cli).toHaveAttribute('placeholder', 'Default: 4')
+  expect(cli).toHaveAccessibleDescription(/Empty: 4, the default for a CLI/)
   gone()
   const [cloud] = await field({
     ...base,
