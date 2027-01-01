@@ -39,7 +39,7 @@ KOLONİ keeps its own files of a project here.
 | `rules.md` | The project's rules, from the Memory page: at most 1,500 characters. Every agent is given them: as yours where they are what you saved, else in quotes as the folder's, because an agent may write this file too. |
 | `specs/`, `plans/` | The designs and plans you approved, [written by KOLONİ](../use/plan-first.md#the-document) as `YYYY-MM-DD-<name>.md`, and those the Orchestrator writes itself with [Spec and plan](../use/plan-first.md#spec-and-plan). Commit, edit or delete them as you like. |
 | `knowledge/` | Each Knowledge topic's guide. The pages it read are kept out of git. |
-| `drafts/` | Drafts of a page an agent made for you to choose from. Delete them as you like. |
+| `drafts/` | Drafts of a page an agent made for you to choose from. Kept out of git. Delete them as you like. |
 
 **KOLONİ's own, kept out of git:**
 

@@ -1018,11 +1018,11 @@ def steering(files: list[dict], project: str | Path | None) -> list[str]:
 
 def clause_of(files: list[dict], project: str | Path | None, why: str | None, state: dict) -> str:
     """What a piece's facts say of taking it in - one clause at every level and in every turn, so
-    the line and the tool never disagree: `WAITS_FOR_USER` where its card is the user's alone
-    (`why`), or where its instruction files (`steering`) stand beside another hold - or beside what
-    a branch's merge never takes unasked, its `special` (git's own reading of the tree, a link, a
-    submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
-    under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
+    the line and the tool never disagree: `WAITS_FOR_USER`, with the reason, where its card is the
+    user's alone (`why`), or where its instruction files (`steering`) stand beside another hold - or
+    beside what a branch's merge never takes unasked, its `special` (git's own reading of the tree,
+    a link, a submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a
+    file under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
     uncommitted work (the state's "snapshot"), what of its own stays out (`left_said`). Blocking: a
     few paths followed in the project."""
@@ -1030,9 +1030,14 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     began += left_said(state)
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
-    others = (others if steer else None) or (paths_said(special) if special else None)
-    if others or why:
-        return " ".join([*began, WAITS_FOR_USER])
+    why = why or (others if steer else None)
+    if special and not why:
+        from app.agent import BRANCH_SPECIAL  # (imports this)
+
+        # (but its "look before you merge": said to the user, on the card)
+        why = BRANCH_SPECIAL.partition(" - ")[0].format(files=paths_said(special))
+    if why:
+        return " ".join([*began, WAITS_FOR_USER.format(why=cleaned(why, 300).rstrip("."))])
     said = began + ([STEERS_FACT.format(files=paths_said(steer))] if steer else [])
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
