@@ -247,7 +247,7 @@ interface Props {
 const WENT: Partial<Record<NonNullable<WorkDone['where']>, string>> = {
   project: 'in the project now.',
   pull_request: 'its pull request is open.',
-  discarded: 'discarded.',
+  discarded: 'thrown away.',
 }
 
 /**

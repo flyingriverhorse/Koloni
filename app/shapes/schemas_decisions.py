@@ -40,8 +40,6 @@ class Decision(BaseModel):
     # The answer the Orchestrator gave, on an answer's row ("Add" or "Reject" on a task's); None on
     # the others.
     answer: str | None = None
-    # An answer's row: the other answers Change can give, each as it is kept; None on the others.
-    options: list[str] | None = None
     # The model's reason; None: none.
     why: str | None
     conversation_id: str | None
@@ -50,12 +48,10 @@ class Decision(BaseModel):
     # others.
     source: Literal["preferences", "rules", "message"] | None = None
     link: DecisionLink
-    # "change": today's Change still works (an answer while its agent works; a To-do choice).
-    # "change_and_redo": an answer whose agent has finished, its work still there to go on with -
-    # the user's answer in its place and a new turn of its chat (`app.nights.redo`).
+    # "change": today's Change still works (a To-do choice, a noted decision).
     # "revert": a file step whose change stands: that change's own Revert can take
     # it back - not where the file changed since, or another agent holds it (409, with why).
-    undo: Literal["change", "change_and_redo", "revert", "none"]
+    undo: Literal["change", "revert", "none"]
     undo_reason: str | None  # (where it is "none": why, in plain words)
     # Whether the user said OK to it: a card's answer, a sub-agent opened or not, a command run or
     # not run on their words or refused by the judge, a To-do choice; None for one with no OK (a
@@ -72,6 +68,6 @@ class DecisionLog(BaseModel):
     found fine."""
 
     rows: list[Decision]  # newest first: the newest `decisions.MOST`
-    # The judge's "fine" in the period: a count, not rows (a night can have hundreds).
+    # The judge's "fine" in the period: a count, not rows (there can be hundreds).
     judge_fine: int
     more: bool = False  # there were more rows than `rows` holds

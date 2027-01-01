@@ -16,17 +16,17 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from itertools import pairwise, zip_longest
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
 from app.agent.bring_mixin import HELD_BROUGHT, learn_again
-from app.agent.ctx import TERMINAL, Ctx
+from app.agent.chain import work_let_go
+from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
@@ -34,7 +34,7 @@ from app.agent.words import (
     STEERS_NOTE,
     USERS_WORD_ONLY,
 )
-from app.checked import ledger, request_kept
+from app.checked import request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -46,7 +46,6 @@ from app.db.models import (
     Message,
     Project,
     Question,
-    Room,
     Run,
     ToolCall,
     WebRequest,
@@ -76,12 +75,6 @@ NO_DIFF = "there is no diff to show of it, and the project holds another file th
 # A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
 # says the user copies it by hand; its note says the state alone.
 BY_HAND = "changed in the project since"
-
-# The card's Run the test is no more - its note on a card stored with it ("... before you Take
-# in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
-CHECK_PRESS_RUN_WAS = (
-    "below Full auto it runs only when you say: press Run the test before you Apply"
-)
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
@@ -145,16 +138,6 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
         return digest, False, None
 
 
-def _held(place: Path | None) -> bytes | None | Literal[False]:
-    """What a project file holds, for the commit of what is taken (`Copy.was`): None where
-    there is no file at all; False where there is one that cannot be read - a link, a file
-    held open -, which is no deletion: such a file goes in whole."""
-    if place is None:
-        return False
-    data = copies._bytes(place)
-    return False if data is None and os.path.lexists(place) else data
-
-
 def _merge_file(
     copy: copies.Copy,
     path: str,
@@ -213,17 +196,6 @@ def _merge_file(
         held = kind == "new" and copy.git and copy.ignored(path)  # (never the copy's: no "since")
         one.update(whole=True, note=copies.NOT_HELD if held else one["note"] or BY_HAND)
     return one
-
-
-def unchosen(files: list[dict], choices: dict[str, str]) -> list[str]:
-    """The files of a card whose two sides stand against each other and for which the
-    user has not said whose is taken: nothing is chosen for them. (A copy compared with
-    the project alone is asked about as before: Apply takes what it holds.)"""
-    return [
-        one["path"]
-        for one in files
-        if one["state"] == "conflict" and not one.get("two_way") and one["path"] not in choices
-    ]
 
 
 def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[dict]:
@@ -352,11 +324,6 @@ def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:
     return where
 
 
-def _cli(ctx: Ctx) -> bool:
-    """Whether a CLI keeps the agent's loop: its calls are answered at once (`_run_from_cli`)."""
-    return bool(getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False))
-
-
 def _few(paths: list[str]) -> str:
     """Paths as an agent is told them: the first `MAX_PATHS_TOLD`, and how many more."""
     more = len(paths) - MAX_PATHS_TOLD
@@ -412,7 +379,6 @@ def kept_on_record(
     if merge.status != "interrupted":
         merge.status, merge.decided_at = "interrupted", now()
     merge.kept_in = str(folder)
-    _check_is_over(merge)
     return merge
 
 
@@ -452,17 +418,6 @@ def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     merge.files = [one for _path, one in sorted({**files, **held}.items())]
 
 
-def _check_is_over(merge: Merge) -> None:
-    """A merge whose turn is over has no check running: one on record as running was
-    cut short (Stop, a restart) - it did not pass, and says so."""
-    if merge.check and merge.check.get("state") == "running":
-        merge.check = {**merge.check, "state": "failed", "note": CHECK_CUT_SHORT}
-    elif merge.check and merge.check.get("note"):  # (no card has a Run to press now)
-        was = (CHECK_PRESS_RUN_WAS, CHECK_PRESS_RUN_WAS.replace("Apply", "Take in"))
-        said = [one for one in merge.check["note"].split("; ") if one not in was]
-        merge.check = {**merge.check, "note": "; ".join(said) or None}
-
-
 def _no_diff_no_trust(one: dict) -> None:
     """A kept copy's file that has no diff to show: its label is all the card says of
     it, and what the copy was made from is only what its folder says (a command could
@@ -492,9 +447,8 @@ def _kept_files(copy: copies.Copy, unattended: bool) -> dict[str, dict]:
 
 
 def as_shown(files: dict[str, dict], how: bool = False) -> dict[str, list]:
-    """What a card shows of the files it still asks about, as digests: a check's result
-    is of these, and of no other state of them. `how`: and how each stands (a file asked
-    about another way with the same digests)."""
+    """What a card shows of the files it still asks about, as digests. `how`: and how each stands
+    (a file asked about another way with the same digests)."""
     return {
         path: [*(one.get("shown") or ()), *((one["state"], one.get("whole")) if how else ())]
         for path, one in files.items()
@@ -530,15 +484,6 @@ def not_as_seen(
     )
 
 
-def _is_stale(check: dict, files: dict[str, dict]) -> bool:
-    """Whether a check's result is of an earlier state than the card now shows: a file
-    it asks about is not as it was when the check ran ("checked"), or was not there."""
-    checked = check.get("checked")
-    return checked is not None and any(
-        checked.get(path) != shown for path, shown in as_shown(files).items()
-    )
-
-
 def _standing_note(project: Path, path: str, standing: str) -> str:
     """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
     of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
@@ -566,11 +511,8 @@ def _shown_again(one: dict, fresh: dict | None) -> None:
 
 def _show_kept(merge: Merge, fresh: dict[str, dict]) -> None:
     """Put what a kept copy holds (`_kept_files`) on its record, beside what of it is
-    in the project already. A check that ran on other files than these is said to be of
-    an earlier state: it is not run again on a kept copy."""
+    in the project already."""
     kept = {one["path"]: one for one in merge.files if one["state"] == "applied"}
-    if merge.check:
-        merge.check = {**merge.check, "stale": _is_stale(merge.check, fresh)}
     merge.files = [one for _path, one in sorted({**kept, **fresh}.items())]
 
 
@@ -599,6 +541,17 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     if str(held) in said and "tree" not in (agent.copy or {}):
         return held, recorded, part
     return None, recorded, part
+
+
+def work_of(session, agent_id: str) -> str:
+    """The agent whose work one goes on with: itself, where it has a card; else the last before it
+    that has one - one that changed nothing left none, and its work where it was (`_still_left`)."""
+    one = session.get(Agent, agent_id)
+    while one is not None:
+        if session.scalar(select(Merge.id).where(Merge.agent_id == one.id).limit(1)):
+            return one.id
+        one = session.get(Agent, one.continues_id) if one.continues_id else None
+    return agent_id
 
 
 def waiting_branch(merge: Merge) -> dict | None:
@@ -685,7 +638,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    its ref). One the Orchestrator left with work git does not hold (`left` on its
+    agent's record: `_left_waiting`) stays, no card.
     A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
     whose worktree goes here goes too, still at the commit it began from, as where an agent ends
     with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a
@@ -702,7 +656,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if not line:
                 return False
             agent = session.get_one(Agent, line[0])
-            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
+            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_left_waiting`)
                 return True  # (its work is nowhere else: the user's to copy or discard)
             run = session.get_one(Run, agent.run_id)
             project = session.get_one(
@@ -870,7 +824,7 @@ def _last_in(session, tree: Path) -> str | None:
 # where that work could not be put on its branch (`AgentRunner.settle_cut_off`).
 CLOSED_KEPT = (
     "KOLONİ closed while {name} was at work: its changes so far are kept on a card ({folder}): "
-    "Take in or Discard it there."
+    "Put it in or Throw it away there."
 )
 
 
@@ -885,7 +839,6 @@ def closed_gone(merge: Merge, gone: str) -> None:
     taken = any(one["state"] == "applied" for one in merge.files)
     merge.status, merge.decided_at = "applied" if taken else "discarded", now()
     merge.kept_in = None
-    _check_is_over(merge)
 
 
 def _on_ref(session) -> tuple[list[str], list[str]]:
@@ -913,6 +866,30 @@ def _on_ref(session) -> tuple[list[str], list[str]]:
             ids.append(merge.id)
             line.extend(_line_on_record(session, merge.agent_id))
     return ids, line
+
+
+def merged_branches(session, where) -> dict[str, str | None]:
+    """The branches KOLONİ merged into the project, by take_in or a click, each with its commit, of
+    the conversations `where` says. Whenever it was: an agent sent on in a later answer still names
+    a branch that came in, and was deleted, in an earlier one. A name used again is as its newest
+    work ended. Not one sent as a pull request, nor one put in with no commit: those are not
+    merged, whatever way an old card stored."""
+    newest = {
+        branch["name"]: (status, commit or {})
+        for branch, status, commit in session.execute(
+            select(Merge.branch, Merge.status, Merge.commit)
+            .join(Run, Run.id == Merge.run_id)
+            .join(Conversation, Conversation.id == Run.conversation_id)
+            .where(where)
+            .order_by(Merge.created_at)
+        )
+        if (branch or {}).get("name")
+    }
+    return {
+        name: commit.get("sha")
+        for name, (status, commit) in newest.items()
+        if status == "applied" and commit.get("state") not in ("pull_request", "put_in")
+    }
 
 
 def _line_on_record(session, owner: str) -> list[str]:
@@ -1011,7 +988,8 @@ def recover_interrupted(session_factory) -> int:
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
-        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
+        for run in runs:
+            work_let_go(session, run)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.
@@ -1062,11 +1040,6 @@ def recover_interrupted(session_factory) -> int:
             message.status = "complete"
         for talk in session.scalars(select(Discussion).where(Discussion.status == "running")):
             talk.status, talk.ended_at = "interrupted", now()
-        # A room that was running (rooms are gone since 0.1.10; one from before a restart that
-        # far back): nothing starts it again, and how long its clock ran on is not known.
-        for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
-            room.status, room.ended_at, room.clock_since = "interrupted", now(), None
-            room.paused = False  # (nothing is left to resume)
         session.commit()
     return len(runs)
 
@@ -1305,7 +1278,7 @@ NO_COPY = ("too_big", "no_branch", "failed")
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
-    ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
+    ran = Command.run_id == run_id, Command.started_at.is_not(None)
     on = Command.agent_id == Agent.id
     copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
     return any(copy is None or copy.get("state") in NO_COPY for copy in copies_of)
@@ -1351,10 +1324,55 @@ def _in_the_project(
 BESIDE_LANDED = "Changed in the project meanwhile, by whom is not known"
 
 
+def _cut_off_said(session, run_id: str, merges: list[Merge]) -> list[str]:
+    """`landed`'s words where KOLONİ closed, or died, while the turn's agents worked and what one
+    wrote waits on its card (`branch["cut_off"]`); [] for any other."""
+    cut = [
+        merge.agent_id
+        for merge in merges
+        if merge.status == "interrupted" and merge.kept_in and (merge.branch or {}).get("cut_off")
+    ]
+    if not cut:
+        return []
+    on = [one for one in merges if one.status == "applied" or (one.branch or {}).get("went_on")]
+    done = [one.agent_id for one in on]
+    names = session.scalars(
+        select(Agent.name)
+        .where(
+            Agent.run_id == run_id,
+            Agent.depth > 0,
+            # (not one whose work is in, or that went on with it since)
+            Agent.id.not_in({*done} - {*cut}),
+            # (one still at work as another's end writes the line is being cut off too)
+            or_(
+                Agent.status == "interrupted",
+                Agent.status.not_in(AGENT_TERMINAL),
+                Agent.id.in_(cut),
+            ),
+        )
+        .order_by(Agent.created_at, literal_column("agents.rowid"))
+    ).all()
+    were, they = ("were", "they") if names[1:] else ("was", "it")
+    return [
+        f"KOLONİ closed while {_named(names)} {were} at work: what {they} had written may be half "
+        'done. Write "go on" to have it finished.'
+    ]
+
+
+def _went_on_said(session, merges: list[Merge]) -> list[str]:
+    """`landed`'s words where an agent's card was withdrawn as it was sent on in a later answer
+    (`_waiting_back`); [] for none."""
+    on = [merge.agent_id for merge in merges if (merge.branch or {}).get("went_on")]
+    if not on:
+        return []
+    names = [session.get_one(Agent, one).name for one in dict.fromkeys(on)]
+    return [f"{_named(names)} went on with this work in a later answer."]
+
+
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
     on Work, or nowhere - from its file changes and merges. None for a turn that changed
-    no file anywhere.
+    no file anywhere, or only files under `.koloni/` and took them back.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
     the project is on no record - said as commands that ran in it, or a file it put back as none."""
     records = session.scalars(
@@ -1367,22 +1385,38 @@ def landed(session, run_id: str) -> str | None:
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()
     drawn = _drawn_in_project(session, run_id)
+    named = {c.path for c in changes} | {one["path"] for merge in merges for one in merge.files}
+    drawn += request_kept.made_on_disk(session, run_id, {*named, *drawn})
     if not changes and not merges and not drawn:
         return None
+    # (the Orchestrator's own scratch files: taken back, they are no news - the user's Undo is)
+    scratch = {
+        c.path
+        for c in changes
+        if c.path.replace("\\", "/").removeprefix("./").casefold().startswith(".koloni/")
+    } - {c.path for c in changes if c.status == "reverted"}
+    only_scratch = not merges and not drawn and all(c.path in scratch for c in changes)
     # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
     changes, beside = apart(changes)
+    back = {
+        one["path"]
+        for merge in merges
+        if (merge.commit or {}).get("undone")
+        for one in merge.files
+        if one["state"] == "applied"
+    }
+    merges = [merge for merge in merges if not (merge.commit or {}).get("undone")]
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     went = _with_branches(session, went, changes, merges)
     unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
-    buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
-    went |= {path: None for path in drawn if path not in recorded}
+    # (first: what the user asked for, before the script that made it)
+    went = {path: None for path in drawn if path not in recorded} | went
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
-        waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
-        branch = merge.branch and (merge.status == "pending" or (merge.taken or {}).get("waits"))
+        waits = merge.status == "interrupted" and merge.kept_in
         for one in merge.files:
             # (what went in, as its merge counts it - unless the turn's own records name it too:
             # `_with_branches`, and a copy's Take in, whose records give its net change)
@@ -1395,7 +1429,6 @@ def landed(session, run_id: str) -> str | None:
                 and (one["path"] not in waiting)
             ):
                 waiting.append(one["path"])
-                buttons.add("Merge" if branch else "Take in")
     # (a file outside the project is on record by its full path: F708 G129)
     outside = {path: how for path, how in went.items() if Path(path).is_absolute()}
     inside = {path: how for path, how in went.items() if path not in outside}
@@ -1404,18 +1437,18 @@ def landed(session, run_id: str) -> str | None:
     unknown = {path: how for path, how in unknown.items() if path not in went}  # (said once)
     said += [_in_the_project(unknown, BESIDE_LANDED)] if unknown else []
     said += sent
-    if waiting:  # (by the button their cards show - F636: a branch's said Take in)
-        one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}
-        card = ("on its card " if one else "on their card ") if branch else ""
-        said.append(
-            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} {card}on "
-            f"Work - {f'Merge puts {it} in' if branch else f'Take in to apply {it}'}."
-        )
+    if waiting:
+        waits = "waits on its" if len(waiting) == 1 else "wait on their"
+        said.append(f"Not in the project yet: {_named(waiting)} {waits} card on Work.")
+    said += _cut_off_said(session, run_id, merges) + _went_on_said(session, merges)
     if said:
         return " ".join(said)
-    was_in = {change.path for change in changes if change.status == "reverted"} | recorded
-    if back := sorted(was_in - set(went)):  # (taken in, then changed back: none of it stands)
-        return f"Nothing of this answer is in the project now: {_named(back)} changed back."
-    if _ran_in_project(session, run_id):
-        return "No file change on record reached the project, but commands ran in it."
-    return "Nothing reached the project."
+    was_in = {change.path for change in changes if change.status == "reverted"} | recorded | back
+    if gone := sorted(was_in - set(went)):  # (taken in, then changed back: none of it stands)
+        if real := [path for path in gone if path not in scratch]:
+            return f"Nothing of this answer is in the project now: {_named(real)} changed back."
+        if only_scratch:
+            return None
+    ran = _ran_in_project(session, run_id)
+    ran_said = "No file change on record reached the project, but commands ran in it."
+    return ran_said if ran else "Nothing reached the project."

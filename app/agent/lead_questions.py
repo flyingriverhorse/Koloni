@@ -160,8 +160,9 @@ def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
 def hears(runner: AgentRunner, ctx: Ctx) -> str:
     """Nothing ("") where the Orchestrator can hear `ctx`'s question: it waits now, in a call no
     question lets go of, for no agent on the asker's own line, the asker included (`_waited_on`:
-    a CLI's message_agent reply turn, an earlier turn's agent gone on with, a spawn it waits for
-    in an answer's call, a lead opened beside its CLI's spawn with two CLIs in one place). Else
+    one a CLI sent on, or an earlier turn's agent gone on with, where its call waits - in the
+    Orchestrator's own place, or for an API Orchestrator's go-on -, a spawn it waits for in an
+    answer's call, a lead opened beside its CLI's spawn with two CLIs in one place). Else
     what the asker is told at once (`IN_REPLY`): its reply or report is where it asks. A spawn it
     waits for that a question lets go of (`held`, `one_place`) and its API reply turn
     (`reply_turn`) are no such waits."""
@@ -184,10 +185,10 @@ def waits_on(runner: AgentRunner, ctx: Ctx, child_id: str, waited: bool) -> Call
 
 def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:
     """Whether the Orchestrator's spawn_agent is one it waits for - `background: false`, a plan
-    turn's (`candidates_plans`) -, its wait ended by a question alone (`_word_first`)."""
-    from app.agent import candidates_plans  # (it imports the runner's package)
+    turn's (`best_way_plans`) -, its wait ended by a question alone (`_word_first`)."""
+    from app.agent import best_way_plans  # (it imports the runner's package)
 
-    if candidates_plans.of(runner, ctx.run_id):
+    if best_way_plans.of(runner, ctx.run_id):
         return True
     try:
         return parse_arguments(request.arguments).get("background") is False
@@ -246,6 +247,11 @@ def heard(runner: AgentRunner, ctx: Ctx, held: bool) -> bool:
     return unread(runner, ctx) if held else runner._word_in(ctx)
 
 
+def _by_id(asked: _Asked) -> str:
+    """The asker as message_agent finds it whatever other agent has its name (`_addressed`)."""
+    return f"{asked.name} #{asked.ctx.agent_id[:6]}"
+
+
 def _question(asked: _Asked) -> str:
     """The asker's words as the Orchestrator reads them: quoted, as data - after KOLONİ's note
     where they or its options read like orders (scanned as the user's warning scans them)."""
@@ -278,7 +284,9 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
         shown = f" (options: {', '.join(map(quoted, offered))})" if offered else ""
         # (an agent's words upward, scanned as its message to the Orchestrator is - `_deliver`)
         runner._orders(lead, "agent", f"a question from {name}", _scanned(asked))
-        said = QUESTION_FOR_YOU.format(name=name, question=_question(asked), options=shown)
+        # (read by a later answer, which may have an agent of that name itself: named by its id)
+        whom = name if runner._lead_of(ctx.run_id) is lead else _by_id(asked)
+        said = QUESTION_FOR_YOU.format(name=whom, question=_question(asked), options=shown)
         asked.row = runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
         mark = _mark("asked", ctx, text, offered, asked.row)
         asked.note = asked.first = runner._send(
@@ -331,9 +339,8 @@ async def reply_turn(
     work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, let_go=True))
     if not await runner._word_first(ctx, target.agent_id, work, True):
         return await work
-    runner._later_work.setdefault(ctx.run_id, []).append(
-        (ctx.agent_id, target.agent_id, ctx.cid, work)
-    )
+    entry = (ctx.agent_id, target.agent_id, ctx.cid, work)
+    runner._later_work.setdefault(ctx.run_id, []).append(entry)
     runner._own_work[target.agent_id] = work  # (one Stop ends it alone: `stop_agent`)
     runner._went_on.add(target.agent_id)  # (as `message_modes._turn`'s)
     runner._lend_slot(ctx)
@@ -341,9 +348,13 @@ async def reply_turn(
     async def later() -> tuple[str, str, str]:
         try:
             status, result = await work
+        except asyncio.CancelledError:
+            await message_modes.stopped_alone(runner, target, entry)
+            raise  # (its stop said so: nothing to read)
         finally:
             if runner._own_work.get(target.agent_id) is work:
                 runner._own_work.pop(target.agent_id, None)
+            runner._stop_through(target.agent_id)
             await runner._take_slot_back(runner._ctxs.get(ctx.agent_id, ctx))
         return await message_modes._replied(runner, ctx, call_id, target, status, result)
 
@@ -542,18 +553,21 @@ def answered(
     body: str,
     files: list | None = None,
     addressed: str | None = None,
+    mine: bool = False,
 ) -> str | None:
     """message_agent of the chat's Orchestrator to an agent whose question it has read (its note
     delivered to it): its answer - the oldest such question of that name -, with the files it
-    hands on, and what the Orchestrator is told. None: no such question; the message goes as any
-    other."""
+    hands on, and what the Orchestrator is told. `mine`: this answer has an agent of that name
+    itself, so that one of an earlier answer is meant by its id alone. None: no such question; the
+    message goes as any other."""
     if ctx.depth or ctx.answering or ctx.discussion:
         return None
     asked = next(
         (
             one
             for one in _notes(runner, ctx, read=True)
-            if one.ctx.agent_id == addressed or one.name.casefold() == to.casefold()
+            if one.ctx.agent_id == addressed
+            or (one.name.casefold() == to.casefold() and (one.ctx.run_id == ctx.run_id or not mine))
         ),
         None,
     )
@@ -603,7 +617,8 @@ def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
         if one.reminded:
             no_answer(runner, one)
             continue
-        said = REMINDER.format(name=one.name, question=_question(one))
+        whom = one.name if one.ctx.run_id == ctx.run_id else _by_id(one)
+        said = REMINDER.format(name=whom, question=_question(one))
         mark = _mark("reminder", one.ctx, one.text, one.options, one.row)
         one.note = runner._send(ctx, ctx, said, delivered=False, koloni=True, blocks=mark)
         one.reminded = True
@@ -719,7 +734,11 @@ def asks_below(runner: AgentRunner, ctx: Ctx, child_id: str) -> str:
 
 
 def answers_at(session, runs: list[str]) -> list[tuple[datetime | None, str]]:
-    """`users_answers`, each with when they gave it."""
+    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
+    chain), as the push question reads them (`push_words._users_own`), each with when they gave it:
+    what they chose or typed - never the question, which the model wrote, an answer that went on
+    unanswered, a sub-agent's question or one the Orchestrator answered for them (`lead_why`), nor
+    what they pasted of one (`typed_said`, as of a message)."""
     found = session.execute(
         select(Question.answered_at, Question.answer, Question.pasted)
         .join(Agent, Agent.id == Question.agent_id)
@@ -731,12 +750,3 @@ def answers_at(session, runs: list[str]) -> list[tuple[datetime | None, str]]:
         )
     )
     return [(at, typed_said(one, pasted or [])) for at, one, pasted in found if one]
-
-
-def users_answers(session, runs: list[str]) -> str:
-    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
-    chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
-    never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
-    question or one the Orchestrator answered for them (`lead_why`), nor what they pasted of one
-    (`typed_said`, as of a message). One a line."""
-    return "\n".join(said for _at, said in answers_at(session, runs))

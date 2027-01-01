@@ -760,7 +760,7 @@ def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_p
     assert commands(snap) == [(straight, "refused")] and judge.asked == [straight]
     assert any("a sub-agent in its own copy" in fact for fact in judge.facts[straight])
     assert not (project_dir / "x.txt").exists()
-    told = "working inside one project folder: {}\n"
+    told = "inside one project folder: {}\n"
     # (K3a: its branch's worktree is made before it starts: told so from its first request)
     requests = [request[0]["content"] for request in model.calls_of["Coder"]]
     assert requests and all(told.format(tree_of(client, snap)) in one for one in requests)
@@ -835,8 +835,10 @@ def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project
     )
     snap = wait_run(client, cid, run_id)
     # (K-fullauto-sorma: the delete is judged at Full auto for deleting, not for the copy - the
-    # judge is told nothing of a dependency folder or the project, nor of KOLONİ's runtime there)
-    assert judge.facts == {"rmdir build": [], own: []}, judge.facts
+    # judge is told where it is, and nothing of a dependency folder or of KOLONİ's runtime there)
+    (where,) = judge.facts.pop("rmdir build")
+    assert where.startswith("KOLONİ looked: this line starts in the agent's own copy"), where
+    assert judge.facts == {own: []}, judge.facts
     assert snap["commands"][0]["danger"] == "Deletes files or disks."
     assert [st for _c, st in commands(snap)] == ["exited", "exited"]
 

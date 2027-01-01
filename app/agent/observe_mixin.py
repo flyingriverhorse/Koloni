@@ -16,7 +16,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
+from app.agent.cards import (
+    _cannot_write,
+    _changes_nothing,
+    _no_own_writes,
+    _only_looks,
+    _unasked_note,
+)
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
@@ -256,8 +262,9 @@ class ObserveMixin:
             yield
 
     def _beside_others(self: "AgentRunner", ctx: Ctx) -> list["_Watch"]:
-        """The other chats' native agents at work in this agent's project itself. (Its own chat's
-        take turns there: `_native_place`. One in a copy of its own writes in that.)
+        """The other native agents at work in this agent's project itself: another chat's, and of
+        its own those that only look, or beside one that does. (Its chat's others take turns there:
+        `_native_place`. One in a copy of its own writes in that.)
         shortcut: a command KOLONİ runs there for another chat's agent on an API model is not
         seen; count those too if its files are seen put down to a CLI."""
         return [
@@ -266,8 +273,9 @@ class ObserveMixin:
             for one in watches
             if one.ctx is not None
             and one.copy is None
-            and one.ctx.cid != ctx.cid
             and one.ctx.root == ctx.root
+            and one.ctx.agent_id != ctx.agent_id
+            and (one.ctx.cid != ctx.cid or _only_looks(ctx) or _only_looks(one.ctx))
         ]
 
     def _shared_with(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -304,7 +312,7 @@ class ObserveMixin:
             shared = shared or watch.shared
             beside = watch.copy is None and (shared or _no_own_writes(ctx))
             recorded = self._record_found(
-                ctx, transcript, found, how, parent, watch.copy, named, shared
+                ctx, transcript, found, how, parent, watch.copy, named, shared, watch.unwritten
             )
             made, watch.view.made = watch.view.made, set()
             await self._record_made(ctx, watch.view.root, made, watch.copy)
@@ -366,6 +374,7 @@ class ObserveMixin:
         copy: copies.Copy | None = None,
         named: Collection[str] = (),
         shared: bool = False,
+        unwritten: set[str] | None = None,
     ) -> set[str]:
         """Write down files that differ from what they last held; returns their paths.
         `copy`: the working copy they were found in - then the changes are on record
@@ -373,7 +382,8 @@ class ObserveMixin:
         changes is written down: a file another agent's changes brought into it
         (`Copy.refresh`) is not the CLI's doing. `named`: as `_look`'s - its own, whatever it was
         started with (agy, reading only, by the user's own settings). `shared`: another chat's
-        agent may have written what is not `named` (`_Watch.shared`)."""
+        agent may have written what is not `named` (`_Watch.shared`). `unwritten`: its watch's, of
+        the files past the most one look writes down."""
         if copy is not None:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
@@ -420,6 +430,23 @@ class ObserveMixin:
         found = [one for one in found if one[0] not in hidden]
         if not found:
             return hidden
+        seen = {one[0] for one in found}
+        unwritten = set() if unwritten is None else unwritten
+        # (one it made unrecorded is new when it is first written down, and no news once gone)
+        found = [
+            (path, None if path in unwritten else before, after)
+            for path, before, after in found
+            if after is not None or path not in unwritten
+        ]
+        unwritten -= seen
+        # The files nearest the project's top first: a library put into a folder of its own took all
+        # the places, and the letter it was for was on no record (live, 1 Jan 2027).
+        # shortcut: work deeper than the heap beside it is still passed over; count by folder then.
+        if len(found) > MAX_CHANGES_PER_LOOK:
+            found.sort(key=lambda one: one[0].count("/"))
+        unwritten |= {one[0] for one in found[MAX_CHANGES_PER_LOOK:] if one[1] is None}
+        if not found:
+            return hidden | seen
         message_id = transcript.take()  # one look is one step, however many files
         for relative, before, after in found[:MAX_CHANGES_PER_LOOK]:
             name = (
@@ -470,30 +497,40 @@ class ObserveMixin:
                 message_id,
                 parent,
             )
-        return hidden | {relative for relative, _before, _after in found}
+        return hidden | seen
 
     def _other_chats(
         self: "AgentRunner", ctx: Ctx, found: list[tuple[str, str | None, str | None]]
     ) -> set[str]:
         """Which of these files hold just what an answer of another chat, at work in the project
         during this one, wrote there last by its own record: that chat's work, on record once - as
-        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). None this answer has
-        a later record of: put back since, by whom is not known.
+        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). So with one of this
+        answer's own beside this one, where it is known to be that one's. None this answer has
+        any other later record of: put back since, by whom is not known.
         shortcut: one this look finds before the other's CLI has told of it is still not known
         whose; hold the look if that is seen often."""
-        if not (beside := self._runs_beside(ctx.run_id)):
-            return set()
         with self._factory() as session:
             wrote = session.execute(
-                select(FileChange.path, FileChange.after_sha, FileChange.run_id)
+                select(
+                    FileChange.path,
+                    FileChange.after_sha,
+                    FileChange.run_id,
+                    FileChange.agent_id,
+                    FileChange.origin,
+                )
                 .where(
-                    FileChange.run_id.in_([*beside, ctx.run_id]),
+                    FileChange.run_id.in_([*self._runs_beside(ctx.run_id), ctx.run_id]),
                     FileChange.status == "applied",
                     or_(FileChange.run_id == ctx.run_id, told_changes.on_record()),
                 )
                 .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
             )
-            last = {path: None if run == ctx.run_id else sha for path, sha, run in wrote}
+            last = {
+                path: sha
+                if run != ctx.run_id or (agent != ctx.agent_id and origin != told_changes.BESIDE)
+                else None
+                for path, sha, run, agent, origin in wrote
+            }
         return {
             path
             for path, _before, after in found
@@ -658,7 +695,7 @@ class ObserveMixin:
         self._note(ctx, transcript, "report_schema", {}, status, said, transcript.said())
         if "report" in item:
             self._schema_reports[ctx.agent_id] = item["report"]  # (what `_found` reads)
-            if item["report"]["report"].strip():  # (else its words stand: `report_line`)
+            if item["report"]["report"].strip():  # (else its words stand)
                 await transcript.on_text(item["report"]["report"].strip())  # (its last word)
 
     async def _observe_use(

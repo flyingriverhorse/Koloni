@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.shell.commands import harm_class, names_secret
+from app.shell.commands import harms, names_secret
 from app.workspace import Workspace, WorkspaceError, secret_files
 
 PROFILES = [
@@ -74,7 +74,7 @@ NAMED = [
 
 @pytest.mark.parametrize("line", NAMED)
 def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
-    assert names_secret(line) and harm_class(line) == "always", line
+    assert names_secret(line) and harms(line), line
 
 
 @pytest.mark.parametrize(
@@ -94,12 +94,19 @@ def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
         ("grep -r KEYWORD . --include='Login*'", True),
         ("rg KEYWORD -g 'Web*'", True),
         ("grep -r KEYWORD . --include='His*'", True),
+        # (31 Dec 2026, live: the tests alone were read, and it was refused as the whole folder)
+        ('gci tests -Recurse -File | % { "== $($_.Name)"; Get-Content $_.FullName }', False),
+        ("Get-ChildItem tests -Recurse | ForEach-Object { gc $_ }", False),
+        ("Get-ChildItem -Recurse -File | ForEach-Object { Get-Content $_.FullName }", True),
+        ("gci -Path tests,. -Recurse | % { gc $_ }", True),
+        ("gci tests -Recurse | % { gc $_.FullName; gc $env:X }", True),
         ("rg KEYWORD -g '*.log'", False),  # (known limit: its binary site storage, by extension)
     ],
 )
 def test_a_search_narrowed_by_a_glob_does_not_reach_the_profile(tmp_path, line, asked):
     from app.shell.commands import search_reason
 
+    (tmp_path / "tests").mkdir()  # (one that is not there is no folder read off the line)
     profile(tmp_path, PROFILES[0])
     assert bool(search_reason(line, tmp_path)) is asked, line
 

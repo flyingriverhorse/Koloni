@@ -22,9 +22,16 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
-from app.shapes.schemas_memory import MemoryWay
+from app.shapes.schemas_git import MergeBranchOut
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
+from app.shapes.schemas_notes import (
+    ChannelMessageOut,
+    CiWatchOut,
+    FindingOut,
+    LearningOut,
+    QuestionNoteOut,
+    TriedOut,
+)
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -76,8 +83,6 @@ class ProjectOut(Out):
     name: str
     root_path: str
     created_at: datetime
-    # The command whose last line of output scores a candidate (0-100); None: none.
-    measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
     git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
@@ -123,8 +128,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    # Left out: kept as it is. Empty: none.
-    measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
@@ -173,32 +176,11 @@ class FolderBrowseOut(BaseModel):
     parts: list[FolderPlace]
     # The home folder, Desktop, Documents, and the drives.
     shortcuts: list[FolderPlace]
+    # Why this folder itself cannot be opened as a project; None: it can.
+    blocked: str | None
     entries: list[FolderEntry]
     # There were more folders in it than are listed.
     more: bool
-
-
-class HealthOut(BaseModel):
-    model_reachable: bool
-    model_id: str | None
-    tools_supported: bool | None
-    model_base_url: str
-    # The provider asked: the one given, else the default (the one a conversation uses when
-    # nothing else is chosen). None: there is none.
-    provider_id: str | None
-    provider_name: str | None
-    error: str | None
-    # The provider is there, but may not run with its default model ("Only these models").
-    not_listed: bool
-    # Whether a desktop notification can be shown on this system at all.
-    desktop_available: bool
-    # A hash of the API this server's code has; a page built from other code has another.
-    # None: not known (the typed API is not where it is looked for).
-    api_hash: str | None
-    # The shell commands on this machine run in ("PowerShell 7" where it is found).
-    shell: str | None
-    # Why a PowerShell 7 that is there is not used (the Store's); None otherwise.
-    shell_note: str | None
 
 
 def _level_gone(value: object) -> object:
@@ -281,8 +263,8 @@ class ConversationListed(ConversationOut):
 
     # A working copy of one of its turns was kept on disk and is not decided yet.
     kept: bool
-    # It has a turn the user started (not a trigger's).
-    wrote: bool
+    # It has a turn the user started (not a trigger's) that was answered.
+    answered: bool
     # The To-do task at work in it, else the first waiting in its queue, else the last it worked on
     # (Do in chat); None: none.
     backlog_task: ListedBacklogTask | None
@@ -382,6 +364,8 @@ class PlanOut(BaseModel):
     strongest: bool
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
+    of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
+    changed: bool | None = None  # Approved in words that changed it: `text` was on no card before.
 
 
 class RunOut(Out):
@@ -408,10 +392,7 @@ class RunOut(Out):
     task_id: str | None = None
     # A plan turn: it only reads, and its answer is a plan put before the user.
     plan_turn: bool
-    # What it planned; None until a plan turn has written one.
-    plan: PlanOut | None
-    # One side of a comparison; None for every other turn.
-    compare_id: str | None
+    plan: PlanOut | None  # What it planned; None until a plan turn has written one.
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
@@ -421,14 +402,9 @@ class RunOut(Out):
     woken_by: str | None = None
 
 
-class CompareChoice(BaseModel):
-    run_id: str
-
-
 class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
-    # The plan as the user edited it; left out or empty: as it was proposed.
     # (Longer than a model's answer: a plan turn's plan has no other limit, and what the user
     # left out and added stands under it.)
     text: str | None = Field(default=None, max_length=200_000)
@@ -507,7 +483,6 @@ class MessageOut(Out):
     # "memory": what KOLONİ told `agent_id` about a fact it had been given from memory.
     # "trigger": what started an unattended turn - a trigger's message, with whatever
     # set it off, as the agent was given it. Not the user's words of that moment.
-    # "away": KOLONİ's one line in the chat at the end of a night while the user was away.
     # "git": KOLONİ's line on what a turn did to the project's git.
     # "koloni": KOLONİ's own line - under a Lead's answer that named a role it never opened;
     # at Take in, a .venv or the like an agent made in its copy, which stays out.
@@ -520,7 +495,6 @@ class MessageOut(Out):
         "agent",
         "memory",
         "trigger",
-        "away",
         "git",
         "koloni",
         "landed",
@@ -531,13 +505,11 @@ class MessageOut(Out):
     discussion_id: str | None
     # A note from the shared notebook, as it was handed to `agent_id`.
     board_post_id: str | None
-    # A post of a room, as it was handed to `agent_id`, a member of it.
-    room_post_id: str | None
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
-    # The user said it aloud: a speech model wrote it down.
-    by_voice: bool = False
+    by_voice: bool = False  # (the user said it aloud: a speech model wrote it down)
+    again: str | None = None  # (said again in the folder its chat moved to: the message it is)
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
@@ -595,7 +567,7 @@ class FileChangeOut(BaseModel):
     run_id: str
     agent_id: str
     origin: Literal["koloni", "cli", "beside"]  # "beside": not known whose
-    # None: no agent's call made it - a room's copy brought it into the project (before 0.1.10).
+    # None: a command deleted it (`_record_deleted`), or a room's copy brought it (before 0.1.10).
     tool_call_id: str | None
     path: str
     kind: Literal["create", "modify", "delete"]
@@ -735,7 +707,6 @@ CommandStatus = Literal[
     "interrupted",
     "blocked",  # A CLI's own, its write refused by its sandbox (`model_native.WRITE_BLOCKED`)
     "refused",  # At Full auto a sentence of the user's forbids it - not asked, not run
-    "parked",  # ☾ Away: a job's card while the user is away - not run, theirs to decide
     "unknown",
 ]
 
@@ -1068,22 +1039,6 @@ class MergeFileOut(BaseModel):
     shown: list[str | None] | None = None
 
 
-class MergeCheckOut(BaseModel):
-    """How the project's check command went, run in the agent's working copy on what was
-    about to be taken. "not_run": it has not run (`note` says why, where there is a
-    reason); "passed": it ended with exit code 0 - nothing else is; "failed": any other
-    end, also one that never started or was cut short (`exit_code` is then None)."""
-
-    command: str
-    state: Literal["not_run", "running", "passed", "failed"]
-    exit_code: int | None = None
-    # The end of what it wrote.
-    output: str | None = None
-    note: str | None = None
-    # The files moved after it ran: the result is of an earlier state.
-    stale: bool = False
-
-
 # Why an old card's commit, offered before 0.2.0 and never made, is not offered now.
 COMMIT_GONE_ON_CARD = "gone in 0.2.0 - commit it with git"
 
@@ -1096,9 +1051,9 @@ class MergeCommitOut(BaseModel):
     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-    into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`)."""
+    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+    "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+    card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1117,46 +1072,11 @@ class MergeCommitOut(BaseModel):
     pushed: str | None = Field(None, exclude_if=lambda value: value is None)
     body: str | None = Field(None, exclude_if=lambda value: value is None)
     pushed_title: str | None = Field(None, exclude_if=lambda value: value is None)
-    # (Not "summary", the working tree's stat an older row has - it counted the
-    # user's own edits too.)
+    # (Not an older row's "summary", the working tree's stat: it counted the user's own edits too.)
     holds: str | None = None
     asks: list[Literal["hooks", "config"]] | None = None
     notes: list[str] | None = None
-
-
-class MergeBranchOut(BaseModel):
-    """A line's work on its own git branch, on its way into the project's: the branch, the one it
-    merges into (None where git did not say), the files both changed that git does not put
-    together, the user's files in the way (uncommitted where the branch changes them, or any
-    staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
-    origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
-    stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
-    `taken_in`: whose Take in, in the folder and not committed, is among what is in
-    the way; `started`: that the branch began from the user's last commit, not their folder as it
-    was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
-    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-    `taken_out`: that they were in so, and Undo took them out."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def way_is_gone(cls, data):
-        if isinstance(data, dict) and (data.get("ask_way") or data.get("way") == "pull_request"):
-            return {**data, "pr_offered": True}
-        return data
-
-    name: str
-    into: str | None = None
-    conflicts: list[str] = Field(default_factory=list)
-    dirty: list[str] = Field(default_factory=list)
-    note: str | None = None
-    # The project's origin is on GitHub: the card offers Open pull request.
-    pr_offered: bool | None = Field(None, exclude_if=lambda value: not value)
-    taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
-    started: str | None = Field(None, exclude_if=lambda value: value is None)
-    not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
-    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
-    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
+    undone: bool | None = Field(None, exclude_if=lambda value: not value)
 
 
 class MergeChoices(BaseModel):
@@ -1176,38 +1096,30 @@ class MergeChoices(BaseModel):
     way: FinishWay | None = None
 
 
-class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-    command printed (None: none), and its round of how many there may be."""
-
-    score: float | None = None
-    round: int = 1
-    rounds: int = 1
-
-
 class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-    No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-    development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-    the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-    of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-    of a candidate."""
+    No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+    not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+    request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+    does not. `tried`: the work of a way. `run`: the answer that decided it."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    run: str | None = Field(None, exclude_if=lambda value: value is None)
     left: str | None = Field(None, exclude_if=lambda value: value is None)
     tried: TriedOut | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):
-    """An agent's working copy on its way into the project. "pending": the user is
-    asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
-    was asked (a turn nobody watched, or one that was stopped); "kept": it broke off (its
-    turn ended, or a restart) and the copy waits on disk for Take in or Discard - each
-    file's `note` says where; "interrupted": it broke off with no folder on record."""
+    """An agent's working copy on its way into the project. "pending": an old card's
+    (before 0.2.0), which a start settles; "rejected": the user turned it down; "discarded":
+    nothing was taken and nobody was asked (a turn nobody watched, or one that was stopped);
+    "kept": it broke off (its turn ended, or a restart) and the copy waits on disk for Take in
+    or Discard - each file's `note` says where; "interrupted": it broke off with no folder on
+    record."""
 
     id: str
     run_id: str
@@ -1216,8 +1128,6 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: no check ran - none runs before take-in since 0.2.0; a 0.1.13 card keeps its own.
-    check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None
     # None: a copy's, taken in file by file.
@@ -1262,17 +1172,6 @@ class AskedModel(BaseModel):
     kept_in: Literal["project", "all"] | None = None
 
 
-class FindingOut(BaseModel):
-    """One line of a report's Findings section, for the role that should take it."""
-
-    what: str
-    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
-    # An existing role's name, as the role spells it; None where none was named or known.
-    role: str | None
-    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
-    blocking: bool = True
-
-
 class AgentSkills(BaseModel):
     given: list[str]
     left_out: dict[str, str]
@@ -1290,8 +1189,7 @@ class AgentOut(Out):
     model_from: str | None
     # How its provider ran when it was opened (a CLI's mode); None: an API's, or not on record.
     provider_mode: str | None
-    # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
-    compacts_itself: bool
+    compacts_itself: bool  # its CLI keeps what it is sent itself: no Compact now for it
     # Its opener picked its model (team guide); why, in its own words (shown as its words; on a
     # lead before 0.2.0 a guess "hard: ..."); KOLONİ's own fact where it runs on one paid per token.
     chosen: bool
@@ -1307,7 +1205,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
-    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
+    try_round: int | None = None  # the round of ways it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None
@@ -1540,18 +1438,6 @@ class BoardOut(BaseModel):
     decided: int | None = None  # decisions not OK'd yet: Not seen's (`decisions.unseen_count`)
 
 
-class ChannelMessageOut(Out):
-    id: str
-    run_id: str
-    from_agent_id: str
-    to_agent_id: str
-    kind: Literal["task", "report", "message", "reply", "note", "findings"]
-    content: str
-    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
-    record: str | None = None
-    created_at: datetime
-
-
 class LearnWith(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider_id: str = Field(max_length=32)
@@ -1561,7 +1447,7 @@ class LearnWith(BaseModel):
 class Knowledge(BaseModel):
     """What a project learns - each source an http(s) address, a path in the project
     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-    `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
+    `app.memory.knowledge.checked`."""
 
     model_config = ConfigDict(extra="forbid")
     # Its folder's name, one line (agents are told it); "" as it is added: `learning.topic_of`.
@@ -1789,8 +1675,9 @@ class ViewOut(BaseModel):
     at: datetime
 
 
-class BoardPostOut(BaseModel):
-    """A note on a turn's shared notebook; `agent_id` is None for the user's."""
+class BoardPostOut(Out):
+    """A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+    before 0.2.5."""
 
     id: str
     run_id: str
@@ -1798,16 +1685,8 @@ class BoardPostOut(BaseModel):
     content: str
     seq: int
     created_at: datetime
-    # The agents that were handed it, in the order they were.
-    read_by: list[str]
-    # KOLONİ's continuation note, written as the turn ended.
+    # KOLONİ's own: a round's result (`/best`), or where the work stood as the turn ended.
     koloni: bool
-
-
-class BoardPostIn(BaseModel):
-    """A note the user adds to a turn's shared notebook."""
-
-    content: str = Field(max_length=1500)
 
 
 class QuestionOut(Out):
@@ -1820,9 +1699,7 @@ class QuestionOut(Out):
     # KOLONİ's own question, not the agent's: leave for a tool (an older chat's, `Question.leave`).
     leave: bool
     # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
-    status: Literal[
-        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
-    ]
+    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "went_on"]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None
@@ -1996,8 +1873,6 @@ class Learned(BaseModel):
     labels: dict[str, int] | None = None
     # What it found while answering and was told to keep, in the guide as a single source.
     added: list[LearnedAdded] = []
-    # Names a scan of the project's code found (its files: `guide_from`); None: no scan.
-    symbols: int | None = None
     # How many of its pages or files changed since the learning before (read again,
     # gone); None: not known (its first learning, or one before this was counted).
     changed: int | None = None
@@ -2027,8 +1902,8 @@ class KnowledgeStateOut(BaseModel):
     # None: not known (a CLI, a plan, a model with no price).
     estimate: float | None = None
     # What a question is answered on ("<provider> · <model>"), found without asking a model, and
-    # whether that provider is paid per token; or why none can answer. All None: no model
-    # answers it (a scan of the code), or not said here.
+    # whether that provider is paid per token; or why none can answer. All None: not
+    # said here.
     answers_on: str | None = None
     per_token: bool | None = None
     answers_refused: str | None = None
@@ -2578,6 +2453,12 @@ class ProviderOut(Out):
     has_key: bool
     # Why its key will not be taken (kept all the same), said of the key and never with it.
     key_warning: str | None = None
+    # Where a chat names no model and `default_model` is none: its Orchestrator runs on the
+    # strongest of `models` (a new install: `providers.lead_model`), its agents as ever.
+    strong_lead: bool | None = None
+    # The model Codex marks as its own default, as its list last said; None: not read, or another
+    # CLI, which does not say it.
+    own_default: str | None = None
     # The CLI version it last ran natively on, where KOLONİ did not measure it.
     version_note: str | None = None
     # Copilot on GitHub's plan: what its account offered when last asked; None: not asked yet.
@@ -2594,8 +2475,9 @@ class ProviderOut(Out):
     def _without_the_key(cls, value):
         if isinstance(value, dict):
             return value
-        from app.llm import cli_surface  # (they import the clients: not at the top)
-        from app.llm.providers import RETIRED, mode_of, most_at_once, not_watched
+        from sqlalchemy.orm import object_session
+
+        from app.llm import cli_surface, own_models, providers  # (not at the top: clients)
 
         fields = {
             name: getattr(value, name)
@@ -2606,6 +2488,8 @@ class ProviderOut(Out):
                 "key_warning",
                 "off_why",
                 "most_at_once",
+                "strong_lead",
+                "own_default",
                 "version_note",
                 "not_watched",
             )
@@ -2614,26 +2498,16 @@ class ProviderOut(Out):
             **fields,
             "models": value.models or [],
             "has_key": bool(value.api_key),
-            "key_warning": _key_warning(value.kind, value.api_key),
-            "off_why": RETIRED.get(value.kind),
-            "most_at_once": most_at_once(value),
-            "not_watched": not_watched(value.kind),
+            "key_warning": providers.key_warning(value.kind, value.api_key),
+            "off_why": providers.RETIRED.get(value.kind),
+            "most_at_once": providers.most_at_once(value),
+            "strong_lead": providers.strong_lead(object_session(value)),
+            "own_default": own_models.default_of(value),
+            "not_watched": providers.not_watched(value.kind),
             "version_note": cli_surface.note(value.kind, value.executable)
-            if mode_of(value) in ("native", "reads")
+            if providers.mode_of(value) in ("native", "reads")
             else None,
         }  # (reads: agy's)
-
-
-def _key_warning(kind: str, key: str | None) -> str | None:
-    """Why an Anthropic provider's key will not be taken by the API: only its prefix is read,
-    and only a subscription token's is known to be refused - the user's working key had a
-    prefix other than sk-ant-api, so no other is warned of."""
-    if kind == "anthropic" and key and key.startswith("sk-ant-oat"):
-        return (
-            "this looks like a Claude subscription token - the API does not accept it; "
-            "add Claude Code instead"
-        )
-    return None
 
 
 class ProviderIn(BaseModel):
@@ -2915,7 +2789,6 @@ class MemoryOut(BaseModel):
     detail: str | None = None  # (what was tried, and when it holds)
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
-    ways: list[MemoryWay] = []
     opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
     connected: list[MemoryConnection] = []  # (the nearest first; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
@@ -3207,39 +3080,6 @@ class CataloguePriceOut(BaseModel):
     read_on: str | None
 
 
-class CompareSideOut(BaseModel):
-    run_id: str
-    provider_id: str
-    model_id: str | None
-    status: RunStatus
-    # The lead's last answer; "" until it has one.
-    answer: str
-    # Why its turn failed, as the turn's own record says; None for one that did not.
-    error: str | None
-    # What it changed in its copy: the files its kept copy holds, or its records' paths.
-    changed_files: list[str]
-    # Its copy is kept still, its card waiting: before the choice, or where not all of the
-    # chosen side's could be taken.
-    kept: bool
-    # What its agents reported, added up as Usage adds them; None while nothing is known.
-    input_tokens: int | None
-    output_tokens: int | None
-    # From the prices the user wrote, a sum for each currency; None without one for each
-    # model it ran on.
-    cost: list[CostOut] | None
-    # From its start to its end; None until it has ended.
-    seconds: float | None
-
-
-class CompareOut(BaseModel):
-    id: str
-    conversation_id: str
-    # running | ready (both ended, nothing chosen) | chosen | discarded
-    status: Literal["running", "ready", "chosen", "discarded"]
-    chosen_run_id: str | None
-    sides: list[CompareSideOut]
-
-
 class BudgetOut(BaseModel):
     """This calendar month's spend of all of KOLONİ at the user's prices, against its budget."""
 
@@ -3333,11 +3173,6 @@ class RecordChanges(BaseModel):
     rejected: int
 
 
-class RecordCompared(BaseModel):
-    chosen: int
-    not_chosen: int
-
-
 class RecordRediscovery(BaseModel):
     """The reads its sub-agents made before their first write, on average, over
     the `agents` of the row that have it on record."""
@@ -3361,8 +3196,6 @@ class RecordRow(BaseModel):
     input_tokens: float | None
     output_tokens: float | None
     changes: RecordChanges
-    # Its Leads that were a side of a comparison the user decided: chosen, or not.
-    compared: RecordCompared
     # None where no agent of the row has its reads before the first write on record.
     rediscovery: RecordRediscovery | None
     # Jobs done with nothing of them turned down; jobs whose changes the user
@@ -3448,7 +3281,7 @@ class BacklogTaskOut(Out):
     priority: Priority
     status: Literal["proposed", "todo", "doing", "review", "done", "blocked"]
     position: int
-    # The chat it is worked on in (the Orchestrator's doing; a night's job's chat).
+    # The chat it is worked on in (the Orchestrator's doing).
     conversation_id: str | None
     created_by: Literal["user", "agent"]
     # A change an agent proposed and the user has not decided on: the fields it would set.
@@ -3466,7 +3299,7 @@ class BacklogTaskOut(Out):
     # Proposed by the Scout at a turn's end (before 0.2.0), or by add_task with words that read
     # like orders; added or done by an agent (`BacklogTask.po`); None: none of these.
     po: "BacklogPoOut | None" = None
-    # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
+    # The chat an agent added it in (None: the user's), and when it was made.
     proposed_in: str | None = None
     created_at: datetime
     # Its story (None: of no story), and whether it is a task or a bug.

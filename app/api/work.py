@@ -9,9 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import exists, func, literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.agent.words import AGENT_TERMINAL
+from app.agent.words import AGENT_TERMINAL, OPENERS
 from app.api.deps import get_session
-from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -82,10 +81,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
             "status": agent.status,
             "model_id": agent.model_id,
             "started_at": agent.started_at,
-            "stoppable": agent.depth == 0
-            or call is not None
-            and call.name == "spawn_agent"
-            and not call.provider_call_id.startswith(PROOF_CALL),
+            "stoppable": agent.depth == 0 or call is not None and call.name in OPENERS,
         }
         for agent, cid, title, call, asked in found
         if agent.depth or agent.run_id not in led
@@ -96,8 +92,8 @@ def _where(merge, files: list[dict]) -> str | None:
     """Where a merge's work is: "branch" or "copy" while its card waits; None: not known, or a kept
     copy with no file, which has no card."""
     kept = merge.status == "interrupted" and merge.kept_in and files
-    if merge.status == "pending" or kept:
-        on_branch = merge.branch and (not kept or (merge.taken or {}).get("waits"))
+    if kept:
+        on_branch = merge.branch and (merge.taken or {}).get("waits")
         return "branch" if on_branch else "copy"
     if merge.status == "applied":
         return "pull_request" if (merge.commit or {}).get("state") == SENT else "project"
@@ -159,12 +155,9 @@ def _finished(session: Session, project_id: str) -> tuple[list[dict], bool, int]
     a copy (an older version's)."""
     mine = Conversation.project_id == project_id
     stands = select(Merge.agent_id).where(
-        or_(
-            Merge.status == "pending",
-            (Merge.status == "interrupted")
-            & Merge.kept_in.is_not(None)
-            & (func.json_array_length(Merge.files) > 0),
-        )
+        Merge.status == "interrupted",
+        Merge.kept_in.is_not(None),
+        func.json_array_length(Merge.files) > 0,
     )
     ended = func.coalesce(Agent.ended_at, Agent.created_at)
     of = (

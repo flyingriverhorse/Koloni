@@ -27,7 +27,7 @@ from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
-from tests.test_take_in_scenarios import ready
+from tests.test_take_in_scenarios import edit, git, ready
 from tests.test_woken_chain import _agent, _chat, _turns
 
 
@@ -100,6 +100,60 @@ def test_the_answer_ends_while_a_background_coder_works(make_client, wait_run, p
     # (its report woke one answer - S3, `test_wake_scenarios` - which read it)
     until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
     assert len(model.calls_of["Lead"]) == 3
+
+
+@pytest.mark.parametrize("as_it_saves", [None, "_same", "_branch_ready"])
+def test_a_go_on_sent_as_its_agent_has_just_ended_keeps_its_worktree(
+    make_client, wait_run, project_dir, monkeypatch, as_it_saves
+):
+    """K287: its end's own look (`_living_over`) came after the go-on had its worktree back - or
+    the go-on came as that look saved it -, and put it away under it: two cards."""
+    real, hold, again, over = AgentRunner._living_over, Gate(), Gate(), Gate()
+    writes = as_it_saves != "_same"  # (else a question: its first card is back, no other made)
+    saves, saving = getattr(AgentRunner, as_it_saves or "_same"), []
+
+    async def late(self, ctx, child_id):
+        while not again._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        if as_it_saves:  # (over at its first look, gone on with by the time it is committed)
+            saving.append((ctx.cid, child_id))
+            self._set_agent(ctx.cid, child_id, status="completed")
+        await real(self, ctx, child_id)
+        over._partial_seen.set()
+
+    async def looked(self, *args):
+        found = await saves(self, *args)
+        if saving:
+            self._set_agent(*saving.pop(), status="running")
+        return found
+
+    monkeypatch.setattr(AgentRunner, "_living_over", late)
+    monkeypatch.setattr(AgentRunner, as_it_saves or "_same", looked)
+    go_on = call("message_agent", {"to": "Coder", "message": "change three too"}, "m1")
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), hold.step(step(go_on)), *[text("ok")] * 4],
+            "Coder": [
+                step(edit("two", "TWO-agent")),
+                text("A done"),
+                *([step(edit("one", "ONE-agent", "e1"))] if as_it_saves == "_branch_ready" else []),
+                *([again.step(step(edit("three", "THREE-agent", "e2")))] if writes else []),
+                text("B done") if writes else again.step(text("B done")),
+            ],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", 20)
+    hold.release()
+    again.wait_partial()
+    over.wait_partial()
+    again.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (waits,) = [one for one in snap["merges"] if one["status"] == "kept"]
+    held = git(project_dir, "show", f"{waits['branch']['name']}:lines.txt")
+    assert "TWO-agent" in held and ("THREE-agent" in held) is writes, (held, snap["tool_calls"])
+    assert len(snap["merges"]) == (2 if writes else 1), snap["merges"]
 
 
 def test_its_slot_holds_until_it_ends(make_client, wait_run, project_dir):
@@ -645,7 +699,12 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
     writes = [step(write("leak.txt", "x")), text("A done")]
     client, _model = make_client(
         {
-            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("read")],
+            # (held until the Coder wrote, else a slow machine ends the answer first: CI, 31 Dec 2026)
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                text("Coder is at work on it") if ended else gate.step(text("Coder is at work")),
+                text("read"),
+            ],
             "Coder": [gate.step(writes[0]), writes[1]] if ended else writes,
         }
     )
@@ -659,6 +718,8 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
     monkeypatch.setattr(AgentRunner, "_gets_branch", lambda self, ctx: False)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     if not ended:  # (its answer still at work: it waits for the Coder, as before)
+        until(client, cid, lambda s: (project_dir / "leak.txt").exists())
+        gate.release()
         snap = wait_run(client, cid, run_id)
         assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
         assert (project_dir / "leak.txt").exists() and not living(client, run_id)

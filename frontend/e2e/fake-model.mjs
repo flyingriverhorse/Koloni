@@ -6,6 +6,7 @@ import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
 import { learnHolds } from './learn-gate.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
+import { plainWords } from './plain-words.mjs'
 import { planMap, planMapHolds } from './plan-map.mjs'
 
 // A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
@@ -444,26 +445,8 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
-  // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
-  // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
-  if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {
-    const parts = String(messages[0].content)
-      .split('\n\nAnswer with one JSON')[0]
-      .split(/\n\nCandidate ([A-Z])\n/)
-    const shown = Object.fromEntries(parts.slice(1).flatMap((one, at) => (at % 2 ? [] : [[one, parts[at + 2]]])))
-    const most = Math.max(...Object.values(shown).map(one => one.length))
-    const each = value => Object.fromEntries(Object.keys(shown).map(letter => [letter, value(letter)]))
-    return say(
-      JSON.stringify({
-        scores: each(letter => (shown[letter].length === most ? 90 : 60)),
-        why: each(() => 'It does what was asked.'),
-        // A gap named, so an Evolve runs its rounds; a brief saying JUDGE-NOTHING-MISSING gets "nothing missing" (the stop).
-        misses: each(() => (String(messages[0].content).includes('JUDGE-NOTHING-MISSING') ? [] : ['a gap'])),
-      }),
-    )
-  }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
-  const pictured = guide(messages) ?? planMap(messages)
+  const pictured = guide(messages) ?? planMap(messages) ?? plainWords(messages)
   if (pictured)
     return typeof pictured === 'string'
       ? say(pictured)
@@ -627,7 +610,7 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c1', 'read_file', { path: 'hello.py' })
     return say('It prints hi.')
   }
-  // Plan first with /candidates (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
+  // Plan first with /best (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     /, pl1\b/.test(String(messages[1]?.content))
@@ -668,20 +651,23 @@ function nextStep(all, tools = [], model = '') {
     return last.role === 'user'
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
-  // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
+  // ...and its Orchestrator (0.2.0): told the user asked for the best way, it opens two Coders in the background, each on a
   // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
+    messages.some(m => m.role === 'user' && /try it( timed)?, c1e/.test(String(m.content)))
   ) {
-    const ordered = messages.findLastIndex(m => /KOLONİ's order of the 2 candidates/.test(String(m.content)))
+    const ordered = messages.findLastIndex(m => /Best way: round 1, two ways tried/.test(String(m.content)))
     if (ordered >= 0)
       return messages.slice(ordered).some(m => m.tool_calls?.length)
         ? say('Took in Coder 2.')
         : toolCall('cc1et', 'take_in', { agent: 'Coder 2' })
     if (messages.some(m => /^Message from Coder/.test(String(m.content)))) return say('One is back.')
     if (messages.some(m => m.tool_calls?.length)) return say('Two Coders try it.')
+    const timed = messages.some(m => m.role === 'user' && /try it timed, c1e/.test(String(m.content)))
+    const measure = [{ what: 'Time', command: 'echo "0.2 s"' }] // (PowerShell prints words that stand alone on two lines)
     return toolCalls([
+      ...(timed ? [['cc1e0', 'try_ways', { looks_for: ['it is fast'], measure }]] : []),
       ['cc1e1', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
       ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
     ])
@@ -981,20 +967,7 @@ function nextStep(all, tools = [], model = '') {
     // Slice 56: a file of its own, so the spec's one change is a change whatever ran before it.
     if (/make the day page of slice 56/i.test(last.content))
       return toolCall('c561', 'write_file', { path: 'day56.html', content: viewPage('day') })
-    // Slice 86d: the same, so that its chat waits for the user, not for a file another spec's chat still holds.
-    if (/make the tab file of slice 86d/i.test(last.content))
-      return toolCall('c86d', 'write_file', { path: 'tabs86d.py', content: "print('tabs')\n" })
-    // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
-    // Full auto, where any other file is written at once.
-    if (/make a view page in \.github/i.test(last.content))
-      return toolCall('c391g', 'write_file', { path: '.github/view39.html', content: viewPage('one') })
-    if (/change the view page in \.github/i.test(last.content))
-      return toolCall('c392g', 'write_file', { path: '.github/view39.html', content: viewPage('two') })
-    if (/make a moving page in \.github/i.test(last.content))
-      return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
-    if (/write the diagram note in \.github/i.test(last.content))
-      return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and an AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
+    // An AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
     // so the turn waits for them (0.2.1's k-yol-kartsiz: KOLONİ's own file tools wait on no card - a change of a file
     // that steers agents goes to the judge). "Change it" writes it; "Leave it" leaves it.
     if (/flip the agents file/i.test(last.content))
@@ -1268,12 +1241,6 @@ function nextStep(all, tools = [], model = '') {
   }
   if (/show the game/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('There is the game.')
-  if (/make the part/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('applied') ? 'The part is written.' : `The part was not written: ${result}`)
-  }
-  if (/show the glb|show the big stl/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('shown') ? 'There is the part.' : `I could not show it: ${result}`)
-  }
   if (/write the diagram note/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The note is written.' : `The note was not written: ${result}`)
   }

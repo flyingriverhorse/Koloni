@@ -92,8 +92,8 @@ def test_the_files_named_like_secrets_a_push_brings_in_are_shown_to_the_judge(
 ):
     # (an agent's branch merged by hand, `.env` in it: the question names the file, never what is in
     # it - the owner, 20 Dec 2026: the judge decides; here its no)
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
     from app.judge import push_ask
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 
     if how == "a commit":
         env_commit(pushed)

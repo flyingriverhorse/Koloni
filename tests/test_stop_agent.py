@@ -63,6 +63,7 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
             "Coder": [step(write("a.txt", "A")), a.step(text("A done"))],
             "Tester": [b.step(text("B done"))],
         },
+        spawn_max_parallel=2,
     )
     # (each worktree is made before its agent starts: git's own time, past the gates' 5 s)
     began(client, cid, "write_file")
@@ -171,11 +172,9 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             "Lead": [
                 gate.step(
                     step(
-                        call("stop_agent", {"name": "Reviewer"}, "x1"),
                         call("stop_agent", {"name": "Helper"}, "x2"),
                         call("stop_agent", {"name": "Writer"}, "x3"),
                         call("stop_agent", {"name": "Nobody"}, "x4"),
-                        call("stop_agent", {"name": "Tester"}, "x5"),
                         call("stop_agent", {"name": "Earlier"}, "x6"),
                     )
                 ),
@@ -215,10 +214,6 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             session.flush()
             return one.id
 
-        opened(
-            "Reviewer", lead, "koloni_proof_review_1", status="blocked"
-        )  # KOLONİ's own look, alive (not terminal; the run still ends)
-        opened("Tester", lead, "koloni_proof_test_1")  # a look that ended
         opened("Earlier", lead, "c-e", how="message_agent")  # gone on with
         planner = opened("Planner", lead, "c-t")
         opened("Helper", planner, "c-h", depth=2)  # the Planner's own
@@ -228,12 +223,10 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     gate.release()
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
-    assert results["x1"] == "error: Reviewer is KOLONİ's own, not one you opened"
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"
-    assert results["x5"] == "error: Tester has finished"
-    assert results["x6"] == "error: Earlier is not one you opened in this turn"
+    assert results["x6"] == "error: Earlier has finished"  # (gone on with: its to stop, too)
 
 
 @pytest.mark.usefixtures("kept_roles")
@@ -300,6 +293,7 @@ def test_the_orchestrators_stop_agent_stops_its_own(
     (kept,) = snap["merges"]
     assert kept["status"] == "kept" and kept["branch"]["name"].startswith("koloni/coder")
     assert [f["path"] for f in kept["files"]] == ["a.txt"]
+    assert kept["branch"]["cut_short"] == "unfinished"  # (the page says so of its card)
     # Not the user's: neither the chat's line nor KOLONİ's word to it.
     assert YOU_STOPPED.format(name="Coder") not in lines(snap)
     assert not any(USER_STOPPED.format(name="Coder") in m["content"] for m in snap["messages"])

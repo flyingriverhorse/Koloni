@@ -73,7 +73,6 @@ SENT_SECRETS = (
 SENT_OLDER = " ({which}only in an older commit of those it sent)"
 # Why the push question gave no yes (`Asked.no`): the push is refused, and the Orchestrator told why
 # (`RiskJudgeMixin._push_goes`) - KOLONİ's words, which the record shows too.
-PUSH_NO_SENTENCE = push_ask.NO_SENTENCE
 NO_PROJECT = "this chat has no project folder"
 # Why the judge could not look (`Asked.not_looked`): an ordinary push goes on the Orchestrator's own
 # reading of the user's words (the owner, 19 Dec 2026: "if the judge cannot look, the model looks

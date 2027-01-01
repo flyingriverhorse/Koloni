@@ -14,6 +14,8 @@ import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { AGENT_STATUS } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
 import { liveFactList } from '../agents/liveLine'
+import { FoundMark } from '../agents/FoundMark'
+import { outcomes } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { SignChip } from '../agents/signs'
 import { ranOn } from '../shell/modelName'
@@ -305,14 +307,17 @@ const toneOf = (status: AgentData['status']): Tone =>
  * off. Its work over and its job named, what it did stands behind the state, and gives way first (`Facts`).
  */
 function StateLine({ data, said }: { data: AgentData; said: string }) {
-  const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
+  const sign = data.sign && <SignChip sign={data.sign} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   const did = data.job && data.finished ? didOf(data) : []
+  const line = data.findings?.line ?? ''
+  const short = said.replace(line, outcomes(line))
   return (
     <div className={`node-line mono${did.length ? ' node-did' : ''}`} title={data.asks || [said, ...did].join(' · ')}>
       {sign}
+      {data.findings && <FoundMark look={data.findings.look} />}
       <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>
-        {did.length ? <span className="node-live-what">{said}</span> : said}
+        {did.length ? <span className="node-live-what">{short}</span> : short}
         <Facts pieces={did} />
       </StatusLabel>
     </div>
@@ -340,8 +345,8 @@ function WorkingLine({ data, said, sign }: { data: AgentData; said: string; sign
 function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   const tone = toneOf(data.status)
   const name = data.name || data.role
-  // Provider and model; with neither on record it says so rather than nothing.
-  const where = ranOn(data.provider, data.modelId, data.modelFrom) || 'model unknown'
+  // Provider and model; nothing with neither on record.
+  const where = ranOn(data.provider, data.modelId, data.modelFrom)
   const said = statusWords(data)
   const did = didOf(data).join(' · ')
   return (
@@ -352,9 +357,9 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
           <Robot size={13} />
         </span>
         {/* Its name read in full; where it runs gives way first. */}
-        <span className="node-names" title={`${name} · ${where}`}>
+        <span className="node-names" title={[name, where].filter(Boolean).join(' · ')}>
           <span className="node-title">{name}</span>
-          <span className="node-where"> · {where}</span>
+          {where && <span className="node-where"> · {where}</span>}
         </span>
         <StopAndMessage agentId={id.replace(/^agent:/, '')} name={name} />
         <OpenWindow id={id} name={name} />

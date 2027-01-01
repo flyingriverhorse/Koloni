@@ -9,6 +9,7 @@ Carried from Kovan (`desktop/win.rs`; AGPL-3.0, the same owner). Runs in the hel
 
 import contextlib
 import ctypes
+import shutil
 import struct
 import sys
 import threading
@@ -51,6 +52,7 @@ from app.computer.windows_reading import (  # noqa: E402
     NO_READING,
     Listed,
     Reader,
+    Refused,
     in_front,
     short,
 )
@@ -98,6 +100,8 @@ STARTERS = frozenset(
         *("backgroundtaskhost", "openwith"),
     )
 )
+# What serves a console to the terminal that shows it: never the program that runs in it.
+CONSOLE_HELPERS = frozenset(("openconsole", "conhost"))
 COMES_WITHIN = 5.0  # s a program opened is given to show a window
 # ...where it has one already. shortcut: not measured; longer if a second window is missed.
 COMES_AGAIN = 1.5
@@ -107,8 +111,9 @@ MENU_AGAIN = 10.0  # s till a Start menu that could not be read is asked again
 # --- the windows -----------------------------------------------------------------------------
 
 
-def _windows() -> list[int]:
-    """Every window on the screen, the front one first (this process's own left out)."""
+def _windows(unseen: bool = False) -> list[int]:
+    """Every window on the screen, the front one first (this process's own left out); with the
+    hidden ones and those of the user's other desktops where `unseen`."""
     found: list[int] = []
 
     @EACH_WINDOW
@@ -121,7 +126,7 @@ def _windows() -> list[int]:
     return [
         one
         for one in found
-        if user32.IsWindowVisible(one) and not _cloaked(one) and _pid(one)[0] != own
+        if (unseen or user32.IsWindowVisible(one) and not _cloaked(one)) and _pid(one)[0] != own
     ]
 
 
@@ -256,6 +261,24 @@ def _line(pid: int, parents: dict[int, int]) -> list[tuple[int, int]]:
         line.append((pid, started))
         pid = parents.get(pid, 0)
     return line
+
+
+def _consoles(window: int) -> list[tuple[int, int, bool]]:
+    """The process of each console a Windows Terminal's window shows (`Target.consoles`): it is
+    handed the console of a program opened, which then stands nowhere in its `_line`. A console's
+    own hidden window belongs to the window that shows it, and says a process for its own: the
+    program in it, or (one that was handed over: a .bat opened) the helper that serves it.
+    shortcut: Terminal's way, not documented (measured 30 Dec 2026, Windows 11 26300), and whether
+    every tab is seen so (a cloud shell, one dragged in) is not measured: told to the judge, never
+    a leave; measure those before anything goes unasked by it."""
+    found, one = [], None
+    while one := user32.FindWindowExW(None, one, "PseudoConsoleWindow", None):
+        if user32.GetAncestor(one, 3) == window:  # GA_ROOTOWNER
+            pid = _pid(one)[0]
+            path, started = _process(pid)
+            stem = path.rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
+            found.append((pid, started, stem not in CONSOLE_HELPERS))
+    return found
 
 
 def _own(process: int, before: dict[int, int]) -> tuple[int, int] | None:
@@ -578,6 +601,7 @@ class Windows(base.Backend):
             program=name or "a program run as administrator",
             path=path,
             line=_line(pid, _parents() if parents is None else parents),
+            consoles=_consoles(window) if stem == "windowsterminal" else [],
             # shortcut: a terminal inside a program (an editor's) is not known for one: Enter there
             # is the judge's in a program of the user's, nobody's in one the chat opened; ask UI
             # Automation what has the keyboard if one is seen misused.
@@ -1030,10 +1054,12 @@ class Windows(base.Backend):
         if top != window:
             self.onward(top, self.reader.at(top, x, y).get("kind", ""))
 
-    def _middle(self, window: int, element: int) -> tuple[int, int]:
+    def _middle(
+        self, window: int, element: int, then: str = "scroll to it first"
+    ) -> tuple[int, int]:
         rect = self._item(window, element).CurrentBoundingRectangle
         if rect.right <= rect.left or rect.bottom <= rect.top:
-            raise ComputerError("that element is not on the screen: scroll to it first")
+            raise ComputerError(f"that element is not on the screen: {then}")
         return (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
 
     def press(
@@ -1063,7 +1089,7 @@ class Windows(base.Backend):
             pressed = False
             try:
                 pressed = item is not None and self.reader.pressed(item)
-            except ComputerError:
+            except Refused:
                 # (at a point the mouse may still do it, but for a row: nobody was asked. The next
                 # press there is the mouse's, and asked about)
                 row = self.reader.chooses(item)
@@ -1128,6 +1154,9 @@ class Windows(base.Backend):
             if self.way == "front":
                 self._leads(window)
             front, worked = in_front(), _draws(window)
+            if self.reader.slid(item, text):
+                self._pressed_in(front, worked)
+                return f"set element {element} to {text.strip()}, the user's mouse left alone"
             if self.reader.written(item, text):
                 self._pressed_in(front, worked)
                 return f"{said} into element {element}, the user's keyboard left alone"
@@ -1167,12 +1196,27 @@ class Windows(base.Backend):
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
-    def scroll(self, window: int, x: float | None, y: float | None, dy: int) -> str:
-        if x is not None and y is not None:
+    def scroll(
+        self, window: int, x: float | None, y: float | None, dy: int, element: int | None = None
+    ) -> str:
+        said = f"scrolled {'down' if dy > 0 else 'up'} {abs(dy)}"
+        if x is not None and y is not None:  # (the wheel's own: over a map, say, it zooms)
             at = self._frame(window).point(x, y)
         else:
+            item = None if element is None else self._item(window, element)
+            if self.way == "front":
+                self._leads(window)
+            front, worked = in_front(), _draws(window)
+            if self.reader.scrolled(window, item, dy):
+                self._nap(0.15)
+                self._pressed_in(front, worked)
+                return f"{said}, the user's mouse left alone"
             place = self._place(window)
             at = (place.left + place.width // 2, place.top + place.height // 2)
+            if element is not None:
+                if self.reader.wheeled(item):
+                    raise ComputerError(base.WHEEL_SETS)
+                at = self._middle(window, element, base.ONE_SHOWN)
         with self._borrowed(window):
             self._reach(window, *at)
             self.hands.move(*at)
@@ -1181,7 +1225,7 @@ class Windows(base.Backend):
                 self.hands.send(self.hands.mouse(0x800, -120 if dy > 0 else 120))
                 time.sleep(0.015)
             self._nap(0.15)
-        return f"scrolled {'down' if dy > 0 else 'up'} {abs(dy)}"
+        return said
 
     def window(self, window: int, action: str, place: dict[str, int]) -> str:
         front, worked = in_front(), _draws(window)
@@ -1220,13 +1264,21 @@ class Windows(base.Backend):
         ids, others = self.menu.pop(program, None) or start_menu.found(program)
         # shortcut: whether arguments reach a program opened by its id is not measured
         app = ids[0] if ids and not arguments else ""
+        # A bare name by its full path: Windows looks in `folder` first, where an agent may have
+        # written a `cmd.bat`. (`which` does not, as this helper is started: `host.no_cwd_search`)
+        # shortcut: a name not on PATH (`excel`, by Windows' App Paths) is still looked for in
+        # `folder` first; read those too if one is seen planted there
+        bare = not any(one in program for one in "\\/:")
+        path = (shutil.which(program) if bare else None) or program
         also = ", ".join(others[:8])
         front, before, running = in_front(), {*_listed()}, _parents()
+        # (one of another desktop, or a terminal kept out of sight, that shows now is not new)
+        there = {*_windows(unseen=True)}
         since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
             fMask=0x40 | 0x100 | 0x400,  # its process kept, waited for, no box of Windows' own
-            lpFile=f"{start_menu.APPS}\\{app}" if app else program,
+            lpFile=f"{start_menu.APPS}\\{app}" if app else path,
             lpParameters=arguments or None,
             lpDirectory=folder,
             nShow=4,  # SW_SHOWNOACTIVATE
@@ -1269,7 +1321,7 @@ class Windows(base.Backend):
         said += f"\nThe Start menu also has: {also}" if others else ""
         shown = [self._target(one) for one in came if user32.IsWindow(one)]
         for one in shown:
-            one.before = one.window in before
+            one.before = one.window in there
         return said, _began(app, process, shown, running), shown
 
     def named(self, program: str) -> list[str]:

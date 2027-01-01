@@ -24,10 +24,10 @@ from functools import reduce
 from pathlib import Path
 
 from app.llm import mcp_bridge
-from app.llm.context_fill import list_cost
+from app.llm.claude_words import phase_of, words_of
+from app.llm.context_fill import claude_since, list_cost, list_made
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
-    RESUMED,
     Acted,
     KeepsSessions,
     NotResumed,
@@ -54,8 +54,9 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
+from app.told.clis import ASKING_WORKS, RESUMED, SESSION_RULES, SYSTEM_LINE
 
 log = logging.getLogger(__name__)
 
@@ -80,32 +81,6 @@ LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "reso
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)
 
-SESSION_RULES = """You are an agent that another program, KOLONİ, runs. The input is a JSON
-document with "instructions" (who you are and how to work) and "conversation" (everything so
-far, oldest first). Carry on from the end of the conversation: do what the last user message
-asks.
-
-Your only tools are the ones of the "koloni" server; their names start with mcp__koloni__.
-The conversation and the instructions name tools without that prefix: read_file there is
-mcp__koloni__read_file here, and so on. You have no other way to read files, run commands
-or reach the network, and that is expected. A tool result that says the user declined
-something is their decision, not an error to work around.
-
-The folder you are started in is a temporary one of KOLONİ's, not the project: the project
-folder is the one the instructions name.
-
-When the work is done, close as the instructions say."""
-# (The temporary folder: a Lead once took it for the project.)
-
-# Where ask_user is offered, for Copilot (`CopilotSessionClient.asks`). Live, 23 Dec 2026: told "ask
-# me first and wait", its model said in 5 of 6 chats that it could not wait for an answer in this
-# session; the same model run natively asked (3 of 3).
-ASKING_WORKS = (
-    "You can ask in this session, and wait: ask_user works here, and its call waits for the "
-    "user's answer."
-)
-
-SYSTEM_LINE = "You are an agent run by KOLONİ. Follow the rules at the top of the input."
 
 # Called with a tool's short name and its arguments as JSON text; returns whether it
 # succeeded and the text to give back.
@@ -143,14 +118,16 @@ class SessionResult:
     cache_read: int | None = None
     cache_write: int | None = None
     # The session its run left, to be resumed ({"id", "under", "home"}: Claude Code's, `run_native`,
-    # as a session with its "folder" too; Copilot's and Codex's with their "spent"); None: none.
+    # as a session with its "folder" too; each but agy's with its "spent"); None: none.
     session: dict | None = None
     # What Copilot says it spent in its own units: AI credits in billionths (totalNanoAiu) and
     # premium requests, its older one; None where it said nothing.
     nano_aiu: int | None = None
     premium_requests: float | None = None
-    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`).
+    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`), and the
+    # output tokens its session's models had written by then, and this run of them (`claude_since`).
     list_cost: float | None = None
+    list_made: tuple[int | None, int | None] = (None, None)
     # Why Copilot's auto picked `model`, as it said it (`session.auto_mode_resolved`); None: no
     # pick was said.
     picked_why: str | None = None
@@ -865,9 +842,11 @@ class CliSessionClient(KeepsSessions, CliStepClient):
                         for block in message.get("content") or []:
                             if not isinstance(block, dict):
                                 continue
-                            if block.get("type") == "text" and block.get("text"):
+                            if words := words_of(block, event):
                                 # Two pieces of text in one message are two paragraphs.
-                                await on_text(("\n\n" if text_open else "") + block["text"])
+                                said = ("\n\n" if text_open else "") + words
+                                # (said on the way: no part of a judge's answer or a report)
+                                await on_text(Commentary(said) if phase_of(block) else said)
                                 text_open = True
                             elif block.get("type") == "tool_use" and str(
                                 block.get("name", "")
@@ -907,14 +886,7 @@ class CliSessionClient(KeepsSessions, CliStepClient):
             exc.model, exc.picked_why = reported, picked_why  # (its pick, on record)
             raise
         finally:
-            talking.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({talking}, timeout=2))
-            await self._end(process, job)
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
+            complaint = await self._turn_over(process, job, stderr, {talking})
         if server.ended:
             if isinstance(server.ended, SessionStop | ModelUnavailable):
                 server.ended.model, server.ended.picked_why = reported, picked_why
@@ -957,7 +929,14 @@ class CliSessionClient(KeepsSessions, CliStepClient):
         # (A local model has no list price, whatever its CLI fills in.)
         cost = None if self.server else list_cost(result)
         return SessionResult(
-            sent, made, reported, *cache, session=left, picked_why=picked_why, list_cost=cost
+            sent,
+            made,
+            reported,
+            *cache,
+            session=left,
+            picked_why=picked_why,
+            list_cost=cost,
+            list_made=(list_made(result), made),
         )
 
 
@@ -978,6 +957,16 @@ class ClaudeSessionClient(CliSessionClient):
         # (`_homes`: `server-homes`, beside it)
         beside = None if self.server else self._homes
         return beside.with_name("cli-homes") / CLAUDE_SESSIONS if beside else None
+
+    def _keep(
+        self, result: SessionResult, under: str, folder: Path, spent: dict | None
+    ) -> SessionResult:
+        """As `CliSessionClient._keep`, with its turn's own cost (`claude_since`)."""
+        counted = claude_since(result, spent)
+        kept = super()._keep(counted, under, folder, spent)
+        if kept.session is None:
+            return kept
+        return replace(kept, session={**(counted.session or {}), **kept.session})
 
     def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
         """As natively: its session written to its sign-in folder, and gone on in by its id."""

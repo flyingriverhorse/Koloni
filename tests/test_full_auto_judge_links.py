@@ -16,7 +16,7 @@ import pytest
 
 from app.agent.risk_judge_mixin import CHANGED
 from app.judge import risk_judge
-from app.shell import link_reads
+from app.shell import command_facts, link_reads
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -270,10 +270,10 @@ def test_a_long_ordinary_line_in_a_tree_with_no_link_is_not_looked_at(
     judging, wait_run, plain, looks, names
 ):
     # (the branch's word look sent a line of more than 256 names to the judge - one under
-    # MOST_COMMAND_CHARS, which the judge is never asked of)
+    # MOST_READ, which the judge is never asked of)
     program, name = names.rsplit(" ", 1)
     line = " ".join([program, *(name.format(at) for at in range(300))])
-    assert len(line) < risk_judge.MOST_COMMAND_CHARS
+    assert len(line) < command_facts.MOST_READ
     client, _lead, judge, executor = judging([cmd(line), text("ran")], [], [Script([])])
     _pid, cid, run_id = go(client, plain, "run them")
     snap = wait_run(client, cid, run_id)

@@ -58,6 +58,20 @@ def test_git_revert_makes_one_revert_commit_without_hooks(repo, tmp_path):  # no
     assert not (repo / "hook-ran.txt").exists()
 
 
+def test_where_git_knows_no_name_the_revert_is_kolonis_as_the_commit_was(repo, tmp_path):  # noqa: F811
+    """31 Dec 2026, live: "take that back" stopped at it, in a folder whose commits KOLONİ makes."""
+    sha = made(repo, "b.txt", "b\n", "Add b")
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert run(repo, "log", "-1", "--format=%ae") == "koloni@localhost"
+    assert not (repo / "b.txt").exists()
+    # (with a remote the name goes out: the user is asked)
+    run(repo, "remote", "add", "origin", "https://example.com/x.git")
+    with pytest.raises(git.Refused, match="does not know who commits"):
+        git.may_revert(repo, head(repo))
+
+
 def test_a_revert_that_clashes_is_aborted_and_says_which_files(repo, tmp_path, monkeypatch):  # noqa: F811
     sha = made(repo, "a.txt", "one\ntwo\nthree\n", "three")
     made(repo, "a.txt", "one\ntwo\nfour\n", "four")
@@ -136,7 +150,7 @@ def test_a_revert_of_a_commit_outside_head_s_history_is_refused(repo, tmp_path, 
     run(repo, "switch", "-q", "main")
     asked = other if sha == "other" else sha
     before = head(repo)
-    with pytest.raises(git.Refused, match="is not a commit of this branch's history"):
+    with pytest.raises(git.Refused, match="is not in the history of the branch you are on"):
         git.revert(repo, asked, tmp_path / "no-hooks")
     assert head(repo) == before and run(repo, "status", "--porcelain") == ""
 
@@ -220,6 +234,30 @@ def test_a_revert_brings_a_file_back_into_a_real_folder(repo, tmp_path):  # noqa
     assert (repo / "d" / "mine.txt").read_bytes() == b"mine"
 
 
+@pytest.mark.parametrize("asked", ["", "true"], ids=["git's own way", "the user's config"])
+def test_a_file_comes_back_in_its_own_folder_not_where_that_was_renamed_to(
+    repo,  # noqa: F811
+    tmp_path,
+    asked,
+):
+    """A review's: git puts it into the folder's new name, over the user's file that it ignores."""
+    (repo / "src").mkdir()
+    for name in ("src/a.txt", "src/b.txt", "src/c.txt"):
+        made(repo, name, f"{name}\n" * 9, f"Add {name}")
+    run(repo, "rm", "-q", "src/c.txt")
+    run(repo, "commit", "-q", "-m", "Remove c")
+    sha = head(repo)
+    run(repo, "mv", "src", "lib")
+    run(repo, "commit", "-q", "-m", "src is lib now")
+    made(repo, ".gitignore", "lib/c.txt\n", "Ignore")
+    (repo / "lib" / "c.txt").write_bytes(b"mine\n")
+    if asked:
+        run(repo, "config", "merge.directoryRenames", asked)
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert (repo / "lib" / "c.txt").read_bytes() == b"mine\n"
+    assert run(repo, "ls-files", "src", "lib/c.txt") == "src/c.txt"
+
+
 def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F811
     run(repo, "switch", "-q", "-c", "side")
     made(repo, "side.txt", "side\n", "on side")
@@ -228,6 +266,50 @@ def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F8
     run(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
     with pytest.raises(git.Refused, match="merge commit"):
         git.revert(repo, head(repo), tmp_path / "no-hooks")
+
+
+def test_the_user_s_undo_takes_a_merge_commit_out_as_well(repo, tmp_path):  # noqa: F811
+    """What the merge brought goes, what was on the branch it went into stays - and the user's
+    uncommitted work in a file it brought is seen (a merge's own diff names no file)."""
+    run(repo, "switch", "-q", "-c", "side")
+    made(repo, "side.txt", "side\n", "on side")
+    run(repo, "switch", "-q", "main")
+    made(repo, "main.txt", "main\n", "on main")
+    run(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
+    merge = head(repo)
+    (repo / "side.txt").write_bytes(b"mine\n")
+    with pytest.raises(git.Refused) as said:
+        git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert str(said.value) == control.YOURS_IN_IT.format(files="side.txt")
+    assert head(repo) == merge and (repo / "side.txt").read_bytes() == b"mine\n"
+    run(repo, "checkout", "-q", "--", "side.txt")
+    git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert run(repo, "rev-parse", "HEAD~1") == merge
+    assert not (repo / "side.txt").exists() and (repo / "main.txt").exists()
+
+
+def test_what_was_reverted_since_is_known_by_gits_own_sentence(repo, tmp_path):  # noqa: F811
+    first, second = made(repo, "b.txt", "b\n", "Add b"), made(repo, "c.txt", "c\n", "Add c")
+    run(repo, "checkout", "-q", "-b", "side")
+    made(repo, "side.txt", "side\n", "Add side")
+    run(repo, "checkout", "-q", "-")
+    made(repo, "main.txt", "main\n", "Add main")
+    run(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+    start = merge = head(repo)
+    git.revert(repo, first, tmp_path / "no-hooks")
+    since = head(repo)
+    git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert git.reverted(repo, since) == {merge}
+    said = (
+        f"See {second}\n\nNot so: This reverts commit {second}.\nThis reverts commit {second[:12]}."
+    )
+    run(repo, "commit", "-q", "--allow-empty", "-m", said)
+    assert git.reverted(repo, start) == {first, merge} == git.reverted(repo, None)
+    # (put back by a revert of its revert; and out once more)
+    again = git.revert(repo, since, tmp_path / "no-hooks")
+    assert git.reverted(repo, start) == {since, merge}
+    git.revert(repo, again, tmp_path / "no-hooks")
+    assert git.reverted(repo, start) == {again, first, merge}
 
 
 def test_a_revert_runs_as_a_commit_does(make_client, wait_run, repo):  # noqa: F811
@@ -321,5 +403,5 @@ def test_a_revert_refused_before_anyone_is_asked_makes_no_card(make_client, wait
         make_client, repo, acts({"action": "revert", "sha": "0000000"}), permission_mode="full_auto"
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert "is not a commit of this branch's history" in told(model, 1)
+    assert "is not in the history of the branch you are on" in told(model, 1)
     assert commands(client) == []

@@ -110,8 +110,7 @@ Removing never deletes a record: it stays in **History**. There is no button tha
    Each is told how many more there are.
 2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence and which others it is connected
    to, and finds older ones, earlier messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
-   **See** shows what it read. Recall also searches the pages of everything under **Sources**. Once the project's code is
-   scanned there, it says where a name written in backticks is defined and who calls it.
+   **See** shows what it read. Recall also searches the pages of everything under **Sources**.
 3. **Sources.** Every agent is told which documents and repositories the project has learned, and where their guides are
    ([Knowledge](knowledge.md)).
 
@@ -155,9 +154,8 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
 - What was tried, when it holds and what would change it can stand behind the sentence.
 - KOLONİ adds its own record of that answer: the last test run before it and how it ended, and the files changed. The
   agent does not write that part. A long command stands on one line; press it to see the whole.
-- After [candidates or an Evolve](use/candidates.md) the Orchestrator writes one sentence on what was tried and what came
-  out. Under it stand the ways, from KOLONİ's own record: each one's score, its place, what it changed and its branch. A
-  way that was stopped, failed or has no score says so and has no place; equal scores are named as equal.
+- After a [Best way](use/best-way.md) the Orchestrator writes one sentence on what was tried and what came
+  out, with what was measured before and after. What each way changed and its value stay in the chat and on the Canvas.
 - A newer sentence of an agent on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
   beside it.
 - When a new sentence is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's

@@ -362,6 +362,17 @@
   background: var(--k);
 }
 
+/* (Where both have no room, the name is cut, not the count.) */
+.shared-whose {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shared-count {
+  flex: none;
+}
+
 .shared-row {
   display: flex;
   gap: 6px;
@@ -460,13 +471,60 @@ button.shared-row:hover,
 /* Findings handed back, said at the top (or foot) of their arc. */
 .edge-arc {
   position: absolute;
-  padding: 0 5px;
+  padding: 0 2px;
   border-radius: 5px;
   background: var(--bg);
-  color: var(--warn);
+  color: var(--accent);
   font-size: var(--text-meta);
-  white-space: nowrap;
+  text-align: center;
+  /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
+  width: max-content;
+  max-width: 74px;
   pointer-events: none;
+}
+
+.edge-arc[title] {
+  pointer-events: auto;
+}
+
+/* (A browser shows a title to the pointer alone. The labels stand under the boxes, which would cover it.) */
+.react-flow__edgelabel-renderer:has(.edge-arc[title]:focus-visible) {
+  z-index: 1001;
+}
+
+.edge-arc[title]:focus-visible::after {
+  content: attr(title);
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: 260px;
+  max-height: 260px;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  white-space: pre-line;
+}
+
+/* (So that its first number does not stand alone beside the mark.) */
+.edge-arc .found-mark {
+  margin-right: 2px;
+}
+
+/* (Looked at again since: done with.) */
+.edge-arc.edge-arc-past {
+  max-width: none;
+  white-space: nowrap;
+}
+
+.edge-arc.edge-arc-past,
+.step-back-count.edge-arc-past {
+  color: var(--muted);
 }
 
 /* An agent or a talk line picked: only its lines stay; what is not its fades, the frames a little. */
@@ -542,6 +600,9 @@ button.shared-row:hover,
 }
 
 .said-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   align-self: flex-start;
   max-width: 85%;
   padding: 6px 10px;
@@ -562,7 +623,6 @@ button.shared-row:hover,
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin-bottom: 2px;
   font-size: var(--text-meta);
 }
 
@@ -571,16 +631,10 @@ button.shared-row:hover,
   color: color-mix(in srgb, var(--pair) 55%, var(--text));
 }
 
-.said-bubble p,
 .said-findings {
   margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.said-findings {
   padding-left: 16px;
-  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* An agent at work (slice 84d): the dot of what it does now blinks, and the lines of work at work flow. */
@@ -1835,7 +1889,7 @@ button.plan-step:hover {
 }
 
 .step-agent-head > b,
-.step-try > span:not(.step-time) {
+.step-try > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1856,7 +1910,14 @@ button.plan-step:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.step-try-left {
+/* (Its name gives way last: what it found is cut first.) */
+.step-try > .step-gone-name {
+  flex: none;
+  max-width: 60%;
+}
+
+.step-gone {
+  min-width: 0;
   color: var(--muted);
 }
 
@@ -1892,7 +1953,7 @@ button.plan-step:hover {
   width: 1px;
   height: 1px;
   fill: none;
-  stroke: var(--warn);
+  stroke: var(--accent);
   stroke-width: 1.5;
   stroke-dasharray: 8 3;
   pointer-events: none;
@@ -1917,7 +1978,17 @@ button.plan-step:hover {
 }
 
 .step-back-tip {
-  fill: var(--warn);
+  fill: var(--accent);
+  stroke: none;
+}
+
+.step-back-past path:not(.step-back-under) {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.step-back-past .step-back-tip {
+  fill: var(--border-strong);
   stroke: none;
 }
 
@@ -1926,7 +1997,7 @@ button.plan-step:hover {
   left: 100%;
   padding: 0 3px;
   background: var(--bg);
-  color: var(--warn);
+  color: var(--accent);
   font-size: var(--text-meta);
   font-weight: var(--weight-strong);
   line-height: 14px;
@@ -1973,6 +2044,11 @@ button.plan-step:hover {
   overflow-wrap: anywhere;
 }
 
+/* (So that what became of what it found has room: "3 findings: 1 mended, 2 left on purpose".) */
+.step-agent .step-found {
+  font-size: var(--text-meta);
+}
+
 .step-agent-run {
   border-color: var(--accent);
 }
@@ -2001,7 +2077,7 @@ button.plan-step:hover {
 }
 
 .plan-step-wait .step-name,
-.plan-goal-open li {
+.plan-goal-open > ul > li {
   color: var(--muted);
 }
 
@@ -2093,22 +2169,22 @@ button.plan-step:hover {
   }
 }
 
-.plan-goal li {
+.plan-goal > ul > li {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
   gap: 7px;
   overflow-wrap: anywhere;
 }
 
-.plan-goal li > svg {
+.plan-goal > ul > li > svg {
   margin-top: 3px;
 }
 
-.plan-goal li.plan-met {
+.plan-goal > ul > li.plan-met {
   color: var(--text);
 }
 
-.plan-goal li.plan-unmet {
+.plan-goal > ul > li.plan-unmet {
   color: var(--warn);
 }
 

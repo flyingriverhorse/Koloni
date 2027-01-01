@@ -24,6 +24,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Encoding", encoding)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Named", ", ".join(self.headers.get_all("User-Agent") or ()))
         self.end_headers()
         self.wfile.write(body)
 
@@ -48,6 +49,10 @@ def test_a_packed_answer_is_unpacked_no_further_than_is_read():
         # one that is not what it says, or packed another way, comes back as it was sent
         assert body("/broken") == b"not packed at all"
         assert body("/br") == b"left as it came"
+        # a request says who asks, unless the agent did: GitHub's API refuses one with no name
+        for given, named in (({}, "KOLONI"), ({"user-agent": "mine"}, "mine")):
+            answer = web._send("GET", f"{url}/gzip", given, None, "127.0.0.1")
+            assert answer.headers["x-named"] == named
         # a small answer does not become a huge one
         assert body("/bomb") == b"a" * (web.MAX_BYTES + 1)
     finally:

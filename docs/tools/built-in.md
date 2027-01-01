@@ -53,7 +53,7 @@ started itself. Both are given in an answer to your own message.
 | Tool | What it does |
 |---|---|
 | **Search the web** | A few results with their addresses |
-| **Web requests** | Calls an address and reads its answer. Judged: one that sends data |
+| **Web requests** | Calls an address and reads its answer. The site is told that `KOLONI` asks, unless the request gives its own `User-Agent`. Judged: one that sends data |
 | **Read pages** | Reads one page for a question ([how](#reading-a-page)) |
 
 ### Browser { #browser }
@@ -75,6 +75,8 @@ The browser shows a PDF of the project too: an agent that made one opens it and 
 
 Where a page asks “Are you sure?” or for a text, the agent presses **Cancel** unless its step says to press **OK**; what was asked and what it pressed are in the step's result.
 
+A page there starts no program on your computer: an address for one, such as `mailto:` or `tel:`, is not opened. The agent is told the address, and that the page is gone until it opens it again. When you want the program itself, an agent opens it with [**Open a program**](computer.md).
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on
@@ -95,7 +97,7 @@ Where a page asks “Are you sure?” or for a text, the agent presses **Cancel*
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
 | **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
-| **Leave notes**, **Read notes** | One notebook that the agents of an answer share |
+| **Leave notes**, **Read notes** | One notebook that the agents of an answer share. You read it on the chat's **Talk** tab |
 
 ### To-do
 
@@ -181,7 +183,7 @@ Some switches do more than take their own tool:
 | **Read pages** | A CLI's own page reads go too |
 | **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no new server. In the answer at work, a command that already runs can still be read and stopped |
 | **Write files** and **Edit files**, both | No agent has a tool that changes a file. It is told not to do it with a command either, but no code stops one: switch **Run commands** off too for that |
-| **Open sub-agents** | The Orchestrator works alone. It opens no agent, for a discussion neither, and sends none that has finished back to work. It takes no agent's work in (the buttons on a card still do) and tries nothing several ways: **Candidates** and **Evolve** cannot start. An agent already at work goes on: the Orchestrator can still see it, write to it and stop it. Of [its own tools](#the-orchestrators-own-tools) it keeps all but those marked *. The same holds where only the Orchestrator's tile is unticked, but then **Discussions** still opens the agents it names |
+| **Open sub-agents** | The Orchestrator works alone. It opens no agent, for a discussion neither, and sends none that has finished back to work. It takes no agent's work in (the buttons on a card still do) and tries nothing several ways: [Best way](../use/best-way.md) cannot start. An agent already at work goes on: the Orchestrator can still see it, write to it and stop it. Of [its own tools](#the-orchestrators-own-tools) it keeps all but those marked *. The same holds where only the Orchestrator's tile is unticked, but then **Discussions** still opens the agents it names |
 | **Message agents** | A sub-agent's question to the Orchestrator is not answered while it works: it is told to ask in its reply |
 | **Ask questions** | The Orchestrator decides by itself and says in its answer what it decided |
 | **Use this computer** (Windows, Mac) | Every tool of the group **Computer** goes |
@@ -208,7 +210,7 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       left. Copilot and agy do so with **Run commands** off.
     - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind. Claude Code
       finds files by name with one tool that belongs to **List folders** and **Search** both: it goes when both are off.
-    - **Search the web**, **Web requests** or **Read pages** off: Codex is also told to leave its connected apps off. That it does so
+    - **Search the web** off: Codex is started without its own search. That it obeys
       is not measured.
     - The web and **Open sub-agents** go in the same way where only a role's own tile is empty ([Tiles on a Native
       CLI](../agents/roles.md#tiles-on-a-native-cli)).
@@ -247,7 +249,7 @@ is what that model made of the page, marked as data from the web, not the page's
 2. It runs on the provider's first **Fast** model you left on, else its default, else the first model you left on. A
    provider with none reads nothing.
 3. Where no CLI can read it, or the address holds what looks like a secret (`key=`, `token=`), KOLONİ fetches the page
-   itself and says so.
+   itself and says so. When one gives up after more than 45 seconds, no other CLI is asked: KOLONİ fetches the page.
 
 A CLI's answer counts only if it read that very address. The moment it does something else, it is stopped. An address on
 this machine or in your network is refused.
@@ -261,7 +263,7 @@ A search a CLI answered names that CLI. Copilot does not search here.
 
 ## The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * open agents or take their work in: they go
+The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * are about agents it opens: they go
 where it may open none ([Open sub-agents](#the-switches)).
 
 | Tool | What it does |
@@ -274,11 +276,15 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows the steps of a job and tells the Orchestrator how many are done and which went back to waiting |
+| **mark_findings** * | Says what became of what an agent found: mended, or left and why. You see it [beside each finding](../use/chat-and-canvas.md#what-an-agent-found) |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
-| **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
+| **start_plan** | Starts the work of a plan that waits, where [your message approves it](../use/plan-first.md#approve-in-words). Only there with Plan first on |
+| **try_ways** * | Starts a [Best way](../use/best-way.md#in-words), where you asked for it in words, and says in the chat [what the ways are judged by](../use/best-way.md#what-it-looks-for) |
+| **open_folder** | In a chat with no folder, in answer to your own message: makes or opens a folder and [goes on there](../use/chat-and-canvas.md#a-folder-by-asking) |
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
+| **tell_user** | Answers you, or writes you a question, while it works on: you read it at once, word for word ([Talk while agents work](../use/talk-while-agents-work.md#send-now-and-after-this-turn)) |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 
@@ -295,13 +301,13 @@ commit it" makes it commit only if every test command passed.
 at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
 it; a picture or a deck by opening it; an API by a real request. A program with a window is
 [opened on your computer](computer.md) without asking you, where the tools for that are on. A small change gets a small look, and the answer says what
-nobody could look at. After big work that shows on the screen the Orchestrator is told to have a
-[Tester](../agents/roles.md) use it as you would. These are words to a model: KOLONİ does not check that it looked.
+nobody could look at. Anything new that shows on the screen or on paper, be it one box or one list, the Orchestrator is told to
+have a [Tester](../agents/roles.md) use as you would; a small edit needs none. These are words to a model: KOLONİ does not check that it looked.
 
 ## Taking work in { #take-in }
 
-An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Merge koloni/coder-3f2a91
-into main?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
+An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Put README.md into
+your folder?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
 judges it ready, unless you said you want to look first ([Sub-agents](../use/permissions.md#sub-agents)).
 
 | You say | What `take_in` does |
@@ -309,6 +315,7 @@ judges it ready, unless you said you want to look first ([Sub-agents](../use/per
 | "merge it" (also the default) | The branch goes into the branch the card names, as one commit |
 | "open a pull request for it" | The branch is pushed to GitHub as one commit and a pull request opened. Nothing is merged here |
 | "drop that branch" | Nothing enters the project. The branch stays in git; only its working folder goes, with what git ignores there |
+| "bring that work back" | Work it threw away waits on its card again, as it was. Nothing enters the project |
 | "merge it with the message: Add slugify" | As above, with your words |
 
 To take merged work out again, say "take that back": the **git** tool reverts it with a new commit ([Taking work

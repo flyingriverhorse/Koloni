@@ -44,7 +44,7 @@ from tests.test_usage_scenarios import began
 
 BASIC = ("write_file", "edit_file", "run_command")
 # The Orchestrator's own tools that open agents or take their work in: gone with spawn_agent.
-OF_AGENTS = {"take_in", "try_ways"}
+OF_AGENTS = {"take_in", "try_ways", "mark_findings"}
 KEPT = {
     *("git", "update_plan", "agree_first", "note_decision", "suggest_preference", "note_model"),
     *("ask_advisor", "stop_agent", "agents_at_work"),
@@ -308,7 +308,7 @@ def test_told_to_use_what_it_has_and_only_of_what_it_would_have_had(
     switch(client, "edit_file", "notify")
     wait_run(client, cid, send(client, cid, "1"))
     said = told(model)
-    assert said.startswith(" edit_file. Do the work with what you still have"), said
+    assert said.startswith(" edit_file. No other tool of yours is off: use them"), said
     assert "Write nothing of it into Memory" in said, said
     assert "write_file" in names(model.tool_args[0])
 
@@ -523,14 +523,13 @@ def test_a_plan_answer_says_a_command_is_switched_off_not_that_it_comes_after_th
     assert NOT_IN_A_PLAN in wrote
 
 
-@pytest.mark.parametrize("kind", ["candidates", "evolve"])
-def test_candidates_that_could_neither_write_nor_run_do_not_start(make_client, project_dir, kind):
+def test_candidates_that_could_neither_write_nor_run_do_not_start(make_client, project_dir):
     in_git(project_dir)
     client, *_, cid = began(make_client, project_dir, [])
     switch(client, *BASIC)
     refused = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": "x", "candidates": {"kind": kind, "most": 2}},
+        json={"content": "x", "best": {"most": 2}},
         headers=OWN,
     )
     assert refused.status_code == 422 and "Write files, Edit files" in refused.text, refused.text

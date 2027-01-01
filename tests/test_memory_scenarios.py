@@ -418,7 +418,7 @@ def test_the_same_words_are_not_remembered_twice(make_client, wait_run, project_
     [
         ({"file": "../outside.md", "start_line": 1, "end_line": 1}, "outside"),
         ({"file": "missing.md", "start_line": 1, "end_line": 1}, "missing"),
-        ({"file": "notes.md", "start_line": 5, "end_line": 99}, "lines"),
+        ({"file": "notes.md", "start_line": 98, "end_line": 99}, "lines"),
         ({"file": "notes.md", "start_line": 4, "end_line": 3}, "lines"),
         ({"file": "blob.bin", "start_line": 1, "end_line": 1}, "binary"),
         ({"file": "big.md", "start_line": 1, "end_line": 1}, "large"),

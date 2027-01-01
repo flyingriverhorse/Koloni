@@ -7,7 +7,7 @@ from sqlalchemy import text as sql
 
 from app.db.models import BacklogTask, Base, Memory, Run
 from tests.test_agent_writes import write
-from tests.test_backlog import night_task, setup
+from tests.test_backlog import setup
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, began, turn
 
@@ -88,9 +88,7 @@ def test_an_archived_conversation_is_deleted_with_everything_of_its_turns(
         assert (note.conversation_id, note.run_id) == (None, None)
 
 
-def test_a_sub_agent_a_room_a_discussion_its_talk_and_a_compare_go_with_it(
-    make_client, wait_run, project_dir
-):
+def test_a_sub_agent_a_discussion_and_its_talk_go_with_it(make_client, wait_run, project_dir):
     from app.db import models as m
 
     client, _model, _pid, cid = began(make_client, project_dir, [text("a", 1, 1)])
@@ -118,8 +116,7 @@ def test_a_sub_agent_a_room_a_discussion_its_talk_and_a_compare_go_with_it(
             name="discuss",
             arguments="{}",
         )
-        room = m.Room(run_id=run_id, goal="agree")
-        session.add_all([call, room])
+        session.add(call)
         session.flush()
         talk = m.Discussion(
             run_id=run_id, agent_id=lead.id, tool_call_id=call.id, topic="t", max_rounds=1
@@ -129,12 +126,7 @@ def test_a_sub_agent_a_room_a_discussion_its_talk_and_a_compare_go_with_it(
         made = [
             sub,
             call,
-            room,
             talk,
-            m.Compare(conversation_id=cid, sides=[]),
-            m.RoomMember(room_id=room.id, position=0, role="Coder", agent_id=sub.id),
-            m.RoomPost(room_id=room.id, number=1, type="note", text="hi"),
-            m.RoomItem(room_id=room.id, number=1, title="do it"),
             m.DiscussionMember(discussion_id=talk.id, agent_id=sub.id, position=0),
             m.DiscussionPost(discussion_id=talk.id, round=1, content="mine"),
             m.ChannelMessage(
@@ -176,17 +168,13 @@ def test_one_at_work_or_with_changes_still_to_decide_is_not_deleted(
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
-        # A card still to answer; and a copy kept on disk, as a compare's side waits in one.
-        merge = Merge(run_id=run_id, agent_id=lead, files=[])
-        session.add(merge)
+        # A copy kept on disk, its card still to answer.
+        kept = str(project_dir)
+        session.add(
+            Merge(run_id=run_id, agent_id=lead, status="interrupted", kept_in=kept, files=[])
+        )
         session.commit()
-        merge_id = merge.id
-    assert "yours to take in or discard" in refused_for()
-    with factory() as session:
-        kept = session.get_one(Merge, merge_id)
-        kept.status, kept.kept_in = "interrupted", str(project_dir)
-        session.commit()
-    assert "yours to take in or discard" in refused_for()
+    assert "yours to put in or throw away" in refused_for()
     assert client.get(f"/api/conversations/{cid}").status_code == 200
 
 
@@ -201,10 +189,9 @@ def test_only_from_the_apps_own_page(make_client, project_dir):
     )
 
 
-def test_an_old_nights_task_left_doing_is_todo_again_when_its_chat_is_deleted(client, project_dir):
+def test_a_task_left_doing_is_todo_again_when_its_chat_is_deleted(client, project_dir):
     pid, (task,) = setup(client, project_dir, "a")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    night_task(client, pid, task)
     with client.app.state.session_factory() as session:
         row = session.get_one(BacklogTask, task)
         row.status, row.conversation_id = "doing", cid

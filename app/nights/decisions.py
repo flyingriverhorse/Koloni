@@ -11,11 +11,9 @@ changed or hidden by an agent. The judge's "fine" on a command is counted, not l
 push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
 never given to an agent as orders.
-shortcut: read from the records, a row leaves the log where its record changes - the user's
-Change and redo clears the Orchestrator's why (`app.nights.redo`; an earlier version's Change
-did too), and a task you turned down - one it added, by its row's Change; one it turned
-down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
-the log must keep those."""
+shortcut: read from the records, a row leaves the log where its record changes - a task you turned
+down - one it added, by its row's Change; one it turned down, rejected on To-do - is deleted
+(`backlog.decide`); give decisions a table of their own if the log must keep those."""
 
 import json
 import unicodedata
@@ -25,11 +23,10 @@ from functools import partial
 from pathlib import Path
 from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app import levels
-from app.agent.words import AGENT_TERMINAL
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Agent,
@@ -53,7 +50,7 @@ from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import _cli_home
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
-# Rows, the newest: a night of a long To-do may have more (`DecisionLog.more`). Only those are
+# Rows, the newest: a long To-do's log may have more (`DecisionLog.more`). Only those are
 # built - their words masked and cut (`said`).
 # shortcut: Today's "(N not seen)" counts the rows given, not the period's all; count the unseen
 # here too if a period of more than MOST is seen to hide some.
@@ -119,151 +116,14 @@ def utc(at: datetime) -> datetime:
     return at.astimezone(UTC) if at.tzinfo else at.replace(tzinfo=UTC)
 
 
-def offered(question: Question) -> list[str]:
-    """The other answers a card's row offers for Change and redo, each as it is kept: only one
-    shown as it is, none masked, cut or marked. Change and redo takes nothing else
-    (`redo._allowed`)."""
-    return [one for one in question.options or [] if one != question.answer and said(one) == one]
-
-
-# Why Change and redo cannot go on with the work of the turn an answer was given in (`work`).
-TAKEN_IN = "its work was taken in"
-DISCARDED = "its work was discarded"
-# ...a waiting card withdrawn as its agent went on with its work (`_waiting_back`: discarded, no
-# files, no folder - `waiting.nothing_in`'s way) - its work is on a later card, maybe in (G86).
-WENT_ON = "its agent went on with its work later"
-WAITS_TAKE_IN = "its work waits for your Take in in its chat"
-# ...and in a ☾ Away job's chat (0.2.0: nothing of an old night runs - its kept work never lands
-# through a click here).
-OLD_JOB = (
-    "this was a ☾ Away job of an earlier version: its work is on its card or branch - take it in "
-    "there or ask in a new message"
-)
-
-
-def work(session: Session, question: Question) -> tuple[str | None, str | None]:
-    """The work of the turn a card was answered in, as it stands: the newest Merge of the copy the
-    agent that asked worked in, in that turn - its own, or, where it worked in the copy of the
-    agent it works for, that one's, up the line (`merge._line_on_record`'s way, upward; never a
-    sibling's copy, nor an agent's above it with a copy of its own) - never another turn's, a
-    message of the user's, a To-do story's next task, a plan's work, a rerun, a comparison's side
-    or a room's (a Take in or a Discard keeps its Merge) - its id, and why Change and redo
-    cannot go on with it, None where it can (a kept copy none of which was taken in). None, None
-    where none is on record: the turn changed nothing, or worked in the project itself - a fresh
-    turn goes on there. Its state alone is read, never its files' diffs: whether one of them was
-    taken in is asked of the database.
-    shortcut: a turn that went on with a kept copy - Fix it's, Change and redo's - leaves no
-    record of it: the card's own copy, given to it, reads as discarded (refused, never another's
-    work). Keep the copy a turn went on in on its record if that is seen.
-    shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
-    project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
-    taken for its work; read the line down too if an Orchestrator's own card is seen to want one
-    of them. In a ☾ Away job's chat, none: `OLD_JOB`."""
-    turn = session.get_one(Run, question.run_id)
-    if session.scalar(
-        select(BacklogTask.id)
-        .where(
-            BacklogTask.conversation_id == turn.conversation_id,
-            BacklogTask.away_run_id.is_not(None),
-        )
-        .limit(1)
-    ):
-        return None, OLD_JOB
-    agents = {
-        one: (parent, (copy or {}).get("state"))
-        for one, parent, copy in session.execute(
-            select(Agent.id, Agent.parent_agent_id, Agent.copy).where(Agent.run_id == turn.id)
-        )
-    }
-    kept = set(session.scalars(select(Merge.agent_id).where(Merge.run_id == turn.id)))
-    # (Up the line while it worked in its parent's copy - or never had one of its own: no copy on
-    # its record and no work of its own, a Reviewer that only read. Not past one too big to copy, or
-    # whose copying failed: it worked in the project.)
-    owner, seen = question.agent_id, set()
-    while (
-        owner not in seen
-        and (found := agents.get(owner))
-        and found[0]
-        and (found[1] == "parent" or found[1] is None and owner not in kept)
-    ):
-        seen.add(owner)
-        owner = found[0]
-    each = func.json_each(Merge.files).table_valued("value", "type")
-    # (an object's state alone: a bare string among the files would make json_extract raise)
-    state = case((each.c.type == "object", func.json_extract(each.c.value, "$.state")))
-    taken = exists().select_from(each).where(each.c.type == "object", state == "applied")
-    found = session.execute(
-        select(
-            Merge.id,
-            Merge.status,
-            Merge.kept_in,
-            taken,
-            func.json_array_length(Merge.files),
-            func.json_extract(Merge.taken, "$.waits"),
-        )
-        .join(Run, Run.id == Merge.run_id)
-        .where(
-            Run.conversation_id == turn.conversation_id,
-            Run.topic_id == turn.topic_id,  # (none: IS NULL - a turn on record with no topic)
-            Run.created_at >= utc(turn.created_at).replace(tzinfo=None),
-            Run.id == turn.id,
-            Merge.agent_id == owner,
-        )
-        .order_by(Merge.created_at.desc())
-        .limit(1)
-    ).first()
-    if found is None:
-        return None, None
-    merge_id, status, kept_in, some_taken, files, waited = found
-    if status == "applied" or some_taken:
-        return merge_id, TAKEN_IN
-    if status == "pending":
-        return merge_id, WAITS_TAKE_IN
-    if status == "discarded" and waited and not (files or kept_in):
-        return merge_id, WENT_ON
-    return merge_id, None if status == "interrupted" and kept_in else DISCARDED
-
-
-Undo = Literal["change", "change_and_redo", "none"]
-
-# Why an old answer's row is not redone while the agent that asked works (`card_undo`).
-AT_WORK = "the agent that asked is still at work"
-
-
-def card_undo(
-    question: Question, at_work: bool, gone: Callable[[], str | None]
-) -> tuple[Undo, str | None]:
-    """What still undoes the Orchestrator's answer on a card, and why nothing does where nothing
-    does: nothing for a card with `leave` set, one the user said OK to, one with no other answer,
-    or one whose other answers all hold words masked here (`offered`), nor while the agent that
-    asked works (k-soru-2: no Change into its work - the Orchestrator answers for the user no
-    more; such a row is an old one). Once it has finished, Change and redo (`app.nights.redo`) -
-    not where its work was taken in, discarded or waits for a Take in (`gone`: why, asked only
-    then). The row and Change and redo's own click go by this; that click also checks the rest
-    (`redo._allowed`)."""
-    if question.leave:
-        return "none", "the next step ran"
-    if question.seen_at is not None:
-        return "none", "you said OK to it"
-    if not any(one != question.answer for one in question.options or []):
-        return "none", "it has no other answer to change to"
-    if not offered(question):
-        return "none", "its other answers hold words masked here"
-    if at_work:
-        return "none", AT_WORK
-    why = gone()
-    return ("none", why) if why else ("change_and_redo", None)
-
-
-def _cards(session: Session, project_id: str | None, window: Window, undo: bool) -> list[Later]:
-    """The cards the Orchestrator answered for the user - a sub-agent to open among them. `undo`:
-    what still undoes an answer is asked (`card_undo`)."""
+def _cards(session: Session, project_id: str | None, window: Window) -> list[Later]:
+    """The cards the Orchestrator answered for the user, before 0.2.1 - a sub-agent to open among
+    them."""
     at = func.coalesce(Question.answered_at, Question.created_at)
     found = session.execute(
-        select(Question, at, Run.conversation_id, Conversation.title, Agent.status)
+        select(Question, at, Run.conversation_id, Conversation.title)
         .join(Run, Run.id == Question.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
-        .join(Agent, Agent.id == Question.agent_id)
         .where(
             Conversation.project_id == project_id,
             Question.status == "answered",
@@ -281,27 +141,18 @@ def _cards(session: Session, project_id: str | None, window: Window, undo: bool)
         )
     }
     rows: list[Later] = []
-    for question, when, cid, title, status in found:
+    for question, when, cid, title in found:
         if question.leave and question.options == SPAWN:
             child = opened.get((question.agent_id, question.tool_call_id))
             build = partial(_spawn, question, utc(when), cid, title, child)
         else:
-            asked = session if undo else None
-            build = partial(_answer, asked, question, utc(when), cid, title, status)
+            build = partial(_answer, question, utc(when), cid, title)
         rows.append((utc(when), question.seen_at is not None, build))
     return rows
 
 
-def _answer(
-    session: Session | None, question: Question, at: datetime, cid: str, title: str, status: str
-) -> Decision:
-    """An answer's row - what still undoes it asked of `session`; None: not asked (a count,
-    `unseen_count`: none, no reason)."""
-    undo, why_not = (
-        card_undo(question, status not in AGENT_TERMINAL, lambda: work(session, question)[1])
-        if session is not None
-        else ("none", None)
-    )
+def _answer(question: Question, at: datetime, cid: str, title: str) -> Decision:
+    """An answer's row: your OK on it, and no way to change it."""
     return Decision(
         id=f"answer:{question.id}",
         at=at,
@@ -312,13 +163,12 @@ def _answer(
         else "Answered a question for you",
         quote=said(question.question),
         answer=said(question.answer),
-        options=offered(question),
         why=said(question.lead_why),
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="question", id=question.id),
-        undo=undo,
-        undo_reason=why_not,
+        undo="none",
+        undo_reason=None,
         seen=question.seen_at is not None,
     )
 
@@ -433,7 +283,7 @@ PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
 PR_PUSHED = "; {branch} itself reached origin - only the pull request was not opened"
 # How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
 # not here but "exited": it did not say how it ended. And the statuses of one never let go.
-_NOT_LET = ("refused", "rejected", "proposed", "parked")
+_NOT_LET = ("refused", "rejected", "proposed")
 _RAN = {
     "exited": "",
     "timed_out": "timed out",
@@ -777,7 +627,7 @@ def unseen_count(session: Session, project_id: str) -> int:
     seen's rows, uncut - the one count the top bar's pill and a chat's line say too.
     shortcut: reads all the project's judged commands, answers and tasks at each board read (every
     5 s; 86 ms at 3,000 judged commands, measured 26 Nov): count in SQL if a log grows past that."""
-    return len(of(session, project_id, unseen=True, undo=False, every=True).rows)
+    return len(of(session, project_id, unseen=True, every=True).rows)
 
 
 def of(
@@ -786,15 +636,13 @@ def of(
     since: datetime | None = None,
     until: datetime | None = None,
     unseen: bool = False,
-    undo: bool = True,
     every: bool = False,
 ) -> DecisionLog:
     """What was decided for the user in project `project_id` (None: in the chats with none) at or
     after `since` and before `until` (each where given; a time with no zone is UTC's), newest
     first - the newest `MOST`
-    (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK. `undo`
-    False: what still undoes an answer is not asked - "none", no reason (a count, which shows no
-    undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
+    (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK.
+    The judge's "fine" count is 0 for `unseen`."""
 
     def window(at: When) -> list[ColumnElement[bool]]:
         return [
@@ -803,7 +651,7 @@ def of(
         ]
 
     commands, fine = _commands(session, project_id, window)
-    cards = _cards(session, project_id, window, undo)
+    cards = _cards(session, project_id, window)
     noted = _noted(session, project_id, window)
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
     rows += _todo(session, project_id, since, until)
@@ -1044,7 +892,7 @@ def _taken_undo(merge: Merge) -> str:
         left = (merge.taken or {}).get("left")
         # (G69: said as it was then - its agent may have gone on there since, and merged it)
         branch = (merge.branch or {}).get("name")
-        kept = f"it was left on branch {branch} when it was discarded" if merge.branch else ""
+        kept = f"it was left on branch {branch} when it was thrown away" if merge.branch else ""
         return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
     if (merge.commit or {}).get("state") == "pull_request":
         return "the pull request is on GitHub: close it there"
@@ -1085,7 +933,7 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     body = said(" ".join(str(commit.get("body") or "").split()))
     kept = said(str(commit.get("pushed_title") or ""))
     did = (
-        f"Discarded {name}'s work" + (f", left on branch {branch}" if branch else "")
+        f"Threw away {name}'s work" + (f", left on branch {branch}" if branch else "")
         if merge.status == "discarded"
         else f"Sent {name}'s work as a pull request ({commit.get('url')})"
         if commit.get("state") == "pull_request"

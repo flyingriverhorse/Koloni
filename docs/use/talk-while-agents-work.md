@@ -21,8 +21,10 @@ With no answer running there is only **Send**, also while agents work on in the 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
-change to an agent, or do it itself. If it waits for an agent whose result it needs now, it reads your message once that
-agent is back.
+change to an agent, or do it itself. It is told to answer you before its next step, all you asked
+in one message, each answer under a quote of your words, so that you see which is which. Your message stands in the chat
+where you said it, and the answer under it. If it waits for an
+agent whose result it needs now, it reads your message once that agent is back.
 
 If you press **Stop**, or the answer fails, before the Orchestrator read your message, the message goes on in an answer
 of its own. It is not lost. One already written into a CLI is [a case of its own](#what-came-of-a-word-sent-into-a-clis-turn).
@@ -34,9 +36,7 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
     |---|---|
     | the answer was ending | the Orchestrator had finished answering |
     | this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
-    | this answer takes no message now (your click started it, not a message of yours) | the answer **Change and redo** started |
     | this answer takes no message now (not one you started) | the answer was not started from your own page |
-    | this answer takes no message now (a comparison) | a side of an old comparison ([Compare is gone](candidates.md#compare-is-gone)) |
     | it is for another topic | you wrote into another topic, or started a new one |
 
 ### With a CLI as the Orchestrator
@@ -49,7 +49,10 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 
 ### A question waits for you
 
-When the Orchestrator asks you something, its question card waits, and the work waits with it. The agent that asked only
+Where only part of the work hangs on your answer, the Orchestrator writes its question in the chat and goes on with the rest.
+Answer it with **Send now**, as any message. What hangs on it, goes out or cannot be undone is to wait for you.
+
+Once nothing can go on without your answer, the question is a card, and the work waits with it. The agent that asked only
 reads until you answer.
 
 **You can answer in the message box**: what you type and send with **Send now** answers the question. The Orchestrator
@@ -66,7 +69,7 @@ A sub-agent's question goes to the Orchestrator, not to you
 
 ??? note "What does not answer a question"
     - These stay messages of their own, and the question stays open: a message with files, with a role picked for it, with
-      `/candidates` or `/evolve`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
+      `/best`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
     - Pasted text answers too, but is marked as pasted. A line with any pasted text in it never counts as your word for a
       push: type that on a line of its own.
     - A role you switched off is not opened because its name stands in a paste. Its name typed by you counts.
@@ -104,12 +107,19 @@ answer is different: the agent is given it again. An agent that messages a CLI a
 ## Agents in the background
 
 In a chat you write to from the page, every agent the Orchestrator opens starts **in the background**. So do the agents of a
-plan you approved, and of the work **Change and redo** starts.
+plan you approved.
 
 - **The answer does not wait for them.** It ends once the Orchestrator has said its piece. The line over the chat then
   says "1 agent at work", with the agent's **Stop** and **Message**.
 - **The Orchestrator waits only when it needs the result** to finish its answer: "which tests fail? have the Tester run
   them".
+- **Agents it sends back to work go side by side.** With a CLI as the Orchestrator, two messages in one reply (two
+  Coders, each with something to mend) start both agents at once. The Orchestrator does not wait for either: it reads your
+  word meanwhile, and each reply comes to it as a report does, while the others work on. A check sent off beside a mend
+  reads the files as they were before it, so the Orchestrator is told to send it once the mend is in. In a folder where [git
+  can hold no branch](workspace.md#no-git-branch-here), CLIs run **Native** that write files still take turns.
+- **What a CLI Orchestrator writes to an agent still at work is not lost.** The agent reads it at its next step. If its
+  work ends first, it goes on with the message then, and the Orchestrator hears its reply.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.
@@ -157,7 +167,7 @@ wakes either while **Stop everything** holds, in an archived chat, or after a re
 just before KOLONİ closed.
 
 ??? note "When an answer still waits for its agents"
-    - an answer that writes a plan (its candidates, with `/candidates`),
+    - an answer that writes a plan (its agents, with `/best`),
     - an agent that works in the project itself: git can hold no branch for it, or it is a Reviewer that looks at the
       work there,
     - an agy Orchestrator that only reads.
@@ -224,7 +234,10 @@ An Orchestrator on an API model says how a message to one of its agents goes:
 | **now** | As **leave** | Into its running work at once where its CLI takes it; else as **leave** |
 
 Every other agent, and a CLI Orchestrator, sends a message as **reply**. The sender is told if the message was not taken up,
-and it is not sent again. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
+and it is not sent again. An agent that works on after its answer ended is reached from your next message's answer the same way,
+in Native too. Where both answers have an agent of the same name, the name means the new answer's. A question of the older
+one comes with its id, such as `Coder #3f2a91`, and is answered by it. If a CLI turns the message down after the answer that
+sent it ended, the chat says so. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
 agent in one answer that changes no file; it may keep a note in the project's memory.
 
 ## Stop and Message on one agent
@@ -271,11 +284,14 @@ data, with secrets masked.
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
+| **mark_findings** | Says what became of what an agent found: mended, or left and why ([more](chat-and-canvas.md#what-an-agent-found)) |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
-| **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
+| **start_plan** | Starts the work of a plan that waits, where [your message approves it](plan-first.md#approve-in-words) |
+| **try_ways** | Starts a Best way, where [you asked for it](best-way.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
+| **tell_user** | Writes to you while it works on, word for word: one answer to all you asked meanwhile, or a question |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |
 | **note_model** | Writes what you say of a model into its note on the Models page, with **Undo** ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |

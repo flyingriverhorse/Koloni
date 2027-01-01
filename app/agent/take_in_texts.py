@@ -1,9 +1,8 @@
 """The words of "the Orchestrator takes work in, not the program" (0.2.0), drafted to be measured
 before any of them ships: the take_in tool, the facts an opener gets where an agent's work waits,
-the list of work still waiting from earlier turns, take_in's answers, and the lines of a ☾ Away
-job's end. Constants only, read by `take_in_mixin`, `waiting` and
-`scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
-measured again."""
+the list of work still waiting from earlier turns, and take_in's answers. Constants only,
+read by `take_in_mixin`, `waiting` and `scripts/measure_take_in.py`. A sentence that fails its
+measurement changes here first, and is measured again."""
 
 from app.shell.cards import PR_SHOWN_HEAD
 from app.toolbox.tools import _fn
@@ -25,10 +24,10 @@ TAKE_IN_SCHEMA = _fn(
     "discard. pull_request: its branch pushed to origin as one commit, and a pull request opened; "
     "only where the user's words in this chat ask for that or for a push of this work. discard: "
     "left out of the project; its branch stays in git, its folder goes with what git ignores "
-    "there.\n"
+    "there. back: work you discarded waits on its card again as it was; its agent is not opened.\n"
     "The result, for you and not for the user, begins with MERGED, PUT IN, PULL REQUEST, PUSHED "
-    "(no pull request yet), DISCARDED, ALREADY IN, ALREADY DONE, DECIDED, or WAITS: <why> - then "
-    "nothing was done with it: tell the user so.",
+    "(no pull request yet), DISCARDED, BACK ON ITS CARD, ALREADY IN, ALREADY DONE, DECIDED, or "
+    "WAITS: <why> or NOT BACK: <why> - then nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -42,7 +41,7 @@ TAKE_IN_SCHEMA = _fn(
         },
         "way": {
             "type": "string",
-            "enum": ["merge", "uncommitted", "pull_request", "discard"],
+            "enum": ["merge", "uncommitted", "pull_request", "discard", "back"],
             "description": "merge if left out.",
         },
         "message": {
@@ -50,6 +49,38 @@ TAKE_IN_SCHEMA = _fn(
             "description": "Optional: the merge commit's message, or the pull request's title "
             "(first line) and body (the rest). The user's where they gave one, else one line that "
             "says what the work does. " + PR_WORDS,
+        },
+        "why": {
+            "type": "string",
+            "description": "Optional, where you chose between several ways: why this one, in one "
+            "plain sentence in the user's language.",
+        },
+        "judged": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "agent": {"type": "string", "description": "A way, by its agent's name."},
+                    "misses": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "number": {"type": "integer"},
+                                "why": {
+                                    "type": "string",
+                                    "description": "In a few words, in the user's language.",
+                                },
+                            },
+                            "required": ["number", "why"],
+                        },
+                    },
+                },
+                "required": ["agent", "misses"],
+            },
+            "description": "Optional, where you chose between several ways: each of them, not only "
+            "this one, and by its number each thing you look for that does not hold in it, as you "
+            "judge it; [] where all hold.",
         },
     },
     ["agent"],
@@ -63,7 +94,8 @@ TAKE_IN_SCHEMA = _fn(
 # the agent's report above says what it ran.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
-    "{may}"
+    # (K264, live: a cheap model told the user to open a picture's branch in git)
+    "{may} The user can open its files, a picture or a page too, with one click in the Workspace."
 )
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
@@ -131,6 +163,17 @@ OWN_ENV = (
     "Its own {files} is not taken in: the project has one, which git leaves out and nobody "
     "changed. If the user asked for a change to theirs, tell them what to put there."
 )
+# ...where git ignores a file it made, by the project's rule or one of its branch's own: seen live
+# (29 Dec 2026), its server's key, which held its whole work back.
+GIT_IGNORES = (
+    "Not taken in, git ignores it: {files}. It is deleted with the worktree when the work is taken "
+    "in or discarded; if it is wanted, save it elsewhere first."
+)
+# ...and where it made nothing else (a trained model alone): the worktree is kept, on its card.
+ONLY_IGNORED = (
+    "Nothing to merge, git ignores all it made: {files}. It is in its worktree, {folder}, until "
+    "the card is discarded; if it is wanted, save it elsewhere first."
+)
 # ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
 # Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
 BEGAN_FACT = (
@@ -155,7 +198,8 @@ CLICK_ONLY = "taken only by the user's click on its card - no word in a message 
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
 WAITING_HEAD = (
     "Work of earlier turns still waits, not in the project. take_in merges a piece, sends it as a "
-    "pull request or discards it; the user may also use its card:"
+    "pull request or discards it; the user may also use its card, and open its files, a picture or "
+    "a page too, with one click in the Workspace:"
 )
 WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
 
@@ -211,22 +255,38 @@ PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
 LEFT_ON_BRANCH = (
     "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
-    "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
-    "works on that branch again."
+    "removed, with what git ignores there. take_in with way back puts it on its card again as it "
+    "was; if you tell its agent to go on (message_agent), it works on that branch again."
+)
+# ...where its folder stays: git does not check the branch out a second time.
+LEFT_ANEW = (
+    "While that folder is there, its agent told to go on (message_agent) begins on a new branch, "
+    "without this work."
 )
 # ...where that folder could not be deleted (`WORKTREE_STAYS`).
-LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}."
+LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}. " + LEFT_ANEW
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
 LEFT_OFF_BRANCH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
     "was - its HEAD is a commit the branch does not hold: {folder}"
 )
+# ...its agent opened again, which changed nothing of it (`_still_left`: a question is no decision).
+STAYS_LEFT = (
+    "{name}'s work stays discarded: nothing of it changed. take_in with way back puts it on its "
+    "card again."
+)
+# way back (`_way_back`).
+BACK = "BACK ON ITS CARD. {facts}"
+NOT_BACK = "NOT BACK: {why}. Nothing was done."
+NONE_LEFT = 'no work you discarded in this chat goes by "{name}"'
+MORE_LEFT = '"{name}" names more than one discarded piece: {handles} - call take_in with one'
 # ...where the user decided its card meanwhile, by their own click (`_not_decided`).
 DECIDED = "DECIDED: {name}'s work was {how} on its card meanwhile; nothing more to do."
 LEFT_BOTH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
-    "was - it holds files not committed: {folder}"
+    "was, in {folder}: it holds files not committed. " + LEFT_ANEW + " take_in with way back puts "
+    "it on its card again as it was: its agent goes on in that folder then."
 )
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
@@ -240,8 +300,8 @@ USERS_CARD = (
 USERS_WHY = "{card} - {why}"
 # ...and of an agent whose earlier piece did go in this turn (its newer one is what is told of).
 WENT_BEFORE = " Its earlier work of this turn is in the project; this newer work is not."
-USERS_TAKES = "takes it in, with Take in on the card, or discards it"
-USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
+USERS_TAKES = "takes it in, with Put it in on the card, or throws it away"
+USERS_DISCARDS = "discards it, with Throw it away on the card: nothing on it can be taken in now"
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
 MOVED_HOLDS = ": + {files} ({commits})"
 NO_FILE = "no file changed"
@@ -276,7 +336,7 @@ NAMES_EARLIER = (
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
-# Told an agent that goes on in a branch that clashes while it holds what is not committed:
+# Told an agent asked to settle its branch's clash while it holds what is not committed:
 # KOLONİ merges nothing over that (`_bring_up`).
 COMMIT_FIRST = (
     "Your branch {branch} does not merge cleanly into the project's {into}, and your working copy "
@@ -284,8 +344,12 @@ COMMIT_FIRST = (
     "branch up to date (git merge {into})."
 )
 CONFLICTED = (
-    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "does not merge cleanly ({files}): message {name} with bring_up true to settle it with {into}, "
     "then take it in"
+)
+# ...to the user, who clicked its card.
+CONFLICTED_CARD = (
+    "does not merge cleanly ({files}): ask the Orchestrator to have {name} settle it with {into}"
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
 # Discard all (Settings): a turn may still take the work in; the card does not show all it holds.
@@ -313,15 +377,26 @@ TOP_IN = (
 # G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
 # to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).
 # (One only seen to change while its CLI worked, maybe the user's own save: `IN_THE_WAY_UNSURE`.)
+# (Or put in from an agent of the chat's - by the user's own click maybe, to look at it first:
+# not told to commit that.)
+THIS_CHATS = "you made them, or KOLONİ put them in from this chat's agents"
+COMMIT_THIS_CHATS = (
+    "commit what you changed or took in yourself (the git tool){again}; what the user put in "
+    "uncommitted on its card stays so until they say, and any other change there is the user's - "
+    "leave it and tell them"
+)
 IN_THE_WAY_YOURS = (
-    "uncommitted changes you made in this chat are in the way ({files}): look at their diff first, "
-    "commit what you changed (the git tool) and call take_in again; a change there that is not "
-    "yours is the user's - leave it and tell them"
+    "uncommitted changes of this chat are in the way ({files}) - "
+    + THIS_CHATS
+    + ": look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again=" and call take_in again")
 )
 IN_THE_WAY_BOTH = (
-    "uncommitted changes are in the way - yours, made in this chat ({yours}): look at their diff "
-    "first and commit what you changed (the git tool), and a change there that is not yours is the "
-    "user's - leave it and tell them; the user's ({theirs}): the user commits those first"
+    "uncommitted changes are in the way - this chat's ({yours}; "
+    + THIS_CHATS
+    + "): look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again="")
+    + "; the user's ({theirs}): the user commits those first"
 )
 # G109 (live, 3 of 3 with a cheap model): a file that holds both its own lines and others' was told
 # as "the user's: the user commits those first" - which could not be done; the model then committed
@@ -331,9 +406,9 @@ IN_THE_WAY_BOTH = (
 # stages only what the chat wrote - offered first; what is left where it cannot, its answer says
 # (`own_stage.OTHER_WAY`: by whether the reader's shell can write `.git`).
 IN_THE_WAY_MIXED = (
-    "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
-    "record of you making: commit only your own changes - look at the diff first, then stage them "
-    "with the git tool's stage with own true (it stages only what you wrote in this chat and "
+    "{files} {holds} both changes of this chat (yours, or put in from its agents) and uncommitted "
+    "changes KOLONİ has no record of you making: if you commit, only this chat's - look at the "
+    "diff first, then stage them with the git tool's stage with own true (it stages only those and "
     "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
     "- or ask the user what to do with theirs"
 )
@@ -394,9 +469,11 @@ COMMIT_NOT_YOURS = (
 # "you" and Merge are the user's; the model rewrote the agent's work by hand. Said in its own terms
 # (`waiting.lead_look`): its own edits it commits; the user's (or both) wait for the user's Merge.
 BRANCH_YOURS_LEAD = (
-    "the agent changed {files} where you had made changes in this chat, not committed when it "
-    "began: look at their diff first, commit what you changed (the git tool) and call take_in "
-    "again; a change there that is not yours is the user's - leave it and tell them"
+    "the agent changed {files} where there were changes of this chat, not committed when it began "
+    "- "
+    + THIS_CHATS
+    + ": look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again=" and call take_in again")
 )
 # ...and, once such a hold was let go and the merge went, KOLONİ's own line under the answer
 # (`waiting.merged_over`): a CLI's "own" writes are what KOLONİ saw change while it worked - the
@@ -404,13 +481,13 @@ BRANCH_YOURS_LEAD = (
 # draws it as written.
 MERGED_OVER = (
     "Merged {name}'s work over changes in {files} that were not committed when it began - by "
-    "KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert "
-    "{sha} takes the merge back."
+    "KOLONİ's record they were this chat's own: the Orchestrator's, or put in from its agents. If "
+    "one was yours, git revert {sha} takes the merge back."
 )
 # (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
 # formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
 # (how both end: `waiting.and_lead` tells no next call of take_in beside it)
-USERS_MERGE = "this waits for the user on its card (Merge) - say so in your answer"
+USERS_MERGE = "this waits for the user on its card (Put it in) - say so in your answer"
 BRANCH_USERS_LEAD = (
     "the agent changed {files} where there were changes not committed when the agent began that "
     "KOLONİ has no record of you making - the user's, or a command's of yours: " + USERS_MERGE
@@ -424,11 +501,11 @@ MARKED = "{files} still holds git's conflict marks: its agent takes them out fir
 # project's own file there) that is on the branch since - never merged or pushed from that card.
 HELD_BACK = (
     "{files} was held back from this card when it was made and is on the branch now: "
-    "never merged or sent from this card - take it off the branch, or Discard"
+    "never merged or sent from this card - take it off the branch, or Throw it away"
 )
 # ...on Discard of a waiting branch whose worktree holds what its card does not show.
 DISCARD_HOLDS = (
-    "its worktree {folder} holds what this card does not show - Discard again deletes it"
+    "its worktree {folder} holds what this card does not show - Throw it away again deletes it"
 )
 # ...a card that held anything back (a secret given in its turn, the project's own file there) is
 # the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
@@ -473,8 +550,8 @@ NAMED_TOLD = (
     "only where it is meant to be there (an example file, a test fixture)" + NAMED_AGAIN
 )
 NAMED_CARD = (
-    "This branch's commits hold {files}, named as a secret: Merge brings them into your branch's "
-    "history."
+    "This branch's commits hold {files}, named as a secret: Put it in brings them into your "
+    "branch's history."
 )
 # ...beside its facts, where the branch began from the last commit, not the user's folder (the
 # card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).

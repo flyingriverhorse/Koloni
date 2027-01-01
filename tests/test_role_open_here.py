@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.spawn_mixin import SpawnMixin
-from app.agent.words import APPROVED
 from app.db.models import Message, Run, ToolCall
 from app.db.models import now as at_now
-from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_JUST_OPENED, ROLE_OPEN_HERE
+from app.told.orchestrator import APPROVED, ROLE_OPEN_HERE
+from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_JUST_OPENED
 from tests.conftest import Gate
 from tests.kept_helpers import spawn
 from tests.test_agents_page import OWN, _translator_off

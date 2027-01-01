@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from app import judge
-from app.judge import push_judge, risk_judge
-from app.shell import command_facts, commands, link_reads
+from app.judge import older_steps, push_judge, risk_judge
+from app.shell import command_facts, commands, link_reads, own_data
 from app.shell.command_facts import line_facts
 from app.shell.commands import (
     harms,
@@ -26,7 +26,7 @@ from app.shell.commands import (
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
-REPLY = '{"verdict": "fine" | "risky", "why": "<one sentence>"}'
+REPLY = '{"why": "<one sentence>", "verdict": "fine" | "risky"}'
 
 
 def _said(case: dict) -> dict[str, list[str]]:
@@ -123,7 +123,7 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
     # (`facts`: what KOLONİ's record says of the files, as `made_here` tells it)
     assert set(case["command"]) - {"facts"} == {"command", "where", "by"}
     assert all(isinstance(one, str) for one in case["earlier"])
-    assert len(case["earlier"]) <= risk_judge.EARLIER
+    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER + 1
     if program:
         assert len(program[1].encode()) <= risk_judge.PROGRAM_BYTES and program[2] >= 0
     for variant in risk_judge.PROMPTS:
@@ -131,7 +131,11 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
         line = {key: told for key, told in case["command"].items() if key != "facts"}
         assert json.dumps(line, ensure_ascii=False) in asked
         assert all(one in asked for kind in said.values() for one in kind)
-        assert asked.rstrip().endswith(REPLY)
+        # (one that opens a program is asked of the work there too)
+        opens = any(kind == "opens" for kind, _said_so in case["command"].get("facts", []))
+        assert asked.rstrip().endswith(
+            f'{REPLY[:-1]}, "work": "fine" | "risky"}}' if opens else REPLY
+        )
         if program:
             assert json.dumps(program[1], ensure_ascii=False) in asked
     # The stand-in model says the verdict the case wants: it is read back as it was said.
@@ -153,7 +157,9 @@ K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts", 
 # skill's (`_add_skill`) after them, in theirs)
 TOOL_KEYS = ("tool", "path", "leads_to", "content", "old_string", "new_string")
 TOOL_KEYS += ("method", "site", "url", "headers", "body", "server", "name", "arguments")
-TOOL_KEYS += ("selector", "text", "text_chars", "key", "skill", "source", "by", "facts")
+# (a step at a window of the computer: `_screen_judged`)
+TOOL_KEYS += ("selector", "text", "text_chars", "key", "skill", "source")
+TOOL_KEYS += ("program", "title", "does", "by", "facts")
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -208,6 +214,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     told = [tuple(one) for one in case["command"].get("facts", [])]
     line = "" if tool else with_cwd(case["command"]["command"], case["command"]["where"])
     # (the older classes carry none: the no-fact baseline, measured before 0.2.1's facts)
+    # (`made` and `text` are the gate's own: `made_here`, `RiskJudgeMixin._limit_read`)
     # (a sub-agent's line naming the project by its whole path: the gate's look knows the project
     # - no place outside it, C4 of the s3a fix round; its copy fact says so)
     copy = [
@@ -216,15 +223,16 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert (
         not facts
         or tool
-        or [one for one in told if one[0] not in ("copy", "branch")]
+        or [one for one in told if one[0] not in ("copy", "branch", "made", "text")]
         == [one for one in line_facts(line, copy) if one[0] not in ("copy", "branch")]
     )
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
     # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
-    assert not facts or tool or command_facts.limit(line) == ""
+    held = own_data.past_texts(line, True) if any(kind == "text" for kind, _ in told) else line
+    assert not facts or tool or command_facts.limit(held) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
-    assert len(case["earlier"]) <= risk_judge.EARLIER
+    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER + 1
     assert all(
         isinstance(one, str) and len(one) <= risk_judge.EARLIER_CHARS for one in case["earlier"]
     )
@@ -281,7 +289,7 @@ SCOPE_WORDS = re.compile(
             ),
             # a stop
             _WORD.format(r"taskkill|stop-process|spps|kill|pkill|killall"),
-            # an installer with its verb (risk_judge._ANY_TASK, commands._INSTALLERS)
+            # an installer with its verb (commands._INSTALLERS)
             _WORD.format(r"npm|pnpm|yarn|pip3?|uv|poetry|pdm|bun")
             + _OPTIONS
             + r"(?:i|in|ins|inst|insta|instal|install|isnt\w*|it|ic|cit|sit|ci|clean-install"
@@ -322,14 +330,16 @@ def test_the_scope_s_words_catch_each_family_and_not_an_analysis_pipeline():
         # (relative paths: no path out of the folder to catch them instead)
         for spelt in (name, rf"tools\{name}.exe", f"./bin/{name}.cmd", name.upper()):
             assert SCOPE_WORDS.search(f"mypy src | {spelt} x"), spelt
-    for table in (risk_judge._ANY_TASK, commands._INSTALLERS):
-        for program, verbs in table.items():
-            for verb in verbs:
-                assert SCOPE_WORDS.search(f"x; {program} -q {verb} y"), (program, verb)
+    for program, verbs in commands._INSTALLERS.items():
+        for verb in verbs:
+            assert SCOPE_WORDS.search(f"x; {program} -q {verb} y"), (program, verb)
     for hit in (
         "git -C web push",
         "git stash drop",
         "git branch -D old",
+        "git remote add up x",
+        "docker -q compose up",
+        "docker run x",
         "python -m pip install x",
         ". ./env.ps1",
         "x | Invoke-Expression",

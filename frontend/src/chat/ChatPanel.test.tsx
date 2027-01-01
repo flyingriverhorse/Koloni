@@ -559,7 +559,7 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
   expect(screen.getByRole('button', { name: 'Model: Local · m' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
-  // (No More since 0.2.3: Candidates and Evolve are in the `/` menu.)
+  // (No More since 0.2.3: Best way is in the `/` menu.)
   for (const name of ['More', 'Candidates', 'Evolve', 'Sub-agents'])
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   // A chat with a folder has no settings of its own under the box (0.1.11): its rules are on the Project page.
@@ -567,13 +567,13 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
   expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
-test('/candidates and /evolve are off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
+test('/best is off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
   const none =
-    'Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
+    'Best way needs an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
   for (const [conv, tools, on, why] of [
-    [plainChat, ['spawn_agent'], true, 'Candidates need a project folder: each works in a copy of it'],
+    [plainChat, ['spawn_agent'], true, 'Best way needs a project folder: each way is done in a copy of it'],
     [state, ['read_file'], true, none],
     [state, ['spawn_agent'], false, none], // (off on the Tools page)
   ] as const) {
@@ -584,13 +584,11 @@ test('/candidates and /evolve are off with why in a plain chat or for an Orchest
       builtinTools: [{ name: 'spawn_agent', on }],
     })
     const shown = render(<ChatPanel />)
-    for (const name of ['candidates', 'evolve']) {
-      await userEvent.clear(screen.getByLabelText('Message'))
-      await userEvent.type(screen.getByLabelText('Message'), `/${name}`)
-      const option = screen.getByRole('option', { name: new RegExp(`^/${name}`) })
-      expect(option).toHaveAttribute('aria-disabled', 'true')
-      expect(option).toHaveTextContent(why)
-    }
+    await userEvent.clear(screen.getByLabelText('Message')) // (the box keeps what was typed)
+    await userEvent.type(screen.getByLabelText('Message'), '/best')
+    const option = screen.getByRole('option', { name: /^\/best/ })
+    expect(option).toHaveAttribute('aria-disabled', 'true')
+    expect(option).toHaveTextContent(why)
     shown.unmount()
   }
 })
@@ -675,7 +673,7 @@ test('what is typed in the chat is still there after Esc closed it and it is ope
 
 test('opened from its line while a card waits, the chat shows the tab the card is on', async () => {
   closed()
-  useApp.setState({ conv: asking, projectId: 'p', chatTab: 'Notes' })
+  useApp.setState({ conv: asking, projectId: 'p', chatTab: 'Talk' })
   render(<ChatPanel />)
   await userEvent.click(opener())
   expect(screen.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
@@ -685,7 +683,7 @@ test('opened from its line while a card waits, the chat shows the tab the card i
 test('tek-ev §1: no Ready for you tab - its cards stay in the chat, and the Work page has the list', () => {
   useApp.setState({ conv: asking, projectId: 'p' })
   render(<ChatPanel />)
-  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Chat', 'Talk', 'Notes'])
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Chat', 'Talk'])
   expect(screen.getByLabelText('Your answer')).toBeVisible()
 })
 
@@ -732,12 +730,11 @@ test('the chat says what was decided for you beside its tabs - no line of its ow
   const said = '6 decisions made for you in this project wait for your OK. Open in Work'
   expect(chip).toHaveAttribute('title', said)
   expect(chip).toHaveAccessibleDescription(said)
-  // (after the tabs, before the count and Hide chat: at the row's right)
+  // (after the tabs, before Hide chat: at the row's right)
   expect(Array.from(row.children, one => one.className)).toEqual([
     'tabs chat-tabs',
     'link-btn decided-chip',
     'visually-hidden',
-    'mono muted chat-count',
     'icon-btn',
   ])
   expect(container.querySelector('.decided-line')).toBeNull()
@@ -913,7 +910,7 @@ test.each([true, false])('a merge or copy moves above the box only after work en
         id: 'copy',
         run_id: 'r',
         agent_id: 'kid',
-        status: 'pending',
+        status: 'kept',
         files: [
           {
             path: 'a.txt',
@@ -926,14 +923,14 @@ test.each([true, false])('a merge or copy moves above the box only after work en
             note: null,
           },
         ],
-        kept_in: null,
-        check: null,
+        kept_in: 'C:/koloni/kept',
         commit: null,
         created_at: '2026-10-05T10:00:00Z',
         decided_at: null,
         branch: branch
           ? { name: 'koloni/coder', into: 'main', conflicts: [], dirty: [], note: null, pr_offered: true }
           : null,
+        taken: branch ? { waits: true, by: null, said: null } : null,
       },
     ],
   })
@@ -941,15 +938,15 @@ test.each([true, false])('a merge or copy moves above the box only after work en
   render(<ChatPanel />)
   const talk = within(screen.getByRole('tabpanel'))
   expect(document.getElementById('ask-card')).toBeNull()
-  expect(talk.getByRole('button', { name: 'Discard' })).toBeVisible()
+  expect(talk.getByRole('button', { name: 'Throw it away' })).toBeVisible()
   act(() =>
     useApp.setState({
       conv: { ...conv, runs: [run('r', 'completed')], agents: [agent('r', 'completed'), conv.agents[1]] },
     }),
   )
-  expect(talk.queryByRole('button', { name: 'Discard' })).toBeNull()
+  expect(talk.queryByRole('button', { name: 'Throw it away' })).toBeNull()
   const card = document.getElementById('ask-card')!
-  expect(card).toContainElement(screen.getByRole('button', { name: 'Discard' }))
-  await userEvent.click(talk.getByRole('button', { name: branch ? /Merge koloni/ : /Take in this work/ }))
+  expect(card).toContainElement(screen.getByRole('button', { name: 'Throw it away' }))
+  await userEvent.click(talk.getByRole('button', { name: /^Put a\.txt into your folder\?/ }))
   expect(card).toContainElement(document.activeElement as HTMLElement)
 })

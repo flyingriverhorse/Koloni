@@ -63,6 +63,9 @@ NOT_COPIED = frozenset(
 )
 # Not copied but linked to the project's own, at any depth: installed dependencies.
 LINKED = frozenset({"node_modules", ".venv", "venv"})
+# Of those left out, what a branch does take back where its git has it (`git.built_since`).
+BUILT = frozenset({"dist", "build"})
+NEVER_TAKEN = (NOT_COPIED | LINKED) - BUILT
 # An old project's shared folder of its teams (gone in 0.2.1): left out by its path, not its
 # name - the project's own `shared/` folders are copied as any other.
 SHARED = ".koloni/shared"
@@ -466,7 +469,8 @@ class Copy:
     # The paths that held one when the copy was kept (`save`): refused after its turn too, after
     # a restart - their names alone are written down, never what they held.
     secret_held: tuple[str, ...] = field(default=(), repr=False, compare=False)
-    # Of each new file `changes` met, by `_key`, whether git ignores it in the project:
+    # Of each new file `changes` met, by `_key`, whether git ignores it - on a branch by the rules
+    # of its worktree, else in the project:
     # asked once a file (`git.ignored`), so a look again runs no git for it.
     ignores: dict[str, bool] = field(default_factory=dict, repr=False, compare=False)
     # When it was made, in this process (None: loaded from disk): a change record of its line
@@ -541,8 +545,8 @@ class Copy:
             return False  # (out of the project, through a link or `..`)
         if not rel.parts:
             return False
-        if rel.parts[0].casefold() == ".koloni" and not standing_names(rel.parts):
-            return True  # (`.git` is one of those names)
+        if rel.parts[0].casefold() == ".koloni":  # (git ignores it: the other agents' trees too)
+            return not standing_names(rel.parts)  # (`.git` is one of those names)
         names = {".git", *NOT_COPIED, *LINKED}
         if any(part.rstrip(" .").casefold() in names for part in rel.parts):
             return False
@@ -819,29 +823,30 @@ class Copy:
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
         other, with its cards - a conflict where the copy did not hold it (`git`). On a branch, a
         new file that cannot be opened is "refused" (`shut_files`), unless its git has it.
-        shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
-        event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
-        for it."""
+        shortcut: git is asked once a new file (`ignores`), on whatever thread looks, the event
+        loop's too; a .gitignore changed meanwhile is not seen for it."""
         base = self.base if base is None else base
         names = self.names if names is None else names
-        files = self._files()
-        now = {_key(path): path for path in files}
+        from app import git  # (here: git's executors import commands, which imports this)
+
+        began = self.snapshot_sha or (self.start[1] if self.start else None)
+        built = {*git.built_since(self.root, began)} if self.branch and began else set()
+        now = {_key(path): path for path in (*self._files(), *built)}
         found = []
         for key in sorted(set(base) | set(now)):
             path = now.get(key) or names[key]
-            state = self.state(path, base)
-            if state is not None and not _apart(path, self._projects, (self.project, self.root)):
+            state, tops = self.state(path, base), (self.project, self.root)
+            if path in built and not os.path.lexists(self.root / path):
+                state = "deleted", "ready"  # (one git had, which `base` does not name)
+            if state and (path in built or not _apart(path, self._projects, tops)):
                 found.append((path, *state))
         unknown = [
             path for path, kind, _state in found if kind == "new" and _key(path) not in self.ignores
         ]
         if unknown:
-            from app import git  # (here: git's executors import commands, which imports this)
-
+            rules = self.root if self.branch else self.project
             hit = (
-                git.ignored(self.project, unknown, above=True)
-                if self.git
-                else git.ignored(self.project, unknown)
+                git.ignored(rules, unknown, above=True) if self.git else git.ignored(rules, unknown)
             )
             self.ignores.update({_key(path): path in hit for path in unknown})
         # (`git`: one the project has, which a copy of what git tracks did not hold, is a
@@ -1092,15 +1097,16 @@ def make_branch(
     start: Sequence[str] | None = None,
     tip: str | None = None,
     snapshot: str | None = None,
+    at: str | None = None,
 ) -> Copy:
     """A copy whose tree is a git worktree on a new branch `koloni/<short>`.
     It is made in `<copies folder>/<name>` as a copy is, from the user's folder as it is or, over
     a copy's caps in new files or with an older git, from where the project's branch is, and why
-    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
-    (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
-    are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
-    branch); TooBig over a copy's caps - nothing left behind. With `short` a branch of KOLONİ's
-    own (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
+    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`); `at`: from that commit
+    alone. It holds what git tracks (`Copy.git`): what the project's git ignores is read in the
+    project. The dependency folders are linked in as a copy's. `git.Refused` where git will not (no
+    repository, HEAD on no branch); TooBig over a copy's caps - nothing left behind. With `short` a
+    branch of KOLONİ's own, that branch is used as it is, opened again for an agent that goes on
     (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`, the one it
     began from, as its record has it) - and never deleted here, which would take its work. The
     worktree is in the project's `.koloni/worktrees/` (a link there: where copies are made), told
@@ -1134,7 +1140,7 @@ def make_branch(
             )
         else:
             branch, into, sha, snapshot, why, left = git.add_worktree(
-                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
+                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES), at
             )
             made = snapshot or sha  # (the commit the new branch is at)
         files, _links, _size = _scan(root, stop=True)

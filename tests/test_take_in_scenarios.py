@@ -18,7 +18,6 @@ import pytest
 from tests.conftest import (
     set_settings,
 )
-from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
@@ -137,7 +136,7 @@ def lines(project_dir, path="lines.txt"):
     return (project_dir / path).read_bytes().decode().split("\n")[:-1]
 
 
-def card(client, cid, status="pending"):
+def card(client, cid, status="kept"):
     snap = until(
         client, cid, lambda s: [m["status"] for m in s["merges"]] == [status], timeout=LONG
     )
@@ -214,7 +213,7 @@ def asked_command(client, cid):
 # --- only the app's own page sets what runs ---------------------------------------------------
 
 
-def test_the_check_command_and_the_measure_command_are_the_users_alone(make_client, project_dir):
+def test_the_check_command_is_the_users_alone(make_client, project_dir):
     client, _model = make_client({"Lead": [text("x")]})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     # (0.1.7, Test before adding gone: what the check narrows is the root part's test command, set
@@ -224,31 +223,11 @@ def test_the_check_command_and_the_measure_command_are_the_users_alone(make_clie
         headers = {"Origin": origin} if origin else {}
         root = {"path": "./", "command": "python -m pytest -q"}
         assert client.put(test, json=root, headers=headers).status_code == status
-    for url, change in (
-        (f"/api/projects/{pid}", {"measure_command": " python measure.py "}),
-    ):  # (K-evrim: it is run, too; the commit setting is gone since 0.2.0)
-        assert client.patch(url, json=change, headers=NO_ORIGIN).status_code == 403
-        evil = {"Origin": "http://evil.example"}
-        assert client.patch(url, json=change, headers=evil).status_code == 403
-        assert client.patch(url, json=change, headers={"Origin": ORIGIN}).status_code == 200
-    kept = {**client.get("/api/projects").json()[0], **client.get("/api/settings").json()}
     parts = client.get(f"/api/projects/{pid}/map").json()["parts"]
     assert next(part["test"] for part in parts if part["path"] == "./") == "python -m pytest -q"
-    assert kept["measure_command"] == "python measure.py" and "git_commit" not in kept
+    assert "git_commit" not in client.get("/api/settings").json()
     too_long = {"path": "./", "command": "x" * 501}
     assert client.put(test, json=too_long, headers={"Origin": ORIGIN}).status_code == 422
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"measure_command": "x" * 501}, headers={"Origin": ORIGIN}
-        ).status_code
-        == 422
-    )
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"measure_command": " "}, headers={"Origin": ORIGIN}
-        ).json()["measure_command"]
-        is None
-    )
 
 
 # --- K3a piece 3: of the parked old-order tests (deleted, K3b-2), what holds as the app

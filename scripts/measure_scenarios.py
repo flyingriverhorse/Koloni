@@ -35,6 +35,7 @@ import io
 import json
 import os
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -336,7 +337,6 @@ def project_facts(folder: Path, first: str) -> dict:
 # What of a chat waits for the user (as the page's `waiting.ts` has it): the snapshot's list, the
 # status that says so, its name.
 WAITS = (
-    ("merges", "pending", "work to take in"),
     ("questions", "pending", "a question"),
     ("commands", "proposed", "a command to allow"),
     ("file_changes", "proposed", "a change to allow"),
@@ -358,7 +358,7 @@ def waiting(snapshot: dict) -> list[tuple[str, dict]]:
         *(
             ("work to take in", one)
             for one in snapshot["merges"]
-            if one["status"] != "pending" and one["kept_in"] and one["files"]
+            if one["kept_in"] and one["files"]
         ),
         *(
             ("a plan", one)
@@ -707,10 +707,21 @@ def hear(handler) -> None:
             signal.signal(number, handler)
 
 
+def new_folder() -> Path:
+    """A temporary folder the CLIs' own sandboxes can enter too. On Windows `mkdtemp` lets in its
+    owner alone (Python 3.12.4 and later), and a Native Codex's shell runs as another user: a plain
+    one there. Elsewhere `mkdtemp`: other people may use the computer."""
+    if sys.platform != "win32":
+        return Path(tempfile.mkdtemp(prefix="koloni-scenarios-")).resolve()
+    folder = Path(tempfile.gettempdir(), f"koloni-scenarios-{secrets.token_hex(8)}")
+    folder.mkdir()
+    return folder.resolve()
+
+
 def run_all(scenarios: list[dict], args: argparse.Namespace) -> list[dict]:
     """Every scenario's row, `AT_ONCE` at a time, in their order; those done by then where the run
     is interrupted. Whatever ends it, every KOLONİ it started is stopped and its folder removed."""
-    top = Path(tempfile.mkdtemp(prefix="koloni-scenarios-")).resolve()
+    top = new_folder()
     running: dict[str, list] = {one["name"]: [] for one in scenarios}
     rows: dict[str, dict] = {}
     pool = ThreadPoolExecutor(AT_ONCE)

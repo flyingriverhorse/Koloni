@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.png" width="100%" alt="KOLONİ. Your coding agents, working together in one chat on your own machine.">
+<img src="docs/images/banner.png" width="100%" alt="KOLONİ. Your agents, working together in one chat on your own machine.">
 
 <br>
 
@@ -26,7 +26,7 @@
 
 That agent, the Orchestrator, does small jobs itself and hands bigger ones to others, each on a git branch
 of its own. It merges what it judges ready; say "I'll look first" and
-[it waits for your Merge](docs/use/workspace.md).
+[it waits on a card for you](docs/use/workspace.md).
 
 ## What it does
 
@@ -39,7 +39,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 🔍 **Follow the work** | [The canvas](docs/use/chat-and-canvas.md#the-map-of-the-steps) maps the steps, who works on each and what a review sent back |
 | 📂 **Read the changes** | [Open files beside the chat](docs/use/workspace.md#the-workspace), compare changes and ask about the lines you pick |
 | 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a design, before the work starts |
-| 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
+| 🏁 **The best of several ways** | [`/best`](docs/use/best-way.md) has agents do one task side by side, each its own way, and keeps the best |
 | 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, what agents learned, and [the sites and repositories](docs/knowledge.md) you had it read: the next chat starts with it |
 | 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
 
@@ -111,7 +111,7 @@ A CLI's use counts against your own plan with its vendor. [Set up a CLI](docs/mo
 
 - KOLONİ is in daily use on Windows. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come.
 - New releases come often and can change how things work: [Upgrade notes](docs/reference/upgrade-notes.md).
-- It listens only on `127.0.0.1` and sends no telemetry. Your code does go to the model providers you use.
+- It listens only on `127.0.0.1` and sends no telemetry. What your agents read does go to the model providers you use.
 - At Full auto, the default, agents run commands without asking. A second model, or the CLI's own check, looks at risky ones; it is no wall.
 - On Windows and on a Mac, agents can also use the programs open on your computer, with your sign-ins. [Switch it off](docs/tools/computer.md#switching-it-off) on the Tools page.
 - API keys are stored as plain text in `runtime/`. Keep that folder private.

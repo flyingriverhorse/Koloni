@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 from app.agent import Ctx
-from app.agent.skills_mixin import SHUT_WHY, SKILLS_PROMPT, SKILLS_SHUT, TURNED_OFF
+from app.agent.skills_mixin import SHUT_WHY, TURNED_OFF
 from app.extensions import skills
 from app.shell.command_facts import SKILL_CHANGED
+from app.told.everyone import SKILLS_LISTED, SKILLS_PROMPT, SKILLS_SHUT
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
@@ -457,7 +458,7 @@ def test_the_list_says_whose_words_its_lines_are_and_writes_out_what_does_not_sh
     runner, ctx = client.app.state.runner, Ctx("r", "c", str(tmp_path), "a", "Coder", (), 1)
     for has in ({"use_skill"}, ()):
         told = runner._skills_told(ctx, has)
-        assert told.startswith(f"\n\n{skills.LISTED}")
+        assert told.startswith(f"\n\n{SKILLS_LISTED}")
         assert "\n- tidy: Keep\\u200b \\u202e✍️ changes small and plain." in told, told
 
 

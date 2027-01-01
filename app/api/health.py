@@ -15,9 +15,10 @@ from app.api.deps import get_session, require_own_origin
 from app.config import REPO_ROOT
 from app.db.models import Agent, Conversation, Merge, Run
 from app.executors.host import shell_name, store_pwsh_note
+from app.llm import standing
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
 from app.llm.providers import NotListed, allowed, list_providers
-from app.shapes.schemas import HealthOut
+from app.shapes.schemas_first import HealthOut
 from app.shapes.schemas_settings import (
     BackupsDeletedOut,
     DeleteBackupsIn,
@@ -78,6 +79,7 @@ async def health(
     except NotListed as exc:
         # Nothing was asked of it: it is not known to be out of reach.
         return HealthOut(
+            state=standing.state(session, provider, False) if provider else "down",
             model_reachable=False,
             model_id=None,
             tools_supported=None,
@@ -87,6 +89,7 @@ async def health(
         )
     except ModelUnavailable as exc:
         return HealthOut(
+            state=standing.state(session, provider, False) if provider else "down",
             model_reachable=False,
             model_id=None,
             tools_supported=None,
@@ -95,6 +98,7 @@ async def health(
             **report,
         )
     return HealthOut(
+        state=standing.state(session, provider, True),
         model_reachable=True,
         model_id=info.model_id,
         tools_supported=info.tools_supported,

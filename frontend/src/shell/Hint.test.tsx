@@ -66,7 +66,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  measure_command: null,
   test_commands: {},
   memory_links: [],
   also_in: [],
@@ -95,7 +94,9 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // The field is described by its line and by the rest, in that order, and not by the button that opens it - closed as
   // well as open (e2e/31 holds the browser to that).
   expect(field).toHaveAttribute('aria-describedby', `${first.parentElement!.id} ${rest.id}`)
-  expect(field).toHaveAccessibleDescription(/^When that many .* its turn\. When that many .* holds no slot\. The Chats/)
+  expect(field).toHaveAccessibleDescription(
+    /^When that many .* its turn\. When that many .* does not count\. The Chats/,
+  )
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
   const warnings: [string, RegExp][] = [
@@ -271,7 +272,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         status: 'kept',
         files: [file],
         kept_in: 'C:/copies/c',
-        check: null,
         commit: null,
         created_at: 't',
         decided_at: null,
@@ -279,7 +279,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       render(
         <>
           <MergeCard merge={kept} name="Coder" onDecide={vi.fn()} />
-          <MergeCard merge={{ ...kept, id: 'h', status: 'pending', kept_in: null }} name="Tester" onDecide={vi.fn()} />
         </>,
       )
       // And nothing folded on these cards says what reaches further, is deleted, runs, is sent or spent.
@@ -288,10 +287,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           /every chat|from now on|asks again|delete|discard|runs?|sen[dt]s?|spen[dt]|pay|always/i,
         )
     },
-    [
-      /Discard deletes that folder\./,
-      /Tester made these in a working copy of its own\. Until you decide it holds these files/,
-    ],
+    [/Throw it away deletes that folder\./],
   ],
 ]
 

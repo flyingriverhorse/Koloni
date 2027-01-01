@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from 'react'
 import type { Agent } from '../api/types'
+import { HeapRows } from '../chat/HeapRows'
 import { Markdown } from '../chat/Markdown'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
-import { pendingMerge } from '../changes/copies'
 import { callWaits } from '../claims/claims'
 import { CommandRow } from '../commands/CommandRow'
 import { commandsOf } from '../commands/CallCommands'
@@ -121,15 +121,18 @@ function More({ title, open, children }: { title: string; open: boolean; childre
   )
 }
 
-const changeRows = ({ state, phase, onOpenChange }: BodyProps) =>
-  phase.calls.map(call => {
-    const change = state.fileChanges.find(f => f.tool_call_id === call.id)
-    return change ? (
-      <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
-    ) : (
-      <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
-    )
-  })
+const changeRows = ({ state, phase, onOpenChange }: BodyProps) => (
+  <HeapRows calls={phase.calls} fileChanges={state.fileChanges}>
+    {call => {
+      const change = state.fileChanges.find(f => f.tool_call_id === call.id)
+      return change ? (
+        <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
+      ) : (
+        <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
+      )
+    }}
+  </HeapRows>
+)
 
 const toolRows = ({ state, phase, open }: BodyProps) => (
   <More title="What it did" open={open}>
@@ -168,9 +171,7 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
   opened: ({ state, phase, onSelectAgent }) =>
     state.agents
       .filter(a => a.tool_call_id === phase.calls[0].id)
-      .map(child => (
-        <SpawnRow key={child.id} agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
-      )),
+      .map(child => <SpawnRow key={child.id} agent={child} onSelect={onSelectAgent} />),
   own: ({ state, phase, onOpenChange }) => (
     <OwnSubAgentBlock state={state} call={phase.calls[0]} onOpenChange={onOpenChange} />
   ),

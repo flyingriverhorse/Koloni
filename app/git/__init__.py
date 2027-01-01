@@ -64,6 +64,10 @@ class Refused(Exception):
     """git could not, or may not, do what was asked: the message says why, for the user."""
 
 
+class NotInTime(Refused):
+    """...git did not end within its time: what was asked is not known (`looked`)."""
+
+
 class Unfinished(Refused):
     """...a merge git began and left open: conflicts to settle, then a commit (`pull`)."""
 
@@ -116,7 +120,7 @@ def run(
     except subprocess.TimeoutExpired:
         _kill(process, job)
         process.communicate()
-        raise Refused(
+        raise NotInTime(
             f"{program} did not end within {seconds:.0f} seconds and was stopped"
         ) from None
     finally:
@@ -484,7 +488,7 @@ def _left(until: float) -> float:
     """What is left of a look's time (`until`, on the monotonic clock); Refused once spent."""
     left = until - time.monotonic()
     if left <= 0:
-        raise Refused(f"git did not answer within {LOOK_SECONDS:.0f} seconds")
+        raise NotInTime("git did not answer in time")
     return left
 
 
@@ -497,11 +501,13 @@ def _said(project: Path, git: str, until: float, *args: str, **more: str) -> str
     return out.decode("utf-8", "replace") if code == 0 else None
 
 
-def _looking(project: Path, above: bool = False) -> tuple[str, float]:
+def _looking(project: Path, above: bool = False, seconds: float | None = None) -> tuple[str, float]:
     """Return git, and when the look's time is up; Refused where the project shows no git.
-    `above`: a subfolder of a repository shows it too (`_above`)."""
-    until = time.monotonic() + LOOK_SECONDS
-    return (_above(project, LOOK_SECONDS) if above else repository(project, LOOK_SECONDS)[0]), until
+    `above`: a subfolder of a repository shows it too (`_above`). `seconds`: its time, where not
+    LOOK_SECONDS."""
+    seconds = LOOK_SECONDS if seconds is None else seconds
+    until = time.monotonic() + seconds
+    return (_above(project, seconds) if above else repository(project, seconds)[0]), until
 
 
 def _above(project: Path, seconds: float) -> str:
@@ -603,6 +609,7 @@ from app.git.control import (  # noqa: E402, F401
     NOT_KEPT,
     NOT_LISTED,
     NOT_WRITTEN,
+    NOTHING_LEFT,
     NOTHING_STAGED,
     OTHER,
     PENDING,
@@ -643,6 +650,7 @@ from app.git.control import (  # noqa: E402, F401
     identity,
     left_after,
     may_revert,
+    nameless,
     put_back,
     revert,
     set_identity,
@@ -680,6 +688,7 @@ from app.git.copies import (  # noqa: E402, F401
     _left_staged,
     _merge_brings,
     _merge_without,
+    _named_since,
     _names_said,
     _on_a_branch,
     _ours,
@@ -697,10 +706,12 @@ from app.git.copies import (  # noqa: E402, F401
     _worktree_add,
     add_worktree,
     branch_name,
+    built_since,
     commit_branch,
     committed_already,
     committed_since,
     forget_worktrees,
+    gitlinks,
     ignored,
     listed,
     matching,
@@ -746,6 +757,7 @@ from app.git.first import (  # noqa: E402, F401
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,
+    _REVERTS,
     AN_ID,
     LOG_MOST,
     NAME_MOST,
@@ -753,6 +765,7 @@ from app.git.history import (  # noqa: E402, F401
     SUBJECT_MOST,
     _refs,
     log,
+    reverted,
 )
 from app.git.merge import (  # noqa: E402, F401
     ASSUMED,
@@ -801,6 +814,7 @@ from app.git.merge import (  # noqa: E402, F401
     merge_branch,
     merge_file,
     merge_in,
+    paths_at,
     resolved,
     tip_with,
     undo_merge_in,
@@ -960,9 +974,9 @@ from app.git.status import (  # noqa: E402, F401
     folder_key,
     foreign_folder,
     look,
+    looked,
     recent,
     reported,
-    restore_at,
     summary,
     switch,
     turn_note,

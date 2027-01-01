@@ -498,7 +498,9 @@ def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again
             {"say": "Settled."},
         ]
     )
-    call_back = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    call_back = step(
+        call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m")
+    )
     model.by_agent["Lead"] = [take(id="t"), call_back, text("ok")]
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "take it in"})
     until(client, cid, lambda s: agy_app.ran(), timeout=20)

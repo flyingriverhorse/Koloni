@@ -63,7 +63,9 @@ def native() -> None:  # noqa: C901
     "thread", "policy", "gone"; "reviewer", "wider", "network", "full", "writable": its thread is
     not what was asked for; "old", "refused": no permission profile taken) makes the start go wrong;
     "profile" and "sandbox": what it answers otherwise of a profile it took, "profile_thread": the
-    id of a thread started with one. 0.1.8: "thread_id" names its new thread; one
+    id of a thread started with one, "proxy": what it answers to the command that proves its network
+    proxy and what is shut ("dies": it does not start with it). "older": "dies" with the older
+    sandbox named on its line. 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
@@ -274,11 +276,43 @@ def native() -> None:  # noqa: C901
     if plan.get("handshake") == "initialize":
         say({"id": started["id"], "error": {"code": -32600, "message": "unknown client"}})
         sys.exit(0)
+    older = "windows.sandbox='elevated'" in argv
+    if older and plan.get("older") == "dies":
+        sys.exit("Error: unknown variant `elevated`")
+    proxy = "features.network_proxy=true" in argv
+    if proxy and plan.get("proxy") == "dies":
+        sys.exit(1)
     say({"id": started["id"], "result": {"userAgent": "codex_cli_rs/0.164.0-fake"}})
     expect("initialized")
     say({"method": "account/updated", "params": ACCOUNT})
     while (thread := heard()).get("method") not in ("thread/start", "thread/resume"):
-        pass
+        # (as measured on 0.179.0, 30 Dec 2026)
+        if thread.get("method") == "command/exec":
+            asked = record["probe"] = thread["params"]
+            named = [one for one in argv if one.startswith("permissions.")]
+            of_it = [
+                one for one in named if one.startswith(f"permissions.{asked['permissionProfile']}=")
+            ]
+            able = (started["params"].get("capabilities") or {}).get("experimentalApi")
+            proxied = proxy and "features.prefer_mxc=true" in argv
+            on = (proxied or older) and able and len(of_it) == 1
+            printed = "1" if on and proxied else "%CODEX_NETWORK_PROXY_ACTIVE%"
+            # `dir /b` under the profile: of what is in a shut folder, a missing one, an open one;
+            # and of a folder itself, shut or not: its name.
+            at = Path(asked["command"][-1])
+            folder = at.parent if at.name == "*" else at
+            shut = on and f"'{folder}' = 'deny'" in of_it[0]
+            code, names, error = 0, sorted(one.name for one in folder.glob("*")), ""
+            if at != folder and shut and folder.is_dir():
+                code, names, error = 1, [], "Access is denied.\r\n"
+            elif not folder.is_dir():
+                code, names = 1, []
+                error = "The system cannot find the file specified.\r\n"
+            elif at == folder:
+                names = [folder.name]
+            printed = "".join(f"{one}\r\n" for one in (printed, *names))
+            ran = {"result": {"exitCode": code, "stdout": printed, "stderr": error}}
+            say({"id": thread["id"], **plan.get("proxy", ran)})
     record["thread"], record["thread_method"] = thread["params"], thread["method"]
     record["codex_home"] = os.environ.get("CODEX_HOME")
     save()
@@ -327,12 +361,15 @@ def native() -> None:  # noqa: C901
     if its_own and "sandbox" not in thread["params"] and handshake not in ("old", "writable"):
         rights = config["permissions"][its_own]
         profile = {"id": its_own, "extends": rights["extends"]}
+        reads = rights["extends"] == ":read-only"
         opened = [at for at, how in rights["filesystem"].items() if how == "write"]
         sandbox |= {
+            "networkAccess": "network" in rights,  # (as measured, 30 Dec 2026)
             "writableRoots": opened,
-            # (not left out where its own TMP is the folder it may write in: 3 of 3)
-            "excludeTmpdirEnvVar": not set(record["temp"]) <= set(opened),
-            "excludeSlashTmp": True,
+            # (not left out where its own TMP is the folder it may write in: 3 of 3; of one that
+            # writes, ":workspace", as without a profile)
+            "excludeTmpdirEnvVar": reads and not set(record["temp"]) <= set(opened),
+            "excludeSlashTmp": reads,
         }
         profile |= plan.get("profile", {})  # (another's, say)
         sandbox |= plan.get("sandbox", {})
@@ -524,7 +561,9 @@ def native() -> None:  # noqa: C901
             for named, content in action.get("touches", {}).items():  # it edits files
                 touched = os.path.expandvars(named)  # ("$TMP/x": in its temp folder)
                 (cwd / touched).parent.mkdir(parents=True, exist_ok=True)
-                (cwd / touched).write_bytes(content.encode("utf-8"))
+                # ("\xff" in it makes it no text, as a docx is none: latin-1 keeps each byte)
+                coded = "latin-1" if "\xff" in content else "utf-8"
+                (cwd / touched).write_bytes(content.encode(coded))
             for removed in action.get("removes", []):
                 (cwd / removed).unlink()
             item(
@@ -817,6 +856,12 @@ if sys.argv[1:] == ["debug", "models"]:
         sys.exit(0)
 if sys.argv[-1] != "app-server":
     sys.exit(2)
+line = "\n".join(sys.argv)
+if "\npermissions." in line and "\ndefault_permissions=" not in line:
+    # (0.179.0, 30 Dec 2026: it does not start at all)
+    sys.exit(
+        "Error: config defines `[permissions]` profiles but does not set `default_permissions`"
+    )
 if os.environ.get("FAKE_APP_SERVER_STARTED"):
     # One line for each time it is started, with which process it is.
     with open(os.environ["FAKE_APP_SERVER_STARTED"], "a", encoding="utf-8") as started:

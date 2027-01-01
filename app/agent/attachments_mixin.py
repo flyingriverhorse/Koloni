@@ -30,7 +30,6 @@ from app.shapes.serialize import attachment_out
 from app.shell.command_facts import context_fact
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
-from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
@@ -439,11 +438,11 @@ class AttachmentsMixin:
     def _recall_output(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The output of an earlier call, by its id, from line `start` a page at a time: a
         command's as it was kept (hidden again: `OutputMask`), any other call's result as it was
-        shown. Only of what this agent's history could hold: this conversation, its topic, no
-        side of a comparison that is not its own (`topics.in_history`) - and, for a sub-agent,
-        only its own calls (with its chain's, where it goes on from an earlier agent) and the
-        Orchestrator's. The id is the model's word; the rest is the run's. Not what `recallable`
-        keeps back. Outside text that read like orders keeps its note on every page."""
+        shown. Only of what this agent's history could hold: this conversation, its topic - and,
+        for a sub-agent, only its own calls (with its chain's, where it goes on from an earlier
+        agent) and the Orchestrator's. The id is the model's word; the rest is the run's. Not
+        what `recallable` keeps back. Outside text that read like orders keeps its note on every
+        page."""
         wanted, start = args.get("id"), args.get("start", 1)
         if not isinstance(wanted, str) or not wanted.strip():
             raise ToolError("missing required argument: id")
@@ -489,7 +488,6 @@ class AttachmentsMixin:
                     ToolCall.id == wanted,
                     Run.conversation_id == ctx.cid,
                     Run.topic_id == topic_id if topic_id else Run.topic_id.is_(None),
-                    topics.in_history(ctx.run_id),
                 )
             )
             if ctx.depth > 0:
@@ -529,11 +527,10 @@ class AttachmentsMixin:
         after this result. The Orchestrator's is followed by the notebook of the turn before."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
-            posts = list(
-                session.scalars(
-                    select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
-                )
+            found = session.scalars(
+                select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
             )
+            posts = [post for post in found if not board.of_its_end(post)]
             names = dict(
                 session.execute(
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
@@ -542,11 +539,7 @@ class AttachmentsMixin:
             known = [
                 (
                     post.seq,
-                    "You"
-                    if post.agent_id == ctx.agent_id
-                    else title_of(names.get(post.agent_id, "another agent"))
-                    if post.agent_id
-                    else board.USER,
+                    "You" if post.agent_id == ctx.agent_id else board.who_wrote(post, names),
                     post.created_at,
                     post.content,
                 )
@@ -583,7 +576,6 @@ class AttachmentsMixin:
                     Run.started_at.is_not(None),
                     Run.topic_id == topic_id if topic_id else Run.topic_id.is_(None),
                 )
-                .where(topics.in_history(ctx.run_id))
                 .order_by(Run.created_at, literal_column("runs.rowid"))
             )
         )

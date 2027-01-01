@@ -113,8 +113,9 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom
   it commits is under **Say who commits here** in **All commands**. Until it knows, an agent commits on its own branch as
-  KOLONİ. In your folder KOLONİ's git tool makes no commit, and a CLI agent is told to ask you, never to take a name from your
-  accounts.
+  KOLONİ. In your folder the Orchestrator commits as KOLONİ too while the repository has no remote, and says that you can set
+  your own name. With a remote, KOLONİ's git tool makes no commit, and a CLI agent is told to ask you which name to use, never
+  to take one from your accounts.
 - Your message stays while you stay in the project. Another project drops it.
 
 ## Fetch, pull and push
@@ -194,7 +195,7 @@ Click the branch in either place, or **Branch** in [the project's panel](chat-an
 - **+ New branch…** makes one where the project stands, and switches to it.
 
 The picker lists your local branches, of the 50 committed to most recently, local and remote together. It says "Can't switch branches now" and why while an answer or an agent works in the
-project, a Take in waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
+project, a kept card waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
 there.
 
 ### Where the work is
@@ -203,7 +204,7 @@ there.
 
 - **Your branches**: each with how far ahead or behind the one you are on it is, or "all in main". Choose one to **Switch to it** or
   **Look at its files**, read only, without switching. The branch you are on can be **published**, or follow one on the remote.
-- **Agents' copies**: of this chat, "working" (**See changes**), "finished, waits for you" (**Take in…**) or "kept" (**Look**); and the
+- **Agents' copies**: of this chat, "working" (**See changes**) or "kept" (**Look**, where you take it in); and the
   agents' own branches.
 - **On GitHub**, or your remote's name: its branches as they were read last.
 - **Said, not seen in git**: what an agent said it made, but git does not show.
@@ -254,7 +255,7 @@ files as well. What is set aside never leaves your machine. Each one has:
 - **Delete**: gone for good; asked first.
 
 A file of yours that stands where a new file would come back stays as it is, and what was set aside is kept. Setting aside and bringing back wait while an agent works in the project, or a finished
-copy waits for your **Take in**.
+copy waits for your **Put it in**.
 
 **Nothing in `.koloni/` is set aside**, and KOLONİ says what was left. While a change in `.koloni/` is ticked, it
 waits: untick it first. A stash made outside KOLONİ that holds anything of `.koloni/` is yours to apply with git itself.
@@ -280,7 +281,7 @@ An agent works on a branch of its own, so your lists do not move until its work 
 
 - **Ticking** and **unticking** always work.
 - **Throw away**, **Bring back**, setting aside and **Undo this commit** wait while an agent works in the project or a finished copy waits for
-  your **Take in**. KOLONİ says who: "Coder is at work".
+  your **Put it in**. KOLONİ says who: "Coder is at work".
 - **Commit** asks first: "A commit now may take half-done files. Commit anyway?"
 
 ## Ask the Orchestrator, from Source control { #ask-the-orchestrator-from-the-bar }
@@ -311,7 +312,8 @@ a copy of the project cannot use it.
 | "Set this aside for now" | `stash` |
 
 Each action shows in the chat as a command does, with what git said. The commit is yours all the same: your name and e-mail,
-your hooks.
+your hooks. The Orchestrator is told to commit on the
+branch the project is on, unless you or the project's rules ask for another.
 
 **What decides whether it runs:**
 
@@ -360,10 +362,10 @@ remote, or push to a remote with more than one address.
 
     A `revert` is refused, saying why, for a merge commit or one that is not in the branch's history; while something is staged; while a merge, a rebase or a revert is
     under way; where you have uncommitted changes in a file the commit touches; and where something git does not track stands
-    where the revert would write. A commit that does not revert cleanly is taken back at once: "does not revert cleanly: form.py".
+    where the revert would write. A commit that does not revert cleanly is taken back at once: "it does not revert cleanly: later changes are in the same place of form.py".
     Should that fail, it says the revert is still under way, for you to end with `git revert --abort`.
 
-    A `stash` waits while another agent works in the project or a finished copy waits for your **Take in**. A `drop` does not wait.
+    A `stash` waits while another agent works in the project or a finished copy waits for your **Put it in**. A `drop` does not wait.
 
 ### After a push: GitHub's checks { #after-a-push }
 
@@ -387,7 +389,8 @@ More: [Waiting for GitHub's checks](../tools/built-in.md#waiting-for-githubs-che
 ### Your own unfinished work in a file { #your-own-unfinished-work }
 
 The Orchestrator can commit its own changes in a file and leave yours uncommitted. Its `stage` with `own` stages only the lines
-KOLONİ's record says it wrote in this chat. The file in your folder is not touched, and `git diff` shows what stays.
+KOLONİ's record says it wrote in this chat, or that KOLONİ [put in uncommitted](workspace.md#put-in-uncommitted) from this chat's
+agents. The file in your folder is not touched, and `git diff` shows what stays.
 
 - **A line whose text only you wrote is never staged.**
 - **Where lines repeat beside its edits**, which ones are its own is KOLONİ's reading, and its answer says so. It looks at the
@@ -401,6 +404,11 @@ such work of yours went into its commit, KOLONİ says it above the answer, with 
 > The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js and that KOLONİ has no record of the
 > Orchestrator making - if they were yours and not ready, git reset --soft 3f2a91c…~1 takes this commit and any after it back,
 > with no change lost.
+
+A file in a build folder (`dist`, `build`, `target` and the like) that a command of this chat wrote or deleted counts as the chat's.
+One you had changed before the answer began, or saved while no command ran, is still told, and so is anything a command changed
+elsewhere that KOLONİ has no record of. One you deleted in a build folder may not be told, where a command of the chat worked in that
+folder after you.
 
 ??? note "When its own lines cannot be told apart"
 

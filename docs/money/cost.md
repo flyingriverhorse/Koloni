@@ -9,8 +9,8 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 - **Turn off Agents may use** for an expensive model you want to pick only by hand.
 - **Set limits**: a **Monthly budget** and **Tokens one message's work may take**
   (Settings › Limits and money), and dollar limits on an API key (its **Limits** tab).
-- **Keep few agents**: lower **Agents at the same time** and **Sub-agents per request**
-  (Settings › Limits and money).
+- **Keep few agents**: set **Agents at the same time** and **Sub-agents per request**
+  (Settings › Limits and money). Neither has a limit at first.
 - **Press New topic for other work.** It starts fresh, and costs less.
 - **Switch off tools you do not use**, and give an MCP server only to the roles that need it. Every tool's description is
   sent at every model step.
@@ -31,5 +31,5 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 | **Research my models** (the Models page) | For each model open to agents a web search, and one short request where it found something. Always on a CLI's plan, never on a key paid per token. |
 | **Read now** for a Claude Code that does not answer | One short request on your plan (2.1.358 answers without one). |
 | Learning a [knowledge](../knowledge.md) topic | Model requests: a press writes at most 40 sections of its guide ([what it may cost](../knowledge.md#what-it-may-cost)). |
-| **Candidates** and **Evolve** | Each candidate is its own agent. Evolve opens a new set each round. |
+| **Best way** (`/best`) | Each way is an agent of its own, and each round opens a new set. |
 | Agents on a CLI at the same time | Each spends your subscription. |

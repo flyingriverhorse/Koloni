@@ -17,12 +17,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
 
-from app.agent import candidates_plans, chat_candidates, lead_questions
-from app.agent.chain import chain_of, plan_work
+from app.agent import best_way, best_way_plans, lead_questions
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
-from app.agent.message_modes import HOW_PROPERTY
-from app.agent.questions_mixin import USER_TOLD
+from app.agent.message_modes import HOW_PROPERTY, on_a_cli
+from app.agent.questions_mixin import ANSWER_NOW, USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.summary import _ById
 from app.agent.words import (
@@ -35,11 +35,12 @@ from app.agent.words import (
     CUT_TOLD,
     END_UNREAD,
     NOT_HEARD,
+    OF_THE_USER,
+    OPENERS,
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
     STOP_FINISHED,
-    STOP_KOLONIS,
     STOP_NONE,
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
@@ -50,7 +51,6 @@ from app.agent.words import (
     WHY_TOPIC,
     WORD_MAYBE_UNREAD,
 )
-from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Command,
@@ -72,7 +72,6 @@ from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
-    AGENTS_AT_WORK_SCHEMA,
     AT_WORK_HEAD,
     AT_WORK_LINE,
     AT_WORK_NONE,
@@ -85,7 +84,6 @@ from app.toolbox.tools_at_work import (
     SPAWN_BACKGROUND_PROPERTY,
     SPAWN_GOES_ON,
     SPAWN_WAIT_PROPERTY,
-    STOP_AGENT_SCHEMA,
     WAITS_FOR_IT,
 )
 from app.toolbox.waits import waits_for
@@ -155,7 +153,7 @@ class AtWorkMixin:
         # `LimitsMixin`'s: since when nothing of each agent's work moved by its own clock
         # (`_agent_moved`).
         self._agent_stamps: dict[str, datetime] = {}
-        # The chat -> its turn whose message asked for candidates, while it runs
+        # The chat -> its turn whose message asked for ways, while it runs
         # (`ChatRowsMixin._wish_begins`).
         self._wish_turns: dict[str, str] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
@@ -167,8 +165,7 @@ class AtWorkMixin:
         Orchestrator's own tools (`_lead_offered`) at its own work (`_at_work_open`) - a CLI's too,
         over MCP (not one that is handed none of KOLONİ's tools); and, for the same agent as
         `background`, run_command's `background` and `quiet_minutes` where command_output and
-        stop_command are its (`_serving_not`); and in a turn whose message asked for candidates,
-        spawn_agent's `round_why` (`_wish_open`)."""
+        stop_command are its (`_serving_not`)."""
         if self._background_offered(ctx):
             goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
@@ -179,16 +176,12 @@ class AtWorkMixin:
                     one["parameters"]["properties"]["background"] = SPAWN_BACKGROUND_PROPERTY
                 elif one["name"] == "message_agent":
                     one["parameters"]["properties"]["how"] = HOW_PROPERTY
-        if self._at_work_open(ctx) and getattr(ctx.model, "collaborates", True):
-            schemas.append(STOP_AGENT_SCHEMA)
-            schemas.append(AGENTS_AT_WORK_SCHEMA)  # (who of them is at work)
+        if getattr(ctx.model, "collaborates", True):
             self._lead_offered(ctx, schemas)
         if self._background_offered(ctx) and self._serving_not(ctx) is None:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
-        if self._wish_open(ctx):
-            chat_candidates.offered(self, ctx, [s["function"] for s in schemas])
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with
@@ -432,17 +425,17 @@ class AtWorkMixin:
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
     ) -> str | None:
         """Stop one agent of the turn - by the user from its box (`by` None), or by the Orchestrator
-        that opened it with spawn_agent (`by`). Its own work ends at once (its task:
+        that opened it, or went on with it (`by`). Its own work ends at once (its task:
         `_see_through_run`), the helpers it opened with it (`_halt`): its cards close; what it
         changed in a copy of its own is not taken in - kept for the user's Take in, as where it
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
-        of the turn goes on - any agent opened with spawn_agent, at any depth (the page's
-        `canStop`). Not KOLONİ's own look of an old chat's Checked. Returns None once stopped, else
-        why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not one `by` opened with spawn_agent in
-        this turn), STOP_FINISHED (it ended, or a stop of it is under way: the first stop stands -
-        the user's Stop and KOLONİ's at one moment), STOP_NOT_SPAWNED (with no `by`: KOLONİ's look,
-        or one not opened with spawn_agent - gone on with by message: the turn's Stop stops it), or
+        of the turn goes on - any agent opened with spawn_agent or gone on with (`OPENERS`), at any
+        depth (the page's `canStop`). Returns None once stopped, else why not: STOP_NONE (no such),
+        STOP_NOT_YOURS (not one `by` opened or went on with in this turn), STOP_FINISHED (it ended,
+        or a stop of it is under way: the first stop stands - the user's Stop and KOLONİ's at one
+        moment), STOP_NOT_SPAWNED (with no `by`: one an older KOLONİ opened another way: the turn's
+        Stop stops it), or
         STOP_ASKED (no work of its own under way, `_own_work`: opened, its place or its copy still
         being made, or it works on a message). `failed` (`_agent_due`, an idle agent that works on
         after its answer): KOLONİ's own stop - it ends failed with that why, which only its opener
@@ -459,20 +452,9 @@ class AtWorkMixin:
             )
         if agent is None:
             return STOP_NONE.format(name="that")
-        mine = (
-            call is not None
-            and call.name == "spawn_agent"
-            and not call.provider_call_id.startswith(PROOF_CALL)
-        )
+        mine = call is not None and call.name in OPENERS
         if by is not None and not (mine and opened):
-            # (Its own in this turn but KOLONİ's: its look.)
-            kolonis = call is not None and call.provider_call_id.startswith(PROOF_CALL)
-            ours = kolonis and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
-            if not ours:
-                return STOP_NOT_YOURS.format(name=agent.name)
-            return (STOP_FINISHED if agent.status in AGENT_TERMINAL else STOP_KOLONIS).format(
-                name=agent.name
-            )
+            return STOP_NOT_YOURS.format(name=agent.name)
         work = self._own_work.get(agent_id)
         if agent.status in AGENT_TERMINAL or (
             work is not None and (work.done() or work.cancelling())
@@ -480,10 +462,7 @@ class AtWorkMixin:
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
         if work is None and by is None and self.settle_left(Agent.id == agent_id):
             return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
-        # (Your own Stop reaches any agent that works on past its answer: no answer may be left
-        # to stop it through.)
-        yours = by is None and failed is None and call is not None and call.name == "spawn_agent"
-        if not (mine or yours and self._lives_on(agent_id)):
+        if not mine:
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
             return STOP_ASKED.format(name=agent.name)
@@ -500,7 +479,8 @@ class AtWorkMixin:
                 agent.run_id
             )
             if opener is not None:
-                self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
+                said = USER_STOPPED.format(name=agent.name)
+                self._send(opener, opener, said, False, True, blocks={OF_THE_USER: True})
         return None
 
     async def _see_through_run(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[str, str | None]:
@@ -627,7 +607,7 @@ class AtWorkMixin:
         """`_see_through_run`'s work."""
         async with self._working(child, queued=True):
             self._set_agent(ctx.cid, child.agent_id, status="running", started_at=now())
-            child, why = candidates_plans.held(self, child)  # (a plan's candidate only reads)
+            child, why = best_way_plans.held(self, child)  # (a plan's agent only reads)
             if why:
                 return "failed", why
             try:
@@ -638,8 +618,7 @@ class AtWorkMixin:
                 if child.agent_id not in self._stopped_one:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            if ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
-                self._scored[child.agent_id] = await chat_candidates.measured(self, child)
+            await best_way.measures(self, child, ended)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -669,7 +648,7 @@ class AtWorkMixin:
         False: no such call, it runs as any other."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
-        if candidates_plans.of(self, ctx.run_id):
+        if best_way_plans.of(self, ctx.run_id):
             return None
         try:
             asked = parse_arguments(request.arguments)
@@ -712,7 +691,7 @@ class AtWorkMixin:
         """The turn of this chat a word of the user's sent now enters - (its id, "") - or
         (None, why it waits in the queue instead); (None, "") where no turn is open: it starts
         its own. A woken answer (`Run.woken`) and an approved plan's work take it (whose the turn is
-        then: `_users_own_message`), Change and redo's not. Read from the turn's record only (the
+        then: `_users_own_message`). Read from the turn's record only (the
         runner's own sets of it are filled after waits of its start), with nothing awaited:
         `post_message` puts the word on record and `word_came` in the same block: a turn that
         closes its door meanwhile has it or not."""
@@ -733,10 +712,6 @@ class AtWorkMixin:
                 if run.task_id
                 else WHY_NOT.format(what="it writes a plan")
                 if run.plan_turn
-                else WHY_NOT.format(what="a comparison")
-                if run.compare_id
-                else WHY_NOT.format(what="your click started it, not a message of yours")
-                if run.users_click and not plan_work(session, run.id)
                 else WHY_NOT.format(what="not one you started")
                 if not (run.by_user or run.woken or run.users_click)
                 else WHY_TOPIC
@@ -795,7 +770,9 @@ class AtWorkMixin:
         unheard."""
         while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
             await asyncio.sleep(0.05)
-        told = USER_TOLD.format(words=quoted(words)) + self._how_said(lead, message_id)
+        told = USER_TOLD.format(words=quoted(words))
+        told += ANSWER_NOW if getattr(lead.model, "collaborates", True) else ""  # (has tell_user)
+        told += self._how_said(lead, message_id)  # (last: a spoken word may be half a sentence)
         sent = await self._steer_sent(lead, told, kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
@@ -1027,21 +1004,25 @@ class AtWorkMixin:
         return "; ".join(said)
 
     def _unread_messages(self: "AgentRunner", ctx: Ctx) -> list[str]:
-        """The user's messages queued behind this turn (their own turns
-        start after it) that this agent was not handed yet - handed here, once, in place of
-        a new question card.
+        """The user's messages queued behind this turn (their own turns start after it), and those
+        sent into it that its Orchestrator has not read (one may answer what it wrote them), that
+        this agent was not handed yet - handed here, once, in place of a new question card.
         shortcut: their turns still run after this one; fold them into it if they are seen
         to answer the same thing twice."""
+        sent = [] if ctx.depth or ctx.answering or ctx.discussion else self._unheard.get(ctx.run_id)
         with self._factory() as session:
             rows = session.execute(
                 select(Message.id, Message.content)
                 .join(Run, Run.id == Message.run_id)
                 .where(
-                    Run.conversation_id == ctx.cid, Run.status == "queued", Message.role == "user"
+                    Run.conversation_id == ctx.cid,
+                    (Run.status == "queued") | Message.id.in_(sent or ()),
+                    Message.role == "user",
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             ).all()
         told = self._read_first.setdefault(ctx.agent_id, set())
+        told.update(self._seen_by.get(ctx.agent_id, ()))  # (what its run began with)
         unread = [(id_, content) for id_, content in rows if id_ not in told]
         told.update(id_ for id_, _ in unread)
         return [content for _, content in unread]
@@ -1111,17 +1092,20 @@ class AtWorkMixin:
         await asyncio.shield(asyncio.gather(*(one[3] for one in ending), return_exceptions=True))
         with self._factory() as session:
             rows = {
-                agent_id: (run_id, status)
-                for agent_id, run_id, status in session.execute(
-                    select(Agent.id, Agent.run_id, Agent.status).where(
+                agent_id: (run_id, status, call_id)
+                for agent_id, run_id, status, call_id in session.execute(
+                    select(Agent.id, Agent.run_id, Agent.status, Agent.tool_call_id).where(
                         Agent.id.in_([one[1] for one in ending])
                     )
                 )
             }
-        for _opener, child_id, cid, _work in ending:
+        for opener, child_id, cid, _work in ending:
             if child_id not in rows:
                 continue
-            run_id, status = rows[child_id]
+            run_id, status, call_id = rows[child_id]
+            # (The call that opened it, cut with it: past its answer no end of the turn closes it.)
+            with contextlib.suppress(Exception):
+                self._interrupt_open_calls(run_id, cid, opener, only={call_id})
             # Nor does a card of its own wait at Ready for you after it (a command) - of
             # one stopped; one that finished is left as it ended.
             if status != "completed":
@@ -1141,11 +1125,14 @@ class AtWorkMixin:
         it may start - and the CLI goes on;
         what came of it comes later as a note, as a request not waited for does
         (`answers_out`): with the CLI's next tool result (`_deliver`), or - its turn over -
-        in one step more, which `answers_out.woken` holds the turn open for until every one
+        in one step more, which `answers_out.woken` holds the turn open for, till every one
         is back. The call's own record still ends with the report. One refused before it is
         opened, or one its opener waits for (`_see_through`), is answered as it ends - so is,
-        `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
-        if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
+        `unless`, a default spawn's (`_background`) agent that may not outlive the answer.
+        The Orchestrator's message_agent goes the same way: one that goes on with an agent of an
+        earlier answer opens it (`_go_on`); any other is answered by `_message` itself."""
+        opens = request.name == "spawn_agent" or (request.name == "message_agent" and on_a_cli(ctx))
+        if not opens or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
         told = lead_questions.opening(self, call_id)
         work = asyncio.ensure_future(

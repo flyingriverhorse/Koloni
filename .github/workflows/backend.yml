@@ -49,7 +49,7 @@ jobs:
     # Windows runs the same tests more slowly: 45 since 0.1.12's third part (part 0 reached 30 at
     # 88 % twice, no test failing: run 48453346089). macOS 30: five of its six parts took 15-20+
     # minutes on 11 Dec 2026 and two were cut at 20 with no test failing.
-    timeout-minutes: ${{ (startsWith(inputs.os, 'windows') || inputs.coverage) && 45 || startsWith(inputs.os, 'macos') && 30 || 20 }}  # (coverage slows part 0's fuzz cases past 20)
+    timeout-minutes: ${{ (startsWith(inputs.os, 'windows') || inputs.coverage) && 45 || 30 }}  # (Linux 20 until 31 Dec 2026: the part with test_places' four soak runs, about 8 minutes on one worker, took 19 and 20)
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PY_VERSION }}
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false  # actions/cache below
       - uses: actions/cache@v6

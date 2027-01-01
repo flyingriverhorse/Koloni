@@ -5,6 +5,7 @@ CLIs it starts the one MCP server it is given (KOLONİ's bridge), asks it for it
 tools, and then follows the script, printing the same stream events:
 
     {"say": "text"}                     an assistant text block
+    {"note": "text", "model": "id"}     one between tool calls, as Opus 5.5 and later send it
     {"call": "read_file", "args": {}}   announce a tool call, make it over MCP, print the result
                                         ("args_file": a path: its arguments read from there then)
     {"parallel": [{"call": ..}, ..]}    make several calls at once, then read the answers
@@ -26,7 +27,7 @@ it from there alone, else it ends with an error. "resumed_id": the id it says wh
 Each action is a model message of its own, unless it names one ("message": "m1"): the
 actions that name the same one are the pieces of one message.
 
-A script that runs to its end finishes with a normal result.
+A script that runs to its end finishes with a normal result ("more_result": what else it says).
 """
 
 import json
@@ -225,6 +226,10 @@ for number, action in enumerate(script):
                 "message": {"id": message_id, "content": [{"type": "text", "text": action["say"]}]},
             }
         )
+    elif "note" in action:
+        block = {"type": "thinking", "thinking": action["note"], "signature": "s"}
+        message = {"id": message_id, "model": action["model"], "content": [block]}
+        emit({"type": "assistant", "message": message})
     elif "call" in action:
         call_id = f"toolu_{number}"
         # (what the test wrote while it ran, an id KOLONİ gave, say: whole - by os.replace)
@@ -372,4 +377,4 @@ usage = plan.get(
     "usage", {"input_tokens": 300, "cache_read_input_tokens": 200, "output_tokens": 40}
 )
 done = {"type": "result", "is_error": False, "result": "done", **session}
-emit({**done, "usage": usage, "total_cost_usd": 1.0})
+emit({**done, "usage": usage, "total_cost_usd": 1.0, **plan.get("more_result", {})})

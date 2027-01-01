@@ -7,7 +7,8 @@ import json
 import time
 
 from app.agent.plan_list import NOT_FIT
-from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN, STEPS_PROMPT
+from app.told.orchestrator import STEPS_PROMPT
+from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

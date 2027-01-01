@@ -1,15 +1,16 @@
-"""Routes for a run (a turn): Stop, sending a message again, writing on the turn's notebook,
+"""Routes for a run (a turn): Stop, sending a message again,
 approving or rejecting its plan, and what it spent."""
 
 import asyncio
 import contextlib
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.agent import TERMINAL, plan_document
+from app.agent import TERMINAL, AgentRunner, plan_document
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import approved_work
@@ -19,15 +20,13 @@ from app.api.usage import over_budget, spend
 from app.db.models import Agent, Conversation, Message, Run, now
 from app.judge import masking
 from app.shapes.schemas import (
-    BoardPostIn,
-    BoardPostOut,
     PlanApproveIn,
     PlanRejectIn,
     SendIn,
 )
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
 from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
-from app.toolbox.tools import ToolError
+from app.stops import to_its_end
 from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -98,7 +97,7 @@ async def send_again(
         message is None
         or run.status != "interrupted"
         or run.started_at is not None
-        or (not run.by_user or run.unattended or run.compare_id is not None)
+        or (not run.by_user or run.unattended)
     ):
         raise HTTPException(409, "only a message of yours that was never sent can be sent")
     conversation = session.get_one(Conversation, run.conversation_id)
@@ -119,35 +118,11 @@ async def send_again(
     return {"message": message_out(message), "run": run_out(run)}
 
 
-@router.post(
-    "/{run_id}/notes",
-    response_model=BoardPostOut,
-    status_code=201,
-    dependencies=[Depends(require_own_origin)],  # (every agent at work reads it as the user's)
-)
-async def write_note(
-    run_id: str, body: BoardPostIn, request: Request, session: Session = Depends(get_session)
-):
-    """The user writes on a turn's shared notebook; every agent at work reads it."""
-    if session.get(Run, run_id) is None:
-        raise HTTPException(404, "run not found")
-    text = body.content.strip()
-    if not text:
-        raise HTTPException(422, "the note is empty")
-    try:
-        note = request.app.state.runner.note_from_user(run_id, text)
-    except ToolError as exc:
-        raise HTTPException(422, str(exc)) from None
-    if isinstance(note, str):
-        raise HTTPException(409, note)
-    return note
-
-
 def typed_of(session, run_id: str) -> str:
     """What the user typed for a turn - the one source of "the request" an approved plan's work
     reads: where KOLONİ or the page wrote the turn's message around the user's words, those words
     alone (`Message.typed`, set by the path that built it); else the message itself where it is the
-    user's own from the app's page (`Run.by_user`); else nothing - a trigger's, a task's, a night's,
+    user's own from the app's page (`Run.by_user`); else nothing - a trigger's, a task's,
     an agent's words are never taken for the user's."""
     first = session.scalar(
         select(Message)
@@ -173,12 +148,15 @@ def later_turn(session: Session, run: Run) -> bool:
 
 
 def start_work(session: Session, run: Run, plan: str, document: str | None) -> tuple[Run, Message]:
-    """An approved plan's work (`approve_plan`): `run`'s plan approved as `plan`, and the work in a
+    """An approved plan's work (`approved`): `run`'s plan approved as `plan`, and the work in a
     new turn of the same topic that carries it, with its `document`'s full path - running, or
     queued behind a turn not over. Not committed."""
     proposed = run.plan or {}
     wrote = proposed.get("of") or run.id  # (the turn that wrote it: `_plan_goes_on`)
-    run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
+    # (a new dict: JSON is saved so. `proposed`: as its card had it, to tell which steps are still
+    # those: `plan_list.as_proposed`)
+    was = {"proposed": proposed.get("text")}
+    run.plan = {**proposed, **was, "text": plan, "status": "approved"}
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
     told = approved_work(plan, bool(proposed.get("design")), document)
     work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)
@@ -221,39 +199,64 @@ def _may_approve(session: Session, run_id: str, body: PlanApproveIn) -> tuple[Ru
     return run, conversation
 
 
+async def _taken_back(root: str, writing: asyncio.Future) -> None:
+    """No work started: no document of it stays, once it is written."""
+    path, _line = await writing
+    if path:
+        with contextlib.suppress(Refused, OSError):
+            await asyncio.to_thread(plan_document.take_back, root, path)
+
+
 # The decision is the user's, from the app's own page: an agent's command against the
 # app's address neither starts the work nor turns it down.
 @router.post("/{run_id}/plan/approve", dependencies=[Depends(require_own_origin)])
 async def approve_plan(
     run_id: str, body: PlanApproveIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The plan, as it was or as the user edited it, is approved: it is kept as a document of the
-    project (`plan_document`), and the work starts in a new turn of the same topic that carries
-    it, with the conversation's own model and tools."""
+    """The plan, as it was or as the user edited it, is approved (`approved`)."""
+    return {"run_id": await approved(request.app.state.runner, session, run_id, body)}
+
+
+async def approved(
+    runner: AgentRunner,
+    session: Session,
+    run_id: str,
+    body: PlanApproveIn,
+    put: Callable[[], None] = lambda: None,
+) -> str:
+    """The plan of `run_id` is approved, by its card's button or by the user's message
+    (`PlanningMixin._start_plan`): it is kept as a document of the project (`plan_document`), and
+    the work starts in a new turn of the same topic that carries it, with the conversation's own
+    model and tools. The work's id; HTTPException where it may not be. `put`: called before each
+    look at whether it may - the message's plan, moved onto its answer in the same commit."""
+    put()
     run, conversation = _may_approve(session, run_id, body)
-    runner, proposed = request.app.state.runner, run.plan or {}  # (never empty: `_proposed`)
+    proposed = run.plan or {}  # (never empty: `_proposed`)
     plan = (body.text or "").strip() or proposed["text"]
     project = project_of(session, conversation)
-    path, line, root = None, None, project.root_path if project else ""
+    path, line, writing, root = None, None, None, project.root_path if project else ""
     if root:
         name, design = proposed.get("name"), proposed.get("design")
-        name = name or typed_of(session, proposed.get("of") or run_id)
+        name = name or plan_document.title(plan) or typed_of(session, proposed.get("of") or run_id)
         session.rollback()  # (nothing read is held while the file is written)
-        path, line = await asyncio.to_thread(
-            plan_document.written, root, plan, name, bool(design), runner.given_spellings()
+        secrets = runner.given_spellings()
+        writing = asyncio.ensure_future(
+            asyncio.to_thread(plan_document.written, root, plan, name, bool(design), secrets)
         )
     try:
-        if root:  # (a second click, a Reject or a message may have come meanwhile)
+        if writing:
+            path, line = await asyncio.shield(writing)
+            # (a second click, a Reject, a message or a Stop may have come meanwhile)
+            put()
             run, conversation = _may_approve(session, run_id, body)
         document = str(Path(root) / path) if path else None
         work, message = start_work(session, run, plan, document)
         session.commit()
-    except Exception:
-        if path:  # (no work started: no document of it stays)
-            with contextlib.suppress(Refused, OSError):
-                await asyncio.to_thread(plan_document.take_back, root, path)
+    except BaseException:  # (a Stop too, which ends no write under way)
+        if writing:
+            await to_its_end(_taken_back(root, writing))
         raise
-    bus = request.app.state.bus
+    bus = runner.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))
     bus.emit(run.conversation_id, work.id, "message.created", message_out(message))
@@ -262,7 +265,7 @@ async def approve_plan(
         runner._koloni_line(run.conversation_id, work.id, line)
     if work.status == "running":
         runner.start(work.id)
-    return {"run_id": work.id}
+    return work.id
 
 
 @router.post("/{run_id}/plan/reject", dependencies=[Depends(require_own_origin)])

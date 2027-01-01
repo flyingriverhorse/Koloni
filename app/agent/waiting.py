@@ -9,9 +9,13 @@ import hashlib
 import itertools
 import os
 import re
+import sys
 import time
 import unicodedata
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
+from datetime import datetime, timedelta
+from functools import partial
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
 from sqlalchemy import func, literal_column, or_, select
@@ -30,6 +34,7 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    GIT_IGNORES,
     IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
@@ -49,6 +54,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
+    ONLY_IGNORED,
     OWN_ENV,
     STEERS_FACT,
     STORED_WORD,
@@ -68,10 +74,11 @@ from app.agent.take_in_texts import (
     WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.db.models import Agent, FileChange, Merge, Run
+from app.db.models import Agent, Command, Conversation, FileChange, Merge, Project, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
+from app.workspace.project_view import UNREAD_FOLDERS
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 # What steers later agents and goes in on take_in like any file, said in its facts (`steering`): an
@@ -257,9 +264,18 @@ def tell_shut(files: list[dict]) -> list[str]:
     return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
+def lost_with(tree: Path) -> str | None:
+    """What a merged, or sent, branch's worktree holds that would go with it: `git.unsaved`, or a
+    repository inside with files in it, of whose own edits git says nothing (`_unsaved_names`).
+    None: nothing but commits and what git ignores - or no worktree at all (C18's). Blocking."""
+    if not tree.exists():
+        return None
+    return git.unsaved(tree) or ", ".join(_unsaved_names(tree)) or None
+
+
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
     """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
-    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    `lost_with`), with those files by name - one that holds a secret by none; [] where nothing
     keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
     nothing looks at it again. Blocking."""
     for one in files.values():
@@ -346,10 +362,10 @@ Writes = dict[str, list[tuple[str, str | None, str | None]]]
 
 
 def _own_of(cid: str, *columns):
-    """The chat Orchestrator's own writes in the project as a query of `columns` (the path first),
-    oldest first."""
+    """The chat Orchestrator's own writes in the project as a query of `columns` (the path and the
+    time first), oldest first."""
     return (
-        select(FileChange.path, *columns)
+        select(FileChange.path, FileChange.created_at, *columns)
         .join(Run, Run.id == FileChange.run_id)
         .join(Agent, Agent.id == FileChange.agent_id)
         .where(
@@ -363,15 +379,61 @@ def _own_of(cid: str, *columns):
     )
 
 
+def _put_in(session, cid: str) -> list[tuple]:
+    """What KOLONİ put into the project for the chat with no commit (`on_top`), taken in by the
+    Orchestrator or by the card's button, each file as `_own_of` gives a write: (path, time, kind,
+    before, after digests, and where its texts are: the project's folder, the commits before and
+    after). None once it is undone: its card has no such step then."""
+    found = session.execute(
+        select(Merge.decided_at, Merge.commit, Merge.branch, Project.root_path)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Project, Project.id == Conversation.project_id)
+        .where(Run.conversation_id == cid, Merge.status == "applied")
+        .order_by(Merge.decided_at)
+    ).tuples()
+    return [
+        (
+            one["path"],
+            when,
+            "create" if one["was"] is None else "delete" if one["now"] is None else "modify",
+            one["was"],
+            one["now"],
+            (Path(root), str(commit["since"]), str((branch or {}).get("tip"))),
+        )
+        for when, commit, branch, root in found
+        # (`put`: none on a card of before 0.2.5)
+        for one in (commit or {}).get("put") or []
+    ]
+
+
+def _in_time(puts: list[tuple], writes: Iterable[tuple]) -> list[tuple]:
+    """Both, oldest first: of one time, what was put in first (an edit comes after its take_in)."""
+    return sorted([*puts, *writes], key=lambda one: one[1])
+
+
+def _put_text(root: Path, commit: str, path: str, sha: str | None) -> str | None:
+    """The text of a file put in, by its digest: as `commit` holds it, checked out or as stored
+    (`held_as`); None where git no longer has it, or it is no text."""
+    for way in (True, False) if sha else ():
+        with contextlib.suppress(git.Refused, UnicodeDecodeError):
+            held = git.blob_at(root, commit, path, 2**20, filters=way)
+            if held is not None and hashlib.sha256(held).hexdigest() == sha:
+                return held.decode("utf-8")
+    return None
+
+
 def own_writes(factory, cid: str | None) -> Writes:
-    """The chat Orchestrator's own writes in the project, by `path_key`: (kind, before, after
-    digests), oldest first - none for None (the user's own click)."""
+    """The chat Orchestrator's own writes in the project, and what KOLONİ put there for the chat
+    with no commit (`_put_in`), by `path_key`: (kind, before, after digests), oldest first - none
+    for None (the user's own click)."""
     writes: Writes = {}
     if cid is None:
         return writes
     columns = (FileChange.kind, FileChange.before_sha, FileChange.after_sha)
     with factory() as session:
-        for path, kind, before, after in session.execute(_own_of(cid, *columns)).tuples():
+        found = _in_time(_put_in(session, cid), session.execute(_own_of(cid, *columns)).tuples())
+        for path, _at, kind, before, after, *_texts in found:
             writes.setdefault(path_key(path), []).append((kind, before, after))
     return writes
 
@@ -379,7 +441,8 @@ def own_writes(factory, cid: str | None) -> Writes:
 def own_texts(factory, cid: str, path: str) -> list[tuple]:
     """`own_writes` of one file, each with its texts as kept and how it was recorded: (kind, before,
     after digests, before, after text, origin - "cli": what the watcher saw change while a CLI
-    worked, which can be the user's own save; `told_changes.TOLD` where the CLI said exactly that),
+    worked, which can be the user's own save; `told_changes.TOLD` where the CLI said exactly that;
+    what was put in is KOLONİ's own doing, each of its texts read from git only as it is called),
     oldest first (`own_stage`)."""
     columns = (
         FileChange.kind,
@@ -390,17 +453,91 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
         FileChange.origin,
     )
     with factory() as session:
-        found = session.execute(_own_of(cid, *columns)).tuples()
-        return [one[1:] for one in found if path_key(one[0]) == path_key(path)]
+        writes = session.execute(_own_of(cid, *columns)).tuples().all()
+        puts = _put_in(session, cid)
+    key = path_key(path)
+    texts = [
+        (name, when, kind, was, now)
+        + (partial(_put_text, root, since, name, was), partial(_put_text, root, tip, name, now))
+        + ("koloni",)
+        for name, when, kind, was, now, (root, since, tip) in puts
+        if path_key(name) == key
+    ]
+    return [one[2:] for one in _in_time(texts, writes) if path_key(one[0]) == key]
 
 
-def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
+# Since when the chat's commands count, and the files that held someone else's uncommitted change as
+# its answer began, by `path_key` (`_changed_before`); None: not known.
+Began = tuple[datetime, set[str]] | None
+# (a file's time and a command's are read from two clocks of the system: Windows' ticks ~15 ms)
+CLOCKS = timedelta(milliseconds=50)
+
+
+def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Began) -> set[str]:
+    """K365: of `paths`, the build output (`UNREAD_FOLDERS`) a command of the chat's agents wrote or
+    deleted in the project since `began`. No look keeps a record of what changes in those folders,
+    so by what the disk says: it held no change of others' as the answer began, and was written
+    last while such a command ran - not a server, nor one of an agent in a working copy. A deleted
+    one has no time of its own: its folder's stands in, the nearest one left of the build folder.
+    shortcut: one the user saved, or deleted, in a build folder while a command ran is taken for
+    the command's - over its whole run: minutes, or most of the turn for one a CLI has in the
+    background; and any folder of such a name counts, one of hand-written files too. And what a
+    command changed outside those folders is not looked at: where no record says whose it is, the
+    user may have saved it in their editor meanwhile (told, as ever); a look at the project
+    before and after each command could say, if that is told too often."""
+    if cid is None or began is None:
+        return set()
+    since, dirty = began
+    asked = [
+        path
+        for path in paths
+        if (key := path_key(path)) not in dirty and UNREAD_FOLDERS & {*key.split("/")[:-1]}
+    ]
+    if not asked:
+        return set()
+    with factory() as session:
+        ran = [
+            ((started - CLOCKS).timestamp(), (ended + CLOCKS).timestamp())
+            for started, ended, copy in session.execute(
+                select(Command.started_at, Command.ended_at, Agent.copy)
+                .join(Run, Run.id == Command.run_id)
+                .join(Agent, Agent.id == Command.agent_id)
+                .where(
+                    Run.conversation_id == cid,
+                    Command.started_at >= since,
+                    Command.ended_at.is_not(None),
+                    Command.keep_running.is_(False),
+                )
+            )
+            if (copy or {}).get("state") not in ("own", "parent")
+        ]
+    return {path for path in asked if any(a <= _written(root, path) <= b for a, b in ran)}
+
+
+def _written(root: Path, path: str) -> float:
+    """When `path` was last written or made, or the nearest folder left of a deleted one - 0.0 where
+    its whole build folder is gone: the folder over it changes with any other file. (Made too: one
+    copied with its old time, as a build copies a picture on Windows, was made later.)"""
+    at = root / path
+    while at != root and not os.path.lexists(at):
+        at = at.parent
+    if not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
+        return 0.0
+    try:
+        seen = at.lstat()
+    except OSError:
+        return 0.0
+    made = seen.st_birthtime if sys.platform == "win32" else seen.st_ctime
+    return max(seen.st_mtime, made)
+
+
+def in_the_way(factory, cid: str | None, dirty: list[str], root: Path, began: Began = None) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
     `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_whose_now`) is
     its own to commit - not one only seen to change while its CLI worked, maybe the user's save
     (`own_stage.watched`: told as not known) -, the rest the user's; None (the user's own click) -
-    all the user's. Reads git: called off the event loop."""
-    by = _whose_now(factory, cid, root, dirty)
+    all the user's. `began`: as `built` takes it. Reads git: called off the event loop."""
+    by = _whose_now(factory, cid, root, dirty, began)
     yours, mixed, theirs, unsure = ([path for path in dirty if by[path] == one] for one in WHOSE)
     holds = "holds" if len(mixed) == 1 else "hold"
     said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
@@ -417,16 +554,21 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
 WHOSE = ("yours", "mixed", "theirs", "unsure")
 
 
-def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, str]:
+def _whose_now(
+    factory, cid: str | None, root: Path, paths: list[str], began: Began = None
+) -> dict[str, str]:
     """Whose the uncommitted change of each of `paths` is (`whose`, since HEAD) - a file the chat
     wrote that is not wholly its own looked at closer, as digests alone cannot say it (its own
     writes committed, the user's lines in the file all the while): "mixed" where a change of its own
     is not in HEAD yet, "theirs" where none is, "unsure" where that cannot be told, or the looks
-    took over `own_stage.MOST_SECONDS`. Blocking: it reads git."""
+    took over `own_stage.MOST_SECONDS`; what a command of the chat's built (`built`) is "yours".
+    Blocking: it reads git."""
     from app.agent import own_lines, own_stage  # (it imports this module)
 
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
+    others = [path for path, one in by.items() if one != "yours"]
+    by |= dict.fromkeys(built(factory, cid, root, others, began), "yours")
     until = time.monotonic() + own_stage.MOST_SECONDS
     for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
         left = None
@@ -497,10 +639,12 @@ def merged_over(name: str, files: list[str], sha: str) -> str:
     return MERGED_OVER.format(name=name, files=paths_said(files), sha=sha[:12])
 
 
-def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tuple[str, str]]:
+def not_yours(
+    factory, cid: str | None, root: Path, paths: list[str], began: Began = None
+) -> list[tuple[str, str]]:
     """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
     KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
-    own writes (`_whose_now`) - a file it never wrote too: each with whose it is ("mixed",
+    own writes (`_whose_now`, `began`) - a file it never wrote too: each with whose it is ("mixed",
     "theirs", "unsure").
     Blocking: it reads git."""
     seen = git.state(root)
@@ -508,7 +652,8 @@ def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tu
         return []
     staged = {path_key(one["path"]) for one in seen["staged"]}
     staged -= {path_key(one["path"]) for one in seen["changed"]}
-    by = _whose_now(factory, cid, root, [path for path in paths if path_key(path) in staged])
+    ask = [path for path in paths if path_key(path) in staged]
+    by = _whose_now(factory, cid, root, ask, began)
     return [(path, one) for path, one in by.items() if one != "yours"]
 
 
@@ -523,6 +668,7 @@ def commits_not_yours(
     koloni: set[str],
     told: Collection[str] = (),
     unseen: dict[str, str] | None = None,
+    began: Began = None,
 ) -> str | None:
     """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
     project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
@@ -535,7 +681,8 @@ def commits_not_yours(
     committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
-    the files as it said them), `COMMIT_UNSEEN`. None where none.
+    the files as it said them), `COMMIT_UNSEEN`. What a command of the chat's built is its own
+    (`built`), where it is on disk as committed. None where none.
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
@@ -575,6 +722,13 @@ def commits_not_yours(
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
         }
+        others = [
+            path
+            for path, (now, one) in by.items()
+            if one != "yours" and copies.digest(root / path) in now
+        ]
+        for path in built(factory, cid, root, others, began):
+            by[path] = (by[path][0], "yours")
         # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
         beside = any(one != "theirs" for _now, one in by.values())
         files = [
@@ -839,10 +993,10 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
-    uncommitted work (the state's "snapshot"), `OWN_ENV` where it wrote a .env. Blocking: a few
-    paths followed in the project."""
+    uncommitted work (the state's "snapshot"), what of its own stays out (`left_said`). Blocking: a
+    few paths followed in the project."""
     began = [BEGAN_FACT] if state.get("snapshot") else []
-    began += [OWN_ENV.format(files=paths_said(stays))] if (stays := state.get("stays")) else []
+    began += left_said(state)
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
@@ -852,6 +1006,72 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
+
+
+def left_said(state: dict) -> list[str]:
+    """What an agent wrote that git leaves out of its branch, as said: a .env to run the app with
+    (`OWN_ENV`), anything else (`ignored_said`)."""
+    stays = state.get("stays")
+    env = OWN_ENV.format(files=paths_said(stays)) if stays else ""
+    return [said for said in (env, state.get("ignored")) if said]
+
+
+def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
+    """What an agent made in its branch's worktree that git ignores there: a whole folder by its
+    name. Not `but`, what was brought in for it, nor installed packages and caches, which every
+    run makes. Where git does not say, "?": it counts as there. For a thread."""
+
+    def made(path: str) -> bool:
+        if path in but or PurePosixPath(path).name.casefold() in copies.NEVER_TAKEN:
+            return False
+        at = copy.root / path
+        files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
+        return any(not copy.is_brought(one.relative_to(copy.root).as_posix()) for one in files)
+
+    found = git.listed(copy.root, "--others", "--ignored", "--directory")
+    # (A folder that holds only such ones is listed too, right before them.)
+    listed = ["?"] if found is None else found
+    holds = {
+        path for path, after in pairwise(listed) if path[-1:] == "/" and after.startswith(path)
+    }
+    return [path for path in listed if path not in holds and made(path)]
+
+
+def picture(copy: copies.Copy) -> tuple[str | None, list[tuple], list[tuple], list[tuple]] | None:
+    """A branch's worktree as it is now: its branch's commit, and by size and times each file git
+    has there that is not as committed, each new to it, then each it ignores - no cache, link of
+    KOLONİ's or file brought in, as `ignored_made`. Two alike: nothing was written, deleted or
+    renamed in between. None: git did not say. For a thread."""
+    own = {path for path in copy.links if copies._is_link(copy.root / path)}
+
+    def seen(names: list[str]) -> list[tuple]:
+        found: list[tuple] = []
+        for at in (copy.root / name for name in names if name not in own):
+            for file in at.rglob("*") if at.is_dir() else [at]:
+                path = file.relative_to(copy.root)
+                if file.is_dir() or copies.under(path.parts, copies.NEVER_TAKEN):
+                    continue
+                if copy.is_brought(path.as_posix()):
+                    continue
+                times: tuple = ()  # (deleted, and that not committed)
+                with contextlib.suppress(OSError):
+                    now = file.lstat()
+                    times = now.st_size, now.st_mtime_ns, now.st_ctime_ns
+                found.append((path.as_posix(), *times))
+        return sorted(found)
+
+    (changed, new), ignored = _unsaved(copy.root), ignored_made(copy, own)
+    if "?" in changed or "?" in ignored:
+        return None
+    tip = git.branch_tip(copy.project, copy.branch or "")[0]
+    return tip, seen(changed), seen(new), seen(ignored)
+
+
+def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:
+    """`ignored_made`, as said (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`)."""
+    said = GIT_IGNORES if merges else ONLY_IGNORED
+    folder = masking.masked(str(copy.root))
+    return said.format(files=paths_said(made), folder=folder) if made else ""
 
 
 def is_env(path: str) -> bool:
@@ -930,8 +1150,16 @@ def said_kept(said: str | None) -> str | None:
 
 
 def _unsaved_names(tree: Path) -> list[str]:
-    """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    """`_unsaved`, both together."""
+    changed, new = _unsaved(tree)
+    return sorted({*changed, *new})
+
+
+def _unsaved(tree: Path) -> tuple[list[str], list[str]]:
+    """What a worktree holds that is not committed, by name (`git status`, no filter run): each
+    file changed - and each repository inside with files in it (`git.gitlinks`), whose own changes
+    git is not asked for -, and each new to git. "?" where git does not say: it counts as holding.
+    """
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -942,28 +1170,33 @@ def _unsaved_names(tree: Path) -> list[str]:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignore-submodules=dirty",
             "--no-renames",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
             **git._no_filters(tree, exe, git.SHORT_SECONDS),
         )
+        inside = git.gitlinks(tree) if code == 0 else None
+        if inside is None:
+            return ["?"], []
+        # (an empty folder: a submodule nobody set up here)
+        kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
-        return ["?"]
-    if code != 0:
-        return ["?"]
-    found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
+        return ["?"], []
+    found = [one for one in out.decode("utf-8", "surrogateescape").split("\0") if len(one) > 3]
+    new = {entry[3:] for entry in found if entry.startswith("??")}
+    return sorted({entry[3:] for entry in found if entry[:2] != "??"} | kept), sorted(new)
 
 
-def clashes_now(copy: copies.Copy, card: dict) -> bool:
-    """Whether a waiting branch clashes with the one its card (`Merge.branch`) was made for, looked
-    at now as take_in does: the card may be from before another agent's work went in. Where the
-    project is on another branch, or git does not say, the card's word stands."""
+def clashes_now(copy: copies.Copy, card: dict) -> list[str]:
+    """The files a waiting branch clashes in with the one its card (`Merge.branch`) was made for,
+    looked at now as take_in does: the card may be from before another agent's work went in. Where
+    the project is on another branch, or git does not say, the card's word stands."""
     with contextlib.suppress(git.Refused):
         look = git.branch_look(copy.project, copy.branch or "", copy.start, copy.snapshot_sha)
         if look["into"] == card.get("into"):
-            return bool(look["conflicts"])
-    return bool(card.get("conflicts"))
+            return look["conflicts"]
+    return card.get("conflicts") or []
 
 
 def unsaved_work(copy: copies.Copy) -> str | None:

@@ -9,8 +9,8 @@ remembers is on the first tab ([Memory](memory.md)).
 ## Ask for it in the chat
 
 Write it in your message, as in *"Learn the pricing docs of ornek.com/docs"*. The Orchestrator starts it with **learn_source**
-and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, the project's own
-code, a folder on this machine or a topic to research. Where a source would help and you did not ask, it asks you first.
+and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, the
+whole project, a folder on this machine or a topic to research. Where a source would help and you did not ask, it asks you first.
 
 | KOLONİ's line in the chat | What you can press |
 |---|---|
@@ -44,10 +44,10 @@ Write what KOLONİ should learn into the box and press **Learn**. The line under
 
 | You write | What it reads |
 |---|---|
-| `docs.stripe.com/api` | **A site**: only the pages under this address |
+| `docs.stripe.com/api` | **A site**: this page first, then the others of its section ([more](#a-site)) |
 | `github.com/pallets/click` | **A repository**: a public one on GitHub ([more](#a-repository)) |
 | `C:\work\mylib` | **A folder on this computer**: one outside this project, by its full path ([more](#a-folder-on-this-machine)) |
-| `docs/` or `docs/api.md` | **A file or folder of this project** |
+| `docs/` or `docs/api.md` | **A file or folder of this project** ([more](#this-project)) |
 | `stripe webhooks` | **A topic**: what it finds on the web about it |
 
 One word is read as this project's folder of that name, where it has one.
@@ -55,8 +55,29 @@ One word is read as this project's folder of that name, where it has one.
 It is named after what you wrote. A source you have already is learned again, not added twice, however you write it. If KOLONİ
 refuses it, the reason stands under the box and your words stay.
 
-**This project's code** is always there, dashed until you press **Scan the code**. That is free: no model reads it.
 [KOLONİ's own guide](#kolonis-own-guide) is in the page's **More** menu.
+
+### This project's documents and code { #this-project }
+
+To have agents know your project's own documents, add its docs folder: write `docs/` into the box. For another folder write
+its path, such as `src`, and for the whole project, its code too, write a dot (`.`). In a chat, *"learn this project"* does the
+same. A model reads the files and writes the guide, so it costs what any source costs. It takes the files as they stand in
+the folders, 500 at most unless you change it, so in a large project name the folder that matters.
+
+### A site { #a-site }
+
+You give one address; KOLONİ reads its whole section, the page you gave first:
+
+| Your address | Its section |
+|---|---|
+| `docs.stripe.com/api` | That page and every page under `/api/` |
+| `docs.example.com/guide/intro.html`: one page, by its file name (`.html`, `.htm`, `.md`, `.txt`, `.php`) | **All pages of its folder**, `/guide/`, and of the folders in it |
+
+KOLONİ finds the pages by the site's own list (`llms.txt` or its sitemap), else by the links on the pages. To read fewer,
+lower **Pages at most**: the page you gave comes first, so it is not the one left out.
+
+If the address now leads to another site, KOLONİ does not go there. If it leads to another section of the same site, KOLONİ
+opens that page and keeps nothing of it. Both times it says where the address leads: write that address instead.
 
 ### Settings
 
@@ -64,7 +85,7 @@ refuses it, the reason stands under the box and your words stay.
 
 | Setting | What it holds |
 |---|---|
-| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's; on a new installation the cheaper one its agents run on |
 | **Pages at most** | 500 unless you change it, 1,000 at most |
 | **Code files at most** | A repository or a folder: 100 a learning. 0 writes no guide to its code |
 | **Stop at … files or … MB** | A repository or a folder: no more is read. The same for every source |
@@ -117,10 +138,9 @@ stands over the source, the wheel or a finger scrolls the page past every cell. 
 Press a cell and its source opens beside the comb:
 
 - **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. While it is learned, **Stop** stands in the
-  place of **Learn again**, whether you started it here or in a chat. A guide that was there before stays. A scan of the
-  project's code has no **Stop**: it ends by itself. **Copy to a project** shows once there is a guide and you have another
-  project. The project's code has neither that nor **Settings**. A source that is removed leaves its guide in the folder; a
-  repository's kept code and pages are deleted.
+  place of **Learn again**, whether you started it here or in a chat. A guide that was there before stays.
+  **Copy to a project** shows once there is a guide and you have another project. A source that is removed leaves its guide in
+  the folder; a repository's kept code and pages are deleted.
 - **Ask it something** asks its guide and its pages a question. The model that answers is named before you ask.
 - **The guide** opens by its headings. What an expert of an older version found and was told to keep is under **Found while
   answering**: **Leave this out** takes out all that was found at that address, from the next learning on.
@@ -129,8 +149,8 @@ Press a cell and its source opens beside the comb:
   search found can be left out.
 
 !!! warning "Full does not mean up to date"
-    KOLONİ looks at a project's files each time. It never looks at a site, a topic, a repository, a folder or this project's
-    code by itself: learn or scan again.
+    KOLONİ looks at a project's files each time. It never looks at a site, a topic, a repository or a folder on
+    this computer by itself: learn again.
 
 ## How agents look things up
 
@@ -143,8 +163,7 @@ counted.
 
 With **Recall** an agent searches the project's memory, earlier messages and the pages of everything the project has
 learned. It gets at most three parts that share two words or more with its question, or up to eight where it names a topic, each with
-its page and line, marked as data. Once the project's code is scanned, **Recall** also says where a name is defined and who calls it, if
-the agent writes the name as code.
+its page and line, marked as data.
 
 To have a source learned again, ask the Orchestrator, or press **Learn again**.
 
@@ -153,7 +172,9 @@ To have a source learned again, ask the Orchestrator, or press **Learn again**.
 Write it as `github.com/<owner>/<name>`. Only public GitHub repositories can be added.
 
 KOLONİ reads three things: its Markdown files, its most central code files for a guide to how the code works, and a
-free **code map** of its Python, JavaScript and TypeScript files. With the map **Recall** says where a name is defined and who calls it. What they read there is marked as data, not as instructions.
+free **code map** of its Python, JavaScript and TypeScript files. With the map **Recall** says where a name of that
+repository is defined and who calls it, if the agent writes the name as code. What they read there is marked as data, not as
+instructions.
 
 If it says that only some of its code files are in the guide, press **Learn more** to go on.
 

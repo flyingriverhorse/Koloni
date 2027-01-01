@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from app.llm import agy_home
-from app.llm.kept_sessions import RESUMED
 from app.llm.model_agy import AgyClient
+from app.told.clis import RESUMED
 from tests.test_agy_agent import SKIP
 from tests.test_session_resume import (  # noqa: F401  (fixtures)
     FIRST,

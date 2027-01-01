@@ -5,7 +5,7 @@ Read from the agents' records and from who holds what now; it changes nothing.""
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import and_, func, literal_column, or_, select, true
+from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.agent import AGENT_TERMINAL, TERMINAL, _line_on_record
@@ -199,14 +199,9 @@ def board_of(
             .join(Conversation, Conversation.id == Run.conversation_id)
             .where(
                 mine,
-                or_(
-                    Merge.status == "pending",
-                    and_(
-                        Merge.status == "interrupted",
-                        Merge.kept_in.is_not(None),
-                        func.json_array_length(Merge.files) > 0,
-                    ),
-                ),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
+                func.json_array_length(Merge.files) > 0,
             )
             .group_by(Run.conversation_id)
         )
@@ -228,7 +223,14 @@ def board_of(
         )
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(mine)
-        .where(or_(Run.status != "cancelled", Run.started_at.is_not(None)))
+        .where(
+            or_(
+                Run.status != "cancelled",
+                Run.started_at.is_not(None),
+                # (work that never began, its plan waiting again: `chain.work_let_go`)
+                Run.plan["status"].as_string() == "proposed",
+            )
+        )
         .subquery()
     )
     runs = session.execute(

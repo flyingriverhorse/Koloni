@@ -16,11 +16,13 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
-from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
+from app.agent.words import ANSWER_PREFIX, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
 from app.db.models import Agent, Flag, Message, Run, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.teams.roles import ORCHESTRATOR, on_record_as
+from app.told.everyone import FINDING_KINDS
+from app.told.sub_agents import LOOK_AGAIN, ONLY_ASKED
 from app.workspace import attachments
 
 # (That line is skipped, in a Findings section a model writes it in too.)
@@ -37,8 +39,9 @@ KIND = re.compile(r"\|\s*kind\s*:\s*[*`]*(\w+)", re.IGNORECASE)
 BULLET = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 
 
-# A finding that says a test or command fails is blocking, whatever it is marked - so is
-# one of kind security (the coordinator's word).
+# A finding of kind test that says one fails is blocking, whatever it is marked - so is one of kind
+# security. Of any other kind its mark holds: every remark on the wording of an "error message"
+# was made blocking by that word. (A failed run is held besides: `_failing_held`.)
 # shortcut: by its words ("fails", "error", "exit code 1", "hata"), not a command's exit code
 # on record: which command is "the tests" is not known, and a grep with no match exits 1 (as
 # a recipe step's check once said); "could fail on x" is blocking too - the safe way round.
@@ -209,20 +212,30 @@ def _sections(state: str) -> dict[str, list[str]]:
     return found
 
 
+def _cut(what: str) -> str:
+    """A finding's words, at most MAX_WHAT of them; one cut says so."""
+    return what if len(what) <= MAX_WHAT else what[: MAX_WHAT - 1] + "…"
+
+
+def _always(kind: str, what: str) -> bool:
+    """Whether a finding is blocking whatever it is marked (`FAILS`)."""
+    return kind == "security" or kind == "test" and bool(FAILS.search(what))
+
+
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
 ) -> tuple[list[dict], list[str]]:
     """What a report handed back in REPORT_SCHEMA says, read from its fields, not its words:
-    its findings (as `_findings` gives them: one of kind security, or one that says a failure,
+    its findings (as `_findings` gives them: one of kind security, or a test's that says a failure,
     is blocking whatever it is marked), and what was failing before. Findings it wrote in its
     words all the same, with none in `findings`, are read from there as from any report: fail
     closed."""
     found = [
         {
-            "what": " ".join(f["what"].split())[:MAX_WHAT],
+            "what": _cut(" ".join(f["what"].split())),
             "kind": f["kind"],
             "role": _role_named(f["role"], roles, agents or {}),
-            "blocking": f["blocking"] or f["kind"] == "security" or bool(FAILS.search(f["what"])),
+            "blocking": f["blocking"] or _always(f["kind"], f["what"]),
         }
         for f in given["findings"]
         if f["what"].strip()
@@ -230,9 +243,7 @@ def _handed_findings(
     if not found:
         found = _findings(given["report"], roles, agents) or []
     failing = [
-        " ".join(what.split())[:MAX_WHAT]
-        for what in given.get("failing_before", [])
-        if what.strip()
+        _cut(" ".join(what.split())) for what in given.get("failing_before", []) if what.strip()
     ][:MAX_FINDINGS]
     return found, failing
 
@@ -340,15 +351,14 @@ def _findings_read(
         if what.strip():
             found.append(
                 {
-                    "what": what.strip()[:MAX_WHAT],
+                    "what": _cut(what.strip()),
                     "kind": kind if kind in FINDING_KINDS else "other",
                     "role": _role_named(given.get("role", ""), roles, agents or {}),
                     # (Unmarked is blocking. A suggestion
                     # is said in the last field only; `blocking` anywhere in the line wins.)
                     "blocking": line.rsplit("|", 1)[-1].strip(" *`.").casefold() != "suggestion"
-                    or kind == "security"
                     or bool(re.search(r"\bblocking\b", line, re.IGNORECASE))
-                    or bool(FAILS.search(what)),
+                    or _always(kind, what),
                 }
             )
         if len(found) == MAX_FINDINGS:
@@ -370,7 +380,7 @@ def _failing_before(report: str) -> list[str]:
         bare = BULLET.sub("", bare.lstrip("#").strip())
         name, _, rest = bare.lstrip("-*• ").partition(":")
         if name.strip(" *").casefold() == FAILING_BEFORE and rest.strip(" *`."):
-            said.append(rest.strip(" *`")[:MAX_WHAT])
+            said.append(_cut(rest.strip(" *`")))
         elif (what := _marked_before(bare)) is not None:
             said.append(what)  # (a finding marked so)
     return said[:MAX_FINDINGS]
@@ -388,7 +398,7 @@ def _marked_before(line: str) -> str | None:
         or (FAILS.search(BEFORE.sub("", what)))
     ):
         return None
-    return what[:MAX_WHAT]
+    return _cut(what)
 
 
 def _agent_named(session, run_id: str, name: str) -> Agent | None:
@@ -454,7 +464,7 @@ def _blocking(findings: list[dict] | None) -> list[dict]:
 def _hand_on(findings: list[dict] | None) -> str:
     """What its opener is told after a report with findings: which roles the blocking ones
     are for (not its own: with the Orchestrator named as one to hand on to, it opened a second one),
-    and how many suggestions there are (its to hand on or not)."""
+    and how many suggestions there are."""
     blocking = _blocking(findings)
     ideas = len(findings or ()) - len(blocking)
     counts = Counter(f["role"] for f in blocking if f["role"])
@@ -466,26 +476,8 @@ def _hand_on(findings: list[dict] | None) -> str:
     return (
         ("\n\nFindings to hand on: " + ", ".join(said) if said else "")
         + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
-        + (
-            f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
-            if ideas
-            else ""
-        )
+        + (f"\n\nSuggestions: {ideas}" if ideas else "")
     )
-
-
-# Told to a check role sent on by a message once it reported, after FINDINGS_PROMPT (before it, that
-# one's `Findings: none` had the last word, also for a question): its newest look stands.
-LOOK_AGAIN = (
-    "You reported on this work before. Where the message has you look at it again, look at what "
-    "was mended and what that touched: a new thing beside what the user asked for is a "
-    "suggestion. That section holds all that is wrong now, also what you found before and is not "
-    "mended: it takes the place of your earlier findings. "
-)
-ONLY_ASKED = (
-    "Where the message only asks you something, leave the section out, `Findings: none` too: what "
-    "you found before then stands."
-)
 
 
 def look_again(ctx: Ctx) -> str:
@@ -502,7 +494,9 @@ def _became(name: str, earlier: list[dict], found: list[dict] | None) -> str:
     if not earlier:
         return ""
     its = f"earlier findings ({len(earlier)})"
-    if found is None or all(one in found for one in earlier):
+    # (What became of one, said since, is no part of what was found.)
+    now = [(one["what"], one["role"]) for one in found or ()]
+    if found is None or all((one["what"], one["role"]) in now for one in earlier):
         return f"\n\n{name}'s {its} still stand: it said nothing that takes them back."
     if not found:
         return f"\n\n{name} found nothing any more: its {its} are off the record."

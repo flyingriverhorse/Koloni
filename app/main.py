@@ -13,7 +13,6 @@ import mimetypes
 import os
 import re
 import secrets
-import shutil
 import sys
 import time
 import tomllib
@@ -59,13 +58,13 @@ from app.api import (
     categories,
     ci_watches,
     commands,
-    compares,
     conversations,
     day,
     decisions,
     discussions,
     events,
     file_changes,
+    first_run,
     folders,
     health,
     hold,
@@ -109,6 +108,7 @@ from app.db.session import (
     upgrade_db,
 )
 from app.events import EventBus
+from app.executors.host import find_cli
 from app.extensions import mcp_client
 from app.llm import models_dev, raw
 from app.llm.kept_sessions import sweep_codex_threads, sweep_session_folders
@@ -415,7 +415,7 @@ def create_app(
     model: ModelClient | None = None,
     executors=None,
     clients: dict[str, ModelClient] | None = None,
-    which=shutil.which,
+    which=find_cli,
 ) -> FastAPI:
     """Build the app. `model` stands in for every provider and `clients` for the
     providers they name (tests); `which` finds installed CLIs on the first start; `executors`
@@ -479,7 +479,12 @@ def create_app(
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(
-        info={"runtime_root": settings.runtime_root, "looked_down": {}, "looked_at": {}}
+        info={
+            "runtime_root": settings.runtime_root,
+            "looked_down": {},
+            "looked_at": {},
+            "signed_in": {},
+        }
     )
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
     lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
@@ -571,6 +576,7 @@ def create_app(
     app.state.voice = Voice(settings.runtime_root)
     for module in (
         health,
+        first_run,
         projects,
         providers,
         roles,
@@ -599,7 +605,6 @@ def create_app(
         voice,
         own_commands,
         tiers,
-        compares,
         local_server,
         categories,
         ci_watches,

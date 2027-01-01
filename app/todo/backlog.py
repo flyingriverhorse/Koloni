@@ -4,7 +4,7 @@ decides. The API and the agents' tools both go through here."""
 import json
 import logging
 
-from sqlalchemy import and_, case, or_, select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -35,8 +35,8 @@ MAX_ASSESSMENT = 1500
 # read_backlog lists this many tasks at a time (`from` gives the next), and the first
 # characters of their criteria.
 LISTED, CRITERIA_SHOWN = 60, 300
-# What an agent may set a task's status to (review is a night's job's, set as its turn ends). Doing
-# starts nothing: it marks the task worked on in the chat that set it (`_apply`).
+# What an agent may set a task's status to (review is an older version's: nothing sets it
+# now). Doing starts nothing: it marks the task worked on in the chat that set it (`_apply`).
 PROPOSED_STATUSES = ("todo", "doing", "blocked", "done")
 # Who did it, where it was the turn's own agent (its sub-agents go by their names).
 ORCHESTRATOR = "the Orchestrator"
@@ -86,10 +86,10 @@ def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
 
 
 def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
-    """The tasks waiting for review whose chat holds work not in the project yet: changes waiting
-    for Take in, or a working copy kept for the user's word. So "done?" is not asked of a task whose
-    work stopped before Take in - and those an agent marked done (`po["done"]`), so that the
-    user's Done is not given before the work is in."""
+    """The tasks waiting for review whose chat holds work not in the project yet: a working copy
+    kept for the user's word. So "done?" is not asked of a task whose work stopped before Take in -
+    and those an agent marked done (`po["done"]`), so that the user's Done is not given before the
+    work is in."""
     review = [
         task.id
         for task in tasks
@@ -104,10 +104,8 @@ def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
             .join(Merge, Merge.run_id == Run.id)
             .where(
                 Run.task_id.in_(review),
-                or_(
-                    Merge.status == "pending",
-                    and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                ),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
             )
         )
         if one
@@ -278,17 +276,6 @@ def _object(said: str) -> dict:
     if not isinstance(found, dict):
         raise ValueError("it holds no JSON object")
     return found
-
-
-def _listed(said: str, key: str) -> list:
-    """The `key` list of a model's one JSON object, in a code block or not. Raises ValueError."""
-    try:
-        listed = _object(said).get(key)
-    except ValueError:
-        listed = None
-    if not isinstance(listed, list):
-        raise ValueError(f'it holds no JSON object with a "{key}" list')
-    return listed
 
 
 def _cut(value: object, most: int) -> str | None:
@@ -668,10 +655,7 @@ def _new_status(session: Session, task: BacklogTask, status: object) -> str:
     too (the change is on its log) - not of one at "done?" (its Done? card is the user's). Refused
     otherwise."""
     if status not in PROPOSED_STATUSES:
-        raise Refused(
-            f"status must be one of {', '.join(PROPOSED_STATUSES)}: review is set by KOLONİ "
-            "as a job of a night ends"
-        )
+        raise Refused(f"status must be one of {', '.join(PROPOSED_STATUSES)}")
     if task.status == "review":
         raise Refused("this task waits for the user's word on its Done? card: leave it to them")
     return str(status)
@@ -768,8 +752,8 @@ def _apply(
     po = {**(task.po or {}), **({"reworded": True} if set(change) & set(SIZES) else {})}
     if "status" in change:
         po["done"] = done if change["status"] == "done" else None
-        if change["status"] == "doing" and chat and task.away_run_id is None:
-            task.conversation_id = chat  # (an old night's job keeps its own chat)
+        if change["status"] == "doing" and chat:
+            task.conversation_id = chat
     task.po = {key: value for key, value in po.items() if value is not None}
     if "status" in change:
         earlier.index_task(session, task, now())

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { lastEnd, took } from '../canvas/timeline'
 import { answersOf, overIn, requestsByRun, workOf, workText } from '../canvas/turns'
-import { isBeside, isKept } from '../changes/copies'
+import { isBeside, isKept, withoutTrials } from '../changes/copies'
 import { partTokens, ranIn, tokensSaid, tokensShort, tokensSpent, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { costShort, knownCost, unknownOf } from '../usage/cost'
@@ -22,7 +22,7 @@ const ownTime = (run: Run) =>
 
 /** What of the turn is left for you, in words ('': nothing). */
 const leftOpen = (merges: number, serving: boolean) =>
-  [merges > 0 && 'changes to take in or discard', serving && 'a server running'].filter(Boolean).join(', ')
+  [merges > 0 && 'changes to put in or throw away', serving && 'a server running'].filter(Boolean).join(', ')
 
 /**
  * The questions the turn's agents put to you ('': none). Not KOLONİ's own cards (leave for a tool),
@@ -142,7 +142,7 @@ function DetailsTable({
 
 /** What of these answers is left for you, in words ('': nothing). */
 function leftIn(state: ConvState, ids: string[]): string {
-  const merges = state.merges.filter(m => ids.includes(m.run_id) && (m.status === 'pending' || isKept(m))).length
+  const merges = state.merges.filter(m => ids.includes(m.run_id) && isKept(m)).length
   // (a server it started keeps running after it: slice 42b)
   const serving = state.commands.some(c => ids.includes(c.run_id) && c.keep_running && c.status === 'running')
   return leftOpen(merges, serving)
@@ -205,7 +205,7 @@ function Details({
   const settled = read !== null || failed
   useEffect(onGrown, [onGrown, settled])
 
-  const changed = state.fileChanges.find(
+  const changed = withoutTrials(state.fileChanges).find(
     f => f.run_id === run.id && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   const columns = whole ? [[run], whole.runs] : [[run]]

@@ -39,6 +39,7 @@ KOLONİ keeps its own files of a project here.
 | `rules.md` | The project's rules, from the Memory page: at most 1,500 characters. Every agent is given them: as yours where they are what you saved, else in quotes as the folder's, because an agent may write this file too. |
 | `specs/`, `plans/` | The designs and plans you approved, [written by KOLONİ](../use/plan-first.md#the-document) as `YYYY-MM-DD-<name>.md`, and those the Orchestrator writes itself with [Spec and plan](../use/plan-first.md#spec-and-plan). Commit, edit or delete them as you like. |
 | `knowledge/` | Each Knowledge topic's guide. The pages it read are kept out of git. |
+| `drafts/` | Drafts of a page an agent made for you to choose from. Delete them as you like. |
 
 **KOLONİ's own, kept out of git:**
 
@@ -48,5 +49,5 @@ KOLONİ keeps its own files of a project here.
 | `browser/` | The agents' browser. Its profile holds cookies and saved logins. [No agent's tool opens it](../security/model.md#places-agents-never-open). Screenshots in `shots/` go after a week unless an answer in the same chat names them. |
 | `images/` | Copies of the pictures agents looked at, those of your computer's windows too. They go after a week, as new ones come. |
 
-**Left by older versions, yours to delete:** `recipes/`, `shared/`, `settings.json` and `tmp/`. KOLONİ reads them no more.
+**Left by older versions, yours to delete:** `recipes/`, `shared/`, `knowledge/code/`, `settings.json` and `tmp/`. KOLONİ reads them no more.
 `tmp/browser/profile-…` held cookies of sites.

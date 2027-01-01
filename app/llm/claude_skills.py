@@ -9,8 +9,9 @@ import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from app.extensions.skills import HANDED_ON, LISTED, RUNS_AS_IT_LOADS, front, line
+from app.extensions.skills import RUNS_AS_IT_LOADS, front, line
 from app.llm.model_client import OwnStop
+from app.told.everyone import SKILLS_FIRST, SKILLS_HANDED_ON, SKILLS_LISTED
 
 log = logging.getLogger(__name__)
 
@@ -20,8 +21,8 @@ log = logging.getLogger(__name__)
 PLUGIN = "koloni"
 # What the instructions of a Claude Code given its skills as its own say of them.
 SKILLS_OWN = (
-    f"\n\n{LISTED} - are skills of your own here, named {PLUGIN}:<name>. Before work of a kind one "
-    "is for, load it with your Skill tool and follow it; leave the others alone."
+    f"\n\n{SKILLS_LISTED} - are skills of your own here, named {PLUGIN}:<name>. "
+    + SKILLS_FIRST.format(how="your Skill tool")
 )
 # KOLONİ's tools for skills, not offered to one that has them as its own.
 SKILL_TOOLS = ("use_skill", "run_skill_script")
@@ -31,7 +32,7 @@ def told_own(tools: list[dict], inside: bool) -> str:
     """`SKILLS_OWN`, and what one offered spawn_agent leaves to the agents it opens - but where a
     role runs `inside` it, which has no skills (`model_native.CLAUDE_OF`)."""
     spawns = any(one["function"]["name"] == "spawn_agent" for one in tools)
-    return SKILLS_OWN + (HANDED_ON if spawns and not inside else "")
+    return SKILLS_OWN + (SKILLS_HANDED_ON if spawns and not inside else "")
 
 
 def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[str, str]]:

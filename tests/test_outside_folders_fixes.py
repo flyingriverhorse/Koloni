@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.workspace import Workspace, WorkspaceError, opened, outside_folder
+from app.workspace import Workspace, WorkspaceError, opened
 from tests.conftest import set_settings
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -26,6 +26,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, converse, project, read
 from tests.test_spawn import spawn
 from tests.test_take_in_scenarios import needs_git
+from tests.turn_helpers import written_too
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -63,7 +64,7 @@ def pending(client, cid, name="read_file"):
 def test_a_folder_that_holds_a_secret_is_not_listed_nor_walked_into(home, project_dir):
     for holder in (home, home.parent, home / ".config"):
         with pytest.raises(WorkspaceError, match="never opened"):
-            outside_folder(str(holder))
+            opened(str(holder))
     # and should one get on a list by another way, a search in it does not go in there
     (home.parent / "shared.txt").write_text("SECRETLINE too, but not a secret")
     ws = Workspace(project_dir, also=[home.parent])
@@ -168,7 +169,7 @@ def test_codex_is_given_the_folders_as_writable_roots(native_app, wait_run, proj
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}).json()
     wait_run(client, cid, run["run"]["id"])
     # (as --add-dir was, in its turn/start since slice 89a)
-    assert native_app.record()["turn"]["sandboxPolicy"]["writableRoots"] == [str(other)]
+    assert written_too(native_app.record()) == [str(other)]
 
 
 # --- C2 and I5: Claude Code's own reads and writes outside the project ------------------------
@@ -322,4 +323,4 @@ def test_codex_is_given_the_listed_folders_at_every_level_now_that_it_asks(
     snap = wait_run(client, cid, run["run"]["id"])
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # (each command and patch of it is asked about since slice 89a, there too)
-    assert native_app.record()["turn"]["sandboxPolicy"]["writableRoots"] == [str(other)]
+    assert written_too(native_app.record()) == [str(other)]

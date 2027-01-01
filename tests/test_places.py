@@ -283,11 +283,7 @@ def _decide(client, runner, dice, picks, met: list):
         except RuntimeError:  # it changed while it was read from this thread
             return []
 
-    sent = [
-        client.post(f"/api/merges/{one}/{'approve' if dice.random() < 0.7 else 'reject'}")
-        for one in some(runner._merge_decisions)
-    ]
-
+    sent = []
     for one in some(runner._answers):
         with client.app.state.session_factory() as session:
             asked = session.get(Question, one)
@@ -322,7 +318,7 @@ def _counted(runner, too_many: list[tuple[int, int]], in_line: list[int], at_onc
                 for allowed, under in (
                     (most, len(at_work)),  # (KOLONİ's: every agent at work counts)
                     (
-                        running.get(ctx.provider_id),
+                        running.get((ctx.provider_id, not ctx.depth)),
                         sum(one.provider_id == ctx.provider_id for one in at_work),
                     ),
                 ):
@@ -687,14 +683,17 @@ def test_the_limits_are_read_once_for_the_whole_line(make_client, wait_run, proj
 class Line:
     """The runner's line with agents that are nothing but where they belong, on the
     app's event loop: a project is its conversation's id in capitals, the limits are
-    what the test says (KOLONİ's, by provider), and nothing is written down."""
+    what the test says (KOLONİ's, by provider; `leads`: the Orchestrators' there, where another),
+    and nothing is written down."""
 
-    def __init__(self, client, most: int | None, providers: dict):
+    def __init__(self, client, most: int | None, providers: dict, leads: dict | None = None):
         self.runner, self.ids = client.app.state.runner, itertools.count()
-        self.runner._limits = lambda ctxs: (most, providers)
+        each = {(name, False): n for name, n in providers.items()}
+        each |= {(name, True): n for name, n in (providers | (leads or {})).items()}
+        self.runner._limits = lambda ctxs: (most, each)
         self.runner._set_agent = lambda *args, **fields: None
 
-    def one(self, cid, provider, run="r"):
+    def one(self, cid, provider, run="r", depth=1):
         ctx = SimpleNamespace(
             agent_id=f"n{next(self.ids)}",
             run_id=run,
@@ -702,13 +701,16 @@ class Line:
             root=cid.upper(),
             provider_id=provider,
             name="",
+            depth=depth,
         )
         self.runner._ctxs[ctx.agent_id] = ctx
         return ctx
 
-    def arrive(self, cid, provider):
-        ctx = self.one(cid, provider)
-        self.runner._line_up.append((ctx, asyncio.get_running_loop().create_future()))
+    def arrive(self, cid, provider, depth=1):
+        ctx = self.one(cid, provider, depth=depth)
+        line = self.runner._line_up
+        at = slots_mixin._stands([one for one, _came in line], ctx)
+        line.insert(at, (ctx, asyncio.get_running_loop().create_future()))
         self.runner.let_in()
         return ctx
 
@@ -754,6 +756,46 @@ def test_an_agent_that_stands_under_two_limits_is_not_passed_by_for_good(told):
             line.leave(a)
             assert line.placed(after)  # and then the next, in its order
             assert len(line.runner._placed) == 2
+        finally:
+            line.away()
+
+    on_loop(client, work)
+
+
+def test_orchestrators_stand_before_sub_agents_each_in_the_order_they_came(told):
+    client, _model = told()
+
+    def work():
+        line = Line(client, 1, {})
+        try:
+            at_work = line.arrive("x", "p")
+            subs = [line.arrive("x", "p") for _ in range(2)]
+            leads = [line.arrive(cid, "p", depth=0) for cid in ("y", "z")]
+            for one in (*leads, *subs):
+                assert not line.placed(one)
+                line.leave(at_work)
+                assert line.placed(one)
+                at_work = one
+        finally:
+            line.away()
+
+    on_loop(client, work)
+
+
+def test_an_orchestrator_does_not_wait_for_the_three_agents_a_cli_lets_work(told):
+    # (31 Dec 2026, live: a user's short question stood in line for 3 minutes behind three ways)
+    client, _model = told()
+
+    def work():
+        line = Line(client, None, {"p": 3}, leads={"p": None})
+        try:
+            ways = [line.arrive("x", "p") for _ in range(3)]
+            late, lead = line.arrive("x", "p"), line.arrive("y", "p", depth=0)
+            assert line.placed(lead) and not line.placed(late)
+            line.leave(ways[0])  # (it counts beside them: three are at work still)
+            assert not line.placed(late)
+            line.leave(lead)
+            assert line.placed(late)
         finally:
             line.away()
 

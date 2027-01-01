@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import signal
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -128,7 +129,7 @@ def fake_claude(tmp_path, monkeypatch) -> Path:
 def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
     top = tmp_path / "top"
     top.mkdir()
-    monkeypatch.setattr(measure.tempfile, "mkdtemp", lambda prefix: str(top))
+    monkeypatch.setattr(measure, "new_folder", top.resolve)
     real = measure.App.call
 
     def call(app, method, path, *rest):
@@ -208,7 +209,7 @@ def test_what_it_started_is_stopped_and_removed_also_when_it_breaks(
 ):
     top = tmp_path / "top"
     top.mkdir()
-    monkeypatch.setattr(measure.tempfile, "mkdtemp", lambda prefix: str(top))
+    monkeypatch.setattr(measure, "new_folder", top.resolve)
     procs, stopped, started = [], [], threading.Event()
     interrupted = broken == "interrupted"
 
@@ -264,6 +265,19 @@ def waits(chat: dict) -> list[str]:
     return [what for what, _one in measure.waiting(chat)]
 
 
+def test_the_projects_folder_is_open_to_a_sandbox_of_windows(tmp_path, monkeypatch):
+    """It takes the rights of the folder it is made in: `mkdtemp`'s own keep a Codex's shell out."""
+    monkeypatch.setattr(measure.tempfile, "tempdir", str(tmp_path))
+    folder = measure.new_folder()
+    assert folder.is_dir() and folder.parent == tmp_path.resolve()
+    if sys.platform != "win32":
+        assert folder.stat().st_mode & 0o777 == 0o700
+        return
+    said = subprocess.run(["icacls", str(folder)], capture_output=True, check=True).stdout
+    rights = [line for line in said.splitlines() if b":(" in line]
+    assert rights and all(b"(I)" in line for line in rights)  # (I: inherited; none of its own)
+
+
 def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     lead = {"id": "a", "status": "running"}
     question = {"status": "pending", "agent_id": "a"}
@@ -278,9 +292,8 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     assert not measure.at_work(done)
     assert measure.at_work({**done, "commands": [{"status": "running", "keep_running": False}]})
     assert not measure.at_work({**done, "commands": [{"status": "running", "keep_running": True}]})
-    # A card, an agent's work kept for a word, one kept that holds nothing, one that went in.
+    # An agent's work kept for a word, one kept that holds nothing, one that went in.
     merges = [
-        ("pending", None, []),
         ("kept", "x", ["a.py"]),
         ("kept", "y", []),
         ("applied", None, []),
@@ -288,7 +301,7 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     names = ("status", "kept_in", "files")
     kept = {**done, "merges": [dict(zip(names, one, strict=True)) for one in merges]}
     assert not measure.at_work(kept)
-    assert waits(kept) == ["work to take in"] * 2
+    assert waits(kept) == ["work to take in"]
     secret = {"name": "ask_secret", "status": "pending", "started_at": "now", "agent_id": "a"}
     waits_on = {**lead, "status": "waiting"}  # (with nothing left to do: its second call waits)
     asks = snapshot(runs=[run("waiting_approval")], agents=[waits_on], tool_calls=[secret])

@@ -15,7 +15,7 @@ from app.agent.approvals_mixin import LEFT_TO_ITS_CHECK
 from app.config import load_settings
 from app.levels import NOT_JUDGED
 from app.llm import own_check
-from app.llm.model_native import CLAUDE_RULES
+from app.told.clis import CLAUDE_RULES
 from app.workspace import OWN_CODE, _places
 from tests.conftest import scaled
 from tests.keyed import OWN

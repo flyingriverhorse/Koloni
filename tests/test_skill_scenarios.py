@@ -24,6 +24,7 @@ import pytest
 from app.agent.skills_mixin import SEEN_BY
 from app.extensions import skills
 from app.shell.command_facts import SKILL_ASKED
+from app.told.everyone import SKILLS_HANDED_ON
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
@@ -91,7 +92,7 @@ def test_every_agent_is_told_the_skills_by_name_and_reads_one_whole_on_asking(
     for told in (lead, coder):
         assert "\n- tidy: Keep changes small and plain." in told, told[-600:]
         assert "SECRET-BODY" not in told  # the whole of it only on asking
-    assert skills.HANDED_ON in lead  # (it opens others: what to leave out of their tasks)
+    assert SKILLS_HANDED_ON in lead  # (it opens others: what to leave out of their tasks)
     assert all("use_skill" in json.dumps(model.tool_args[at]) for at in (0, 1))
     results = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "use_skill"}
     assert "SECRET-BODY" in results["c1"]["result"]
@@ -262,6 +263,8 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
 ):
     # (the review of 0.2.1: the user's tick is for the script - a ticked one was handed `.env` with
     # its judge asked 0 times, and padding took a path past what the limits read)
+    from app.judge.risk_judge import MOST_COMMAND_CHARS
+    from app.shell.command_facts import MOST_READ
     from tests.turn_helpers import judge_says
 
     asked = judge_says(monkeypatch, "refuse")
@@ -281,7 +284,9 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
     assert len(asked) == 1 and ran["command"].startswith(asked[0][:3000]), asked  # (cut: padded)
     kinds = asked.kinds(asked[0])
     assert ("skill_args" if ticked else "skill_look") in kinds, asked.facts
-    assert ("unread" in kinds) is (len(ran["command"]) > 4000), kinds  # (told it is cut)
+    # (told what KOLONİ itself did not read, and what the judge is not shown)
+    assert ("unread" in kinds) is (len(ran["command"]) > MOST_READ), kinds
+    assert ("cut" in kinds) is (len(ran["command"]) > MOST_COMMAND_CHARS), kinds
 
 
 def test_an_argument_s_line_breaks_and_unseen_marks_are_written_out_on_its_row(tmp_path):
@@ -303,9 +308,9 @@ def test_a_skill_added_as_the_user_asked_is_told_so_to_the_judge_in_another_chat
     asked = judge_says(monkeypatch, "refuse")
     programs, shown = [], risk_judge.prompt
 
-    def prompt(said, command, earlier, program, *rest):
+    def prompt(said, command, earlier, program, *rest, **more):
         programs.append(program)
-        return shown(said, command, earlier, program, *rest)
+        return shown(said, command, earlier, program, *rest, **more)
 
     monkeypatch.setattr(risk_judge, "prompt", prompt)
     executor = ScriptedExecutor([])

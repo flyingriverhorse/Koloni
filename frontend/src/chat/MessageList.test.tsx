@@ -71,7 +71,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
 
 test('B-205: where the turn’s work is stands under the Lead’s answer, as KOLONİ’s - not the model’s words', () => {
   const landed: Message = {
-    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits on Work - Take in to apply it.'),
+    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits on its card on Work.'),
     role: 'landed',
     agent_id: null,
   }
@@ -85,7 +85,7 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
     />,
   )
   const note = screen.getByRole('note')
-  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits on Work')
+  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits on its card on Work')
   expect(note).not.toHaveClass('msg-assistant')
   const text = container.textContent ?? ''
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))
@@ -627,7 +627,7 @@ test('a spawn that never opened an agent stays an ordinary tool row', () => {
     toolCalls: [toolCall('1', 'r', 'spawn_agent', 'failed', '{"role":"Nobody","task":"x"}', { message_id: 'm' })],
   })
   render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByRole('button', { name: /spawn_agent Nobody/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Open an agent: Nobody/ })).toBeInTheDocument()
   expect(screen.queryByText('Open this sub-agent?')).not.toBeInTheDocument()
 })
 
@@ -1004,10 +1004,10 @@ test('a plan turn ends with its plan card; the decision goes with the turn it is
       })}
     />,
   )
-  // a card under each plan turn, none under the other; the older one only turned down
+  // a card under each plan turn, none under the other; the older one is past, with nothing to press
   expect(screen.getAllByText('Approve this plan?')).toHaveLength(1)
-  expect(screen.getAllByText('This plan was not decided')).toHaveLength(1)
-  expect(screen.getAllByText(/A later message has started since this plan/)).toHaveLength(1)
+  expect(screen.getAllByText(/A newer one took this plan’s place/)).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Reject' })).toHaveLength(1)
   expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   expect(onDecidePlan).toHaveBeenCalledWith('p', 'approve', undefined)
@@ -1107,12 +1107,12 @@ test('slice 107: a message taken off the queue has no ⋯ and a click draws noth
   expect(onShowTurn).not.toHaveBeenCalled()
   unmount()
 
-  const compared = convState({
-    runs: [run('k1', 'completed', { compare_id: 'k' })],
-    messages: [userMessage('k1', 'compare it')],
+  const noCanvas = convState({
+    runs: [run('k1', 'completed')],
+    messages: [userMessage('k1', 'fix it')],
     fileChanges: [fileChange('fk', 'k1', { path: 'k.txt' })],
   })
-  const { container: plain } = render(<MessageList {...handlers} state={compared} />)
+  const { container: plain } = render(<MessageList {...handlers} state={noCanvas} />)
   expect(plain.querySelector('.msg-user')).toHaveAttribute('class', 'msg msg-user')
   await userEvent.click(screen.getByRole('button', { name: /^Copy, show its work/ }))
   expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Copy'])
@@ -1512,8 +1512,8 @@ test('while a turn runs no line of it takes the answer’s look: its words keep 
   expect(screen.getByText('I’ll read a.py first.').closest('.msg-assistant')).not.toHaveClass('msg-answer')
 })
 
-test('a compare run and a turn with only the user’s message get no card', () => {
-  const { unmount } = render(
+test('a turn with only the user’s message gets no card', () => {
+  render(
     <MessageList
       {...handlers}
       state={convState({
@@ -1526,25 +1526,6 @@ test('a compare run and a turn with only the user’s message get no card', () =
   )
   // (Thinking… stays under the message, as before.)
   expect(screen.getByText('Thinking…').closest('.msg-group')).toHaveTextContent('hm')
-  expect(screen.queryByRole('article')).toBeNull()
-  unmount()
-  render(
-    <MessageList
-      {...handlers}
-      state={convState({
-        runs: [run('a', 'completed', { compare_id: 'k' }), run('b', 'completed', { compare_id: 'k' })],
-        agents: [agent('a', 'completed'), agent('b', 'completed')],
-        messages: [
-          userMessage('a', 'go'),
-          assistantMessage('ma', 'a', 'A side.'),
-          userMessage('b', 'go'),
-          assistantMessage('mb', 'b', 'B side.'),
-        ],
-        toolCalls: [toolCall('1', 'a', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'ma' })],
-      })}
-    />,
-  )
-  expect(screen.getByText(stepSaid('read_file a.py'))).toBeInTheDocument()
   expect(screen.queryByRole('article')).toBeNull()
 })
 
@@ -1702,7 +1683,7 @@ test('an old chat’s KOLONİ line that a recipe was not used folds as an ordina
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
-test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, and of the Orchestrator’s word on an /evolve stay in sight beside the fold', () => {
+test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
   const said = (id: string, content: string): Message => ({
     ...assistantMessage(id, 'r', content),
     role: 'koloni',
@@ -1711,8 +1692,7 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   const state = twoSteps('completed')
   const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
   const inReply = 'Coder asked, and was told to ask in its reply: "Strict or lenient?"'
-  const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
-  const kept = [unanswered, inReply, 'A asked while the Orchestrator waited for its reply: "B?"', again, ended]
+  const kept = [unanswered, inReply]
   const lines = ['Tester was not opened.', ...kept].map((one, at) => said(`k${at}`, one))
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
@@ -1831,9 +1811,8 @@ function busyTurn(status: 'running' | 'completed'): ConvState {
         id: 'g',
         run_id: 'r',
         agent_id: 'k',
-        status: 'pending',
-        kept_in: null,
-        check: null,
+        status: 'kept',
+        kept_in: 'C:/koloni/kept',
         commit: null,
         created_at: at,
         decided_at: null,
@@ -1863,7 +1842,7 @@ test('a failed step folds but is counted on the fold’s line; a sub-agent, a di
   const kept = [
     screen.getByTitle('Show this agent on the canvas'),
     screen.getByTitle('Open the discussion'),
-    screen.getByRole('button', { name: 'Take in' }),
+    screen.getByRole('button', { name: 'Put it in' }),
     screen.getByRole('button', { name: 'Stop python -m http.server' }),
   ]
   for (const one of kept) {
@@ -1874,10 +1853,10 @@ test('a failed step folds but is counted on the fold’s line; a sub-agent, a di
 
 test('a card kept outside the fold is the same element after the turn ends: nothing typed or chosen in it is lost', () => {
   const { rerender } = render(<MessageList {...handlers} state={busyTurn('running')} />)
-  const before = screen.getByRole('button', { name: 'Take in' })
+  const before = screen.getByRole('button', { name: 'Put it in' })
   rerender(<MessageList {...handlers} state={busyTurn('completed')} />)
   expect(document.querySelector('details.turn-steps')).not.toBeNull()
-  expect(screen.getByRole('button', { name: 'Take in' })).toBe(before)
+  expect(screen.getByRole('button', { name: 'Put it in' })).toBe(before)
 })
 
 test('while the turn runs nothing folds; its newest group of steps is open, and closes once words come after it', () => {
@@ -1971,30 +1950,6 @@ the rest`,
   expect(container.querySelector('details.turn-steps')!.nextElementSibling?.textContent ?? '').not.toMatch(/^↳/)
 })
 
-test('an old night’s closing line (0.2.0: its report is gone) stays a plain line in the new flow: outside the fold', () => {
-  const night = {
-    ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
-    role: 'away' as const,
-    agent_id: null,
-  }
-  const state = convState({
-    runs: [run('r', 'completed', { ended_at: ENDED })],
-    agents: [agent('r', 'completed')],
-    messages: [
-      userMessage('r', 'Meet on the greeting'),
-      assistantMessage('m', 'r', 'I read it first.'),
-      night,
-      assistantMessage('m2', 'r', 'It greets twice.'),
-    ],
-    toolCalls: [toolCall('61', 'r', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'm' })],
-  })
-  const { container } = render(<MessageList {...handlers} state={state} />)
-  const fold = container.querySelector('details.turn-steps') as HTMLElement
-  expect(fold).not.toBeNull()
-  expect(fold).not.toContainElement(screen.getByText('While you were away: 2 done - on the canvas'))
-  expect(screen.getByText('While you were away: 2 done - on the canvas').closest('.away-said')).toBeVisible()
-})
-
 test('the fold’s line says how the turn ended: completed in its time, or failed, stopped or interrupted after its steps', () => {
   const ended = (status: 'failed' | 'cancelled' | 'interrupted') => {
     const state = twoSteps('completed')
@@ -2013,39 +1968,7 @@ test('the fold’s line says how the turn ended: completed in its time, or faile
   expect(summary()).toHaveTextContent(/^Interrupted after 2 steps$/)
 })
 
-test('a command that ran on your words (K-yargıç) never folds: what ran on them stays in sight', () => {
-  const state = twoSteps('completed')
-  const judged = {
-    verdict: 'run' as const,
-    quote: 'rm build/ is fine',
-    source: 'rules' as const,
-    why: 'It names build/.',
-    model: 'Fast',
-    seen: false,
-  }
-  const { container } = render(
-    <MessageList
-      {...handlers}
-      state={{
-        ...state,
-        toolCalls: [
-          ...state.toolCalls,
-          toolCall('71', 'r', 'run_command', 'succeeded', '{"command":"rm -rf build"}', { message_id: 'm', seq: 2 }),
-        ],
-        commands: [
-          command('k71', 'r', { tool_call_id: '71', command: 'rm -rf build', judged } as Partial<
-            ReturnType<typeof command>
-          >),
-        ],
-      }}
-    />,
-  )
-  const fold = container.querySelector('details.turn-steps') as HTMLElement
-  expect(fold).not.toBeNull()
-  expect(fold).not.toContainElement(screen.getByText('rm -rf build'))
-})
-
-test('a command a line of yours kept from running never folds either', () => {
+test('a command that was refused never folds, on an old record of the check of your words (before 0.2.0) too', () => {
   const state = twoSteps('completed')
   const judged = {
     verdict: 'refuse' as const,
@@ -2113,7 +2036,7 @@ test('the focus on a step that folds as its turn ends goes to the fold’s line,
   expect(container.querySelector('details.turn-steps > summary')).toHaveFocus()
 })
 
-test('only the newest turn is "latest": a newer comparison leaves an older turn’s Copy and Read aloud to the pointer', () => {
+test('only the newest turn is "latest": a newer one leaves an older turn’s Copy and Read aloud to the pointer', () => {
   const older = convState({
     runs: [run('a', 'completed')],
     agents: [agent('a', 'completed')],
@@ -2126,15 +2049,9 @@ test('only the newest turn is "latest": a newer comparison leaves an older turn�
       {...handlers}
       state={{
         ...older,
-        runs: [...older.runs, run('b', 'completed', { compare_id: 'k' }), run('c', 'completed', { compare_id: 'k' })],
-        agents: [...older.agents, agent('b', 'completed'), agent('c', 'completed')],
-        messages: [
-          ...older.messages,
-          userMessage('b', 'go'),
-          assistantMessage('mb', 'b', 'B side.'),
-          userMessage('c', 'go'),
-          assistantMessage('mc', 'c', 'C side.'),
-        ],
+        runs: [...older.runs, run('b', 'completed')],
+        agents: [...older.agents, agent('b', 'completed')],
+        messages: [...older.messages, userMessage('b', 'go'), assistantMessage('mb', 'b', 'Done.')],
       }}
     />,
   )
@@ -2180,7 +2097,7 @@ test('0.1.10, rooms are gone: an old chat that held one still draws - its calls 
       userMessage('r', 'Fix the greeting together'),
       assistantMessage('m', 'r', ''),
       said('k', 'koloni', 'A room was opened here. Rooms were removed in 0.1.10.'),
-      said('p', 'agent', 'Done: hi there.', { agent_id: 'kid', room_post_id: 'post' }),
+      said('p', 'agent', 'Done: hi there.', { agent_id: 'kid' }),
       assistantMessage('m2', 'r', 'The room is over: hello.py says hi there.'),
     ],
     toolCalls: [

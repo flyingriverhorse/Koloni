@@ -19,7 +19,6 @@ from app.db.models import Role
 from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import begin, text
 from tests.test_claude_native import BASH as CLAUDE_BASH
 from tests.test_claude_native import WRITE as CLAUDE_WRITE
@@ -32,6 +31,7 @@ from tests.test_claude_native import start as claude_start
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, spawn, step
 from tests.test_take_in_scenarios import git, needs_git, repository
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
 
@@ -131,7 +131,7 @@ def test_a_role_of_the_users_own_named_reviewer_is_no_built_in_reviewer(
 
 
 def test_the_orchestrator_is_told_its_reviewer_is_judged_as_any_agent_and_is_named_the_branch():
-    from app.agent.words import REVIEW_YOURS
+    from app.told.orchestrator import REVIEW_YOURS
 
     assert "judged as any agent's" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
     assert "only read" not in REVIEW_YOURS and "approved tests" not in REVIEW_YOURS

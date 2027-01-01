@@ -13,15 +13,14 @@ import pytest
 
 from app.agent import plan_list
 from app.agent.plan_document import ADDED, LEFT_OUT, approved_steps
-from app.agent.words import PLAN_LISTED, PLAN_STEPS
 from app.checked.proof import LISTED_CALL
 from app.teams import record
-from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN, STEPS_SO_FAR
+from app.told.orchestrator import PLAN_LISTED, PLAN_MAP, PLAN_STEPS, STEPS_PROMPT, STEPS_SO_FAR
+from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN
 from tests.conftest import Gate
 from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
-from tests.test_decisions_redo import finished, redo_it
 from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
 from tests.test_plain_chat_scenarios import say
 from tests.test_plan_document import approve, documents
@@ -422,6 +421,7 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
         }
     )
     cid, run_id = begin(client, project_dir)
+    until_true(lambda: len(model.calls_of.get("Lead", [])) > 4, 20)  # (two agents opened by then)
     held.wait_partial()
     at = {one["name"]: one["step"] for one in agents_of(client, cid)}
     assert at == {"Lead": None, "Coder": 1, "Scout": 2}
@@ -495,6 +495,57 @@ def test_with_no_ids_at_all_after_says_the_places_of_the_call():
     before = [row(1, "completed"), row(2, "completed")]
     steps, _told = plan_list.brought_up(given, before, {})
     assert [(one["id"], one.get("after")) for one in steps] == [(3, None), (4, [3]), (5, [3, 4])]
+
+
+def test_with_no_ids_a_step_worded_anew_keeps_its_number_by_its_place():
+    """Seen of haiku: one step went 1, 4, 5 as its words changed, and its agents fell off it."""
+    steps = [row(1, "inProgress", who="Coder"), row(2, after=[1]), row(3, after=[2])]
+    for words in ("Build the page", "Build the page and its form"):
+        given = [*bare(words, status="inProgress"), *bare("Part 2", "Part 3")]
+        steps, told = plan_list.brought_up(given, steps, {})
+        assert steps == [
+            row(1, "inProgress", step=words),
+            row(2, after=[1]),
+            row(3, after=[2]),
+        ]
+        assert told == plan_list.NUMBERS.format(ids=f"“{words}” is 1")  # (which it was taken for)
+    # Between two known ones, and at the end; what it waits for stands.
+    given = bare("Build the page and its form", "Check it", "Part 3")
+    steps, _told = plan_list.brought_up(given, steps, {})
+    assert steps[1] == row(2, step="Check it", after=[1])
+    # A step that is over is begun again by no other work, an approved one neither.
+    before = [row(1, "completed"), row(2), row(3)]
+    for approved in ({}, {n: f"Part {n}" for n in (1, 2, 3)}):
+        given = bare("Another thing", "Part 2", "Part 3")
+        steps, told = plan_list.brought_up(given, before, approved)
+        assert {one["id"]: one["step"] for one in steps}[4] == "Another thing"
+        assert row(1, "pending") not in steps
+    ticked = [*bare("Built", status="completed"), *bare("Part 2", "Part 3")]
+    assert states(plan_list.brought_up(ticked, before, {})[0])[0] == (1, "Built", "completed")
+    # A CLI's own plan still ticks only the steps it has the words of (`marked`).
+    own = [*bare("Part 1"), *bare("Something", status="completed"), *bare("Part 3")]
+    assert plan_list.marked(own, before) == before
+
+
+def test_with_no_ids_and_another_count_steps_in_other_words_are_new():
+    before = [row(1), row(2), row(3)]
+    given = bare("Build the page", "Build its form", "Part 2", "Part 3")
+    steps, told = plan_list.brought_up(given, before, {})
+    assert [one["id"] for one in steps] == [4, 5, 2, 3]
+    # It opens agents by the places it sees, so it is told the numbers.
+    names = "“Build the page” is 4, “Build its form” is 5, “Part 2” is 2, “Part 3” is 3"
+    assert told == plan_list.NUMBERS.format(ids=names)
+
+
+def test_a_call_with_no_ids_is_told_the_numbers_only_where_they_are_not_its_places():
+    before = [row(1), row(2), row(3)]
+    assert plan_list.brought_up(bare("Part 1", "Part 2", "Part 3"), before, {})[1] == ""
+    steps, told = plan_list.brought_up(bare("Part 1", "Part 3"), before, {})
+    assert [one["id"] for one in steps] == [1, 3]
+    assert told == plan_list.NUMBERS.format(ids="“Part 3” is 3")
+    # A first list nobody numbered stays one, and one with ids of its own knows them.
+    assert plan_list.brought_up(bare("Read", "Mend"), [], {}) == (bare("Read", "Mend"), "")
+    assert plan_list.brought_up([row(3)], before, {})[1] == ""
 
 
 def test_an_answer_that_goes_on_reads_all_that_was_said():
@@ -642,17 +693,6 @@ def calling(kind, tool, **args):
     return {way: tool, "args": args, **({"wrapped": True} if kind == "agy" else {})}
 
 
-def test_change_and_redo_lists_nothing(make_client, wait_run, tmp_path):
-    """The user's click starts it, as an approved plan's work - on another message of KOLONİ's."""
-    client, model = make_client([text("Done anew.")])
-    pid, cid, ids = finished(client, tmp_path)
-    assert redo_it(client, pid, ids["answer"]).status_code == 204
-    (*_, run) = client.get(f"/api/conversations/{cid}").json()["runs"]
-    snap = wait_run(client, cid, run["id"])
-    assert snap["runs"][-1]["status"] == "completed" and model.calls
-    assert lists(snap) == [] and "carries out an approved plan" not in str(model.calls)
-
-
 def test_kolonis_list_is_no_step_or_deed_of_the_agents(make_client, wait_run, project_dir):
     client, _model = make_client([text(SIX), text("Done.")])
     cid, run_id, _snap = planned(client, project_dir, wait_run)
@@ -703,6 +743,336 @@ def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(
     done = "x" if calls else " "
     assert document.startswith(f"- [{done}] 1. Part 1\n- [ ] 2. Part 2\n")
     assert snap["file_changes"] == []
+
+
+# --- sent with the plan, before it is approved ----------------------------------------------------
+
+
+def test_what_was_sent_beside_a_plan_is_its_steps_only_where_the_numbers_are_the_cards():
+    card = [row(n) for n in range(1, 5)]
+    sent = [{**row(n, after=[1] if n > 1 else []), "step": f"Do {n}"} for n in range(1, 5)]
+    now = plan_list.as_proposed(card, card, card, sent)
+    assert now == [row(n, after=[1] if n > 1 else []) for n in range(1, 5)]  # (the card's words)
+    # Nothing is guessed, as on the page.
+    bare = [{key: one[key] for key in ("step", "status")} for one in sent]
+    others = [[], sent[:3], [*sent, row(5)], [*sent[:3], bare[3]], bare, [*sent[:3], sent[2]]]
+    lost = [*sent[:3], sent[3] | {"after": [9]}]
+    # (The card's own words, at other places than the card has them.)
+    crossed = [row(1), row(3, after=[2]), row(2, after=[1]), row(4)]
+    for other in (*others, lost, crossed):
+        assert plan_list.as_proposed(card, card, card, other) == card
+        assert plan_list.as_sent(card, card, other) == {}
+
+
+# A step put between others before approval, as models send it: the old ones keep their numbers.
+PUT_IN = {1: [], 2: [], 5: [1, 2], 3: [5], 4: [3]}
+PAGES = ["Write the menu page", "Write the hours page", "Proofread", "Link them", "Try it"]
+WHO = ["Coder", "Coder", "Reviewer", "Coder", "Tester"]
+IN_PLACE = [[], [], [1, 2], [3], [4]]
+
+
+def test_steps_sent_with_other_numbers_than_the_cards_have_its_places():
+    card = [row(n) for n in range(1, 6)]
+    sent = [{**row(n, after=on), "step": f"Do {n}"} for n, on in PUT_IN.items()]
+    now = plan_list.as_proposed(card, card, card, sent)
+    assert now == [row(n, after=on) for n, on in enumerate(IN_PLACE, 1)]
+    # One left out: what waited for it waits for what it did; and which each was sent as.
+    left = [one for one in card if one["id"] != 3]
+    now = plan_list.as_proposed(left, card, card, sent)
+    assert [one["after"] for one in now] == [[], [], [1, 2], [4]]
+    assert plan_list.as_sent(card, card, sent) == dict(enumerate(sent, 1))
+
+
+def test_only_the_order_sent_before_tells_an_old_number_by_itself():
+    approved = {n: f"Part {n}" for n in range(1, 4)}
+    sent = {n: row(old) for n, old in enumerate((1, 3, 2), 1)}
+    other = [row(1, step="A"), row(3, step="B"), row(2, step="C")]
+    now = plan_list.in_plans_words(other, sent, approved)
+    assert [one["step"] for one in now] == ["Part 1", "Part 2", "Part 3"]
+    # In the approved plan's order its numbers are the approved one's; so is a part of the list.
+    for given in ([other[0], other[2], other[1]], other[1:]):
+        assert plan_list.in_plans_words(given, sent, approved) == given
+
+
+def test_words_sent_for_two_steps_tell_neither():
+    approved = {1: "Write it", 2: "Read the page", 3: "Write more", 4: "Read the rest"}
+    words = ["Write it", "Review", "Write more", "Review"]
+    sent = {n: row(n, step=one) for n, one in enumerate(words, 1)}
+    now = plan_list.in_plans_words(list(sent.values()), sent, approved)
+    assert [one["step"] for one in now] == words  # (so its number does)
+    del approved[4]  # (nor where one of the two was left out)
+    now = plan_list.in_plans_words(list(sent.values()), sent, approved)
+    assert [one["step"] for one in now] == words
+
+
+@pytest.mark.parametrize(
+    ("third", "said", "role", "is_on"),
+    [
+        ("pending", 3, "Coder", 4),
+        ("inProgress", 3, "Coder", 3),  # to mend what the third step's Reviewer found
+        ("inProgress", 7, "Coder", 5),  # no step has it now
+        ("inProgress", 9, "Coder", 9),  # nor had it before
+    ],
+)
+def test_the_number_an_agent_is_opened_with_is_the_one_of_now_where_that_step_is_begun(
+    third, said, role, is_on
+):
+    who = ["Coder", "Coder", "Reviewer", "Coder", "Tester"]
+    steps = [row(n, who=one) for n, one in enumerate(who, 1)]
+    steps[2]["status"] = third
+    sent = {n: row(old) for n, old in enumerate((1, 2, 5, 3, 7), 1)}
+    assert plan_list.meant(steps, sent, said, role) == is_on
+
+
+@pytest.mark.parametrize("words", ["the card's", "its own", "others each time"])
+def test_the_model_may_go_on_with_the_numbers_it_sent_before_the_approval(
+    make_client, wait_run, project_dir, words
+):
+    """Its number of the third step is that of the last one on the card."""
+
+    def own(*done):
+        more = {"the card's": "", "its own": "Do: "}.get(words, f"After {len(done)}: ")
+        said = [more + one for one in PAGES]
+        return [
+            {"id": n, "step": one, "after": on, "who": who}
+            | {"status": "completed" if n in done else "pending"}
+            for (n, on), one, who in zip(PUT_IN.items(), said, WHO, strict=True)
+        ]
+
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": own()}, "u")),
+                text(as_left(*PAGES)),
+                step(call("update_plan", {"steps": own(1, 2)}, "v")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "a", "step": 5}, "a")),
+                step(call("spawn_agent", {"role": "Tester", "task": "b", "step": 5}, "b")),
+                step(call("update_plan", {"steps": own(1, 2, 5)}, "w")),
+                text("Done."),
+            ],
+            "Reviewer": [text("Read")],
+            "Tester": [text("Tried")],
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    work = approve(client, run_id)
+    snap = wait_run(client, cid, work)
+
+    def kept(*done):
+        return [
+            {"id": n, "step": one, "after": on, "who": who}
+            | {"status": "completed" if n in done else "pending"}
+            for n, (one, on, who) in enumerate(zip(PAGES, IN_PLACE, WHO, strict=True), 1)
+        ]
+
+    assert lists(snap, work) == [{"steps": kept(*done)} for done in ((), (1, 2), (1, 2, 3))]
+    # The number said is that of a Tester's step now: only a Tester stands there.
+    at = {one["name"]: one["step"] for one in agents_of(client, cid) if one["depth"]}
+    assert at == {"Reviewer": 3, "Tester": 5}
+    assert "“Proofread” is 3" in tool_result(model.calls_of["Lead"][-1], "v")
+
+
+@pytest.mark.parametrize(
+    ("change", "at"),
+    [
+        ({}, 3),  # (seen live with luna: 5 was the number of the third)
+        ({4: {"who": "a third agent"}}, 5),  # no step of the Orchestrator's own
+        ({4: {"after": [1, 2]}}, 5),  # it can begin
+        ({4: {"status": "inProgress"}}, 5),  # it has begun
+        ({2: {"status": "completed"}}, 5),  # the one it was is over
+    ],
+)
+def test_an_old_number_the_roles_do_not_tell_is_known_by_what_can_have_begun(
+    make_client, wait_run, project_dir, change, at
+):
+    who = ["Coder", "Coder", "a third agent", "Coder", "the Orchestrator"]
+
+    def of(ids, orders):
+        return [
+            {"id": n, "step": one, "status": "pending", "after": on, "who": by}
+            for n, one, on, by in zip(ids, PAGES, orders, who, strict=True)
+        ]
+
+    now = of(range(1, 6), IN_PLACE)
+    for n, state in enumerate(("completed", "completed", "inProgress")):
+        now[n]["status"] = state
+    for n, more in change.items():
+        now[n] |= more
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": of(PUT_IN, PUT_IN.values())}, "u")),
+                text(as_left(*PAGES)),
+                step(call("update_plan", {"steps": now}, "v")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a", "step": 5}, "a")),
+                text("Done."),
+            ],
+            "Coder": [text("Read")],
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    wait_run(client, cid, approve(client, run_id))
+    assert [one["step"] for one in agents_of(client, cid) if one["depth"]] == [at]
+
+
+def test_a_step_nobody_said_the_order_of_keeps_the_one_it_was_drawn_in():
+    card = [row(n) for n in range(1, 5)]
+    # Drawn 1 and 2 side by side, 3 under 2, 4 under all three.
+    sent = [row(1), row(2, who="Coder"), row(3, after=[2]), row(4)]
+    now = plan_list.as_proposed([card[0], *card[2:]], card, card, sent)
+    assert [one["after"] for one in now] == [[], [], [1, 3]]
+    now = plan_list.as_proposed(card[:2], card, card, sent)
+    assert [one["after"] for one in now] == [[], []]
+    # Where it was said of none, they stay as they were sent: one under the other.
+    assert plan_list.as_proposed(card[:2], card, card, card) == card[:2]
+
+
+@pytest.mark.parametrize("numbered", [True, False])
+@pytest.mark.parametrize("by", ["Plan first", "agree_first"])
+def test_a_list_sent_anew_before_the_card_has_its_own_numbers(
+    make_client, wait_run, project_dir, by, numbered
+):
+    """Found by a review: merged by its words into the first, a step put in took the number 4, the
+    others kept theirs, and the tests stood before the work."""
+    words = ["Keep addresses", "Address page", "Show it", "Test it"]
+    whole = [
+        {"id": n, "step": one, "status": "pending", "after": [n - 1] if n > 1 else [], "who": one}
+        for n, one in enumerate(words, 1)
+    ]
+    first = [one | {"id": n} for n, one in enumerate((whole[0], *whole[2:]), 1)]
+    first = [one | {"after": [one["id"] - 1] if one["id"] > 1 else []} for one in first]
+    said = [first, whole]
+    if not numbered:  # (as haiku sends them)
+        said = [[{k: v for k, v in one.items() if k != "id"} for one in steps] for steps in said]
+    plan = as_left(*words)
+    card = [step(call("agree_first", {"way": "plan", "plan": plan}, "a")), text("On its card.")]
+    client, model = make_client(
+        [
+            step(call("update_plan", {"steps": said[0]}, "u")),
+            step(call("update_plan", {"steps": said[1]}, "v")),
+            *([text(plan)] if by == "Plan first" else card),
+            text("Done."),
+        ]
+    )
+    if by == "Plan first":
+        cid, run_id, snap = planned(client, project_dir, wait_run)
+    else:
+        cid, run_id = begin(client, project_dir, "full_auto")
+        snap = wait_run(client, cid, run_id)
+    assert lists(snap)[-1] == {"steps": whole}
+    assert "Numbers" not in tool_result(model.calls[2], "v")
+    work = approve(client, run_id)
+    assert lists(wait_run(client, cid, work), work) == [{"steps": whole}]
+
+
+def test_many_steps_left_out_that_wait_for_each_other_take_no_time():
+    card = [row(n) for n in range(1, 31)]
+    sent = [row(n, after=[*range(1, n)]) for n in range(1, 31)]
+    ends = plan_list.as_proposed([row(1), row(30)], card, card, sent)
+    assert ends == [row(1, after=[]), row(30, after=[1])]
+
+
+def as_left(*words, out=(), added=()):
+    """A plan's text as its card sends it: these steps, numbered, some left out, some added."""
+    lines = [f"{n}. {one}" for n, one in enumerate(words, 1)]
+    text = "\n".join(lines)
+    text += f"\n\n{LEFT_OUT[0]}\n" + "\n".join(f"- {lines[n - 1]}" for n in out) if out else ""
+    return text + (f"\n\n{ADDED[0]}\n" + "\n".join(f"- {one}" for one in added) if added else "")
+
+
+ONE, TWO, THREE, FOUR, FIVE, LAST = APPROVED.values()
+WAITS = {1: [], 2: [1], 3: [2], 4: [2], 5: [3, 4], 6: [5]}
+# The text as approved, and what each of its steps waits for ({}: no order is said, nor who).
+CHOSEN = {
+    "as it was": (None, WAITS),
+    "one left out, one added": (
+        as_left(*APPROVED.values(), out=[2], added=["Tell them"]),
+        {1: [], 3: [1], 4: [1], 5: [3, 4], 6: [5], 7: None},
+    ),
+    "one changed": (as_left(ONE, TWO, "My own", FOUR, FIVE, LAST), WAITS),
+    "two changed side by side": (as_left(ONE, TWO, "My own", "Mine too", FIVE, LAST), WAITS),
+    "the last changed, the one before it left out, one added": (
+        as_left(ONE, TWO, THREE, FOUR, FIVE, "My own", out=[5], added=["Tell them"]),
+        {1: [], 2: [1], 3: [2], 4: [2], 6: [3, 4], 7: None},
+    ),
+    "one changed, one put in before it": (
+        as_left("First this", ONE, TWO, "My own", FOUR, FIVE, LAST),
+        {1: None, 2: [], 3: [2], 4: [3], 5: [3], 6: [4, 5], 7: [6]},
+    ),
+    "two in the other order, another changed": (
+        as_left(ONE, "My own", FOUR, THREE, FIVE, LAST),
+        {1: [], 2: [1], 3: [2], 4: [2], 5: [4, 3], 6: [5]},
+    ),
+    "one put before the one it waited for": (
+        as_left(TWO, ONE, THREE, FOUR, FIVE, LAST),
+        {1: [], 2: [], 3: [1], 4: [1], 5: [3, 4], 6: [5]},
+    ),
+    # Nobody can tell which of the card's these are: no order rather than a wrong one.
+    "one changed and moved": (
+        as_left(ONE, TWO, FOUR, "My own", FIVE, LAST),
+        {1: [], 2: [1], 3: [2], 4: None, 5: [2, 3], 6: [5]},
+    ),
+    "one taken out of the text, the next changed": (
+        as_left(ONE, TWO, "My own", FIVE, LAST),
+        {1: [], 2: [1], 3: None, 4: [2], 5: [4]},
+    ),
+    "another plan": (as_left(*(f"New {n}" for n in range(1, 7))), dict.fromkeys(range(1, 7))),
+}
+
+
+@pytest.mark.parametrize(
+    ("by", "chosen"),
+    [("Plan first", "as it was"), *(("agree_first", chosen) for chosen in CHOSEN)],
+)
+def test_an_approved_plans_steps_keep_what_was_said_of_them_beside_it(
+    make_client, wait_run, project_dir, by, chosen
+):
+    waits = {1: [], 2: [1], 3: [2], 4: [2], 5: [3, 4], 6: [5]}
+    # (in other words than the card's, as haiku and luna send them)
+    sent = [{**row(n, after=on, who="Coder"), "step": f"Do {n}"} for n, on in waits.items()]
+    shown = step(call("update_plan", {"steps": sent}, "u"))
+    card = step(call("agree_first", {"way": "plan", "plan": SIX}, "a"))
+    first = by == "Plan first"
+    then = [text(SIX)] if first else [card, text("On its card.")]
+    client, model = make_client([shown, *then, text("Done.")])
+    if first:
+        cid, run_id, snap = planned(client, project_dir, wait_run)
+        assert tool_result(model.calls[1], "u") == PLAN_SHOWN.format(k=0, m=6)
+    else:
+        cid, run_id = begin(client, project_dir, "full_auto")
+        snap = wait_run(client, cid, run_id)
+    assert snap["runs"][-1]["plan"]["text"] == SIX and lists(snap) == [{"steps": sent}]
+    system = model.calls[0][0]["content"]
+    assert (PLAN_MAP in system, STEPS_PROMPT in system) == (first, not first)
+    offered = {one["function"]["name"]: str(one) for one in model.tool_args[0]}
+    assert "update_plan" in offered and (first or PLAN_MAP in offered["agree_first"])
+    assert not first or not {"git", "note_decision", "stop_agent"} & {*offered}
+
+    approved, now = CHOSEN[chosen]
+    work = approve(client, run_id, **({"text": approved} if approved else {}))
+    snap = wait_run(client, cid, work)
+    words = approved_steps(approved or SIX)
+    said = {n: {} if on is None else {"after": on, "who": "Coder"} for n, on in now.items()}
+    assert words.keys() == now.keys()
+    kept = [{**row(n, **said[n]), "step": one} for n, one in words.items()]
+    assert lists(snap, work) == [{"steps": kept}]
+
+
+@EVERY
+@pytest.mark.parametrize("native", [True, False])
+def test_whatever_cli_plans_it_may_send_its_steps_with_the_plan(chat, kind, native):  # noqa: F811
+    if (kind, native) == ("codex", True):
+        pytest.skip("it plans a step at a time (test_plan_first.py): not this stand-in's protocol")
+    url = f"/api/conversations/{chat.cid}"
+    chat.client.patch(url, json={"plan_first": "plan"}, headers=OWN)
+    calls = (kind, native) != ("claude", True)  # (that stand-in makes no call to KOLONİ's server)
+    sent = [row(n, after=[1] if n > 1 else [], who="Coder") for n in range(1, 7)]
+    chat.stand.plan([*([calling(kind, "update_plan", steps=sent)] if calls else []), {"say": SIX}])
+    snap = chat("do six things")
+    assert snap["runs"][-1]["plan"]["text"].strip() == SIX
+    assert lists(snap) == ([{"steps": sent}] if calls else [])
+    told = str(chat.stand.record())
+    assert PLAN_MAP in told and STEPS_PROMPT not in told
 
 
 @pytest.mark.parametrize("kind", ["codex"])

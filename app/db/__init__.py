@@ -1,7 +1,6 @@
 """The database layer: the tables, the engine and its migrations. Importing it puts every table
 on `Base.metadata`."""
 
-from app.db.away_models import Parked as Parked  # (on `Base.metadata` with the models)
-from app.db.git_models import GitDiscard as GitDiscard  # (as `Parked`)
-from app.db.judge_models import JudgedRead as JudgedRead  # (as `Parked`)
-from app.db.settings_models import AppSettings as AppSettings  # (as `Parked`)
+from app.db.git_models import GitDiscard as GitDiscard  # (on `Base.metadata` with the models)
+from app.db.judge_models import JudgedRead as JudgedRead  # (as `GitDiscard`)
+from app.db.settings_models import AppSettings as AppSettings  # (as `GitDiscard`)

@@ -71,6 +71,11 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
   and the agent's line says so. One you named for the job does not, also when you named it some messages before: the
   Orchestrator tells you instead.
 - **Bad work** goes back to the same agent once. If that does not mend it, a stronger model gets the job, and you read why.
+- **A Tester or a Reviewer gets a strong model**, no weaker than the one that did the work, but for a check with an obvious
+  result: what a check misses, nobody sees. Where the work matters, one of another maker than wrote it is taken first, if one
+  is open with plan left, such as Astra for what Opus wrote: each sees what the other misses. Some models refuse a check, a
+  security one above all; then a strong one of the same maker does it. The Orchestrator is told so, not held to it. Your own
+  choice for the role, or a model you name in the chat, comes first.
 - **You see the choice.** The agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra ·
   High: a hard bug, and Codex has 93% of its week left". "No reason given" stands where the Orchestrator named a model
   and did not say why. An agent opened with no model named shows model and level only.
@@ -116,4 +121,4 @@ model**. See [Roles](../agents/roles.md).
 
 The Orchestrator runs on the model you pick in the chat, or on the Orchestrator role's own model where you gave it one.
 It [chooses a model](#how-the-orchestrator-chooses) for each sub-agent it opens. See
-[Which model a chat uses](providers.md#which-model-a-chat-uses).
+[Which model a chat uses](providers.md#which-model-a-chat-uses), also for what runs where you picked none.

@@ -211,7 +211,7 @@ class DiscussionsMixin:
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
-                would = would_run(session, role, conversation, tools=tools)
+                would = would_run(session, role, conversation, tools=tools, sub=True)
                 provider, model_name = would.provider, would.model_id
                 self._discuss_on(session, ctx, role, would)
                 # (The user's list for agents holds for a new member too: `model_gate`.)
@@ -369,7 +369,7 @@ class DiscussionsMixin:
         new: int,
         opened: int,
         max_depth: int,
-        max_agents: int,
+        max_agents: int | None,
     ) -> None:
         """`_discuss`: a new member is within the turn's limits - how deep, how many."""
         if ctx.depth + 1 > max_depth:
@@ -377,7 +377,7 @@ class DiscussionsMixin:
                 f"depth limit reached: no {role.name} can be opened below you. "
                 "Invite agents that already exist."
             )
-        if opened + new >= max_agents:
+        if max_agents is not None and opened + new >= max_agents:
             raise ToolError(
                 f"limit of {max_agents} sub-agents per turn reached: no {role.name} "
                 "can be opened. Invite agents that already exist."

@@ -326,6 +326,7 @@ def opening(monkeypatch):
     the windows and the front one after it."""
     machine = windows.Windows(lambda _event: None)
     seen = types.SimpleNamespace(asked=[], after=[1], front=1, back=[], process=0, code=0, idle=0)
+    seen.unseen = []
 
     def start(asked):
         one = asked._obj
@@ -339,8 +340,10 @@ def opening(monkeypatch):
         seen.front = window
 
     monkeypatch.setattr(start_menu, "names", lambda: MENU)
+    monkeypatch.setattr(windows.shutil, "which", lambda _name: None)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
+    monkeypatch.setattr(windows, "_windows", lambda unseen: [1, *seen.unseen * unseen])
     monkeypatch.setattr(windows.shell32, "ShellExecuteExW", start)
     monkeypatch.setattr(windows.kernel32, "CloseHandle", lambda _handle: True)
     front = lambda: seen.front if seen.asked else 1  # noqa: E731
@@ -397,6 +400,17 @@ def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(op
     assert failed.value.seen == "Outlook, Outlook (classic)"
     opening.code = 0
     assert "also has: Snip {beta}" in opening.open("snip")[0]
+
+
+def test_a_bare_name_is_opened_by_its_full_path_never_from_the_project(monkeypatch, opening):
+    """Windows looked in the project first: a `cmd.bat` an agent wrote ran for `cmd`."""
+    full = r"C:\Windows\system32\cmd.EXE"
+    monkeypatch.setattr(windows.shutil, "which", lambda name: full if name == "cmd" else None)
+    for program in ("cmd", "nowhere", r"C:\x\cmd", "ms-settings:display"):
+        opening.open(program, "/c x")
+    assert [one for one, _with in opening.asked] == [
+        *(full, "nowhere", r"C:\x\cmd", "ms-settings:display")
+    ]
 
 
 def test_two_entries_of_one_name_are_said_and_the_first_the_judge_was_told_is_opened(
@@ -459,6 +473,12 @@ def test_the_windows_of_the_process_windows_named_are_the_opened_programs(monkey
     opening.after, opening.process = [7, 8, 1], 5
     _said, process, came = opening.open("mspaint")
     assert process == (70, 5) and [one.opened for one in came] == [True, False]
+
+
+def test_a_window_of_another_desktop_the_user_went_to_did_not_come_with_the_open(opening):
+    opening.after, opening.unseen = [7, 8, 1], [8]
+    _said, _process, came = opening.open("mspaint")
+    assert [(one.window, one.before) for one in came] == [(7, False), (8, True)]
 
 
 @pytest.mark.parametrize("known", ["a store app", "a file of the menu", "a program that ended"])
@@ -554,7 +574,12 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
     """A mail program as Windows' reading gives it: (kind, name, left, top, right, bottom)."""
 
     def item(kind, name, *at, **more):
-        about = {"value": "", "invoke": False, "focus": False, "over": False, **more}
+        about = {"value": "", "invoke": False, "focus": False, "over": False, "number": (0,) * 3}
+        about |= more
+        said = {
+            30045: about["value"],
+            **dict(zip((30047, 30049, 30050), about["number"], strict=True)),
+        }
         return types.SimpleNamespace(
             over=about["over"],
             CachedControlType=kind,
@@ -565,7 +590,7 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
             CachedBoundingRectangle=types.SimpleNamespace(
                 **dict(zip(("left", "top", "right", "bottom"), at, strict=True))
             ),
-            GetCachedPropertyValue=lambda number: about["value" if number == 30045 else "invoke"],
+            GetCachedPropertyValue=lambda number: said.get(number, about["invoke"]),
         )
 
     button, row, text, pane, whole = 50000, 50007, 50020, 50033, (0, 0, 900, 600)
@@ -593,6 +618,11 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         item(text, "Mail", 400, 40, 500, 60),
         item(50030, "", 300, 40, 900, 600),
         item(pane, "", 300, 40, 900, 600, focus=True),
+        item(50015, "Size", 0, 600, 90, 610, number=(12.5, 0.0, 1500000.0)),
+        item(50015, "Sound", 0, 610, 90, 620, value="40 %", number=(0.4, 0.0, 1.0)),
+        item(50016, "Copies", 0, 620, 90, 630, value="2"),
+        item(50015, "Odd", 0, 630, 90, 640, number=(None, 0.0, "9")),
+        item(50015, "Endless", 0, 640, 90, 650, number=(float("nan"), 0.0, 9.0)),
     ]
     machine = windows.Windows(lambda _event: None)
     monkeypatch.setattr(machine.reader, "all", lambda _window: shown)
@@ -615,6 +645,11 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         'text "This cannot be undone"',
         'document ""',
         'pane "", has the keyboard',
+        'slider "Size", at 12.5 from 0 to 1500000',
+        'slider "Sound" holds "40 %", at 0.4 from 0 to 1',
+        'spinner "Copies" holds "2"',
+        'slider "Odd"',
+        'slider "Endless"',
     ]
     # (a number is still the element of its line)
     assert [one.CachedName for one in machine.elements[1][4:6]] == ["Flag", "Are you free at noon"]
@@ -706,6 +741,38 @@ def soon(is_so) -> bool:
             return False
         time.sleep(0.05)
     return True
+
+
+@pytest.mark.parametrize(
+    ("program", "its"),
+    [(r"C:\cmd.exe", True), (r"C:\Terminal\OpenConsole.exe", False), (r"C:\conhost.exe", False)],
+)
+def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch, program, its):
+    """Windows Terminal's window owns the hidden window of each console it shows; of one that was
+    handed over, its helper is all that is known (measured 30 Dec 2026)."""
+    monkeypatch.setattr(windows, "_process", lambda pid: (program, pid + 1))
+    user32, kind = glow_windows.user32, "PseudoConsoleWindow"
+
+    def shown():
+        module = glow_windows.kernel32.GetModuleHandleW(None)
+        hears = glow_windows.WINDOW_PROC(lambda *said: user32.DefWindowProcW(*said))
+        as_one = glow_windows.WindowClass(lpfnWndProc=hears, hInstance=module, lpszClassName=kind)
+        assert user32.RegisterClassW(ctypes.byref(as_one))
+
+        def made(of, owner=None):  # (a popup: only its owner is an ancestor)
+            size = (0, 0, 9, 9)
+            return user32.CreateWindowExW(0, of, "t", 0x80000000, *size, owner, None, module, None)
+
+        one, other = made("STATIC"), made("STATIC")
+        made(kind, one)
+        try:
+            return windows._consoles(one), windows._consoles(other)
+        finally:  # (its owned one goes with it)
+            for window in (one, other):
+                user32.DestroyWindow(window)
+            user32.UnregisterClassW(kind, ctypes.c_void_p(module))
+
+    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1, its)], [])
 
 
 def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
@@ -861,3 +928,48 @@ def test_a_real_window_is_seen_written_into_and_closed(tmp_path):
         assert shown.wait(scaled(20)) == 0
     finally:
         shown.kill()
+
+
+def test_a_list_with_a_field_in_it_is_written_through_the_field():
+    """Windows' own save window: what its list is given is shown, and not what it saves under."""
+
+    class Part:
+        def __init__(self, kind, field=None):
+            self.CurrentControlType, self.field, self.holds = kind, field, ""
+
+        def FindFirst(self, _where, _what):
+            return self.field
+
+        def GetCurrentPattern(self, _which):
+            return self
+
+        def QueryInterface(self, _which):
+            return self
+
+        def SetValue(self, text):
+            self.holds = text
+
+    reader = types.SimpleNamespace(
+        one=types.SimpleNamespace(CreatePropertyCondition=lambda *_: None),
+        uia=types.SimpleNamespace(IUIAutomationValuePattern=None),
+    )
+    field, plain = Part(50004), Part(50003)
+    a_list = Part(50003, field)
+    for one in (a_list, plain):  # (one with no field in it: itself, as before)
+        assert windows_reading.Reader.written(reader, one, "x.xml")
+    assert (field.holds, a_list.holds, plain.holds) == ("x.xml", "", "x.xml")
+
+
+def test_a_window_kept_out_of_sight_was_there_before(monkeypatch):
+    # (the user's terminal in the tray: shown by an agent's open, it is not said to be the agent's)
+    seen, hidden, far, own = 11, 22, 33, 44
+    pid = windows.kernel32.GetCurrentProcessId()
+    calls = {
+        "EnumWindows": lambda each, _more: [each(one, 0) for one in (seen, hidden, far, own)],
+        "IsWindowVisible": lambda one: one != hidden,
+    }
+    monkeypatch.setattr(windows, "user32", types.SimpleNamespace(**calls))
+    monkeypatch.setattr(windows, "_cloaked", lambda one: one == far)
+    monkeypatch.setattr(windows, "_pid", lambda one: (pid if one == own else 1, 0))
+    assert windows._windows() == [seen]
+    assert windows._windows(unseen=True) == [seen, hidden, far]

@@ -6,10 +6,10 @@ Use this page if you have an API key and pay per token: for Anthropic, or for an
 
 1. Open **Models** and press **Add a provider**. Pick **Anthropic**, and give it a **Name**.
 2. Paste your **API key**.
-3. Leave **Address** empty, for `https://api.anthropic.com`.
-4. Give a **Default model**, for example `claude-sonnet-5-5`. This kind needs one.
-5. Fill in **Workspace ID** only if your key is not scoped to a workspace. Copy it from the Anthropic console.
-6. Press **Add provider**, then **Test**: it reads the model's details and spends nothing.
+3. Give a **Default model**, for example `claude-sonnet-5-5`. This kind needs one.
+4. Only if you need them, under **More settings (optional)**: **Workspace ID**, for a key that is not scoped to a workspace
+   (copy it from the Anthropic console), and **Address**, which left empty is `https://api.anthropic.com`.
+5. Press **Add provider**, then **Test**: it reads the model's details and spends nothing.
 
 ## A service that speaks the OpenAI API
 

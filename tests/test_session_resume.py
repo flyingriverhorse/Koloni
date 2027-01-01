@@ -22,7 +22,6 @@ from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
     COPILOT_SESSIONS,
-    RESUMED,
     forget_session,
     resumable,
     sweep_session_folders,
@@ -39,6 +38,7 @@ from app.llm.model_native import (
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.llm.providers import ask_once
 from app.main import create_app
+from app.told.clis import RESUMED
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -409,6 +409,47 @@ def test_copilots_later_answer_counts_only_its_own_credits(chat):
     chat.stand.plan(usage=[spent(1)])  # (a new session's: all of it its own)
     chat("and the docs")
     assert leads(chat)[-1].premium_requests == 1
+
+
+CLAUDE_BOTH_WAYS = pytest.mark.parametrize(
+    ("kind", "native"), [("claude", True), ("claude", False)]
+)
+
+
+def worth(chat, total: float, made: int, own: int = 4, **more) -> float | None:
+    """One more answer of Claude Code's that writes `own` tokens, whose result says `total`, and
+    `made` for its session; what its Orchestrator is on record to have cost."""
+    models = {"claude-haiku-5-5": {"outputTokens": made, "costBasis": "list"}}
+    said = {"usage": {"input_tokens": 10, "output_tokens": own}, "modelUsage": models}
+    chat.stand.plan(more_result={**said, "total_cost_usd": total})
+    chat("go on", **more)
+    return leads(chat)[-1].list_cost
+
+
+@CLAUDE_BOTH_WAYS
+def test_claude_codes_later_answer_costs_only_its_own_part_of_its_sessions_total(chat):
+    # (The first answer's kept session has no total: as one kept before KOLONİ kept it. What its
+    # answers before cost is in this one, unknown how much.)
+    assert worth(chat, 0.36, 8) is None and chat.stand.resumed() == ID
+    # Measured 31 Dec 2026, over three processes of one session: each carries all before it.
+    told = [(0.3806, 12), (0.40037, 16), (0.41949, 20), (0.43861, 24), (0.45772, 28)]
+    cost = [worth(chat, *one) for one in told]
+    assert cost == pytest.approx([0.0206, 0.01977, 0.01912, 0.01912, 0.01911])
+    # Its total started again (most live ones): all of it is this answer's.
+    assert worth(chat, 0.149, 4) == pytest.approx(0.149) and chat.stand.resumed() == ID
+
+
+@CLAUDE_BOTH_WAYS
+def test_claude_codes_later_answer_may_carry_an_earlier_one_but_the_last(chat):
+    # Live (Opus, Session; the tokens are made up): the third carries the first alone.
+    assert worth(chat, 0.1652, 50, 50, new_topic=True) == pytest.approx(0.1652)
+    assert worth(chat, 0.3003, 90, 40) == pytest.approx(0.1351)
+    assert worth(chat, 0.2460, 80, 30) == pytest.approx(0.0808) and chat.stand.resumed() == ID
+    # Compacted in the turn: more tokens than its own and none's before. As it is, never too low.
+    assert worth(chat, 0.4785, 940, 40) == pytest.approx(0.4785)
+    # A new session knows none of them: all of it is its own.
+    assert worth(chat, 0.2, 54, 4, new_topic=True) == pytest.approx(0.2)
+    assert chat.stand.resumed() is None
 
 
 @EVERY

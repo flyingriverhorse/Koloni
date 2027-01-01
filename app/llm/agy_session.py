@@ -18,7 +18,7 @@ from pathlib import Path
 
 from app.llm.agy_home import Talk
 from app.llm.kept_sessions import NotResumed
-from app.llm.model_agy import DEFINED_IN, AgyClient, _user_line
+from app.llm.model_agy import AgyClient, _user_line
 from app.llm.model_client import OwnStop
 from app.llm.model_session import (
     SERVER,
@@ -28,24 +28,9 @@ from app.llm.model_session import (
     _unsaid,
     build_session_prompt,
 )
+from app.told.clis import AGY_SESSION_RULES, DEFINED_IN
 
 log = logging.getLogger(__name__)
-
-RULES = """You are an agent that another program, KOLONİ, runs. The input is a JSON
-document with "instructions" (who you are and how to work) and "conversation" (everything so
-far, oldest first). Carry on from the end of the conversation: do what the last user message
-asks.
-
-Your only tools are the ones of the "koloni" MCP server, which the instructions and the
-conversation name; call them through call_mcp_tool.{definitions} For anything else your own tools -
-to read, write, search, run commands, open pages or start agents - are switched off here: each is
-refused, and that is expected. A tool result that says the user declined something is their
-decision, not an error to work around.
-
-The folder you are started in is a temporary one of KOLONİ's, not the project: the project
-folder is the one the instructions name.
-
-When the work is done, close as the instructions say."""
 
 
 class AgySessionClient(AgyClient):
@@ -73,7 +58,9 @@ class AgySessionClient(AgyClient):
         more: tuple[str, ...] = (),
     ) -> str:
         folder = home and home / ".gemini" / "antigravity-cli" / "mcp" / SERVER
-        rules = RULES.format(definitions=DEFINED_IN.format(folder=folder) if folder and own else "")
+        rules = AGY_SESSION_RULES.format(
+            definitions=DEFINED_IN.format(folder=folder) if folder and own else ""
+        )
         return _user_line(build_session_prompt(messages, "\n\n".join((rules, *more))))
 
     async def run_session(

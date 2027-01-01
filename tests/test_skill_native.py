@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.skills_mixin import SHUT_WHY, SKILLS_PROMPT, SKILLS_SHUT
+from app.agent.skills_mixin import SHUT_WHY
 from app.judge import risk_judge
 from app.shell.command_facts import SKILL_ASKED
+from app.told.everyone import SKILLS_PROMPT, SKILLS_SHUT
 from tests.kept_helpers import patch_role
 from tests.test_agy_agent import agy_app, short_bridge_wait  # noqa: F401  (fixtures)
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
@@ -87,9 +88,9 @@ def test_its_script_without_your_leave_goes_to_the_judge_as_a_sessions(
 ):
     asked, programs, shown = judge_says(monkeypatch, "refuse"), [], risk_judge.prompt
 
-    def prompt(said, command, earlier, program, *rest):
+    def prompt(said, command, earlier, program, *rest, **more):
         programs.append(program)
-        return shown(said, command, earlier, program, *rest)
+        return shown(said, command, earlier, program, *rest, **more)
 
     monkeypatch.setattr(risk_judge, "prompt", prompt)
     client, provider, _ = native_app(USES)

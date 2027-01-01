@@ -26,7 +26,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
-from app.llm import catalog, limits, models_dev, not_on_plan, own_models
+from app.executors.host import cli_off_path
+from app.llm import catalog, limits, models_dev, not_on_plan, own_models, standing
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
@@ -38,6 +39,7 @@ from app.llm.providers import (
     CLI_COMMANDS,
     CLI_NAMES,
     DASHED,
+    DEFAULT_CHOSEN,
     HTTP_KINDS,
     KINDS,
     LIST_DOWN_SECONDS,
@@ -624,7 +626,7 @@ async def patch_provider(
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
-    was = _reached_by(provider)
+    was = standing.reached_by(provider)
     if "max_running" in sent:
         provider.max_running = body.max_running
     for limit in sent & set(LIMITS) - ({"plan"} if body.plan is None else set()):
@@ -636,7 +638,7 @@ async def patch_provider(
     if "executable" in sent and provider.kind not in HTTP_KINDS:
         provider.executable = _text(body.executable)
     # (how it looked was of what it was reached by: the editor sends these on every Save)
-    if _reached_by(provider) != was:
+    if standing.reached_by(provider) != was:
         looked_down(session).pop(provider.id, None)
     if "mode" in sent and body.mode is not None:
         provider.mode = _mode(provider.kind, body.mode)
@@ -708,6 +710,7 @@ def make_default(provider_id: str, session: Session = Depends(get_session)):
     others = [p for p in list_providers(session) if p.id != provider.id]
     for position, row in enumerate([provider, *others]):
         row.position = position
+    session.merge(Flag(name=DEFAULT_CHOSEN, value=provider.id))
     session.commit()
     return provider
 
@@ -935,6 +938,8 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
     else:
         # (On a model server of the user's its sign-in is not used: not asked.)
         home = cli_home(request.app.state.settings.runtime_root, provider)
+        # (the user's terminal may not find one that is not on PATH by its name)
+        named = provider.executable or cli_off_path(CLI_COMMANDS[kind])
         if provider.base_url:
             told["signed_in"] = None
         elif kind == "copilot_cli":
@@ -943,22 +948,16 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
             told["signed_in"], told["plan"] = await catalog.status(kind, provider.executable, home)
         if home is not None:
             # Its own folder's login, in the user's own terminal.
-            told["login"] = _login(kind, provider.executable, home)
+            told["login"] = _login(kind, named, home)
         if told["signed_in"] is False:
             told["sign_in"] = told.get("login") or (
                 # A path of the user's own: that program's, not the one on PATH.
-                _login(kind, provider.executable, None)
-                if provider.executable and kind in catalog.STATUS
+                _login(kind, named, None)
+                if named and kind in catalog.STATUS
                 else catalog.sign_in(kind)
             )
             why = "not signed in"
     return why
-
-
-def _reached_by(provider: Provider) -> tuple:
-    """What a provider is reached by - its address, key, program and options: a reading of it
-    is of these (`availability`; a change clears it, `patch_provider`)."""
-    return provider.base_url, provider.api_key, provider.executable, provider.options
 
 
 def _looked(session: Session, provider: Provider) -> dict:
@@ -972,7 +971,7 @@ def _looked(session: Session, provider: Provider) -> dict:
     elif installed and down.get(provider.id, ("",))[0] == "not installed":
         del down[provider.id]  # (whether it is signed in is not read here)
     read_as, told = looked_at(session).get(provider.id, (None, None))
-    if told and told["installed"] == installed and read_as == _reached_by(provider):
+    if told and told["installed"] == installed and read_as == standing.reached_by(provider):
         return told
     return {"installed": installed, "models": []}
 
@@ -1011,9 +1010,10 @@ async def availability(
     )
     told: dict = {"installed": None}
     why = None  # why none of them can be used
-    read_as = _reached_by(provider)
+    read_as = standing.reached_by(provider)
     if kind in CLI_NAMES:
         why = await _cli_ready(request, provider, told)
+        standing.note(session, provider, told.get("signed_in"))
     elif kind == "anthropic" and not provider.api_key:
         why = "needs an API key"
     home = cli_home(request.app.state.settings.runtime_root, provider)
@@ -1031,8 +1031,8 @@ async def availability(
     if own is not None and again:
         session.expire_all()  # (the rows as they are now: the user may have changed one meanwhile)
         not_on_plan.again(session, provider)
-    if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
-        pass
+    if standing.reached_by(provider) != read_as:
+        pass  # (changed as it was read: how it looked is the old one's)
     elif why:
         down[provider.id] = ({"needs an API key": "without an API key"}.get(why, why), None)
     elif failed and failed.startswith(UNREACHABLE):

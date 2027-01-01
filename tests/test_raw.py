@@ -566,12 +566,17 @@ def test_agents_at_work_at_once_and_a_sub_agent_under_its_opener_each_have_their
                 mark("lead again"),
                 {"say": "Both started."},
             ],
-            # (Its calls come back at once, K-paralel-spawn: started again, it reads both reports.)
+            # (Its calls come back at once, K-paralel-spawn: started again, it reads each report as it
+            # comes, or both.)
             later_script=[mark("lead read"), {"say": "Both done."}],
-            later_when="B done",
+            later_when="done with it",
         ),
-        "Coder CLI": cli_of("coder", [mark("coder"), {"wait_for": str(go)}, {"say": "A done"}]),
-        "Tester CLI": cli_of("tester", [mark("tester"), {"wait_for": str(go)}, {"say": "B done"}]),
+        "Coder CLI": cli_of(
+            "coder", [mark("coder"), {"wait_for": str(go)}, {"say": "A: done with it"}]
+        ),
+        "Tester CLI": cli_of(
+            "tester", [mark("tester"), {"wait_for": str(go)}, {"say": "B: done with it"}]
+        ),
     }
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients=clients)
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
@@ -617,16 +622,18 @@ def test_agents_at_work_at_once_and_a_sub_agent_under_its_opener_each_have_their
         go.write_text("", encoding="utf-8")
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-        assert {a["name"]: marks(a["id"]) for a in snap["agents"]} == {
-            "Lead": ["lead", "lead again", "lead read"],
+        own = {a["name"]: marks(a["id"]) for a in snap["agents"]}
+        reads = len(own["Lead"]) - 2
+        assert reads in (1, 2) and own == {
+            "Lead": ["lead", "lead again", *["lead read"] * reads],
             "Coder": ["coder"],
             "Tester": ["tester"],
         }
         for one in snap[
             "agents"
-        ]:  # one run of one CLI each - the Lead's two: its first line and its last
+        ]:  # one run of one CLI each - the Lead's one more a read: its first line and its last
             kinds = [event["type"] for event in events(one["id"])]
-            runs = 2 if one["name"] == "Lead" else 1
+            runs = 1 + reads if one["name"] == "Lead" else 1
             assert (kinds[0], kinds[-1], kinds.count("system"), kinds.count("result")) == (
                 "system",
                 "result",

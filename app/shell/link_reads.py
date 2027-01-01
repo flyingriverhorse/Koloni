@@ -23,7 +23,8 @@ from typing import NamedTuple
 
 from app import git
 from app.shell import read_edges
-from app.shell.commands import _harm, _joined_words, _read_spellings, standing_asked
+from app.shell.commands import _harm, _read_spellings, standing_asked
+from app.shell.quoting import _joined_words
 from app.workspace import SECRET_FOLDERS, SECRET_PAIRS, far_or_device, secret_in_project
 
 # Tracked links followed at most, and for how long: past either the rest are listed by what they
@@ -32,13 +33,16 @@ MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
 # What the judge is shown of the list - its first links, each name and place cut, then how many
 # more - and of a lead: both together stay under the command's own limit
-# (`risk_judge.MOST_COMMAND_CHARS`), which `LEADS_UNASKED` holds them to.
+# (`risk_judge.SHORT_CHARS`), past which the judge is shown them cut (`look_facts`).
 MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000
 LISTED = "git tracks these links in this folder, and they lead away: "
-# A line's candidate paths `leads_away` looks at, at most (each spelling of a word, its pieces).
-MOST_NAMED = 256
+# A line's candidate paths looked at, at most (each spelling of a word, its pieces): more than an
+# ordinary line of 16,000 characters has (`command_facts.MOST_LIMITED`; measured: source code 889
+# in 0.13 s, a script of 4,100 characters 564 in 0.09 s, made-up words of three letters 3,975 in
+# 0.5 s) - 256 refused a script handed to `python -` for the words in it (K305).
+MOST_NAMED = 4096
 # Past this many characters a path is not looked at on Windows: where long paths are off, Python's
 # own look at it fails (MAX_PATH, 260 with the drive and the end) while git and the shells read it.
 _WIN_LONGEST = 247
@@ -184,8 +188,8 @@ def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
     judge's list, the most telling first (`_rank`: out of the project and onto a secret before
     the rest) and cut at MOST_SHOWN. Where one says it leads to a share or a device nothing is
     followed (a chain through it would dial it): each link is judged by what it says (`_says`),
-    those that say a place away listed, shares first, none cut by count - a list too long to look
-    at is a card (`risk_judge.LEADS_UNASKED`). Past MOST_TRACKED or FOLLOW_SECONDS the rest are
+    those that say a place away listed, shares first, none cut by count - a list too long is
+    shown the judge cut (`risk_judge.look_facts`). Past MOST_TRACKED or FOLLOW_SECONDS the rest are
     listed by what they say. One too long to look at on Windows is listed as leading away."""
     tops = [root.resolve(), *([project.resolve()] if project else [])]
     away = [f"{_q(path)} is too long a path to look at" for path in paths if _too_long(root / path)]
@@ -353,12 +357,14 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
 
 
 def _pieces(command: str) -> dict[str, None]:
-    """The candidate paths of a line (`leads_away`, `landings`): each word but its first, each way
-    a shell may read it (`_names_in`), and its pieces between `=`, `:` and `,` - none a share's
-    or a device's (a share would be dialled)."""
+    """The candidate paths of a line (`leads_away`, `landings`): each word but its first (that one
+    too where it is no program: PowerShell's here-string), each way a shell may read it
+    (`_names_in`), and its pieces between `=`, `:` and `,` - none a share's or a device's (a share
+    would be dialled)."""
+    said = _joined_words(command.strip())
     words = [
         word
-        for word in dict.fromkeys(_joined_words(command.strip())[1:])
+        for word in dict.fromkeys(said if command.lstrip().startswith(("@'", '@"')) else said[1:])
         if not any(map(far_or_device, _read_spellings(word)))
     ]
     return dict.fromkeys(
@@ -393,7 +399,8 @@ def landings(
 
 def _landing(here: Path, piece: str, tops: list[Path]) -> str:
     """Where a named path really lands, up to its first wildcard part, where a link moves it
-    (`landings`): its path from the top it is in, or its full path; "" where nothing moves it, it
+    (`landings`): its path from the top it is in, or its full path; "" where nothing moves it but
+    Windows, which drops the spaces and dots a name ends in (`' '` is the folder itself: K343), it
     is outside by its words, or it cannot be looked at."""
     parts = itertools.takewhile(lambda part: not glob.has_magic(part), Path(piece).parts)
     path = here.joinpath(*parts)
@@ -402,9 +409,12 @@ def _landing(here: Path, piece: str, tops: list[Path]) -> str:
         if not any(lexical.is_relative_to(top) for top in tops):
             return ""
         real = path.resolve()
+        plain = Path(*(part.rstrip(" .") for part in lexical.parts))
+        ways = [lexical, *lexical.parents]
+        read_so = plain != lexical and not any(one.is_symlink() for one in ways)
     except (OSError, ValueError, RuntimeError):  # (a NUL, a loop of links, a name too long)
         return ""
-    if os.path.normcase(real) == os.path.normcase(lexical):
+    if os.path.normcase(real) in map(os.path.normcase, [lexical, *([plain] if read_so else [])]):
         return ""
     top = next((top for top in tops if real.is_relative_to(top)), None)
     return real.relative_to(top).as_posix() if top else str(real)

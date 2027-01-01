@@ -37,8 +37,9 @@ def provider_call_id(given: str | None) -> str:
 
 class Commentary(str):
     """What a model said between its steps, on its way to who reads its words: not its answer.
-    shortcut: of Codex's app-server alone. Its `exec` (a step, a search) was not looked at for the
-    phase: its last message is its answer; read the phase there if that is ever commentary."""
+    shortcut: of Codex's app-server and Claude Code, natively. Codex's `exec` (a step, a search)
+    was not looked at for the phase: its last message is its answer; read the phase there if that
+    is ever commentary."""
 
     __slots__ = ()
 

@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 from app.agent import plan_document
-from app.agent.plan_document import ADDED, LEFT_OUT, as_document, stem
-from app.agent.words import APPROVED, APPROVED_DESIGN, approved_work
+from app.agent.plan_document import ADDED, LEFT_OUT, as_document, stem, title
+from app.agent.words import approved_work
 from app.api import runs
+from app.told.orchestrator import APPROVED, APPROVED_DESIGN
 from app.workspace import koloni
 from app.workspace.views import Refused
 from tests.test_agree_first import CARD, PLAN, said_by
@@ -25,6 +26,7 @@ from tests.test_spawn import begin, call, spawn, step
 from tests.test_spec_and_plan import OWN, SAID, switch
 from tests.test_take_in_scenarios import needs_git, ready
 
+GENERIC = ("Context", "Goal", "Steps:", "Overview", "**Summary**")
 DAY = r"\d{4}-\d\d-\d\d"
 DESIGN = {**CARD, "details": "Why: asked.\n\nDone when\n1. It exports", "name": "CSV dışa aktarım"}
 
@@ -59,6 +61,45 @@ def test_the_heads_are_the_ones_the_page_writes():
     assert f"'{end}'" in source and [f"'{one}'" in source for one in ADDED] == [True]
     for head in LEFT_OUT:
         assert f"`{head.replace(end, '${LEFT_OUT}')}`" in source
+
+
+@pytest.mark.parametrize(
+    ("plan", "called"),
+    [
+        ("# Gift cards\n\nBuyers can pay with one.\n\n1. a\n2. b", "Gift cards"),
+        ("## Plan: **Gift** `cards`\n1. a\n2. b", "Gift cards"),
+        ("Buyers can pay with one.\n\n## Hediye kartı\n\nwhy\n\n1. a\n2. b", "Hediye kartı"),
+        # Nothing here says what the plan is about: its document goes by the request's words.
+        ("Buyers can pay with one.\n\n1. a\n2. b", ""),
+        ("Buyers can pay with one.\n\n## Adımlar\n\n1. a\n2. b", ""),
+        ("# Plan\n\n1. a\n2. b", ""),
+        ("# Plan: Overview\n\n1. a\n2. b", ""),
+        *((f"# {one}\n\nwhy\n\n## Gift cards\n\n1. a\n2. b", "") for one in GENERIC),
+        # Only a whole word at its start with a mark after it is the kind: the rest is its name.
+        ("# Design - Gift cards\n1. a\n2. b", "Gift cards"),
+        ("# Login page redesign\n1. a\n2. b", "Login page redesign"),
+        ("# Redesign: the login page\n1. a\n2. b", "Redesign: the login page"),
+        ("# Port C# to F#\n1. a\n2. b", "Port C# to F#"),
+        ("# Pricing plan\n1. a\n2. b", "Pricing plan"),
+        ("# Plan-first mode\n1. a\n2. b", "Plan-first mode"),
+        ("## Step 1: Add it\n## Step 2: Try", ""),
+        ("```\n# a comment\n```\n1. a\n2. b\n\n## Details\n\n# Files", ""),
+    ],
+)
+def test_a_plan_is_called_by_its_first_heading(plan, called):
+    assert title(plan) == called
+
+
+def test_a_plan_turns_document_is_named_by_the_plan_not_by_the_request(
+    make_client, wait_run, project_dir
+):
+    """K179: "let customers keep a..." named the document of a plan for gift cards."""
+    client, _model = make_client([text(f"# Gift cards\n\n{PLAN}"), text("Done.")])
+    asked = "let customers keep a balance they can pay with"
+    cid, run_id = begin(client, project_dir, plan_first="plan", content=asked)
+    wait_run(client, cid, run_id)
+    wait_run(client, cid, approve(client, run_id))
+    assert list(documents(project_dir)) == ["plans/DAY-gift-cards.md"]
 
 
 @pytest.mark.parametrize("left_out", LEFT_OUT)

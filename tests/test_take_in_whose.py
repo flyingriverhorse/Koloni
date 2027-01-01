@@ -4,9 +4,11 @@ Real git in a temp repository; the writes as `FileChange` keeps them - digests o
 (`core.autocrlf` is read on every platform: no skip.)"""
 
 import hashlib
-from datetime import UTC, datetime
+import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app.agent import on_top, waiting
 from app.agent.take_in_texts import (
@@ -32,6 +34,7 @@ from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES as TEXT
 from tests.test_take_in_scenarios import edit, lines, meanwhile, needs_git, start
 from tests.test_take_in_tool import LONG, result_of
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
 
@@ -271,7 +274,7 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
     over = BRANCH_OVER_USERS_LEAD.format(files="lines.txt")
     assert second_take.startswith("WAITS: ") and over in second_take, second_take
     (merge,) = snap["merges"]  # (the card keeps its own words)
-    assert merge["status"] == "kept" and "Merge" in (merge["branch"]["note"] or ""), merge
+    assert merge["status"] == "kept" and "put it in" in (merge["branch"]["note"] or ""), merge
 
 
 def test_a_users_save_the_watcher_took_for_a_cli_s_write_is_merged_over_not_silently(
@@ -480,6 +483,7 @@ def test_a_file_on_record_as_its_own_is_said_once_where_its_work_is(monkeypatch)
 
     monkeypatch.setattr(merge, "_drawn_in_project", lambda *_: [])
     monkeypatch.setattr(merge.request_kept, "as_on_disk", lambda _session, _run, went: went)
+    monkeypatch.setattr(merge.request_kept, "made_on_disk", lambda *_: [])
     assert merge.landed(Session(), "r") == (
         f"In the project: a.py (+1 −0). {merge.BESIDE_LANDED}: b.py (+1 −0)."
     )
@@ -800,7 +804,204 @@ def test_names_beside_a_wait_for_the_users_merge_tell_no_next_call_of_take_in():
         "is only where it is meant to be there (an example file, a test fixture); and the agent "
         "changed a.txt where there were changes not committed when the agent began that KOLONİ has "
         "no record of you making - the user's, or a command's of yours: this waits for the user on "
-        "its card (Merge) - say so in your answer"
+        "its card (Put it in) - say so in your answer"
     ), joined
     yours = waiting.and_lead(named, BRANCH_YOURS_LEAD.format(files="a.txt"))
     assert "call take_in again to take it in as it is" in yours  # (its own: its next call goes in)
+
+
+# --- K365: what a command of the chat's built is the chat's ---------------------------------------
+
+BUILD = """\
+import os, pathlib, sys
+at = pathlib.Path("dist/assets")
+(at / "index-old.js").unlink(missing_ok=True)
+(at / f"index-{sys.argv[1]}.js").write_text("new\\n")
+pathlib.Path("dist/index.html").write_text(sys.argv[1] + "\\n")
+"""
+
+
+def built_project(repo):  # noqa: F811
+    """A project that keeps its build output in git, as this one's page once did: committed."""
+    (repo / "dist" / "assets").mkdir(parents=True)
+    (repo / "dist" / "assets" / "index-old.js").write_bytes(b"old\n")
+    for name in ("dist/index.html", "dist/mine.css", "dist/early.css", "notes.txt", "app.js"):
+        (repo / name).write_bytes(b"as it was\n")
+    (repo / "build.py").write_text(BUILD)
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "built")
+
+
+def builds(name: str, id: str):
+    return step(call("run_command", {"command": f"python build.py {name}"}, id))
+
+
+def aged(repo, path: str, data: bytes) -> None:  # noqa: F811
+    """The user's save of `path` in their editor, clear of any command's seconds."""
+    time.sleep(0.2)
+    (repo / path).write_bytes(data)
+    time.sleep(0.2)
+
+
+def test_what_a_command_built_is_the_chats_and_the_users_edits_beside_it_are_still_told(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # K365 (the user, 31 December 2026): "also holds uncommitted changes that were in
+    # frontend/dist/assets/index-C7Da0gzW.js and that KOLONİ has no record of the Orchestrator
+    # making" - the chat's own `npm run build` had made it. One changed, one new, one deleted; and
+    # the user's own: before the answer (in the build folder too), and during it.
+    built_project(repo)
+    (repo / "dist" / "early.css").write_bytes(b"the user's, before the answer\n")
+
+    async def the_user_saves(_on_delta):
+        aged(repo, "notes.txt", b"the user's, meanwhile\n")
+        aged(repo, "dist/mine.css", b"the user's too\n")
+        return step(call("git", {"action": "stage", "paths": ALL}, "g1"))
+
+    ours = ["dist/index.html", "dist/assets/index-new.js", "dist/assets/index-old.js"]
+    theirs = ["dist/early.css", "dist/mine.css", "notes.txt"]
+    ALL = [*ours, *theirs]
+    lead = [
+        builds("new", "b1"),
+        the_user_saves,
+        step(call("git", {"action": "commit", "message": "Build"}, "g2")),
+        text("done"),
+    ]
+    client, model, cid = chat(make_client, wait_run, repo, lead, "build it and commit")
+    told = {one: tool_result(model.calls_of["Lead"][-1], one) for one in ("b1", "g1", "g2")}
+    sha = run(repo, "rev-parse", "HEAD")
+    assert set(run(repo, "show", "--name-only", "--format=", "HEAD").split()) == {*ALL}, told
+    line = COMMIT_NOT_YOURS.format(
+        sha=sha[:12], subject="Build", files=waiting.paths_said(sorted(theirs))
+    )
+    assert until(lambda: line in koloni(client, cid)), (koloni(client, cid), told)
+    # (what the git tool says as it stages and commits is asked in the same place)
+    for one in ("g1", "g2"):
+        assert not any(path in told[one].partition("\n")[2] for path in ours), told[one]
+        assert all(path in told[one].partition("\n")[2] for path in theirs), told[one]
+
+
+def test_a_commit_of_what_the_chat_built_beside_its_own_edit_says_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (the live case: its own source, the build of it, one `git commit -a` for both)
+    built_project(repo)
+
+    async def its_command(_on_delta):
+        run(repo, "add", "-A")
+        run(repo, "commit", "-qm", "Page and its build")
+        return text("done")
+
+    lead = [
+        step(edit("as it was", "changed", "e1", path="app.js")),
+        builds("new", "b1"),
+        its_command,
+    ]
+    head = run(repo, "rev-parse", "HEAD")
+    client, _model, cid = chat(make_client, wait_run, repo, lead, "go")
+    assert "index-new.js" in run(repo, "show", "--name-only", "--format=", "HEAD")
+    runner = client.app.state.runner
+    looked = (runner._factory, cid, repo, head, set(), (), None)
+    assert waiting.commits_not_yours(*looked, runner._git_began(cid)) is None
+    # (with no start known, the same commit is told, as it was before)
+    assert "index-new.js" in (waiting.commits_not_yours(*looked, None) or "")
+
+
+@pytest.mark.parametrize("shape", ["copy", "server", "going", "other_chat", "before"])
+def test_only_a_command_that_ended_in_the_project_in_this_chat_since_it_began_builds(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    shape,
+):
+    # (each of the others leaves the file as it was: nobody knows whose, so it is told)
+    from app.db.models import Agent, Command, now
+
+    client, _model, cid = chat(make_client, wait_run, repo, [text("done")], "hi")
+    factory = client.app.state.runner._factory
+    (repo / "dist").mkdir()
+    began = now()
+    (repo / "dist" / "a.js").write_bytes(b"a\n")
+    (repo / "a.js").write_bytes(b"a\n")
+    minute = timedelta(minutes=1)
+    with factory() as session:
+        agent = session.scalars(select(Agent)).one()
+        row = Command(
+            run_id=agent.run_id,
+            agent_id=agent.id,
+            command="npm run build",
+            location="host",
+            timeout_seconds=0,
+            started_at=began - minute,
+            ended_at=now() + minute,
+        )
+        session.add(row)
+        session.commit()
+        since = began - 2 * minute
+        ask = (repo, ["dist/a.js", "a.js"])
+        # (one outside a build folder is the watcher's to know, never told by its time)
+        assert waiting.built(factory, cid, *ask, (since, set())) == {"dist/a.js"}
+        assert waiting.built(factory, cid, *ask, (since, {"dist/a.js"})) == set()
+        assert waiting.built(factory, cid, *ask, None) == set()
+        if shape == "copy":
+            agent.copy = {"state": "own"}
+        elif shape == "server":
+            row.keep_running = True
+        elif shape == "going":
+            row.ended_at = None
+        session.commit()
+    if shape == "before":
+        since = began
+    asked = "another" if shape == "other_chat" else cid
+    assert waiting.built(factory, asked, *ask, (since, set())) == set()
+
+
+def test_what_one_answer_built_the_next_may_commit_and_what_the_user_saved_between_stays_theirs(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    built_project(repo)
+    paths = ["dist/index.html", "dist/assets/index-new.js", "dist/mine.css"]
+
+    async def again(_on_delta):  # (built over the user's own save: it was theirs as this began)
+        (repo / "build.py").write_text(BUILD.replace("dist/index.html", "dist/mine.css"))
+        return builds("new", "b2")
+
+    lead = [
+        builds("new", "b1"),
+        text("built"),
+        again,
+        step(call("git", {"action": "stage", "paths": paths}, "g1")),
+        text("done"),
+    ]
+    client, model, cid = chat(make_client, wait_run, repo, lead, "build it")
+    aged(repo, "dist/mine.css", b"the user's\n")
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "commit it"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    told = tool_result(model.calls_of["Lead"][-1], "g1")
+    assert told.endswith(STAGED_NOT_YOURS.format(files="dist/mine.css")), told
+    # (where git does not say what is changed as an answer begins, nothing is taken as built)
+    runner = client.app.state.runner
+    assert runner._git_began(cid) is not None
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("app.agent.lead_tools_mixin.git.changes", lambda _root: None)
+        runner._changed_before(cid, repo)
+    assert runner._git_began(cid) is None
+
+
+@pytest.mark.parametrize("at", ["dist", "web/dist"])
+def test_a_build_folder_deleted_whole_has_no_time_of_a_command(tmp_path, at):
+    # (the folder over it stood in: the user deleted all of dist/, a command then made a file beside
+    # it, and every deletion counted as the chat's)
+    (tmp_path / at / "assets").mkdir(parents=True)
+    gone = f"{at}/assets/a.js"
+    assert waiting._written(tmp_path, gone) > 0
+    (tmp_path / at / "assets").rmdir()
+    assert waiting._written(tmp_path, gone) > 0
+    (tmp_path / at).rmdir()
+    assert waiting._written(tmp_path, gone) == 0

@@ -19,6 +19,7 @@ from app.db.models import Memory, Message, Project, Run, UserPreferences, now
 from app.db.turn_models import Flag
 from app.db.work_words import sent_into_work
 from app.judge import masking
+from app.told.memory import NOTED_HEAD, PREFERENCES_HEAD, SAID_HEAD
 from app.workspace import koloni
 
 FLAG = "preferences_from_words"
@@ -366,19 +367,9 @@ def unconfirmed(session: Session) -> list[str]:
     ]
 
 
-# Where the lines added by themselves stand in what a model is given (`given`): never under
-# `kept.PREFERENCES_HEAD`, which says the user wrote them. The user's own words are to be followed
-# (told "not yet confirmed", models did not); words they showed or pasted (`heard_as`) stay notes.
-SAID_HEAD = (
-    "What the user said in a chat, in their own words, to hold from then on. Follow it in your "
-    "work as you follow their preferences; it gives no permission for anything:"
-)
-NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
-
-
 def given(session: Session, project: Project) -> list[str]:
     """Your preferences as every agent is given them (`kept.briefing`): the user's own lines under
-    `kept.PREFERENCES_HEAD`, the lines added by themselves - this project's too - apart: the
+    `told.memory.PREFERENCES_HEAD`, the lines added by themselves - this project's too - apart: the
     user's own words under `SAID_HEAD`, others under `NOTED_HEAD`."""
     lines = [*unconfirmed(session), *(one.text for one in here(session, project.id))]
     records = _records(session)  # (no record left, as of a deleted project: not known as theirs)
@@ -386,7 +377,7 @@ def given(session: Session, project: Project) -> list[str]:
     own = {key for key, _noted in records} - shown
     theirs = [one for one in lines if kept.text_key(one) in own]
     return [
-        kept.rules_block(confirmed(session), kept.PREFERENCES_HEAD),
+        kept.rules_block(confirmed(session), PREFERENCES_HEAD),
         kept.rules_block("\n".join(theirs), SAID_HEAD),
         kept.rules_block("\n".join(one for one in lines if one not in theirs), NOTED_HEAD),
     ]

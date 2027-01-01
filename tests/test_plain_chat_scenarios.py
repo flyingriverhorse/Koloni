@@ -32,7 +32,8 @@ import pytest
 from alembic import command
 from sqlalchemy import func, select
 
-from app.db.models import BacklogTask, Compare, Memory, Merge
+from app.db.models import BacklogTask, Memory, Merge
+from app.llm.model_client import ModelUnavailable
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
 from tests.test_budget_scenarios import PRICE
@@ -201,13 +202,14 @@ def test_every_folders_chats_are_listed_together_the_plain_ones_with_no_folder(
     assert by_id[loose]["kept"] is False
 
 
-def test_a_listed_chat_says_whether_the_user_wrote_in_it(make_client, wait_run):
-    # (The first steps are done once any chat has the user's message: 0.1.0-ilk-calistirma.)
-    client, _ = make_client([text("hi")])
-    written, empty = plain(client), plain(client)
+def test_a_listed_chat_says_whether_the_user_was_answered_in_it(make_client, wait_run):
+    # (The first steps are done once a message of the user's was answered: a failed one is not.)
+    client, _ = make_client([text("hi"), ModelUnavailable("model server unreachable: refused")])
+    written, failed, empty = plain(client), plain(client), plain(client)
     done(wait_run(client, written, say(client, written)))
-    by_id = {one["id"]: one for one in client.get("/api/conversations").json()}
-    assert (by_id[written]["wrote"], by_id[empty]["wrote"]) == (True, False)
+    wait_run(client, failed, say(client, failed))
+    by_id = {one["id"]: one["answered"] for one in client.get("/api/conversations").json()}
+    assert (by_id[written], by_id[failed], by_id[empty]) == (True, False, False)
 
 
 # --- what its agents are given ---------------------------------------------------------------
@@ -221,7 +223,7 @@ def test_a_plain_chats_lead_is_offered_only_what_needs_no_folder(make_client, wa
     # every agent's at its own work: K-gecmis-zengin; the Orchestrator's turn tools need no folder:
     # 0.1.11's D3/D4, suggest_preference and note_model)
     at_work = {"stop_agent", "agents_at_work", "update_plan", "note_decision", "ask_advisor"}
-    at_work |= {"suggest_preference", "note_model"}
+    at_work |= {"suggest_preference", "note_model", "open_folder", "mark_findings", "tell_user"}
     assert set(names(model.tool_args[0])) == PLAIN - {"message_agent"} | {"recall_output"} | at_work
     lead = snap["agents"][0]
     assert set(lead["tools"]) == PLAIN and lead["mcp"] == []
@@ -575,8 +577,8 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     assert moved.status_code == 200 and moved.json()["project_id"] == there, moved.text
 
 
-@pytest.mark.parametrize("kind", ["copy", "comparison", "backlog"])
-def test_a_chat_with_a_kept_copy_a_comparison_or_a_backlog_task_is_not_moved(
+@pytest.mark.parametrize("kind", ["copy", "backlog"])
+def test_a_chat_with_a_kept_copy_or_a_backlog_task_is_not_moved(
     make_client, wait_run, project_dir, tmp_path, kind
 ):
     client, _ = make_client([text("hi")])
@@ -597,8 +599,6 @@ def test_a_chat_with_a_kept_copy_a_comparison_or_a_backlog_task_is_not_moved(
                     kept_in="kept-1",
                 )
             )
-        elif kind == "comparison":  # (waiting for the user's choice of a side)
-            session.add(Compare(conversation_id=cid, sides=[]))
         else:
             session.add(
                 BacklogTask(

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Merge, Price, Usage } from '../api/types'
@@ -40,7 +40,8 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
     id: 'm',
     run_id: 'r2',
     agent_id: 'k-r2',
-    status: 'pending',
+    status: 'kept',
+    kept_in: 'C:/koloni/kept',
     files: [],
     created_at: 't',
     decided_at: null,
@@ -73,7 +74,7 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   // The plain answer before it has nothing under it: it opened nobody, changed nothing.
   const line = screen.getByRole('region', { name: WORK })
   expect(screen.getAllByRole('region', { name: WORK })).toHaveLength(1)
-  expect(within(line).getByText('1 agent · 2 files changed · changes to take in or discard')).toBeInTheDocument()
+  expect(within(line).getByText('1 agent · 2 files changed · changes to put in or throw away')).toBeInTheDocument()
   expect(line.querySelector('table')).toBeNull()
   // Nothing is read for a cost until it is asked for: no request per message of the chat.
   expect(onUsage).not.toHaveBeenCalled()
@@ -86,7 +87,7 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   // (of the same as the cost: KOLONİ's own requests of the answer with its agents' 2,000)
   expect(within(line).getByText('2k')).toHaveAttribute('title', 'in 2,100 · out 55')
   expect(line).toHaveTextContent('Cost at your prices.')
-  expect(within(line).getByRole('row', { name: 'Left open changes to take in or discard' })).toBeInTheDocument()
+  expect(within(line).getByRole('row', { name: 'Left open changes to put in or throw away' })).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'View changes' }))
   expect(onOpenChange).toHaveBeenCalledWith('f1')
 })
@@ -122,7 +123,8 @@ test('details opened come into view, and again once what they cost is read and t
     expect(into.mock.contexts[0]).toBe(line)
     read(usage([row({ cost: { amount: 0.42, currency: 'USD' } })]))
     await within(line).findByText('≈ $0.42')
-    expect(into).toHaveBeenCalledTimes(2)
+    // (Its effect can run a moment after the words are there: a slow machine of GitHub's.)
+    await waitFor(() => expect(into).toHaveBeenCalledTimes(2))
     // A price written later reads it again: whatever the user looks at by then stays.
     rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
     await within(line).findByText('What qwen used: its cost is not known.')

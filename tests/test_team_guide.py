@@ -447,8 +447,11 @@ def before():
     told["description"] = told["description"].replace(
         "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
     )
-    # That a role has no tool to write files (K101, 0.2.3), guide or not.
-    told["description"] += " (changes no files)"
+    # What each role can do, by its tools (0.2.5), guide or not.
+    told["description"] = told["description"].replace(
+        "code.\n", "code. (can only change files (in part))\n"
+    )
+    told["description"] += " (can only read files (in part))"
     # Who makes a role (0.2.4): a last line, guide or not.
     told["description"] += f"\n{ROLES_BY_THE_USER}"
     # When a message is for (S3, 0.2.0): a sentence more, each.
@@ -568,14 +571,14 @@ def test_the_guide_is_described_without_address_or_key_and_with_the_note_as_data
 def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
     import json
 
-    from app.toolbox.tools import DISCUSS_SCHEMA, message_schema, spawn_schema, tool_schemas_for
+    from app.toolbox.tools import discuss_schema, message_schema, spawn_schema, tool_schemas_for
 
     was = before()
     same = lambda a, b: json.dumps(a, ensure_ascii=False) == json.dumps(b, ensure_ascii=False)  # noqa: E731
     assert same(spawn_schema(roles()), was["spawn_agent"])
     assert same(spawn_schema(roles(), []), was["spawn_agent"])
     assert same(message_schema([]), was["message_agent"])
-    assert same(DISCUSS_SCHEMA, was["discuss"])
+    assert same(discuss_schema(), was["discuss"])
     offered = tool_schemas_for(["spawn_agent", "message_agent", "discuss"], roles(), always=True)
     assert same(offered, [was["spawn_agent"], was["message_agent"], was["discuss"]])
 
@@ -606,7 +609,7 @@ def test_with_a_guide_spawn_agent_takes_a_provider_and_a_model():
 
 
 def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait_run, project_dir):
-    from app.agent import TEAM_PROMPT
+    from app.told.everyone import TEAM_PROMPT
     from tests.test_agent_talk import tool_named
     from tests.test_chat_flow import start, text
 
@@ -620,7 +623,9 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         '- "Local" (OpenAI-compatible server, API, on this computer). The user\'s note: "Free; small jobs."'
         in model.calls[0][0]["content"]
     )
-    assert "127.0.0.1" not in str(model.tool_args[0]) + str(model.calls[0])
+    assert local["base_url"] and local["base_url"] not in str(model.tool_args[0]) + str(
+        model.calls[0]
+    )
     assert {"provider", "model"} <= set(spawn["parameters"]["properties"])
     assert TEAM_PROMPT in model.calls[0][0]["content"]
 
@@ -638,6 +643,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         "job",
         "background",
         "step",
+        "round_why",
     ]
     assert "Local" not in spawn["description"] and "Free" not in model.calls[1][0]["content"]
     assert TEAM_PROMPT not in model.calls[1][0]["content"]
@@ -646,7 +652,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
 def test_an_agent_that_cannot_open_sub_agents_is_told_nothing_of_the_guide(
     make_client, wait_run, project_dir
 ):
-    from app.agent import TEAM_PROMPT
+    from app.told.everyone import TEAM_PROMPT
     from tests.test_chat_flow import text
     from tests.test_spawn import begin, spawn
 
@@ -663,7 +669,7 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
 ):
     """After the user asked, in Turkish, for an agent on a provider that was not there:
     the lead answered in English that it did not understand."""
-    from app.agent import LANGUAGE_PROMPT, PROVIDERS_PROMPT, REPORT_ONCE
+    from app.told.orchestrator import LANGUAGE_PROMPT, PROVIDERS_PROMPT, REPORT_ONCE
     from tests.test_chat_flow import text
     from tests.test_spawn import begin, spawn
 
@@ -696,8 +702,8 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
 
 
 def test_the_guide_says_a_provider_is_also_picked_when_the_user_asks_for_it_by_name():
-    from app.agent import TEAM_PROMPT
     from app.teams.team import describe, guide
+    from app.told.everyone import TEAM_PROMPT
 
     head, *providers = describe(guide([row("Local"), row("Codex", "codex_cli")])).splitlines()
     assert len(providers) == 2  # still one line, above one line for each provider

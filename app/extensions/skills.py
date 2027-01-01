@@ -29,14 +29,6 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_SKILL_MD = 256 * 1024
 # The most of a skill's description each agent is told, at every request it makes (`line`).
 MAX_LINE = 400
-# How every list of them starts, whoever is told it (`skills_mixin`, `claude_skills`).
-LISTED = "Skills - ready instructions for kinds of work"
-# Told after the list of its skills to an agent that may open others.
-HANDED_ON = (
-    " An agent you hand work to sees those it can use: name a skill in its task only where the "
-    "user named it, and leave what a skill is for to the skill - no form of your own in the task. "
-    "Give a skill's text only to an agent that said it could not open it."
-)
 # An upload's base64 (`skill_upload`): 4 characters for 3 bytes, with room for padding
 # and a .zip's own headers.
 MAX_ENCODED = (MAX_BYTES + 64 * 1024) * 4 // 3

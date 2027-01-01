@@ -4,7 +4,6 @@ Part of `app.git`: the package's `__init__` runs git, this module asks it."""
 
 import contextlib
 import os
-import re
 import tempfile
 import time
 from collections.abc import Iterable
@@ -135,7 +134,18 @@ def where(project: Path) -> dict | None:
     shortcut: a project in a subfolder of a repository shows no git, as it is offered no
     commit (`repository`); read the repository above it if users of monorepos miss it."""
     try:
-        return core._where(project, *core._looking(project))
+        return core.looked(project)
+    except core.NotInTime:
+        return None
+
+
+def looked(project: Path, seconds: float | None = None) -> dict | None:
+    """`where`, but `NotInTime` where git did not answer in time (`seconds`, else LOOK_SECONDS):
+    whether the project shows git is not known then, and None says it shows none."""
+    try:
+        return core._where(project, *core._looking(project, seconds=seconds))
+    except core.NotInTime:
+        raise
     except core.Refused:
         return None
 
@@ -692,9 +702,9 @@ def turn_note(
     doer; None where there were none or several ("during this turn"). `said`: (agent, what
     it reported). `own`: the branch KOLONİ's own `git` tool last switched the project to on an
     agent's call - the call is the report. `koloni` (G21, G22): what KOLONİ did itself this turn -
-    its agents' worktrees (no line: KOLONİ opened them) and the branches it merged, each with its
-    commit (a reported branch merged and removed is "seen: merged", never "not seen"). None
-    where there is nothing to say. Lines of text, never run anywhere."""
+    its agents' worktrees (no line: KOLONİ opened them) - and the branches it merged, now or in an
+    earlier turn, each with its commit (a reported branch merged and removed is "seen: merged",
+    never "not seen"). None where there is nothing to say. Lines of text, never run anywhere."""
     lines = []
     trees = {core.folder_key(one, project) for one in koloni[0]}
     told_branches = {one.get("branch") for _who, one in said} | set(own)
@@ -724,7 +734,7 @@ def turn_note(
     folders = trees | {core.folder_key(one["path"], project) for one in after["worktrees"]}
     for who, one in said:
         lines += core._said_lines(who, one, before, after, project, folders, koloni[1])
-    return "\n".join(lines) or None
+    return "\n".join(dict.fromkeys(lines)) or None  # (reported twice, it is said once)
 
 
 def _said_lines(
@@ -737,18 +747,21 @@ def _said_lines(
     merged: dict[str, str | None],
 ) -> list[str]:
     """`turn_note`'s lines of what one agent reported: what git does not show ("said, not seen in
-    git"), and its branch KOLONİ merged this turn ("seen: merged") - its worktree, KOLONİ's own,
-    went with it (`folders` holds KOLONİ's)."""
+    git"), and its branch KOLONİ merged ("seen: merged") - its worktree, KOLONİ's own, went with it
+    (`folders` holds KOLONİ's of this turn)."""
     # (Commits are looked for on the project's own branch only: made in another worktree
     # or on another branch, its HEAD does not show them.)
     here = not one.get("worktree") and one.get("branch") in (None, after["branch"])
     branch = one.get("branch")
     gone = bool(branch) and branch not in after["names"]
+    came_in = gone and branch in merged
     missing = [
-        *([f"branch {branch}"] if gone and branch not in merged else []),
+        *([f"branch {branch}"] if gone and not came_in else []),
         *(
             [f"a worktree at {one['worktree']}"]
-            if one.get("worktree") and core.folder_key(one["worktree"], project) not in folders
+            if one.get("worktree")
+            and not came_in
+            and core.folder_key(one["worktree"], project) not in folders
             else []
         ),
         *(
@@ -792,30 +805,3 @@ def reported(args: dict, project: Path) -> dict:
             "it; a network path or another place is not taken"
         )
     return said
-
-
-def restore_at(project: Path, commit: str, rel: str) -> str | None:
-    """Put a file of the working tree back as `commit` holds it, by the user's click (Put back).
-    It goes through the repository's own filters and line ends (`git restore --source`); the index
-    is left as it is. None: done; else why not."""
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
-        return "no such commit"
-    try:
-        git, _folder = core.repository(project)
-    except core.Refused as exc:
-        return str(exc)
-    code, _out, said = core._in(
-        project,
-        git,
-        "restore",
-        f"--source={commit}",
-        "--worktree",
-        "--",
-        rel,
-        seconds=core.SHORT_SECONDS,
-    )
-    return (
-        None
-        if code == 0
-        else (said.decode("utf-8", "replace").strip() or "git could not put it back")
-    )

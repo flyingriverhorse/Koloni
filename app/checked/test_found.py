@@ -10,12 +10,11 @@ from app.shell.commands import plain
 
 
 class Counts(NamedTuple):
-    """What a run's summary says: passed, failed (errors with them), skipped - of `unit`."""
+    """What a run's summary says: passed, failed (errors with them), skipped."""
 
     passed: int
     failed: int
     skipped: int
-    unit: str = "tests"
 
     @property
     def total(self) -> int:
@@ -83,7 +82,7 @@ def _go(text: str) -> Counts | None:
         sum(bool(re.match(r"ok\s+\S", line)) for line in lines),
         sum(bool(re.match(r"FAIL\s+\S+\s", line)) for line in lines),
     )
-    return Counts(*packages, 0, "packages") if any(packages) else None
+    return Counts(*packages, 0) if any(packages) else None
 
 
 def _cargo(text: str) -> Counts | None:

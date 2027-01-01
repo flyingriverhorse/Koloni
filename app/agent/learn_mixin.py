@@ -15,7 +15,7 @@ from app.agent.ctx import Ctx
 from app.api.usage import over_month
 from app.db.models import Message, Project, ProjectKnowledge
 from app.llm.model_client import ModelUnavailable
-from app.memory import knowledge, knows, learning
+from app.memory import addresses, knowledge, knows, learning
 from app.shapes.schemas import Knowledge
 from app.shapes.serialize import message_out
 from app.toolbox.tools import ToolError
@@ -30,9 +30,9 @@ NOT_HERE = (
 )
 NOTHING = "nothing was learned: {why}"
 UNNAMED = (
-    "{text} is no source: name a file or folder that is in the project by its path, an address in "
-    "full (https://…; a GitHub repository's too), a folder on this computer by its full path, or a "
-    "topic as research: <topic>"
+    "{text} is no source: name a file or folder that is in the project by its path (`.` for the "
+    "whole project, its code too), an address in full (https://…; a GitHub repository's too), a "
+    "folder on this computer by its full path, or a topic as research: <topic>"
 )
 OVER = (
     "nothing was learned: KOLONİ is {over}. Tell the user so: they raise it in Settings › Limits "
@@ -112,13 +112,8 @@ def _taken_over(session, cid: str, root: str, row: ProjectKnowledge) -> Message 
 
 
 def _unchanged(before: dict | None, record: dict) -> bool:
-    """Whether learning a source again found nothing of it changed (the project's code: no file
-    read again, and as many as before)."""
-    if before is None:
-        return False
-    if "scanned_again" in record:
-        return not record["scanned_again"] and record["guide_from"] == before.get("guide_from")
-    return record.get("changed") == 0
+    """Whether learning a source again found nothing of it changed."""
+    return before is not None and record.get("changed") == 0
 
 
 def _asked(args: dict, root: str) -> tuple[str, str]:
@@ -173,7 +168,7 @@ def _said(one: AtWork) -> tuple[str, str]:
         again = "" if one.before is None else " again"
         text = f"Learned {topic}{again}, {_count(one.known, record)}"
         told = f" - {knowledge.said_of(record)}"
-    anew = "" if one.before is None or knowledge.is_code(one.known) else ANEW
+    anew = "" if one.before is None else ANEW
     return text, f"{told}{anew}. Its guide: {guide}"
 
 
@@ -321,7 +316,7 @@ class LearnMixin:
                 return
             if why is not None:
                 text, status = f"Not learned{again}: {why}", "failed"
-                told = f" was not learned{again}: {why}."
+                told = f" was not learned{again}: {addresses.told(why)}"
             else:
                 status, (text, told) = "learned", _said(one)
             await _till_done(lambda: self._learning_line(ctx, line_id, text, status))

@@ -1,7 +1,7 @@
 import { Cpu } from '@phosphor-icons/react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import { type Effort, type Provider, type RoleModel, type Tier, TIERS } from '../api/types'
+import { type Effort, type ModelFacts, type Provider, type RoleModel, type Tier, TIERS } from '../api/types'
 import { autoPicked, modelName, pickedWhy } from '../shell/modelName'
 import { useConfirm } from '../shell/Confirm'
 import { usePanel } from '../shell/usePanel'
@@ -54,11 +54,11 @@ export const SWITCH_COSTS =
   'Another model has no cache of this chat yet: its next answer writes everything it is sent to the cache again, so it costs more.'
 
 /**
- * B-193: the model a provider runs on where nothing names one: its default, else for a CLI the one KOLONİ names
- * (app/llm/providers.py `stand_in`, the same rule) - of what its list lets agents use, the first of the tier nearest
- * balanced, fast before strongest, else the first. Null: an HTTP provider's own, or a CLI's own default, model unknown.
+ * B-193: the model an agent runs on at a provider where nothing names one: its default, else for a CLI the one KOLONİ
+ * names (app/llm/providers.py `stand_in`, the same rule) - of what its list lets agents use, the first of the tier nearest
+ * balanced, fast before strongest, else the first. Null: an HTTP provider's own, or a CLI's own default.
  */
-export function runsOn(p: Provider | undefined): string | null {
+function agentsOn(p: Provider | undefined): string | null {
   if (!p || p.default_model || p.kind === 'openai_compat' || p.kind === 'anthropic') return p?.default_model ?? null
   const mine = p.models.filter(m => m.agents !== false && m.enabled !== false)
   const far = (tier: Tier) => Math.abs(TIERS.indexOf(tier) - 1) * 10 + TIERS.indexOf(tier)
@@ -66,8 +66,16 @@ export function runsOn(p: Provider | undefined): string | null {
   return (tiered[0] ?? mine[0])?.name ?? null
 }
 
+/** The same for the chat's own model, the Orchestrator's (`lead_model`, the same rule): on a new install the first of the
+ *  list's strongest tier, open to agents or not. */
+export function runsOn(p: Provider | undefined): string | null {
+  const strongest = p?.strong_lead && p.models.find(m => m.tier === 'strongest' && m.enabled !== false)
+  const cli = p?.kind !== 'openai_compat' && p?.kind !== 'anthropic'
+  return p?.default_model || (cli && strongest && strongest.name) || agentsOn(p)
+}
+
 /** The model a turn would run on with the panel as it is: the name typed, else the provider's ('' unknown). */
-const typedOr = (model: string, picked: Provider | undefined) => model.trim() || runsOn(picked) || ''
+const typedOr = (model: string, picked: Provider | undefined, unnamed = runsOn) => model.trim() || unnamed(picked) || ''
 
 /**
  * The button's words, the model first: a narrow chat's "…" cuts the least of it, and the provider and the lead give way
@@ -102,8 +110,8 @@ function ButtonLabel({
 type Picked = { model: string; why: string | null }
 
 /**
- * The model Copilot's auto or fusion picked for this chat's latest turn (its run's Lead, as statusLine.ts reads it: not a
- * comparison's other side), and Copilot's reason (`pickedWhy`): only where that Lead ran on the routing the chat uses now, of
+ * The model Copilot's auto or fusion picked for this chat's latest turn (its run's Lead, as statusLine.ts reads it),
+ * and Copilot's reason (`pickedWhy`): only where that Lead ran on the routing the chat uses now, of
  * that provider. (A turn that starts says nothing until Copilot says its pick.)
  */
 function usePicked(provider: string | undefined, routing: string | null): Picked | null {
@@ -129,12 +137,45 @@ function buttonWords(label: string, picked: Picked | null) {
 export function nowOf(providers: Provider[], providerId: string | null, modelId: string | null) {
   const used = providers.find(p => p.id === providerId) ?? providers[0]
   const usedModel = (providerId && modelId) || runsOn(used)
-  // A CLI's own default is said (B-193).
+  // A CLI's own default is said (B-193), by the name its own list marks where that was read.
   const cliOwn = used && !usedModel && used.kind !== 'openai_compat' && used.kind !== 'anthropic'
-  const rest = used
-    ? `${used.name}${usedModel ? ` · ${modelName(usedModel)}` : cliOwn ? '’s own default (unknown model)' : ''}`
-    : 'no provider'
+  const own = `’s own default${used?.own_default ? ` (${used.own_default})` : ''}`
+  const rest = used ? `${used.name}${usedModel ? ` · ${modelName(usedModel)}` : cliOwn ? own : ''}` : 'no provider'
   return { used, usedModel, rest, label: rest }
+}
+
+/** The same for the Orchestrator itself: on its role's own provider and model, where it has one, as the server does (`resolved`). */
+export function leadOn(
+  providers: Provider[],
+  start: { provider_id: string | null; model_id: string | null },
+  lead: Props['lead'],
+) {
+  const own = providers.find(p => p.id === lead?.provider_id)
+  const at = own?.id ?? start.provider_id
+  return nowOf(providers, at, (own && lead?.model_id) || (at === start.provider_id ? start.model_id : null))
+}
+
+// How each CLI stood as this page asked it for its list: once, and again only after a sign-in or a restart of KOLONİ.
+const asked = new Map<string, string>()
+
+/**
+ * Where Codex's own default would be called unknown, its list is read, which marks it: the server keeps that in memory
+ * alone. Only Codex marks one, on its own account; no model is asked.
+ */
+export function useOwnDefault(p: Provider | undefined, model: string | null) {
+  const marks = p && !model && !p.base_url && p.kind === 'codex_cli' ? p.id : null
+  const known = !!p?.own_default
+  const stands = useApp(s => s.health && (s.health.provider_id === marks ? s.health.state : 'not read'))
+  useEffect(() => {
+    if (!marks || !stands) return
+    if (known) return void asked.delete(marks)
+    if (asked.get(marks) === stands) return
+    asked.set(marks, stands)
+    const { availability, loadProviders } = useApp.getState()
+    availability(marks)
+      .then(loadProviders)
+      .catch(() => {}) // (not told: the name stays unknown)
+  }, [marks, known, stands])
 }
 
 /**
@@ -224,6 +265,16 @@ function RoutingField({
   )
 }
 
+/** Beside a small model picked for the chat, in a line and stopping nobody: its row's tier, else the catalogue's word of it. */
+function SmallLead({ picked, model, facts }: { picked?: Provider; model: string; facts?: ModelFacts | null }) {
+  if (!model || (picked?.models.find(m => m.name === model)?.tier ?? facts?.tier) !== 'fast') return null
+  return (
+    <div className="muted cmd-approval-note">
+      Small models may skip steps as the Orchestrator. They do well as agents it opens.
+    </div>
+  )
+}
+
 /** This conversation's model: the Orchestrator's (unless its role has its own); agents run on their roles'. */
 export function ModelPicker({
   providers,
@@ -256,6 +307,7 @@ export function ModelPicker({
   const [error, setError] = useState<string | null>(null)
 
   const { used, usedModel, rest, label } = nowOf(providers, providerId, modelId)
+  useOwnDefault(used, usedModel)
   const lastPick = usePicked(used?.name, usedModel)
   const words = buttonWords(label, lastPick)
   const picked = providers.find(p => p.id === provider) ?? providers[0]
@@ -341,7 +393,8 @@ export function ModelPicker({
           />
         </div>
       )}
-      <RoleModelsLine picked={pickedModel} onRoleModels={onRoleModels} />
+      {!own && <SmallLead picked={picked} model={model.trim()} facts={facts} />}
+      <RoleModelsLine picked={pickedModel} follows={typedOr(model, picked, agentsOn)} onRoleModels={onRoleModels} />
       {switching && <div className="muted cmd-approval-note">{SWITCH_COSTS}</div>}
       <div className="field">
         <label htmlFor="pick-lead-effort">Thinking</label>
@@ -386,7 +439,12 @@ export function ModelPicker({
         onClick={toggle}
       >
         <Cpu size={13} />
-        <ButtonLabel provider={used?.name} model={usedModel} rest={rest} picked={lastPick} />
+        <ButtonLabel
+          provider={used?.name}
+          model={usedModel ?? used?.own_default ?? null}
+          rest={rest}
+          picked={lastPick}
+        />
       </button>
       {open && pickForm()}
     </div>

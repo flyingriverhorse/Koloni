@@ -1,7 +1,7 @@
 """A message's chain, and what of KOLONİ is still at work.
 
 A chain is the turn of the user's own message - or of their click with no words of theirs, an
-approved plan's work or Change and redo's (`Run.users_click`) - and the answers its agents'
+approved plan's work (`Run.users_click`) - and the answers its agents'
 reports wake (`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what
 the message said (the roles it names, whether its turns have take_in) count for all of them.
 Never the user's own word for a push: that stays the turn's own (`Run.by_user`,
@@ -12,18 +12,19 @@ from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
-from app.agent.words import AGENT_TERMINAL, PLAN_GO
-from app.db.models import Agent, Conversation, Merge, Message, Run
+from app.agent.words import AGENT_TERMINAL
+from app.db.models import Agent, Conversation, Merge, Message, Run, now
 from app.teams.roles import title_of
+from app.told.orchestrator import PLAN_GO
 
 
 def chain_of(session: Session, run_id: str) -> list[str]:
     """The turns a turn counts with, its head first: for the turn of the user's own message
-    (`Run.by_user`) or click (`Run.users_click`: an approved plan's work, Change and redo's),
+    (`Run.by_user`) or click (`Run.users_click`: an approved plan's work),
     itself and the answers its agents' reports woke (`Run.woken_by`, followed back to it, however
     many wakes deep); for a woken answer, the chain of the turn that woke it - by who woke it,
     never by where it stands in the chat (Send now making it the user's keeps it there). Any other
-    turn - a To-do task's, a job's, Fix it, a comparison -, a woken one whose waking turn is not
+    turn - a To-do task's, a job's, Fix it -, a woken one whose waking turn is not
     found, neither the user's own nor their click's or of another chat, or a turn not found: itself
     alone. Always holds `run_id`; never another chat's turn."""
     answers = answers_of(session, run_id)
@@ -61,7 +62,7 @@ def plan_work(session: Session, run_id: str) -> bool:
 def work_message(session: Session, run_id: str) -> str | None:
     """The message an approved plan's work started with, where a turn counts with one: its chain's
     head is the user's click (`Run.users_click`) whose message KOLONİ wrote as one
-    (`approved_work`) - not Change and redo's click, nor any message that only reads like it. From
+    (`approved_work`) - not any message that only reads like it. From
     the run, never from a model's words (k-canli-2a review: take_in's `said` could claim it)."""
     head = session.get(Run, chain_of(session, run_id)[0])
     if head is None or not head.users_click:
@@ -73,6 +74,30 @@ def work_message(session: Session, run_id: str) -> str | None:
         .limit(1)
     )
     return first if first and first.startswith(PLAN_GO) else None
+
+
+def work_let_go(session: Session, run: Run) -> Run | None:
+    """The work `run`'s start_plan queued behind it, where it never begins, as `run` ends: stopped,
+    a restart before its end, or the user took that work out of the queue. It is cancelled, and the
+    plan waits for the user's word again, as its card had it - on that work's card, the chat's
+    newest turn. None: there is no such work. Not committed."""
+    plan = run.plan or {}
+    if not plan.get("by_message"):
+        return None
+    work = session.scalar(
+        select(Run)
+        .where(Run.conversation_id == run.conversation_id, Run.created_at >= run.created_at)
+        .where(Run.users_click, Run.started_at.is_(None))
+        .order_by(Run.created_at, literal_column("runs.rowid"))
+        .limit(1)
+    )
+    if work is None or work.status == "queued" and run.status not in ("cancelled", "interrupted"):
+        return None
+    if work.status == "queued":
+        work.status, work.ended_at = "cancelled", now()
+    was = {k: v for k, v in plan.items() if k not in ("proposed", "by_message", "changed")}
+    work.plan, run.plan = {**was, "text": plan["proposed"], "status": "proposed"}, None
+    return work
 
 
 def plan_waits(session: Session, cid: str) -> str | None:
@@ -186,10 +211,8 @@ def branch_held(
                 .join(Agent, Agent.id == Merge.agent_id)
                 .where(
                     Merge.run_id.in_(runs),
-                    or_(
-                        Merge.status == "pending",
-                        and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                    ),
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
                 )
                 .order_by(Merge.created_at.desc())
             ).tuples()
@@ -199,12 +222,13 @@ def branch_held(
     )
     if merge:
         whose = title_of(merge[1].name or merge[1].role_name)
-        held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
         # (Take in finishes only a card with a file ready to take; one whose files are all to be
         # copied by hand is finished by Discard alone.)
         ready = any(one.get("state") == "ready" for one in merge[0].files or [])
         act = (
-            "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
+            "Put it in or Throw it away first"
+            if ready
+            else "copy what you want from it, or Throw it away"
         )
-        return whose, f"{whose}'s {held} — {act}"
+        return whose, f"{whose}'s work is kept in its copy — {act}"
     return None

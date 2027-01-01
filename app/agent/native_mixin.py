@@ -20,15 +20,14 @@ from app.agent.cards import (
     _changes_nothing,
     _hands_back,
     _needs_its_tools,
+    _only_looks,
     _sandboxed,
     own_links,
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
-from app.agent.merge import _git_parts
 from app.agent.words import (
     ANSWER_STEERED,
-    FINDING_KINDS,
     IN_THE_PROJECT,
     NATIVE_NEEDS_A_FOLDER,
     NOTES_STEERED,
@@ -38,7 +37,7 @@ from app.agent.words import (
 )
 from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
-from app.llm import codex_own, copilot_own
+from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
@@ -71,11 +70,12 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
+from app.told.clis import COMMIT_IN_PROJECT, NO_COMMIT_IN_PROJECT, NO_COMMIT_ON_BRANCH
+from app.told.everyone import FINDING_KINDS
 from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
-from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -153,6 +153,11 @@ def server_asked(arguments: str) -> str:
     asked = {"command": given.get("command"), "keep_running": True}
     # (with no folder named, run_command's own: the part of the project it works in)
     return json.dumps({**asked, "cwd": given["folder"]} if given.get("folder") else asked)
+
+
+def _web_off(off: frozenset[str]) -> bool:
+    """Whether web access is switched off on the Tools page (as `web_off_reason`)."""
+    return bool(off & {"web_search", "http_request"})
 
 
 class NativeMixin:
@@ -235,22 +240,27 @@ class NativeMixin:
         agent id or None): the working copy of the agent it changes files in (`_copy_owner`), made
         now, where it changes things there and its commands stay in it (`_sandboxed`); the chat's
         project (None) otherwise, also where the copy could not be made or the agent is refused
-        (`_native_refused`). So Coders each work at once in a copy of their own. An agent that
-        changes nothing and whose commands no sandbox holds (native agy) gets a place of its own,
-        its agent id, and waits for nobody.
+        (`_native_refused`). So Coders each work at once in a copy of their own. An agent with no
+        write tool (`_only_looks`: a Reviewer, a Tester, a Researcher), or that changes nothing
+        (`_changes_nothing`), gets a place of its own in the project, its agent id, and waits for
+        nobody: what is found changed there is not put
+        down to it, nor, while it may run commands, to another at work beside it (`_Watch.shared`).
         shortcut: an unsandboxed one (agy) in the chat's place can still write into a sandboxed
         one's copy beside it; give it the copies' places too if that is seen."""
-        if _changes_nothing(ctx):  # (its id is no copy's: one that changes nothing makes none)
-            return ctx.cid, ctx.agent_id
-        owner = self._copy_owner(ctx)
-        if (
-            owner is None
-            or not _sandboxed(ctx.model)
-            or not can_change_things(ctx.tools)
-            or self._native_refused(ctx)
-        ):
-            return ctx.cid, None
-        return ctx.cid, owner if await self._working_copy(ctx, owner) is not None else None
+        owner = self._copy_place(ctx)
+        made = owner and await self._working_copy(ctx, owner) is not None
+        return self._place_of(ctx, owner if made else None)
+
+    def _copy_place(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """`_native_place`: the owner of the copy it would work in, had there been one made."""
+        works = _sandboxed(ctx.model) and can_change_things(ctx.tools)
+        return self._copy_owner(ctx) if works and not self._native_refused(ctx) else None
+
+    @staticmethod
+    def _place_of(ctx: Ctx, owner: str | None) -> tuple[str, str | None]:
+        """`_native_place`, its copy (`owner`'s) there, or none for it (None)."""
+        alone = _only_looks(ctx) or _changes_nothing(ctx)
+        return ctx.cid, owner or (ctx.agent_id if alone else None)  # (its id: no copy's here)
 
     def _inside_roles(
         self: "AgentRunner",
@@ -351,20 +361,19 @@ class NativeMixin:
     ) -> str:
         """What a Codex on its own check is told of KOLONİ's limits: at Full auto nothing of it is
         asked of KOLONİ before it acts. There, too, who commits (`codex_own.NO_COMMIT_*`)."""
-        web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
-        said = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
+        said = codex_own.limits(self.settings.runtime_root, self.settings.port, _web_off(off))
         if self._git_closed(ctx):
             if copy is not None and copy.branch:
-                return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
+                return f"{NO_COMMIT_ON_BRANCH}\n\n{said}"
             if copy is None and any(one["function"]["name"] == "git" for one in offered):
-                return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
+                return f"{NO_COMMIT_IN_PROJECT}\n\n{said}"
         return said
 
     def _copilot_commits(
         self: "AgentRunner", ctx: Ctx, copy: "copies.Copy | None", offered: list[dict]
     ) -> bool:
         """Whether a Copilot on its own check works in the project itself with KOLONİ's git tool:
-        told to commit with it (`copilot_own.COMMIT_IN_PROJECT`)."""
+        told to commit with it (`told.clis.COMMIT_IN_PROJECT`)."""
         return (
             ctx.own_check
             and getattr(ctx.model, "command", "") == "copilot"
@@ -427,7 +436,7 @@ class NativeMixin:
         offered = self._offered(ctx, given, always=True, show=show)
         offered += self._servers_offered(ctx)
         ctx.arguments.update(arguments_of(offered))
-        off = self._off()
+        off, codex = self._off(), getattr(ctx.model, "command", "") == "codex"
         withheld = tuple(
             what
             for what, has in (
@@ -438,6 +447,8 @@ class NativeMixin:
                 # what opens a page (neither with Read pages off on the Tools page).
                 ("search", "web_search" in ctx.tools),
                 ("fetch", "read_page" not in off and bool({*PAGES} & {*ctx.tools})),
+                # The network, for its own commands (Codex's older sandbox: `codex_own.elevated`).
+                ("net", not codex or bool({*WEB} & {*ctx.tools}) and not _web_off(off)),
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
                 # Nor its own sub-agents (Claude Code's Agent) where the role opens none, or where
@@ -475,11 +486,11 @@ class NativeMixin:
             told = replace(
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
-        if getattr(ctx.model, "command", "") == "codex" and not ro:
+        if codex and not ro:
             said = self._codex_limits(ctx, copy, offered, off)
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         if self._copilot_commits(ctx, copy, offered):
-            said = copilot_own.COMMIT_IN_PROJECT
+            said = COMMIT_IN_PROJECT
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
@@ -522,6 +533,7 @@ class NativeMixin:
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
             most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
+            model.runtime = self.settings.runtime_root if codex else None
             usage = await model.run_native(
                 info.model_id,
                 history,
@@ -762,9 +774,8 @@ class NativeMixin:
         watch = _Watch(view, copy)
         watch.shared = shared
         watch.ctx, watch.transcript = ctx, transcript
-        if ctx.run_id not in self._git_at_start:
-            standing = await asyncio.to_thread(standing_files, ctx.folder)
-            self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
+        await self._there_read(ctx)
+        await self._git_read(ctx.run_id, Path(ctx.folder))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked

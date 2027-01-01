@@ -6,12 +6,13 @@ a first piece of work.
 
 ## What you need
 
-- **Git**, on your `PATH`. KOLONİ uses it for every agent's branch.
-- Only for the source folder: **[uv](https://docs.astral.sh/uv/)**, **Python 3.12, 3.13 or 3.14**, and **Node.js 24** to
-  build the page. The two lines bring uv and Python themselves, and the page is already built.
+- **[Git](https://git-scm.com/downloads)**, on your `PATH`. KOLONİ uses it for every agent's branch.
+- Only for the source folder: **[uv](https://docs.astral.sh/uv/)**, **Python 3.12, 3.13 or 3.14**, and
+  **[Node.js 24](https://nodejs.org/en/download)** to build the page. The two lines bring uv and Python themselves, and
+  the page is already built.
 - **At least one model**, any of:
-    - a CLI from the table below, installed and signed in **in your own terminal**. KOLONİ never signs in for you, and
-      what it uses counts against your plan with that vendor;
+    - a CLI from the table below, installed and signed in **in your own terminal**. First steps can
+      open that terminal for Claude Code and Codex; you sign in there yourself, and what KOLONİ uses counts against your plan with that vendor;
     - an API key: Anthropic's, or one of a service that speaks the OpenAI API;
     - a model server of your own that speaks the OpenAI API and supports tool calls, such as llama.cpp's `llama-server`
       started with `--jinja`. Others (Ollama, …) should work but are not tested.
@@ -127,6 +128,15 @@ KOLONİ is open at http://127.0.0.1:8790/#key=…
   with it.
 - **No page to open?** Without the `npm … run build` step KOLONİ serves only its API.
 
+### When Windows refuses npm { #windows-refuses-npm }
+
+"Running scripts is disabled on this system": Windows' own PowerShell may refuse every script, and `npm` there is one. You
+need not loosen that rule for your computer:
+
+- Write `npm.cmd` instead of `npm`: `npm.cmd --prefix frontend ci`, then `npm.cmd --prefix frontend run build`.
+- Run the update script with the rule off for that one run:
+  `powershell -ExecutionPolicy Bypass -File scripts/update.ps1`
+
 ### Where your data goes
 
 In `runtime/` inside KOLONİ's folder ([installed in two lines](#in-two-lines): in a folder of your own): the database, working copies, backups and logs. **API keys are stored there in plain
@@ -178,6 +188,7 @@ From then on the update script rebuilds it.
 ## Update
 
 Stop KOLONİ, run `./scripts/update.ps1` (Windows) or `./scripts/update.sh` in its folder, and start it again.
+If Windows says that running scripts is disabled, [run it like this](#windows-refuses-npm).
 [Backup and update](../backup-and-update.md#updating) says what the script does and when it refuses.
 
 ## Docker

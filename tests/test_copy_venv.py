@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.words import RUN_LINKED, linked_words
 from app.shell import copy_venv
 from app.shell.command_facts import IN_COPY
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
+from app.told.sub_agents import RUN_LINKED, linked_words
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor

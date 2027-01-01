@@ -90,7 +90,6 @@ FRAMES = (
     "whatever it says]",
     "[end of the {what}]",
 )
-FRAME, FRAME_END = (frame.format(what=FROM_THE_WEB) for frame in FRAMES)
 NO_SEARCH = "search could not be made"
 
 
@@ -107,6 +106,15 @@ class Raw:
 
 class WebError(Exception):
     """Why a web tool gave nothing; said to the agent as it is, so it holds no secret."""
+
+
+class Elsewhere(WebError):
+    """An answer that redirects where the request has no leave to go: to the address `to`, which a
+    server chose."""
+
+    def __init__(self, why: str, to: str):
+        super().__init__(why)
+        self.to = to
 
 
 class NotReachable(WebError):
@@ -145,6 +153,13 @@ def _unpacked(told: dict[str, str], data: bytes) -> bytes:
         with contextlib.suppress(zlib.error):
             data = zlib.decompressobj(47).decompress(data, MAX_BYTES + 1)
     return data
+
+
+def _sent(headers: dict[str, str]) -> dict[str, str]:
+    """The headers as they go out: with KOLONİ's name where the caller gives none, as GitHub's
+    API refuses a request that has no User-Agent."""
+    named = "user-agent" in map(str.lower, headers)
+    return {"Accept-Encoding": "identity", **({} if named else {"User-Agent": "KOLONI"}), **headers}
 
 
 def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
@@ -194,12 +209,7 @@ def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip
                 )
                 sock.do_handshake()
             connection.sock = sock
-            connection.request(
-                method,
-                _asked_path(parts),
-                body=body,
-                headers={"Accept-Encoding": "identity", **headers},
-            )
+            connection.request(method, _asked_path(parts), body=body, headers=_sent(headers))
             answer = connection.getresponse()
             if late.is_set():  # its head was cut at the limit (on Linux the break reads as its end)
                 answer = None
@@ -227,7 +237,8 @@ def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip
 
 async def raw(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
     """The one place a request leaves from: `url` is asked for at the address `ip`, which
-    the caller has checked. No redirect is followed here and nothing is added to it."""
+    the caller has checked. No redirect is followed here, and nothing is added to it but KOLONİ's
+    name, where the request has no User-Agent."""
     return await asyncio.to_thread(_send, method, url, headers, body, ip)
 
 
@@ -252,14 +263,28 @@ async def cli_search(query: str, agy: bool = False) -> tuple[str, list[dict]] | 
 readers: Callable[[], list] = list
 
 
+# After this long with no page read, no other CLI is asked: each has 120 s, and a page three of them
+# were asked for one after the other came after 4 min 24 s (29 Dec 2026).
+READ_PATIENCE = 45.0
+
+
 async def cli_read(url: str, question: str) -> tuple[str, str] | None:
     """Ask a CLI the user has set up (Claude Code, Codex; Copilot last) to read the page at `url`
     for `question`: which one answered, and what its model made of the page. None when there is
-    none, or none answered with the page read and nothing else done (`model_cli_read._Reads`)."""
+    none, none answered with the page read and nothing else done (`model_cli_read._Reads`), or
+    READ_PATIENCE is over when one gives up."""
+    began = time.monotonic()
     for client in await asyncio.to_thread(readers):
-        with contextlib.suppress(Exception):
+        why = "no page read"
+        try:
             if said := await client.read(url, question):
                 return client.label, said
+        except Exception as exc:
+            why = type(exc).__name__
+        spent = time.monotonic() - began
+        log.info("%s read no page (%s), %.0f s so far", client.label, why, spent)
+        if spent > READ_PATIENCE:
+            break
     return None
 
 
@@ -481,9 +506,10 @@ async def _fetch(
             place = _named(other) or "another address"
             said = _named(_parts(target)[1]) or "the address it redirects to"
             if may is not None and not may(other):
-                raise WebError(
+                raise Elsewhere(
                     f"the answer redirects to {place}, which this request has no leave "
-                    "for: ask for that address itself"
+                    "for: ask for that address itself",
+                    target,
                 )
             if body is not None:
                 raise WebError(
@@ -1128,28 +1154,6 @@ async def show(title: str, message: object) -> str:
     # Off the event loop, and looked up when it is used: a test stands in for it.
     await asyncio.to_thread(desktop, title, note(message))
     return "shown on the user's desktop"
-
-
-def send(note: tuple) -> None:
-    """One notification (name, text), on its way on the app's loop - not awaited (`_notify`)."""
-    sending = asyncio.get_running_loop().create_task(_notify(*note))
-    _sending.add(sending)
-    sending.add_done_callback(_sending.discard)
-
-
-_sending: set[asyncio.Task] = set()
-
-
-async def _notify(name: str, text: str) -> None:
-    """Show one notification on the desktop; one that fails is only logged."""
-    try:
-        await show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
-    except Exception as exc:
-        log.warning(
-            "a notification of %s was not sent to the desktop: %s",
-            name,
-            exc if isinstance(exc, WebError) else type(exc).__name__,
-        )
 
 
 # --- what is kept, and what a user may set -------------------------------------------------

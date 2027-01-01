@@ -9,12 +9,12 @@ a guess.
 import json
 import os
 import re
-import shutil
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from app.config import INSTALLED, OWN_CATALOGUE, REPO_ROOT, RUNTIME, is_local
+from app.executors.host import find_cli
 from app.llm import models_dev
 from app.llm.model_cli import CliStepClient, level_in_name
 from app.llm.model_client import EFFORTS
@@ -634,7 +634,7 @@ def plan_from(kind: str, exit_code: int | None, output: str) -> str | None:
 
 def installed(kind: str, executable: str | None) -> bool:
     """Whether the CLI's executable (`executable`, else the kind's own command) is found."""
-    return shutil.which(executable or CLI_COMMANDS[kind]) is not None
+    return find_cli(executable or CLI_COMMANDS[kind]) is not None
 
 
 async def signed_in(kind: str, executable: str | None, home: Path | None = None) -> bool | None:

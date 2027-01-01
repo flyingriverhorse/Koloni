@@ -1,7 +1,8 @@
 import { Markdown } from '../chat/Markdown'
 import type { Agent } from '../api/types'
 import { titleOf } from './agentStatus'
-import { BESIDE, isBeside, pendingMerge } from '../changes/copies'
+import { BESIDE, isBeside } from '../changes/copies'
+import { HeapRows } from '../chat/HeapRows'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
 import { callWaits } from '../claims/claims'
@@ -75,12 +76,6 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               </div>
               <div className="msg-quote">{message.content}</div>
             </div>
-          ) : message.room_post_id ? (
-            // Handed to it from its room: said there for every member, as KOLONİ gave it over.
-            <div className="msg-from">
-              <div className="asked-by mono">handed to it from the room</div>
-              <div className="msg-quote">{message.content}</div>
-            </div>
           ) : message.role === 'memory' ? (
             <MemoryTold content={message.content} count={count} />
           ) : message.role === 'agent' ? (
@@ -101,51 +96,46 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               </div>
             )
           )}
-          {callsOf(message.id).map(call => {
-            const child = state.agents.find(a => a.tool_call_id === call.id)
-            if (child) {
-              return (
-                <SpawnRow
-                  key={call.id}
-                  agent={child}
-                  onSelect={onSelectAgent}
-                  asks={pendingMerge(state, child.id) !== null}
-                />
-              )
-            }
-            if (subAgents.has(call.id)) {
-              return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />
-            }
-            const ran = commandsOf(state.commands, call.id)
-            if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={call} />)
-            const change = state.fileChanges.find(f => f.tool_call_id === call.id)
-            if (change) {
-              return (
-                <div key={call.id} className="chat-change">
-                  <span className="mono chat-change-path">{change.path}</span>
-                  {isBeside(change) && <span className="muted">{BESIDE}</span>}
-                  <span className="mono" style={{ color: 'var(--ok)' }}>
-                    +{change.additions}
-                  </span>
-                  <span className="mono" style={{ color: 'var(--del)' }}>
-                    −{change.deletions}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    aria-label={`View diff of ${change.path}`}
-                    onClick={() => onOpenChange(change.id)}
-                  >
-                    View diff
-                  </button>
-                </div>
-              )
-            }
-            if (call.name === 'message_agent') {
-              return <TalkRow key={call.id} call={call} from={agent.name || agent.role_name} />
-            }
-            return <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
-          })}
+          <HeapRows calls={callsOf(message.id)} fileChanges={state.fileChanges}>
+            {call => {
+              const child = state.agents.find(a => a.tool_call_id === call.id)
+              if (child) {
+                return <SpawnRow key={call.id} agent={child} onSelect={onSelectAgent} />
+              }
+              if (subAgents.has(call.id)) {
+                return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />
+              }
+              const ran = commandsOf(state.commands, call.id)
+              if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={call} />)
+              const change = state.fileChanges.find(f => f.tool_call_id === call.id)
+              if (change) {
+                return (
+                  <div key={call.id} className="chat-change">
+                    <span className="mono chat-change-path">{change.path}</span>
+                    {isBeside(change) && <span className="muted">{BESIDE}</span>}
+                    <span className="mono" style={{ color: 'var(--ok)' }}>
+                      +{change.additions}
+                    </span>
+                    <span className="mono" style={{ color: 'var(--del)' }}>
+                      −{change.deletions}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      aria-label={`View diff of ${change.path}`}
+                      onClick={() => onOpenChange(change.id)}
+                    >
+                      View diff
+                    </button>
+                  </div>
+                )
+              }
+              if (call.name === 'message_agent') {
+                return <TalkRow key={call.id} call={call} from={agent.name || agent.role_name} />
+              }
+              return <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
+            }}
+          </HeapRows>
         </div>
       ))}
     </>

@@ -6,6 +6,7 @@ up while an agent waits (`_step_aside`, `_settle`).
 
 import asyncio
 import contextlib
+import sys
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,20 @@ if TYPE_CHECKING:
 LOOK_AGAIN = 1.0
 
 
+def turn_places(session) -> asyncio.Semaphore:
+    """A turn's places for agents at work at the same time: as many as the user set
+    (`spawn_max_parallel`), else more than there can be agents."""
+    return asyncio.Semaphore(app_settings(session).spawn_max_parallel or sys.maxsize)
+
+
+def _stands(line: list[Ctx], ctx: Ctx) -> int:
+    """Where in line an agent that comes now stands: an Orchestrator before every sub-agent (one
+    chat's many would keep another's answer waiting), else last."""
+    if ctx.depth:
+        return len(line)
+    return next((at for at, one in enumerate(line) if one.depth), len(line))
+
+
 class SlotsMixin:
     """The agent runner's part that decides which agents hold a place to work now."""
 
@@ -34,11 +49,11 @@ class SlotsMixin:
     async def _take(
         self: "AgentRunner", ctx: Ctx, queued: bool = False, shown: bool = True
     ) -> None:
-        """Take one of the turn's places for agents at work, waiting for a free one -
-        and then for room in KOLONİ (all its chats together, where the user has set how many
-        agents may be at work at once) and on its provider (the user's number, else its kind's:
-        `most_at_once`): until there is, it is `queued`, the lead too, and its model is asked
-        nothing. `shown`: False for a place taken
+        """Take one of the turn's places for agents at work, waiting for a free one
+        (`spawn_max_parallel`, where set) - and then for room in KOLONİ (all its chats together,
+        where the user has set how many agents may be at work at once) and on its provider (the
+        user's number, else its kind's: `most_at_once`): until there is, it is `queued`, the
+        lead too, and its model is asked nothing. `shown`: False for a place taken
         after the agent's work is over (`_assess`): the agent's record says
         how its work ended, and standing in line here does not change that."""
         if ctx.agent_id in self._placed:
@@ -48,7 +63,7 @@ class SlotsMixin:
             self._set_agent(ctx.cid, ctx.agent_id, status="queued")
         await slots.acquire()
         came: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        self._line_up.append((ctx, came))
+        self._line_up.insert(_stands([one for one, _came in self._line_up], ctx), (ctx, came))
         try:
             self.let_in()
             if not came.done():
@@ -93,8 +108,8 @@ class SlotsMixin:
         """Lend the turn's place of a CLI opener whose sub-agents work while its CLI goes on
         (`_run_from_cli`): it stays at work in KOLONİ's count and on its provider (`_placed`: the
         processes that run), but its place among the turn's agents at once (the app's
-        `spawn_max_parallel`, `_slots`) is theirs - as `_handing_over` gave it, without being
-        `waiting`. Taken back when the last of them is back, where the turn has a place free
+        `spawn_max_parallel`, where set: `_slots`) is theirs - as `_handing_over` gave it, without
+        being `waiting`. Taken back when the last of them is back, where the turn has a place free
         (`_take_slot_back`); else at its next `_give`.
         shortcut: where none was free then, each such opener - nested, or beside another - may
         keep the turn one over that setting until it next gives up its place (its turn
@@ -123,20 +138,23 @@ class SlotsMixin:
             self._slot_lent.discard(ctx.agent_id)
             await slots.acquire()
 
-    def _limits(self: "AgentRunner", ctxs: list[Ctx]) -> tuple[int | None, dict[str, int]]:
+    def _limits(
+        self: "AgentRunner", ctxs: list[Ctx]
+    ) -> tuple[int | None, dict[tuple[str | None, bool], int | None]]:
         """How many agents the user lets work at once in all of KOLONİ's chats together, with a
-        folder or none, and on each of these agents' providers. None: as many as come. A
-        provider's is never None: unset, its kind's (`most_at_once`). Read once for all of
-        them."""
+        folder or none, and on each of these agents' providers, for an Orchestrator (True) and
+        for the others: unset, its kind's (`most_at_once`). None: as many as come. Read once for
+        all of them."""
         providers = {ctx.provider_id for ctx in ctxs if ctx.provider_id}
         with self._factory() as session:
             most = app_settings(session).max_agents
             each = (
                 {
-                    provider.id: most_at_once(provider)
+                    (provider.id, lead): most_at_once(provider, lead)
                     for provider in session.scalars(
                         select(Provider).where(Provider.id.in_(providers))
                     )
+                    for lead in (True, False)
                 }
                 if providers
                 else {}
@@ -152,7 +170,7 @@ class SlotsMixin:
         meanwhile, or KOLONİ's limit becoming what holds it, leaves the line as it was; say it
         again in `let_in` if that is seen."""
         try:
-            most = self._limits([ctx])[1].get(ctx.provider_id or "")
+            most = self._limits([ctx])[1].get((ctx.provider_id, not ctx.depth))
         except Exception:
             return None
         at_work = sum(
@@ -165,7 +183,7 @@ class SlotsMixin:
         return {"provider": ctx.provider, "at_work": at_work, "most": most}
 
     def _fit(self: "AgentRunner", line: list[Ctx], most: int | None, each: dict) -> list[bool]:
-        """For each of these agents, in the order they came: whether there is room for
+        """For each of these agents, in the order they stand in line: whether there is room for
         it now in KOLONİ and on its provider. Counted from who holds a place - there is
         no second count - and from the room kept for those before it.
 
@@ -173,7 +191,7 @@ class SlotsMixin:
         limit - unless KOLONİ's agents on its provider, at work or keeping a place, already
         are as many as the provider lets work (when one of them leaves, both come free at
         once) - and a place on its provider only once KOLONİ has room for it. So nobody
-        who came later takes what it waits for; those waiting for one provider never keep
+        behind it takes what it waits for; those waiting for one provider never keep
         more of KOLONİ than that provider can use; and an agent KOLONİ has no room for keeps
         nobody off its provider."""
         count: Counter = Counter()
@@ -185,7 +203,8 @@ class SlotsMixin:
                 count["koloni", at_work.provider_id] += 1
         fits: list[bool] = []
         for ctx in line:
-            there, provider = each.get(ctx.provider_id), ("provider", ctx.provider_id)
+            there = each.get((ctx.provider_id, not ctx.depth))
+            provider = ("provider", ctx.provider_id)
             room = not most or count["koloni"] < most
             fits.append(room and (not there or count[provider] < there))
             if fits[-1] or not there or count["koloni", ctx.provider_id] < there:
@@ -205,15 +224,16 @@ class SlotsMixin:
             most, each = self._limits([*waiting, ctx])
         except Exception:
             return True
-        return not self._fit([*waiting, ctx], most, each)[-1]
+        at = _stands(waiting, ctx)
+        return not self._fit([*waiting[:at], ctx, *waiting[at:]], most, each)[at]
 
     def let_in(self: "AgentRunner") -> None:
-        """Give the agents waiting for room their places, in the order they came, as far
-        as there is room now: whenever an agent leaves its place, and when the user
-        changes a limit. (No await between looking and placing: nobody slips in.)
+        """Give the agents waiting for room their places, in the order they stand in line
+        (`_stands`), as far as there is room now: whenever an agent leaves its place, and when
+        the user changes a limit. (No await between looking and placing: nobody slips in.)
 
         An agent that has to stay in line keeps room for itself (`_fit` says which):
-        nobody who came later takes what it waits for. (Without that, an agent under
+        nobody behind it takes what it waits for. (Without that, an agent under
         two limits never found both free at once - whenever one had room, a later agent
         took it.) Whoever needs none of that room goes in at once.
 
@@ -424,8 +444,8 @@ class SlotsMixin:
         for it there.
         shortcut: it does not wait for room in KOLONİ or on its provider - a provider let
         work at one at once gets one request more while it answers; it may then go on with its
-        own work so too until its next wait, one over the app's `spawn_max_parallel` as
-        `_lend_slot` says.
+        own work so too until its next wait, one over the app's `spawn_max_parallel`
+        (where set) as `_lend_slot` says.
         Make it wait there if a local server is seen refusing it."""
         turn = contextlib.nullcontext() if ctx.in_turn else self._turn_of(ctx.agent_id)
         settling = self._settling.setdefault(ctx.agent_id, asyncio.Lock())

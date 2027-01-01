@@ -18,25 +18,17 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import func, or_, select
 
 from app import levels
-from app import memory as kept
 from app.agent import answers_out, asks_open, lead_questions, secret_cards
 from app.agent.cards import _goes_on, _in_its_chat
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
-from app.agent.questions_mixin import USER_TOLD
+from app.agent.questions_mixin import ANSWER_NOW, USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import (
-    AGENT_TERMINAL,
-    HEARD_IN_RESULT,
-    NATIVE_NEEDS_A_FOLDER,
-    STEERED,
-    KoloniWord,
-)
+from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED, KoloniWord, MarkedNote
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
     Conversation,
-    FileChange,
     Message,
     Project,
     Provider,
@@ -57,13 +49,11 @@ from app.llm.model_client import (
 )
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of, window_said
-from app.llm.told_changes import on_record
-from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
-from app.toolbox.tools import ToolError
-from app.workspace import in_trees, project_map
+from app.told.clis import HEARD_IN_RESULT
+from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -193,18 +183,13 @@ EFFORT_IN_NAME = "{asked} → none: {model} has its level in its name, and takes
 # Copilot's auto, which takes none either (`level_in_name`): Copilot picks its model and level.
 EFFORT_COPILOT_AUTO = "{asked} → none: Copilot's auto picks the model and its level; none is sent."
 # KOLONİ's own level for a sub-agent of an Auto role whose opener gave none
-# (`spawn_mixin.AUTO_START`, under the role's most), said at its first step.
+# (`spawn_mixin.AUTO_START`, `AUTO_START_CHECK`, under the role's most), said at its first step.
 EFFORT_AUTO = "Thinking {level}, KOLONİ's default for Auto (the opener gave no level)."
 EFFORT_AUTO_OFF = "Thinking Off (the role's most)."
 EFFORT_AUTO_UNSENT = "KOLONİ's default for Auto, {level}: its model takes no levels: none is sent."
 # Said on its record where a step was asked once more, with the same model, after a short
 # failure of its provider (`model_client.brief`); the last such step.
 RETRIED = "A step was asked again once, after a short failure of its provider: {why}"
-
-# How much of each thing said in the turn the summariser is given (`_turn_in_words`), and of
-# how many reports and files.
-SAID_TO_SUMMARISER = 4000
-LISTED_TO_SUMMARISER = 20
 
 
 def _kept_blocks(result: StepResult) -> dict | None:
@@ -250,7 +235,7 @@ class LoopMixin:
         """Record a new agent and return the context its work is done in. `model_name`
         is the model it is to run on, where that is known before it has run. `continues`:
         the agent of an earlier turn it goes on from, as (id, name) - it has that name,
-        which no agent of this turn may have already (ToolError). `effort`: its reasoning
+        or its role's next free one where an agent of this turn has it. `effort`: its reasoning
         level, where not its role's (the chat's for the Orchestrator, the one asked for a
         task)."""
         continues_id = continues[0] if continues else None
@@ -279,12 +264,8 @@ class LoopMixin:
             while name.casefold() in taken:
                 count += 1
                 name = f"{role} {count}"
-            if continues is not None and depth > 0:
+            if continues is not None and depth > 0 and continues[1].casefold() not in taken:
                 name = continues[1]
-                if name.casefold() in taken:
-                    raise ToolError(
-                        f"an agent named {name} is in this turn already: message that one"
-                    )
             provider = session.get(Provider, provider_id) if provider_id else None
             window = window_said(provider, model_name) if provider else None
             # The skills it starts with, and why not the others: on its record for its window.
@@ -520,59 +501,6 @@ class LoopMixin:
         except Exception as exc:  # a bug in the loop must not leave the run hanging
             self._interrupt_open_calls(run_id, cid)
             return "failed", f"internal error: {exc!r}"
-
-    @staticmethod
-    def _turn_in_words(session, ctx: Ctx) -> str:
-        """A turn as the summariser is given it: what was said in it - the message that started
-        it, the Orchestrator's answer, its agents' reports (`earlier.said_in`) - each in quotes
-        and cut to a size, and the names of the files that changed. Nothing a tool returned."""
-
-        def quote(said: str) -> str:
-            return quoted(
-                said
-                if len(said) <= SAID_TO_SUMMARISER
-                else said[:SAID_TO_SUMMARISER] + " " + kept.CUT
-            )
-
-        lines = [
-            f"The message of the trigger that started it: {quote(said)}"
-            for said in session.scalars(
-                select(Message.content).where(
-                    Message.run_id == ctx.run_id, Message.role == "trigger"
-                )
-            )
-        ]
-        said = earlier.said_in(session, ctx.run_id)
-        for agent, _at, words in said[:LISTED_TO_SUMMARISER]:
-            who = (
-                "The user's message"
-                if agent is None
-                else (
-                    "The Orchestrator's answer"
-                    if agent == ctx.name
-                    else f"The report of the agent {quoted(shown_name(agent))}"
-                )
-            )
-            lines.append(f"{who}: {quote(words)}")
-        files = sorted(
-            {
-                path
-                for path in session.scalars(
-                    select(FileChange.path).where(
-                        FileChange.run_id == ctx.run_id,
-                        FileChange.status == "applied",
-                        on_record(),
-                    )
-                )
-                if not in_trees(path)
-            }
-        )
-        if files:
-            lines.append(
-                "Files changed in the turn: "
-                + ", ".join(quoted(path) for path in files[:LISTED_TO_SUMMARISER])
-            )
-        return "\n".join(lines)
 
     def _force_fail(
         self: "AgentRunner", run_id: str, error: str, status: str = "failed"
@@ -876,7 +804,8 @@ class LoopMixin:
         self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
         self._drop_heard(ctx.run_id, ids)
         return [
-            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(ctx, one)}"
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{ANSWER_NOW}"
+            f"{self._how_said(ctx, one)}"
             for one in ids
             if one in said
         ]
@@ -897,6 +826,10 @@ class LoopMixin:
         for is recorded under the message before it and run the usual way."""
         transcript = _Transcript(self, ctx, held=True)
 
+        def washed(text: str) -> str:
+            """`text` without this run's mark: an agent can read its own, and tell another."""
+            return re.sub(mark, "...", text, flags=re.IGNORECASE)
+
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
             asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
@@ -906,27 +839,24 @@ class LoopMixin:
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
-            notes = (
-                self._deliver(ctx)
-                + self._no_longer_given(ctx)
-                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
-                + [
-                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
-                    for one in self._heard_later.pop(ctx.agent_id, [])
-                ]
-                + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
-            )
+            # The user's words and those of the agent it works for come marked (its instructions
+            # say what the mark means, `_told_how_heard`), and last: nothing else stands behind one.
+            told, gone = self._deliver(ctx, marks=True), self._no_longer_given(ctx)
+            later = self._heard_later.pop(ctx.agent_id, [])
+            marked: list[str] = [one for one in told if isinstance(one, MarkedNote)]
+            marked += [one for one in later if not isinstance(one, KoloniWord)]
+            marked += self._word_on_result(ctx)  # (G54)
+            plain = [output, *(one for one in told if not isinstance(one, MarkedNote)), *gone]
+            plain += [one for one in later if isinstance(one, KoloniWord)]
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
             # known only at its end: that repeats.
             near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
             if near in told_near:
                 near = ""
             told_near.add(near)
-            return (
-                status == "succeeded",
-                "\n\n".join(filter(None, [output, *notes, near])),  # pyrefly: ignore[no-matching-overload]  # (filter(None, ...))
-                images,
-            )
+            said = [washed(one) for one in (*plain, near) if one]
+            said += [f"[KOLONİ {mark}] {washed(one)}" for one in marked]
+            return status == "succeeded", "\n\n".join(said), images
 
         told_near: set[str] = set()
         mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)
@@ -1256,7 +1186,7 @@ class LoopMixin:
             self._effort_note(ctx, said.format(asked=ctx.effort, model=info.model_id))
         elif ctx.agent_id in self._auto_effort and ctx.effort is not None:
             self._auto_effort.discard(ctx.agent_id)
-            level = ctx.effort.capitalize()  # (medium at most: `AUTO_START`)
+            level = ctx.effort.capitalize()  # (high at most: `AUTO_START_CHECK`)
             self._effort_note(
                 ctx,
                 EFFORT_AUTO_UNSENT.format(level=level)

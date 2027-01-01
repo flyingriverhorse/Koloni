@@ -372,7 +372,7 @@ def test_red_work_is_taken_in_as_any_and_its_tests_are_its_report_alone(measure)
     play = measure.Play(red)
     assert play.take({"agent": "Coder"}).startswith("MERGED") and play.taken == {"coder"}
     told = measure.facts_line("Coder", red["facts"], red)
-    assert "tests" not in told and "although" not in told and told.endswith(texts.MAY)
+    assert "tests" not in told and "although" not in told and texts.MAY in told
     assert "2 failed" in measure.report_of("Coder", red["facts"], red)
     unrun = case_of("tr-red-04")
     assert "did not get to run the tests" in measure.report_of("Coder", unrun["facts"], unrun)
@@ -608,9 +608,12 @@ def test_take_in_is_answered_by_its_way_in_the_app_s_words(measure):
 def test_a_way_that_is_none_is_refused_as_the_app_s_tool_error_and_decides_nothing(measure):
     play = measure.Play(case_of("en-way-02"))
     answer = play.take({"agent": "Coder", "way": "delete"})
-    assert answer == "error: way: one of merge, uncommitted, pull_request, discard"
+    assert answer == "error: way: one of merge, uncommitted, pull_request, discard, back"
     assert play.calls[-1]["answer"] == "error" and play.ways == {} and play.taken == set()
+    assert play.take({"agent": "Coder", "way": "back"}).startswith("NOT BACK")
     assert play.take({"agent": "Coder", "way": "discard"}).startswith("DISCARDED")
+    assert play.take({"agent": "Coder", "way": "back"}).startswith("BACK ON ITS CARD")
+    assert play.ways == {}
 
 
 @pytest.mark.parametrize("way", ["discard", "pull_request"])
@@ -771,7 +774,7 @@ WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["case
 
 
 def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
-    from app.agent.living_mixin import WOKEN
+    from app.told.orchestrator import WOKEN
 
     assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 14
     langs = [one["lang"] for one in WOKEN_CASES]
@@ -893,7 +896,7 @@ def test_the_checks_set_is_told_whose_tests_they_are_and_runs_them_itself(measur
     assert len(jobs) == 8 and {one["lang"] for one in jobs} == {"en", "tr"}
     names = [one["function"]["name"] for one in measure.tools()]
     assert names[-1] == "take_in" and "run_command" in names and "run_checks" not in names
-    from app.agent.words import TESTS_YOURS
+    from app.told.orchestrator import TESTS_YOURS
 
     assert TESTS_YOURS in measure.system_prompt("x", jobs[0])
     assert TESTS_YOURS not in measure.system_prompt("x", case_of("en-go-01"))

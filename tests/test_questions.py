@@ -36,7 +36,7 @@ def test_the_answer_goes_back_to_the_agent_and_the_turn_goes_on(make_client, wai
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     assert "ask_user" in names(model.tool_args[0])
-    assert "ask with ask_user" in model.calls[0][0]["content"]
+    assert "Ask with ask_user once nothing else is left" in model.calls[0][0]["content"]
 
     (question,) = snap["questions"]
     assert (question["question"], question["options"], question["status"], question["answer"]) == (
@@ -232,7 +232,7 @@ def test_a_role_without_ask_user_cannot_ask(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     # (show and recall_output: every agent's; the rest: the Orchestrator's own, not about agents)
     own = ["stop_agent", "agents_at_work", "update_plan", "agree_first", "ask_advisor"]
-    own += ["note_decision", "suggest_preference", "note_model", "learn_source"]
+    own += ["note_decision", "tell_user", "suggest_preference", "note_model", "learn_source"]
     assert names(model.tool_args[0]) == ["read_file", "show", *own, "recall_output"]
     assert "ask_user is not available to the Orchestrator role" in snap["tool_calls"][0]["result"]
     assert snap["questions"] == []

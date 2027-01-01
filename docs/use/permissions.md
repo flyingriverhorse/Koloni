@@ -86,7 +86,7 @@ In a folder with no git, agents write into the project itself, a new file with a
 - a question the Orchestrator asks you,
 - a plan to approve ([Plan first](#plan-first)),
 - a secret KOLONİ asks you for,
-- finished work, with **Merge** / **Take in** on its card.
+- finished work, with **Put it in** on its card.
 
 ## What is never done { #what-never-runs }
 
@@ -156,9 +156,9 @@ may judge better or worse, and what KOLONİ tells the judge has grown since.
 - **It can be wrong.** A weak judge can call a harmful line fine, and it runs.
 - **It can be misled.** Text written to steer it, in a command or in a program an agent wrote, is marked as data
   but can still sway it.
-- **Where it cannot look, the command runs.** With the judge switched off, everything but a push
-  KOLONİ can read and [what never runs](#what-never-runs) runs too.
-- **It reads a script only in part**: the first 4 KB, and not what the script imports. An ordinary `pytest -q` runs the
+- **Where it cannot look, the command runs**, all but the one that [measures a way](best-way.md#what-is-measured) whose agent is
+  Native, and [a stop KOLONİ cannot read](permissions-reference.md#a-stop-koloni-cannot-read). With the judge switched off, everything but a push KOLONİ can read and [what never runs](#what-never-runs) runs too.
+- **It reads a script only in part**: the first 16 KB, and not what the script imports. An ordinary `pytest -q` runs the
   test code an agent wrote with no judge.
 - **Nothing undoes a delete or a send.** A delete of the whole folder (`rm -rf *`) is the judge's decision too.
 - **It does not look at the own tools of a CLI run Native.**
@@ -226,7 +226,7 @@ auto, judged, also in a Full access chat:
 
 - an answer an agent's report wakes, and an agent that works on after its answer ended,
 - the rest of an answer once its Orchestrator went on without you,
-- **Change** or a redo from Decided for you, and a To-do task's own work.
+- **Change** from Decided for you, and a To-do task's own work.
 
 **Where it is not offered.** While KOLONİ runs as administrator (Windows) or root (Linux, macOS): start it as your own user.
 
@@ -281,16 +281,16 @@ session per agent, with KOLONİ's tools** and save ([the ways side by side](../m
   HEAD, a very large project), or making the branch failed, it works in the project itself, and nothing waits on a card.
 - **Its commands** are judged like any others, or go by the CLI's own check where it runs Native. If one
   reaches outside its copy, the judge is told so. The judge can still let it.
-- **Its finished work** waits on a card. You press **Take in**, or the Orchestrator takes it in when it finds it ready.
+- **Its finished work** waits on a card. You press **Put it in**, or the Orchestrator takes it in when it finds it ready.
   Say "I'll look first" and it should wait: that is the Orchestrator's reading, not a lock.
 - **Only your click takes in** a clash with your own change, a file that holds a secret KOLONİ knows, and most files that
   steer agents ([which](permissions-reference.md#sub-agents)).
 - **Nothing asks before a sub-agent opens.** The Orchestrator chooses the role and one of the models the role allows.
   Its window says under **Details** who picked the model and whether it is paid per token.
 
-You set the limits in Settings › Limits and money: **Sub-agents per request** (6 at first), **Sub-agent levels**,
-**Tokens one message's work may take** (none at first), and a provider's day or month limit. With no budget and
-no token limit, only the number of agents per request and each agent's time limits hold a chain of answers
+You set the limits in Settings › Limits and money: **Sub-agents per request** (no limit at first), **Sub-agent
+levels**, **Tokens one message's work may take** (none at first), and a provider's day or month limit. At first
+only the levels are set, and then only each agent's time limits hold a chain of answers
 ([how each one counts](permissions-reference.md#what-limits-sub-agents)).
 
 ## Plan first { #plan-first }

@@ -31,7 +31,7 @@ function made(
     kept: false,
     reports: 0,
     backlog_task: null,
-    wrote: true,
+    answered: true,
   } as ListedConversation
   if (!stands) return { c, stands }
   const over = stands === 'running' ? null : hoursAgo(hours)

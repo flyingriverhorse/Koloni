@@ -162,7 +162,7 @@ def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_run
     repo,  # noqa: F811
 ):
     # (review of G110's late line: in every chat with a sub-agent, its work came to wait as the
-    # Coder ended, and "Not in the project yet: a.py waits on its card ... Merge puts it in." stood
+    # Coder ended, and "Not in the project yet: a.py waits on its card ..." stood
     # under an answer still running - while the Orchestrator was about to take it in)
     from tests.conftest import Gate
 
@@ -233,16 +233,16 @@ def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
     assert _named(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 
 
-def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
-    """F636: the line said "Take in to apply them" of a branch's card, whose button is Merge."""
+def test_work_waiting_on_a_card_is_said_with_no_button_of_it():
+    """F636: the line named another button than its card showed."""
     from types import SimpleNamespace
 
     from app.agent.merge import landed
 
-    def card(path, branch=None, status="pending", taken=None):
+    def card(path, branch=None, taken=None):
         one = {"path": path, "state": "ready", "kind": "modify"}
         return SimpleNamespace(
-            status=status,
+            status="interrupted",
             branch=branch,
             taken=taken,
             files=[one],
@@ -263,18 +263,14 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
         return landed(found, "run")
 
     branch = {"name": "koloni/coder-3f2a91"}
-    assert said(card("a.py", branch)) == (
-        "Not in the project yet: a.py waits on its card on Work - Merge puts it in."
+    waits = {"waits": True}
+    assert said(card("a.py", branch, waits)) == (
+        "Not in the project yet: a.py waits on its card on Work."
     )
-    assert said(card("a.py", branch), card("b.py", branch)) == (
-        "Not in the project yet: a.py and b.py wait on their card on Work - Merge puts them in."
+    assert said(card("a.py", branch, waits), card("b.py", branch, waits)) == (
+        "Not in the project yet: a.py and b.py wait on their card on Work."
     )
-    assert said(card("a.py")) == (
-        "Not in the project yet: a.py waits on Work - Take in to apply it."
-    )
-    # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
-    kept = card("a.py", branch, status="interrupted")
-    assert said(kept).endswith("Take in to apply it.")
+    assert said(card("a.py")) == "Not in the project yet: a.py waits on its card on Work."
 
 
 def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
@@ -301,6 +297,62 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     # (A change on record reached the project and was changed back: said so - "no file change on
     # record reached it" would not be true; what the command wrote is on no record.)
     assert landed(snap) == ["Nothing of this answer is in the project now: hello.py changed back."]
+
+
+@pytest.mark.parametrize(
+    ("touched", "command", "expected"),
+    [
+        (
+            ["hello.py", ".koloni/k1/c.py"],
+            False,
+            ["Nothing of this answer is in the project now: hello.py changed back."],
+        ),
+        ([".KOLONI/k1/c.py"], False, []),
+        ([".koloni/k1/c.py"], True, []),
+    ],
+)
+def test_the_orchestrators_own_files_under_koloni_taken_back_are_not_named(
+    make_client, wait_run, project_dir, touched, command, expected
+):
+    from tests.fakes import Script, ScriptedExecutor
+
+    steps = []
+    for i, path in enumerate(touched):
+        file = project_dir / path
+        if not file.exists():
+            file.parent.mkdir(parents=True)
+            file.write_text("print('hi')\n", newline="\n")
+        steps += [
+            step(call("read_file", {"path": path}, f"r{i}")),
+            step(write(path, "print('yo')\n", id=f"a{i}")),
+            step(write(path, "print('hi')\n", id=f"b{i}")),
+        ]
+    if command:
+        steps.append(step(call("run_command", {"command": "python make.py"}, "rc")))
+    client, _model = make_client(
+        {"Lead": [*steps, text("all done")]},
+        executor=ScriptedExecutor([Script(["made\n"])]),
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["file_changes"]] == ["applied"] * (2 * len(touched))
+    assert landed(snap) == expected
+
+
+def test_an_undone_file_under_koloni_is_still_said_under_its_answer(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {"Lead": [step(write(".koloni/k1/c.py", "c = 1\n")), text("written")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["In the project: .koloni/k1/c.py (+1 −0)."]
+    ((change),) = snap["file_changes"]
+    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
+    assert landed(client.get(f"/api/conversations/{cid}").json()) == [
+        "Nothing of this answer is in the project now: .koloni/k1/c.py changed back."
+    ]
 
 
 def test_what_went_in_is_read_from_first_record_to_last_and_named_three_with_one_total():

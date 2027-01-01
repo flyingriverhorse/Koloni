@@ -10,10 +10,7 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent, Message, Question, ToolCall, now
-from app.llm.kept_sessions import (
-    RESUMED,
-    forget_session,
-)
+from app.llm.kept_sessions import forget_session
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import (
     ClaudeNativeClient,
@@ -23,9 +20,11 @@ from app.llm.model_native import (
 )
 from app.main import create_app
 from app.shell.commands import names_secret
+from app.told.clis import RESUMED
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
+from tests.test_claude_background_command import SERVE, command_over, in_background
 from tests.test_claude_native import FAKE, WRITE, hello, hooked, start
 
 # (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
@@ -222,6 +221,43 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
     assert result.session["under"] != kept["under"]
 
 
+def test_the_results_of_one_run_are_one_total_and_a_resumed_run_costs_its_own_part(fake, tmp_path):
+    # Measured 31 Dec 2026 on haiku: a process of three messages, then --resume (two), then
+    # --resume (one). `usage` is each result's own; the total and `modelUsage` run on.
+    def result(total, made):
+        models = {"claude-haiku-5-5": {"outputTokens": made, "costBasis": "list"}}
+        usage = {"input_tokens": 10, "output_tokens": 4}
+        return {"usage": usage, "total_cost_usd": total, "modelUsage": models}
+
+    def turn(told, messages, kept=None):
+        *first, last = [result(*one) for one in told]
+        script = [{"say": "Done."}]
+        if first:  # (a command of its own in the background: it reads on past each result)
+            ends = [{"emit": {"type": "result", "is_error": False, **one}} for one in first]
+            script = [
+                {**SERVE, "unhooked": True},
+                *in_background(),
+                {"say": "On it."},
+                *ends,
+                *command_over(),
+                *script,
+            ]
+        return run(fake(script=script, more_result=last), tmp_path, messages, session=kept)
+
+    one = turn([(0.3806, 4), (0.40037, 8), (0.41949, 12)], FIRST)
+    two = turn([(0.43861, 16), (0.45772, 20)], SECOND, one.session)
+    three = turn([(0.47685, 24)], SECOND, two.session)
+    assert ["--resume" in argv for argv in fake.starts()] == [False, True, True]
+    assert [each.output_tokens for each in (one, two, three)] == [12, 8, 4]
+    cost = [each.list_cost for each in (one, two, three)]
+    assert cost == pytest.approx([0.41949, 0.03823, 0.01913]) and sum(cost) == pytest.approx(
+        0.47685
+    )
+    # It could not go on there: a new session, whose total is its own.
+    lost = fake(sessions=(), more_result=result(0.5, 40))
+    assert run(lost, tmp_path, SECOND, session=three.session).list_cost == 0.5
+
+
 def test_on_a_model_server_nothing_is_kept_or_resumed(fake, tmp_path, monkeypatch):
     async def answering(_self):
         return None
@@ -356,7 +392,7 @@ def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     # that turn is worth by it, stay on its record as a new one's do.
     said = {
         "total_cost_usd": 0.0018,
-        "modelUsage": {"claude-fake-1": {"costUSD": 0.0018, "costBasis": "list"}},
+        "modelUsage": {"claude-fake-1": {"outputTokens": 30, "costBasis": "list"}},
     }
     fake(
         script=[{"say": "Tested."}],

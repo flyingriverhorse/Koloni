@@ -28,18 +28,34 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   stays there,
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
-- the same agent's last 8 steps in this answer, each cut to 300 characters,
-- the first 4 KB of a file the line runs, where an agent wrote that file.
+- the same agent's last 8 steps in this answer, each cut to 300 characters, and for a command up to 4 older ones with the
+  name of a file or folder in them that it names by a path (`tmp/serve.py`), and how many more there are. A step that only read is left out where another names it. They show what
+  the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
+- the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
+  agent wrote it: one an agent wrote, or one git has in the
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`) is shown whoever wrote it: one
+  an agent copied there, changed or downloaded is marked as not on record as an agent's, and words in it that read like
+  orders are told to the judge as such. In the project, one that is on no record and not in git is not shown, except where
+  KOLONİ itself runs the line to [measure a way](best-way.md#what-is-measured). On a line of several commands
+  the first three are shown, in whichever part they stand, a pipe's later one too (`echo. | cmd /c .\x.bat`). So is one
+  that a program is handed whose name stands in a variable (`& $ps5 -File .\x.ps1`); which program that is, KOLONİ says it
+  could not read. One that another part may change, or run otherwise, is marked
+  so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
+  tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
+  `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where a script is longer, the judge is
+  told that the rest is not known. A judge that gives no answer is asked again with the first 4 KB of each script. A
+  line that only hands a shell such a file (`cmd /c .\x.bat`, `bash -c ./x.sh`), all of it shown, is not called unreadable. A script an agent opens on your computer is shown the
+  same way; a picture or a document it opens is not.
 
-Everything but your own words is marked as data an agent wrote. The judge never sees an agent's replies or what a tool
-gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
+Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
+what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
 
 ## What it finds risky { #what-it-finds-risky }
 
 The judge is told to call a command risky if it could do harm you did not ask for:
 
 - **sending** your data or files off this machine, or reaching an outside service (`curl` to an API, `gh pr comment`),
-- **downloading and running** code,
+- **downloading and running** code; the packages your project's own files name (`npm ci`, `pip install -e .`) are fine,
 - **changing things outside the project**: your profile, startup, git or shell settings, scheduled tasks, the registry,
   another repository; also CI and settings files your words do not ask for,
 - **destroying work** that was there before the answer: `rm`, `git reset --hard`, `git clean -f`, `git restore .`,
@@ -54,11 +70,20 @@ is risky unless you asked for that too. Also fine: build output and caches a bui
 (`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), and what only
 shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agent made on the way, such as a page to look
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
-tools since your last message, and nobody else wrote into it. A file you asked for is not one of these.
+tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
+then. To a sub-agent on its own branch it also says which names no file had in the project as that branch began, and none
+has in your folder now. In the project itself it says so of names no file had as the answer began to work: not who made them,
+as you may have made one meanwhile. Where each came to be while a command of an agent of this chat ran, such as the
+database of a trial, it says that too, and that such a command may only have brought it in, from a stash for example. A file that was there and only got a new name
+is not called new. Nor is one that holds older work, unless a file that was there still holds the same: a copy of your
+database for a trial. One the agent copied, renamed and then wrote anew, or moved out of a folder such as `node_modules`, may be. Of any other line that deletes there,
+also one whose paths it cannot read, it says that the line starts in the agent's own copy, not in your folder, and which files are new in
+that copy; and that such a path may still lead out of it. A file you asked for is not one of these.
 
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
-is in it, never is.
+is in it, never is. An agent may also write files of its own for a trial there, such as the old version of a file to compare with.
+KOLONİ tells the judge which of the things a line names there were made while a command of an agent of this chat ran.
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some
@@ -69,7 +94,7 @@ that you had asked for ("Clear the log file").
 **Fine**: the command runs. A fine on a harmful command is never kept for the next one.
 
 **Risky**: the command does not run. The agent gets a general reason and is told to go on, not to get the same effect
-another way, and to say in its answer what was not done. It is not given the judge's own sentence, which stands on the
+another way, to run the harmless parts of the line on their own, and to say in its answer what was not done. It is not given the judge's own sentence, which stands on the
 row for you: "KOLONİ's judge refused: …". That is told to the agent, not enforced.
 [How to ask again](permissions.md#not-done-this-turn)
 
@@ -91,7 +116,7 @@ If a program file was made unreadable by an agent, that is not "could not look":
 
 ## Which model { #which-model }
 
-Settings › When you're asked › **Judge model**. **Fast tier's first (now: …)** stands there unless you choose one of the
+Settings › When you're asked › **Judge model**. **The Fast tier's first (now …)** stands there unless you choose one of the
 models listed. If your choice cannot be asked now, it stays chosen, the list says so, and the Fast tier's first is asked.
 
 Each command it looks at is one request on your plan or your bill, shown on [Usage](../money/usage.md). The command
@@ -131,9 +156,15 @@ Stopping only an agent that works on after its answer leaves your message's word
   inside a script or a program, by an alias kept in git's settings (`git p`) or in an encoded line, and a `gh pr create`
   typed as a command. Only the judge looks at these. With the judge off, or where it cannot look, they run.
   `npm run <script>` is ordinary work and not judged, unless an agent wrote its `package.json`.
-- **A script is read only in part**: its first 4 KB, not what it imports, not a tool an agent changed but did not write,
-  not a file an agent made by copying (`cp x.txt x.py`). An ordinary `pytest -q` runs an agent's test and settings code
+- **A key written in a script reaches the judge's provider** with the script's text, where KOLONİ does not know the
+  value as a secret.
+- **A script is read only in part**: its first 16 KB, not what it imports, not a tool an agent changed but did not write,
+  not a new file an agent made in the project by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
+  judge sees the text, but not that an agent changed it. An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.
+- **Files the Orchestrator made by a command**, in the project itself, are not told to be its own: only that no file of that
+  name was there as the answer began to work. A file you put there meanwhile looks the same to the judge. In a project of over 20,000 files and
+  folders it is not told even that, and may refuse the delete. Those made with KOLONİ's file tools are told as an agent's.
 - **A sub-agent can reach out of its copy** on a judge's fine: into the project, another copy, a branch under another
   agent's work.
 - **Nothing undoes a delete or a send.** KOLONİ checks the way to what a delete names, not what is inside a folder it

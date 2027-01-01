@@ -312,6 +312,14 @@ def no_real_cli_searches_or_reads_a_page(monkeypatch):
     monkeypatch.setattr(model_cli._Searches, "_command", command, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def no_cli_is_found_off_path(monkeypatch):
+    """Nor in this machine's registry or the user's home: a test of that gives the places."""
+    from app.executors import host
+
+    monkeypatch.setattr(host, "_later_folders", lambda: iter(()))
+
+
 @pytest.fixture
 def settings_env(tmp_path: Path) -> dict[str, str]:
     return {
@@ -449,7 +457,7 @@ def gate():
 @pytest.fixture
 def this_python_first(monkeypatch):
     """`python` through the shell is the one running these tests (as
-    `test_candidates_evidence._this_python_first`): at Full auto a test line or a measure runs
+    `test_way_evidence._this_python_first`): at Full auto a test line or a measure runs
     unasked, and the first `python` on PATH may be another (a CI runner's own, the Store's alias)."""
     here = str(Path(sys.executable).parent)
     monkeypatch.setenv("PATH", os.pathsep.join([here, os.environ.get("PATH", "")]))

@@ -14,12 +14,15 @@ TO_USER = frozenset(
     {
         "ask_user",
         "agree_first",
+        "start_plan",
         "update_plan",
         "note_decision",
+        "tell_user",
         "suggest_preference",
         "note_model",
         "learn_source",
         "remember",
+        "mark_findings",
     }
 )
 # A fenced block (one left open runs to the end) or a code span: kept as written.

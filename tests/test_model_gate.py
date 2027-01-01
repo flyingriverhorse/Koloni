@@ -8,8 +8,9 @@ import pytest
 
 from app.agent.model_gate import for_agent, listed_as, on_list, reported_off
 from app.config import load_settings
-from app.db.models import Agent, Provider, Role
+from app.db.models import Agent, Flag, Provider, Role
 from app.llm.model_client import ModelUnavailable, StepResult
+from app.llm.providers import FRESH
 from app.main import create_app
 from app.teams.team import Entry, Would, guide
 from tests.fakes import ScriptedModel
@@ -226,6 +227,38 @@ def test_where_the_list_has_no_model_of_the_tier_its_first_allowed_one_is_taken(
 
 
 @pytest.mark.parametrize(
+    "tier,default,why",
+    [
+        ("strongest", None, "first model allowed for agents on Brook"),
+        ("balanced", "tiny", "no balanced model to pick: tiny, open to agents"),
+    ],
+)
+def test_an_agent_with_no_model_named_leaves_the_chats_closed_one_for_an_open_one(
+    brook, wait_run, tier, default, why
+):
+    """Seen live: the chat ran on a model closed to agents, the user opened another of the same
+    provider in the middle of the answer, and the Orchestrator, whose tool had no field to pick it
+    with, was refused every agent until a new chat."""
+    huge = {**LISTED[1], "tier": tier}
+    closed = [{**LISTED[0], "agents": False}, huge]
+    client, cid, _started = brook([text("ok")], [text("ON-BROOK")], closed, default_model=default)
+    pid = next(p["id"] for p in client.get("/api/providers").json() if p["name"] == "Brook")
+    chat = {"provider_id": pid, "model_id": "huge"}
+    assert client.patch(f"/api/conversations/{cid}", json=chat).status_code == 200
+    brook.cli.by_agent["Lead"] = [spawn_with({}), text("none opens"), spawn_with({}), text("done")]
+    snap, run = turn(client, wait_run, cid, FIRST)
+    coders, status, said = opened(snap, run)
+    assert not coders and status == "failed" and 'Tick "Agents may use"' in said, said
+    ticked = [{**LISTED[0], "agents": True}, huge]
+    assert client.patch(f"/api/providers/{pid}", json={"models": ticked}).status_code == 200
+    snap, run = turn(client, wait_run, cid, SECOND)
+    coders, status, said = opened(snap, run)
+    assert status == "succeeded" and brook.opened[-1] == ("Brook", "tiny"), (brook.opened, said)
+    assert why in (coders[0]["chosen_why"] or ""), coders[0]
+    assert "chat's model" not in said and "chat's model" not in coders[0]["chosen_why"], said
+
+
+@pytest.mark.parametrize(
     "kind,more",
     [
         ("claude_cli", {}),
@@ -277,6 +310,25 @@ def test_a_discussions_new_member_starts_only_on_a_listed_model(brook, wait_run,
     else:
         assert status == "failed" and '"huge"' in said, said
         assert not brook.cli.calls_of.get("Coder")
+
+
+def test_an_agent_in_the_orchestrators_role_runs_as_agents_do(brook, wait_run):
+    """On a new install the Orchestrator runs on its provider's strongest model; an agent opened in
+    its role does not move there, nor is it refused where that one is closed to agents."""
+    client, cid, started = brook([], [], WITH_BALANCED)
+    opens = step(call("spawn_agent", {"role": "Lead", "task": OLD_TASK}, "s1"))
+    brook.cli.by_agent.update({"Lead": [opens, text("done")], "Lead 2": [text("Fine.")]})
+    with client.app.state.session_factory() as session:
+        session.merge(Flag(name=FRESH, value=""))
+        session.commit()
+    brook_id = next(p["id"] for p in client.get("/api/providers").json() if p["name"] == "Brook")
+    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
+    patched = client.patch(f"/api/roles/{lead['id']}", json={"provider_id": brook_id})
+    assert patched.status_code == 200, patched.text
+    snap, run = turn(client, wait_run, cid, FIRST)
+    _coders, status, said = opened(snap, run)
+    assert status == "succeeded" and brook.opened == [("Brook", "mid")], (said, brook.opened)
+    assert "huge" in on_brook(started)  # (the Orchestrator itself)
 
 
 def test_a_move_after_a_failure_is_never_onto_a_model_off_the_list(brook, wait_run):

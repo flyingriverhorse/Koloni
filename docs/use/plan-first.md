@@ -6,7 +6,7 @@ choices:
 | Choice | What a new message gets | The level's button says |
 |---|---|---|
 | **Off** | The work starts at once | "Full auto" |
-| **Plan first** (`/plan`) | A plan on a card. Nothing changes before you approve it | "Full auto · plan" |
+| **Plan first** (`/plan`) | A plan on a card. Nothing changes before you approve it, there or in words | "Full auto · plan" |
 | **Spec and plan** (`/spec`) | Questions until nothing is open, then a design on the same card | "Full auto · spec" |
 
 **Which one?**
@@ -29,7 +29,7 @@ keeps the choice, but goes by it only once it is moved into a folder.
 
 To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
 
-**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is
+**What KOLONİ holds:** with Plan first nothing can change before you approve, from your message on. With Spec and plan that is
 so once the design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
 **Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
@@ -43,7 +43,7 @@ your decision and the text on record.
 1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
    will have, then a few short steps, and a question only where your choice changes the result. At any permission level it can
    only list, read and search files, look at pictures, read notes, memory and the project's To-do, and ask you questions.
-   Your **Strongest** model writes the plan ([Tiers](../models/tiers.md)). If your account does not have it, or
+   Your **Strongest** model writes the plan ([Tiers](../models/tiers.md)). Where the chat's own model has that tier, it writes the plan itself, wherever it stands in the tier's order, and also where agents may not use it or its plan is past the share from which picks step down. If your account does not have it, or
    [its plan is used up](../models/limits.md#a-plan-that-is-used-up), the next strongest does, and the chat's own model
    last. The card says who planned, and the Orchestrator's **Details** why it was not the first.
 2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
@@ -62,14 +62,32 @@ your decision and the text on record.
    Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
    the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one. The chat's next
    answer is told both: write "show me the plan again with that fixed". An older plan you reject beside a newer one is told of only
-   once you reject the newer one too.
+   once you reject the newer one too. Or [say it in the chat](#approve-in-words).
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
 <a id="while-the-card-waits"></a>
-You can still write while the card waits. An answer that brings no new plan and changes nothing leaves it as it is: the card moves
-under that answer, and you approve it there. A new plan, or work done since, takes its place: the old card says "This plan was not
-decided", and what you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+You can still write while the card waits. A yes [starts the work](#approve-in-words). An answer that brings no new plan and changes nothing leaves it as it is: the card moves
+under that answer, and you approve it there. A new plan takes its place: the old card says so, and asks
+nothing more. After work done since, it says "This plan was not decided", and can only be rejected. What you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+
+### Approve in your own words { #approve-in-words }
+
+With **Plan first** on, write your yes instead of pressing **Approve**:
+
+| You write | What happens |
+|---|---|
+| "Go ahead" | The work starts, as with **Approve** |
+| "Yes, but leave the last step out. Then go ahead" | The Orchestrator changes the plan, and the work starts from the changed one, as with **Approve edited plan**. The card shows it as it was changed |
+| "Leave the last step out" | No yes in it: the changed plan comes on the card |
+| A question | An answer. The plan waits on |
+
+Whether your message is a yes is the Orchestrator's reading. If it was one, the chat says so over the work, with your words, and that stays in sight once the work is done: "The
+Orchestrator took your message "go ahead" as your yes to the plan". Where it asked you something first, your answer stands there too. If it misread you, press **Stop**. Before the work has begun, it does not begin, and the plan waits on
+its card again, as it was before your message: a new yes or **Approve** starts it. A restart of KOLONİ does the same. Once it has begun, it ends there, and what was done by then you find in **Workspace** and in git.
+
+KOLONİ holds the rest. Only a message of yours can do it, only for a plan that was on its card before you wrote, and only once. Over the
+monthly budget or a provider's limit it takes the card, which asks you first. If you decide on the card meanwhile, that counts. With agy before 1.4.9, press **Approve**.
 
 Which changes the Orchestrator makes itself, and which go to a sub-agent, is set by its own
 [Tools tiles](../agents/roles.md#a-roles-panel).
@@ -102,7 +120,8 @@ instead, also while the work goes on: with **Send now** your message goes
 ### The document { #the-document }
 
 When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<name>.md`, or the design to `.koloni/specs/`, and the chat says
-where. Nothing is written before that, and nothing if you reject it.
+where. Nothing is written before that, and nothing if you reject it. The name is the plan's own title or first heading. A plan with
+neither is named by the first words of your request.
 
 - It holds the text you approved, word for word, with your edits.
 - Each step is a checkbox. KOLONİ ticks it when the Orchestrator marks the step done in
@@ -124,18 +143,22 @@ change. If it cannot be written, because `.koloni` is a link, say, the chat says
 A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". Click it to
 read the plan in the Inspector.
 
+While a plan of several steps waits for your yes, its steps stand there as a map instead, in dashed boxes: what goes side by side, what
+waits for what, and who is meant for each. The Orchestrator sends that map with its plan. Where it sent none, or one that
+does not fit the card's steps, you see the **Plan** node. A step you uncheck on the card stays on the map until you approve.
+
 Once you approve, the [map](chat-and-canvas.md#the-map-of-the-steps) shows what waits for what, who works on each step
 and what was left out or added. Where the Orchestrator said what would show the job was done, that stands under the last step.
 A step that a review sent back has a line to it:
 
-![The same plan later: one step left out, with why, one more step in it that is done, and a line from the Reviewer's step back to the one that mends its two findings](../images/canvas-steps-back.png)
+![The same plan later: one step left out, with why, one more step in it that is done, and a line from the Reviewer to the agent that mends its two findings](../images/canvas-steps-back.png)
 
 A plan with no list of steps has a **Plan** node beside the Orchestrator instead.
 
 ### Several plans to choose from { #several-plans }
 
-With Plan first on, `/candidates` has several agents write a plan each. See
-[Candidates](candidates.md#with-plan-first-on-the-candidates-write-plans).
+With Plan first on, `/best` has several agents write a plan each. See
+[Best way](best-way.md#with-plan-first-on-the-ways-are-plans).
 
 ## Say it in words { #in-words }
 
@@ -165,7 +188,7 @@ command is kept, and the chat says "Reports wait: a plan waits for your word."
 - **Write a new message instead**, and they go into its answer. With Plan first on, they wait for
   your word on the plan.
 
-An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
+A round of `/best` that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
 opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.
 
 **What KOLONİ cannot hold here:**
@@ -174,8 +197,8 @@ opened before the plan work on; one that asks the Orchestrator something meanwhi
   card, nothing stops it from changing a file. To be sure that nothing changes, use **Plan first** in the menu.
 - **Codex run Native at Full auto asks KOLONİ nothing before it writes or runs a command.** After it put its plan on the card,
   only its instructions hold it. KOLONİ does refuse such a step of the other CLIs.
-- **"Just do it" does not lift Plan first.** With Plan first on in the menu, you get a plan whatever you write. Spec and plan does
-  go by it.
+- **"Just do it" does not lift Plan first.** With Plan first on in the menu, a new job gets a plan whatever you write; your yes counts
+  [once the plan is on its card](#approve-in-words). Spec and plan does go by it.
 
 Only an answer to a message of yours does this. An answer an agent's report started, a sub-agent and a To-do task's work do
 not turn planning on.

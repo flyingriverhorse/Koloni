@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from app.agent.ctx import Ctx
-from app.db.models import Conversation, Project, Provider
+from app.db.models import Conversation, Project
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key
-from app.teams.roles import can_change_things, shown_name
+from app.teams.roles import can_change_things
 from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS, WRITE_TOOLS
 from app.workspace import (
@@ -25,7 +25,6 @@ from app.workspace import (
     never,
     standing_names,
 )
-from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
 # commands, once; Copilot's own tools; Claude Code: a tool past its hook): its turn goes on,
@@ -131,17 +130,6 @@ def _in_open_koloni(project: Path, target: Path) -> bool:
     return False
 
 
-def _places(root: str, paths: list[str]) -> list[str]:
-    """Paths of a project as they are compared (`claims.place`); what is no path inside
-    it is left out."""
-    return [found[0][1] for path in paths if (found := place(root, path))]
-
-
-def _on(provider: Provider, model: str | None) -> str:
-    """A provider and its model as a card says them: "Local · big-model", or its name alone."""
-    return shown_name(provider.name) + (f" · {model}" if model else "")
-
-
 def _in_its_chat(ctx: Ctx, model: Any) -> Any:
     """The client an agent of `ctx`'s chat runs on: in a plain chat a CLI that works with
     tools of its own is its talker - with them off, in an empty folder of its own,
@@ -210,6 +198,12 @@ def _no_own_writes(ctx: Ctx) -> bool:
     whose commands no sandbox holds). What is found changed in the project while it works there is
     then not known to be its: the user's save, most often."""
     return _cannot_write(ctx) or not WRITE_TOOLS & set(ctx.tools)
+
+
+def _only_looks(ctx: Ctx) -> bool:
+    """Whether this is an agent under the Orchestrator with no write tool (a Reviewer, a Tester, a
+    Researcher): natively it works beside others in the project itself (`_native_place`)."""
+    return bool(ctx.depth) and not WRITE_TOOLS & set(ctx.tools)
 
 
 def _writes_by_command(ctx: Ctx) -> bool:

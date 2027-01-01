@@ -8,7 +8,9 @@ import fnmatch
 import json
 import os
 import re
+import sys
 from collections.abc import Callable, Collection
+from functools import partial
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -85,7 +87,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # What a CLI started read-only for its role is told when it tries its own (and before:
-# `model_native.READ_ONLY_RULES`).
+# `told.clis.READ_ONLY_RULES`).
 READ_ONLY_READS = "read files with the koloni server's read_file, list_dir and search instead"
 READ_ONLY_WRITE = (
     "{who} was started read-only for the {role} role: its own {tool} is refused. Write the "
@@ -106,6 +108,12 @@ WEB_OF = {
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
+)
+# ...a skill KOLONİ did not give it (`model_native.only_given` lets its own by): its `!` line runs
+# as it loads, before any hook (`skills.RUNS_AS_IT_LOADS`).
+ONLY_ITS_SKILLS = (
+    "the {role} role has no {lacks}, so it loads only the skills KOLONİ gives it (koloni:<name>): "
+    "any other skill can run a command as it loads, before KOLONİ sees it"
 )
 # ...a web read or a sub-agent of its own, by the tile the role has not; `web-fetch`
 # (`agents_line`) of one that opens no other, to work in a worktree or the cloud, or in a run that
@@ -132,6 +140,16 @@ HELD_NOW = (
 LEFT_TO_ITS_CHECK = "not judged by KOLONİ: left to Claude Code's own check"
 # (while it runs: a Copilot command's end says what its check said)
 LEFT_TO = {"copilot": copilot_own.LEFT, "agy": agy_own.LEFT}
+
+
+def own_shell(cli: str, tool: str) -> str:
+    """The shell a CLI's own command runs in, as the judge is told it: Claude Code's Bash and
+    Monitor are bash on Windows too, Codex and Copilot run PowerShell there; else not known."""
+    if cli == "claude":
+        return "PowerShell" if tool == "PowerShell" else "bash"
+    known = sys.platform == "win32" and cli in ("codex", "copilot")
+    return "PowerShell" if known else "a shell KOLONİ does not know"
+
 
 OUTSIDE_THE_COPY = (
     "{path} is outside your working copy ({root}): you work on the copy of the project "
@@ -205,19 +223,24 @@ def koloni_tool(tool: str) -> bool:
     return rest != tool and rest[:1] not in ("", "_")
 
 
-def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None:
+def _kept_from_a_copy(
+    named: str, target: Path, copy: copies.Copy, reads: bool = False
+) -> str | None:
     """Why a CLI at work in a working copy may not read or write the path outside it that it names;
     None: decided as the Orchestrator's own step there is. Kept from it: the project itself by any
     spelling or link (the other agents' copies and worktrees in its `.koloni` with it), a folder
     that holds it (a search there reads it), and what KOLONİ's own file tools never open - a
-    secret, a key folder, a share, KOLONİ's own places."""
+    secret, a key folder, a share, KOLONİ's own places. `reads`, of one file: what the copy left
+    out is read in the project (`Copy.left_out`; git may be asked: for a thread)."""
     try:
         real = opened(str(target), judged=True)
     except WorkspaceError as exc:
         return str(exc)
     at, project = _cased(real), _cased(copy.project.resolve())
     own = _cased(copy.root.resolve())
-    if at.is_relative_to(project) or project.is_relative_to(at) or at.is_relative_to(own):
+    inside = at.is_relative_to(project) or project.is_relative_to(at) or at.is_relative_to(own)
+    # (Copilot lists a folder by the tool that reads a file)
+    if inside and not (reads and not real.is_dir() and copy.left_out(real)):
         return OUTSIDE_THE_COPY.format(path=named, root=copy.root)
     if is_secret(str(target)) or is_secret(str(real)):
         return f"{named!r} is never opened: it is a secret"
@@ -673,6 +696,13 @@ class ApprovalsMixin:
         # own check decides (on its own push too).
         seen = copy.root if copy is not None else root
         judged = await self._limited(ctx, command, at, urls, seen)
+        if judged is not None and not web_off:
+            # (held for a text in it alone or a stop KOLONİ cannot read: its judge reads that,
+            # then its own check)
+            ask = partial(self._risk_judged, ctx, command, at, seen, exempt=False)
+            ask = partial(ask, known=at is not None)
+            shell = own_shell(getattr(ctx.model, "command", ""), tool)
+            judged = await self._limit_read(ctx, judged, (command, at, seen), (), ask, shell)
         if judged is None:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked
@@ -993,8 +1023,12 @@ class ApprovalsMixin:
             # write or run anything. A role that may not do both gets none of them.
             lack = " nor ".join(lacks)
             why = f"the {title_of(ctx.role)} role has no {lack}"
+            told = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
+            if tool == "Skill":
+                why = ONLY_ITS_SKILLS.format(role=title_of(ctx.role), lacks=lack)
+                told = f"{why}. {CARRY_ON}"
             self._note(ctx, transcript, its, given, "denied", why, parent=under)
-            return deny(ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack))
+            return deny(told)
         named: list[str] = []
         globbed: list[str] = []
         if tool in CLAUDE_READS:
@@ -1024,7 +1058,9 @@ class ApprovalsMixin:
             for one in named:
                 target, in_copy = inside(one)
                 if in_copy is None:
-                    why = why or _kept_from_a_copy(one, target, copy)
+                    why = why or await asyncio.to_thread(
+                        _kept_from_a_copy, one, target, copy, tool == "Read"
+                    )
                 elif (
                     copy.part
                     and one not in globbed

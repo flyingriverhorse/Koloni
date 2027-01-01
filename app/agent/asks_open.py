@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app.agent.words import ANSWER_PREFIX, OF_THE_USER
 from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_session import LET_GO, LET_GONE, QUESTIONS
@@ -35,14 +36,15 @@ log = logging.getLogger("app.agent")
 # What is run apart from its CLI's call: a question - kept while it waits for the user - and a read.
 # Never a write: a late yes must not act for a turn that is over.
 HELD = LET_GO
-# What an agent may still call while a question of its own waits for the user: it only reads.
+# What an agent may still call while a question of its own waits for the user: it only reads, and
+# answers what they say meanwhile.
 # Anything else - a write, a note for its agents, a command, a check, a role, an agent, a request
 # of a model, another question - is refused, a tool added later too.
 WHILE_ASKED = frozenset(
     {
         *("list_dir", "read_file", "search", "recall", "recall_output", "use_skill"),
         *("read_notes", "read_status", "read_backlog"),
-        "agents_at_work",
+        *("agents_at_work", "tell_user"),
     }
 )
 # ...and of a CLI's own tools (its leave is asked of `_approve`).
@@ -200,10 +202,13 @@ async def _later(
     told = CAME_LATER.format(name=request.name, what=what(request.name, request.arguments))
     # (A read's result holds names and text from outside: framed as data, as a fetched page is.)
     said = said if request.name in QUESTIONS else web.framed(said, f"result of your {request.name}")
-    told = f"{told}\n\n{said}"
-    note = runner._send(
-        ctx, runner._ctxs.get(ctx.agent_id, ctx), told, delivered=False, koloni=True
-    )
+    # The user's own answer goes under a session CLI's mark, quoted: an option's words are an
+    # agent's. (Of ask_user alone, and only theirs begins so: `_agents_question`.)
+    theirs = request.name == "ask_user" and said.startswith(ANSWER_PREFIX)
+    mark = {OF_THE_USER: True} if theirs and getattr(ctx.model, "session", False) else None
+    told = f"{told}\n\n{quoted(said) if mark else said}"
+    agent = runner._ctxs.get(ctx.agent_id, ctx)
+    note = runner._send(ctx, agent, told, delivered=False, koloni=True, blocks=mark)
     _NOTES.add(note)
     return "the user", told, note
 

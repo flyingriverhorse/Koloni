@@ -860,70 +860,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/compares/{compare_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Compare
-         * @description A comparison, with each side.
-         */
-        get: operations["get_compare_api_compares__compare_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/compares/{compare_id}/choose": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choose
-         * @description Take the chosen side's changes into the project and throw the other's copy away.
-         *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays - the file is copied by hand from it, or Discarded.
-         */
-        post: operations["choose_api_compares__compare_id__choose_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/compares/{compare_id}/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard
-         * @description Throw both sides' copies away: nothing of either reaches the project. A side still at
-         *     work, or queued, is stopped: a stopped side keeps nothing, and one that ends meanwhile
-         *     sets nothing aside once this is on record (`AgentRunner.execute`).
-         */
-        post: operations["discard_api_compares__compare_id__discard_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations": {
         parameters: {
             query?: never;
@@ -985,7 +921,7 @@ export interface paths {
          * @description A chat as it is: every turn - or, of `turns` (the page opening a long chat), its newest that
          *     many, every older one that still waits for the user, and how many are left out (`older`):
          *     `before` reads the page before that run. What needs the whole history (search, the decision
-         *     log, the night's report) reads it on the server, not here.
+         *     log) reads it on the server, not here.
          */
         get: operations["snapshot_api_conversations__conversation_id__get"];
         put?: never;
@@ -1270,26 +1206,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decisions/{question_id}/redo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redo Plain
-         * @description The same on a card of a chat with no project (`redo`).
-         */
-        post: operations["redo_plain_api_decisions__question_id__redo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/discussions/{discussion_id}/end": {
         parameters: {
             query?: never;
@@ -1366,6 +1282,70 @@ export interface paths {
          * @description Revert one applied change (`revert_one`); 409 with why where it cannot be.
          */
         post: operations["revert_api_file_changes__change_id__revert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/first-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * First Steps
+         * @description How each switched-on provider stands now, no model run. On a fresh install whose own local
+         *     server does not answer, the first ready CLI is made the default - here, once and never again:
+         *     an existing install, a default the user chose and a local server that answers stay.
+         */
+        post: operations["first_steps_api_first_steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/first-steps/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Folder
+         * @description Make a new, empty folder in `make_in` and open it as a project. 422 for a name that is not
+         *     one folder's, 409 where something has it already.
+         */
+        post: operations["new_folder_api_first_steps_folder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/first-steps/sign-in/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description Open a terminal on this computer with the provider's CLI's own sign-in in it. It takes no
+         *     command: the CLI's kind has one. 409 where none can be opened.
+         */
+        post: operations["sign_in_api_first_steps_sign_in__provider_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1639,10 +1619,9 @@ export interface paths {
         /**
          * Learn
          * @description Learn (again), in the background (202): its sources read and its guide written in the
-         *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-         *     The page reads how it went. 409 while it learns already, for Project notes, where no model
-         *     can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
-         *     budget unless `over_budget` is set.
+         *     project, spending on Usage as "KOLONİ itself". The page reads how it went. 409 while it learns
+         *     already, for Project notes, where no model can learn it or its model is over its provider's
+         *     limit, and where KOLONİ is over its monthly budget unless `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -1705,8 +1684,8 @@ export interface paths {
         /**
          * Stop Learning
          * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-         *     guide that was there before stays as it was. 409 where it is not learning, an agent is
-         *     learning it at its own work, or it is the scan of the project's code.
+         *     guide that was there before stays as it was. 409 where it is not learning, or an agent is
+         *     learning it at its own work.
          */
         post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
         delete?: never;
@@ -2355,8 +2334,9 @@ export interface paths {
         put?: never;
         /**
          * Undo
-         * @description Take work put in with no commit back out: every file as it was before, only where each is
-         *     still as it was put in; else 409, naming the one that is not.
+         * @description Take work back out of the folder. Put in with no commit: every file as it was before, only
+         *     where each is still as it was put in. Committed: by a commit that reverts that one. Else 409,
+         *     saying why, nothing changed.
          */
         post: operations["undo_api_merges__merge_id__undo_post"];
         delete?: never;
@@ -2824,7 +2804,7 @@ export interface paths {
         /**
          * Delete Project
          * @description KOLONİ's record of the project gone for good, in one transaction: its chats with all
-         *     of their turns, its memory, knowledge, To-do, nights and usage. Not
+         *     of their turns, its memory, knowledge, To-do and usage. Not
          *     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
          *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
          *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
@@ -2839,8 +2819,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - the command that scores an agent's work, its secret
-         *     variables, its folders. Every field is the user's to
+         * @description Change a project's settings - its secret variables, its folders. Every field is the user's to
          *     say, from the app's own page: not a command's that an agent runs against the app's address. On
          *     the event loop, as everything that reaches the runner is.
          */
@@ -3112,27 +3091,6 @@ export interface paths {
         get: operations["read_api_projects__project_id__decisions_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/decisions/{question_id}/redo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redo
-         * @description Change and redo (`app.redo`): the user's answer in place of the Orchestrator's on a card of
-         *     the project's whose agent has finished, and a new turn of its chat that goes on with it.
-         */
-        post: operations["redo_api_projects__project_id__decisions__question_id__redo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4803,26 +4761,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Write Note
-         * @description The user writes on a turn's shared notebook; every agent at work reads it.
-         */
-        post: operations["write_note_api_runs__run_id__notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runs/{run_id}/plan/approve": {
         parameters: {
             query?: never;
@@ -4834,9 +4772,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Plan
-         * @description The plan, as it was or as the user edited it, is approved: it is kept as a document of the
-         *     project (`plan_document`), and the work starts in a new turn of the same topic that carries
-         *     it, with the conversation's own model and tools.
+         * @description The plan, as it was or as the user edited it, is approved (`approved`).
          */
         post: operations["approve_plan_api_runs__run_id__plan_approve_post"];
         delete?: never;
@@ -5356,6 +5292,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AddedOut
+         * @description What KOLONİ wrote for the reader before and after an agent's words in a message's text.
+         */
+        AddedOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+        };
+        /**
          * AdvisorAsks
          * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
          *     `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
@@ -5628,11 +5574,11 @@ export interface components {
             /** Search Url */
             search_url: string | null;
             /** Spawn Max Agents */
-            spawn_max_agents: number;
+            spawn_max_agents: number | null;
             /** Spawn Max Depth */
             spawn_max_depth: number;
             /** Spawn Max Parallel */
-            spawn_max_parallel: number;
+            spawn_max_parallel: number | null;
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -6011,6 +5957,16 @@ export interface components {
             refused?: ("changed" | "not_sound") | null;
         };
         /**
+         * BestWish
+         * @description The user's wish for the best way (`/best`): the Orchestrator picks the role
+         *     and the models, and how many unless `most` - the user's own number, never changed by it.
+         *     Unknown fields are refused.
+         */
+        BestWish: {
+            /** Most */
+            most?: number | null;
+        };
+        /**
          * BoardAgent
          * @description An agent whose work is going on, as the project's board shows it.
          */
@@ -6093,16 +6049,9 @@ export interface components {
             running: number;
         };
         /**
-         * BoardPostIn
-         * @description A note the user adds to a turn's shared notebook.
-         */
-        BoardPostIn: {
-            /** Content */
-            content: string;
-        };
-        /**
          * BoardPostOut
-         * @description A note on a turn's shared notebook; `agent_id` is None for the user's.
+         * @description A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+         *     before 0.2.5.
          */
         BoardPostOut: {
             /** Agent Id */
@@ -6118,8 +6067,6 @@ export interface components {
             id: string;
             /** Koloni */
             koloni: boolean;
-            /** Read By */
-            read_by: string[];
             /** Run Id */
             run_id: string;
             /** Seq */
@@ -6196,21 +6143,6 @@ export interface components {
             name: string;
             /** On */
             on: boolean;
-        };
-        /**
-         * CandidatesWish
-         * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
-         *     and the models, and how many unless `most` - the user's own number, never changed by it.
-         *     Unknown fields are refused.
-         */
-        CandidatesWish: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "candidates" | "evolve";
-            /** Most */
-            most?: number | null;
         };
         /**
          * CatalogueFillIn
@@ -6337,6 +6269,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Findings */
+            findings?: components["schemas"]["FindingOut"][] | null;
             /** From Agent Id */
             from_agent_id: string;
             /** Id */
@@ -6346,6 +6280,7 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            koloni_added?: components["schemas"]["AddedOut"] | null;
             /** Record */
             record?: string | null;
             /** Run Id */
@@ -6470,7 +6405,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked" | "unknown";
+            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "unknown";
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -6486,57 +6421,6 @@ export interface components {
         Compaction: {
             /** Compact At */
             compact_at: number;
-        };
-        /** CompareChoice */
-        CompareChoice: {
-            /** Run Id */
-            run_id: string;
-        };
-        /** CompareOut */
-        CompareOut: {
-            /** Chosen Run Id */
-            chosen_run_id: string | null;
-            /** Conversation Id */
-            conversation_id: string;
-            /** Id */
-            id: string;
-            /** Sides */
-            sides: components["schemas"]["CompareSideOut"][];
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "running" | "ready" | "chosen" | "discarded";
-        };
-        /** CompareSideOut */
-        CompareSideOut: {
-            /** Answer */
-            answer: string;
-            /** Changed Files */
-            changed_files: string[];
-            /** Cost */
-            cost: components["schemas"]["CostOut"][] | null;
-            /** Error */
-            error: string | null;
-            /** Input Tokens */
-            input_tokens: number | null;
-            /** Kept */
-            kept: boolean;
-            /** Model Id */
-            model_id: string | null;
-            /** Output Tokens */
-            output_tokens: number | null;
-            /** Provider Id */
-            provider_id: string;
-            /** Run Id */
-            run_id: string;
-            /** Seconds */
-            seconds: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
         };
         /**
          * ComputerAccessOut
@@ -6596,6 +6480,8 @@ export interface components {
         ConversationListed: {
             /** Also In */
             also_in: string[];
+            /** Answered */
+            answered: boolean;
             /** Archived At */
             archived_at: string | null;
             backlog_task: components["schemas"]["ListedBacklogTask"] | null;
@@ -6646,8 +6532,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Wrote */
-            wrote: boolean;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -6985,8 +6869,6 @@ export interface components {
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
-            /** Options */
-            options?: string[] | null;
             /** Quote */
             quote: string | null;
             /** Seen */
@@ -6997,7 +6879,7 @@ export interface components {
              * Undo
              * @enum {string}
              */
-            undo: "change" | "change_and_redo" | "revert" | "none";
+            undo: "change" | "revert" | "none";
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
@@ -7320,11 +7202,17 @@ export interface components {
          * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
+            /** Became */
+            became?: ("mended" | "left") | null;
             /**
              * Blocking
              * @default true
              */
             blocking: boolean;
+            /** By */
+            by?: string | null;
+            /** By Id */
+            by_id?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -7334,6 +7222,17 @@ export interface components {
             role: string | null;
             /** What */
             what: string;
+            /** Why */
+            why?: string | null;
+        };
+        /** FirstStepsOut */
+        FirstStepsOut: {
+            /** Make In */
+            make_in: string;
+            /** Only Seeded */
+            only_seeded: boolean;
+            /** Providers */
+            providers: components["schemas"]["ProviderStands"][];
         };
         /** FolderBrowseIn */
         FolderBrowseIn: {
@@ -7345,6 +7244,8 @@ export interface components {
          * @description One folder for the folder picker, as it really is.
          */
         FolderBrowseOut: {
+            /** Blocked */
+            blocked: string | null;
             /** Entries */
             entries: components["schemas"]["FolderEntry"][];
             /** More */
@@ -7979,6 +7880,11 @@ export interface components {
             shell: string | null;
             /** Shell Note */
             shell_note: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "signed_out" | "not_installed" | "unknown" | "down";
             /** Tools Supported */
             tools_supported: boolean | null;
         };
@@ -8150,7 +8056,8 @@ export interface components {
          *     longer held: never the judge's), "unasked" (it ran where the judge could not look -
          *     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
          *     failing: `why` says so; `model` "") or "allowed" (before 0.2.1 alone: it ran on the user's
-         *     Allow on "Not done this turn", gone since - an old record reads as it was) or "off" (it ran with
+         *     Allow on "Not done this turn", gone since - an old record still loads, and its row says nothing
+         *     of it) or "off" (it ran with
          *     the judge's switch off, where the judge would have looked: `why` says so); "risky" on records
          *     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
          *     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and
@@ -8163,7 +8070,7 @@ export interface components {
          *     or a hold of KOLONİ's own.
          *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
          *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
-         *     quoted the user): such a record still loads, and its card is the plain one.
+         *     quoted the user): such a record still loads, and its row says nothing of it.
          *     `model` is who was asked; `seen` is the user's OK on a command that ran or was not run
          *     (Decided for you).
          */
@@ -8247,7 +8154,7 @@ export interface components {
          * Knowledge
          * @description What a project learns - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
+         *     `app.memory.knowledge.checked`.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -8438,8 +8345,6 @@ export interface components {
             model: string;
             /** Pages */
             pages: components["schemas"]["LearnedPage"][];
-            /** Symbols */
-            symbols?: number | null;
             /**
              * Unread
              * @default 0
@@ -8809,6 +8714,19 @@ export interface components {
             unusable: string | null;
         };
         /**
+         * MeasuredOut
+         * @description One thing measured of a way: its name, and the last line its command printed on the project
+         *     before this round and on the way's branch - as it is, masked and cut; None: not measured.
+         */
+        MeasuredOut: {
+            /** Before */
+            before?: string | null;
+            /** Now */
+            now?: string | null;
+            /** What */
+            what: string;
+        };
+        /**
          * MemoryConnection
          * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
          *     the same file, were learned in the same chat, or were checked with the same test command.
@@ -8985,11 +8903,6 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
-            /**
-             * Ways
-             * @default []
-             */
-            ways: components["schemas"]["MemoryWay"][];
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -9036,29 +8949,6 @@ export interface components {
             start: number | null;
         };
         /**
-         * MemoryWay
-         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
-         *     sentence the Orchestrator kept of them, and none of it in the model's words.
-         */
-        MemoryWay: {
-            /** Branch */
-            branch: string | null;
-            /** Change */
-            change: string | null;
-            /** Name */
-            name: string;
-            /** Place */
-            place: number | null;
-            /** Round */
-            round: number;
-            /** Score */
-            score: number | null;
-            /** Tied */
-            tied: boolean;
-            /** Why */
-            why: string | null;
-        };
-        /**
          * MergeBranchOut
          * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
          *     merges into (None where git did not say), the files both changed that git does not put
@@ -9071,15 +8961,23 @@ export interface components {
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
          *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-         *     `taken_out`: that they were in so, and Undo took them out.
+         *     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
+         *     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
+         *     otherwise; left out where it finished. `made_ignored`: what it made that git ignores, the first
+         *     of them by name ("?": git did not say) - it goes with its worktree. `only_ignored`: it made
+         *     nothing else, so nothing can be put in (the note, which says that, is left out).
          */
         MergeBranchOut: {
             /** Conflicts */
             conflicts?: string[];
+            /** Cut Short */
+            cut_short?: ("by_user" | "cut_off" | "unfinished") | null;
             /** Dirty */
             dirty?: string[];
             /** Into */
             into?: string | null;
+            /** Made Ignored */
+            made_ignored?: string[];
             /** Name */
             name: string;
             /** Not Taken */
@@ -9088,6 +8986,8 @@ export interface components {
             note?: string | null;
             /** On Top */
             on_top?: string | null;
+            /** Only Ignored */
+            only_ignored?: boolean | null;
             /** Pr Offered */
             pr_offered?: boolean | null;
             /** Started */
@@ -9096,33 +8996,6 @@ export interface components {
             taken_in?: string | null;
             /** Taken Out */
             taken_out?: string | null;
-        };
-        /**
-         * MergeCheckOut
-         * @description How the project's check command went, run in the agent's working copy on what was
-         *     about to be taken. "not_run": it has not run (`note` says why, where there is a
-         *     reason); "passed": it ended with exit code 0 - nothing else is; "failed": any other
-         *     end, also one that never started or was cut short (`exit_code` is then None).
-         */
-        MergeCheckOut: {
-            /** Command */
-            command: string;
-            /** Exit Code */
-            exit_code?: number | null;
-            /** Note */
-            note?: string | null;
-            /** Output */
-            output?: string | null;
-            /**
-             * Stale
-             * @default false
-             */
-            stale: boolean;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "not_run" | "running" | "passed" | "failed";
         };
         /**
          * MergeChoices
@@ -9153,9 +9026,9 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-         *     into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+         *     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert.
          */
         MergeCommitOut: {
             /** Asks */
@@ -9179,6 +9052,8 @@ export interface components {
              * @enum {string}
              */
             state: "offered" | "committed" | "not_offered" | "pull_request" | "put_in";
+            /** Undone */
+            undone?: boolean | null;
             /** Url */
             url?: string | null;
         };
@@ -9216,17 +9091,17 @@ export interface components {
         };
         /**
          * MergeOut
-         * @description An agent's working copy on its way into the project. "pending": the user is
-         *     asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
-         *     was asked (a turn nobody watched, or one that was stopped); "kept": it broke off (its
-         *     turn ended, or a restart) and the copy waits on disk for Take in or Discard - each
-         *     file's `note` says where; "interrupted": it broke off with no folder on record.
+         * @description An agent's working copy on its way into the project. "pending": an old card's
+         *     (before 0.2.0), which a start settles; "rejected": the user turned it down; "discarded":
+         *     nothing was taken and nobody was asked (a turn nobody watched, or one that was stopped);
+         *     "kept": it broke off (its turn ended, or a restart) and the copy waits on disk for Take in
+         *     or Discard - each file's `note` says where; "interrupted": it broke off with no folder on
+         *     record.
          */
         MergeOut: {
             /** Agent Id */
             agent_id: string;
             branch?: components["schemas"]["MergeBranchOut"] | null;
-            check?: components["schemas"]["MergeCheckOut"] | null;
             commit?: components["schemas"]["MergeCommitOut"] | null;
             /**
              * Created At
@@ -9255,17 +9130,18 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-         *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-         *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-         *     of a candidate.
+         *     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+         *     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+         *     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+         *     does not. `tried`: the work of a way. `run`: the answer that decided it.
          */
         MergeTakenOut: {
             /** By */
             by?: "orchestrator" | null;
             /** Left */
             left?: string | null;
+            /** Run */
+            run?: string | null;
             /** Said */
             said?: string | null;
             tried?: components["schemas"]["TriedOut"] | null;
@@ -9279,7 +9155,7 @@ export interface components {
          * MessageIn
          * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
          *     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
-         *     into the turn at work (`now`), and the user's wish for candidates (`candidates`).
+         *     into the turn at work (`now`), and the user's wish for the best way (`best`).
          */
         MessageIn: {
             /**
@@ -9287,12 +9163,12 @@ export interface components {
              * @default []
              */
             attachments: string[];
+            best?: components["schemas"]["BestWish"] | null;
             /**
              * By Voice
              * @default false
              */
             by_voice: boolean;
-            candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
             /**
@@ -9330,6 +9206,8 @@ export interface components {
          * @description One message of a chat as the API gives it; `role` says whose it is.
          */
         MessageOut: {
+            /** Again */
+            again?: string | null;
             /** Agent Id */
             agent_id: string | null;
             /** Board Post Id */
@@ -9374,9 +9252,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "user" | "assistant" | "agent" | "memory" | "trigger" | "away" | "git" | "koloni" | "landed" | "checked";
-            /** Room Post Id */
-            room_post_id: string | null;
+            role: "user" | "assistant" | "agent" | "memory" | "trigger" | "git" | "koloni" | "landed" | "checked";
             /** Run Id */
             run_id: string;
             /** Spoken */
@@ -9386,6 +9262,19 @@ export interface components {
              * @enum {string}
              */
             status: "streaming" | "complete";
+        };
+        /**
+         * MissOut
+         * @description One thing looked for that does not hold in a way, as the Orchestrator judged: its number,
+         *     what it is, and why in its own words (model text, never markup).
+         */
+        MissOut: {
+            /** Number */
+            number: number;
+            /** What */
+            what: string;
+            /** Why */
+            why?: string | null;
         };
         /**
          * ModelFactsOut
@@ -9678,6 +9567,11 @@ export interface components {
             /** Provider Id */
             provider_id?: string | null;
         };
+        /** NewFolderIn */
+        NewFolderIn: {
+            /** Name */
+            name: string;
+        };
         /** NotDeleted */
         NotDeleted: {
             /** Id */
@@ -9918,10 +9812,14 @@ export interface components {
         };
         /** PlanOut */
         PlanOut: {
+            /** Changed */
+            changed?: boolean | null;
             /** Design */
             design?: boolean | null;
             /** Model Id */
             model_id: string | null;
+            /** Of */
+            of?: string | null;
             /**
              * Status
              * @enum {string}
@@ -10177,8 +10075,6 @@ export interface components {
             id: string;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /** Measure Command */
-            measure_command: string | null;
             /** Memory Links */
             memory_links: string[];
             /** Name */
@@ -10222,8 +10118,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Measure Command */
-            measure_command?: string | null;
             /** Memory Links */
             memory_links?: string[] | null;
             /** Pass Env */
@@ -10425,12 +10319,16 @@ export interface components {
             options: {
                 [key: string]: unknown;
             } | null;
+            /** Own Default */
+            own_default?: string | null;
             /** Plan */
             plan: boolean;
             /** Position */
             position: number;
             /** Step Down At */
             step_down_at: number | null;
+            /** Strong Lead */
+            strong_lead?: boolean | null;
             /**
              * Updated At
              * Format: date-time
@@ -10438,6 +10336,21 @@ export interface components {
             updated_at: string;
             /** Version Note */
             version_note?: string | null;
+        };
+        /** ProviderStands */
+        ProviderStands: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            sign_in: components["schemas"]["SignInCommand"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "signed_out" | "not_installed" | "unknown" | "down";
         };
         /** ProviderTestOut */
         ProviderTestOut: {
@@ -10517,7 +10430,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked" | "went_on";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -10593,13 +10506,6 @@ export interface components {
             /** Taken */
             taken: number;
         };
-        /** RecordCompared */
-        RecordCompared: {
-            /** Chosen */
-            chosen: number;
-            /** Not Chosen */
-            not_chosen: number;
-        };
         /**
          * RecordEnded
          * @description How the agents of a row ended. `stopped_by_koloni`: a limit or rule of KOLONİ's own stopped
@@ -10645,7 +10551,6 @@ export interface components {
             /** Agents */
             agents: number;
             changes: components["schemas"]["RecordChanges"];
-            compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
             /** Input Tokens */
@@ -11007,8 +10912,6 @@ export interface components {
         RunOut: {
             /** By User */
             by_user: boolean;
-            /** Compare Id */
-            compare_id: string | null;
             /** Conversation Id */
             conversation_id: string;
             /**
@@ -11150,6 +11053,18 @@ export interface components {
         SharedPathIn: {
             /** Path */
             path: string;
+        };
+        /**
+         * SignInCommand
+         * @description A CLI's own sign-in, for the user's terminal.
+         */
+        SignInCommand: {
+            /** Cmd */
+            cmd?: string | null;
+            /** Command */
+            command: string;
+            /** Terminal */
+            terminal: boolean;
         };
         /**
          * SignOut
@@ -11323,7 +11238,6 @@ export interface components {
             /** Agents */
             agents: number;
             changes: components["schemas"]["RecordChanges"];
-            compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
             /** Input Tokens */
@@ -11830,10 +11744,17 @@ export interface components {
         };
         /**
          * TriedOut
-         * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-         *     command printed (None: none), and its round of how many there may be.
+         * @description One way of the user's /best: what KOLONİ measured of it ([]: nothing is measured), and its
+         *     round of how many there may be. The rest is the Orchestrator's own word, never KOLONİ's measure:
+         *     `why` it took this one in - masked, on one line, cut: model text, never markup -, how many
+         *     things it looked for as it chose, and which of them this way misses ([]: all hold; None: it did
+         *     not say).
          */
         TriedOut: {
+            /** Looked For */
+            looked_for?: number | null;
+            /** Misses */
+            misses?: components["schemas"]["MissOut"][] | null;
             /**
              * Round
              * @default 1
@@ -11844,8 +11765,13 @@ export interface components {
              * @default 1
              */
             rounds: number;
-            /** Score */
-            score?: number | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["MeasuredOut"][];
+            /** Why */
+            why?: string | null;
         };
         /**
          * TryIn
@@ -13660,103 +13586,6 @@ export interface operations {
             };
         };
     };
-    get_compare_api_compares__compare_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    choose_api_compares__compare_id__choose_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompareChoice"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_api_compares__compare_id__discard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_every_conversation_api_conversations_get: {
         parameters: {
             query?: never;
@@ -14312,39 +14141,6 @@ export interface operations {
             };
         };
     };
-    redo_plain_api_decisions__question_id__redo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     end_api_discussions__discussion_id__end_post: {
         parameters: {
             query?: never;
@@ -14461,6 +14257,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FileChangeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    first_steps_api_first_steps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstStepsOut"];
+                };
+            };
+        };
+    };
+    new_folder_api_first_steps_folder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_api_first_steps_sign_in__provider_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -17347,40 +17225,6 @@ export interface operations {
             };
         };
     };
-    redo_api_projects__project_id__decisions__question_id__redo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     delete_preview_api_projects__project_id__delete_preview_get: {
         parameters: {
             query?: never;
@@ -20106,41 +19950,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    write_note_api_runs__run_id__notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoardPostIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoardPostOut"];
                 };
             };
             /** @description Validation Error */

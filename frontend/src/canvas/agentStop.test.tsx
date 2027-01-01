@@ -34,7 +34,6 @@ const data: AgentData = {
   wrote: null,
   kind: null,
   sign: null,
-  signStopped: false,
   findings: null,
   inside: 0,
   summary: '',
@@ -54,15 +53,15 @@ function node() {
   )
 }
 
-test('an agent may be stopped alone only while at work, below the Orchestrator, opened with spawn_agent - not a check', () => {
+test('an agent may be stopped alone only while at work, below the Orchestrator, opened or gone on with by an agent', () => {
   expect(canStop(state(), coder())).toBe(true)
+  const goneOn = [toolCall('s1', 'r', 'message_agent', 'succeeded')]
+  expect(canStop(state(coder(), goneOn), coder())).toBe(true) // (one of an earlier answer, sent on)
   for (const status of ['queued', 'waiting', 'blocked'] as const) expect(canStop(state(), coder({ status }))).toBe(true)
   for (const status of ['proposed', 'completed', 'failed', 'cancelled'] as const)
     expect(canStop(state(), coder({ status }))).toBe(false)
   expect(canStop(state(), coder({ parent_agent_id: null }))).toBe(false) // the Orchestrator: the turn's Stop
   expect(canStop(state(), coder({ tool_call_id: null }))).toBe(false)
-  const look = [toolCall('s1', 'r', 'spawn_agent', 'running', '{}', { provider_call_id: 'koloni_proof_review_1' })]
-  expect(canStop(state(coder(), look), coder())).toBe(false) // KOLONİ's own look: Stop this check
   const asked = [toolCall('s1', 'r', 'request_work', 'running')]
   expect(canStop(state(coder(), asked), coder())).toBe(false) // (an old chat's lead opened for a request)
   // Past its answer (the turn over) it keeps its own Stop: none above may be left.

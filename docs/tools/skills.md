@@ -52,8 +52,9 @@ KOLONİ keeps its own copy, which no agent writes. Secrets, links and special fi
 The model does, by the skill's one line. So the line matters: it should say for which work the skill is. A line longer than
 400 characters is cut in the list.
 
-To have a skill used, name it in your message: "write the letter with the company-letter skill". The Orchestrator
-names it to the agent it hands the work to.
+You need not name one: the Orchestrator and every agent are told to open those that are for the work first, and the
+Orchestrator names them to the agent it hands the work to. A small model may still leave one unopened on a small job. To be
+sure of one, name it yourself: "write the letter with the company-letter skill".
 
 An agent reads a skill with `use_skill`, and runs its scripts with `run_skill_script` where its role has **Run commands**.
 A skill that asks for a tool or an MCP server the agent does not have is not given to it. The agent's **Details** say which,
@@ -67,6 +68,9 @@ and why. Tools named only in the skill's text are not checked.
     | Codex, for a role without **Write files** or **Edit files** | `use_skill` only |
     | agy set to **Reads with its own tools** | `use_skill` only |
     | agy older than 1.4.9, or a model that takes no tools | The names and lines only. It cannot open one, and says so in its answer when its work needed it |
+
+    A Claude Code in a role without **Run commands** or without **Write files** and **Edit files** opens only the skills KOLONİ
+    gives it. Its other skills, built in or your own, can run a command as they open, before KOLONİ sees it.
 
 ## Scripts
 
@@ -97,19 +101,35 @@ asking** in its panel. Read a skill an agent added, and turn it off or remove it
 
 ## The ready skills
 
-They come from [superpowers](https://github.com/obra/superpowers), a public set of skills under the MIT licence. KOLONİ reads
-them as they are on GitHub that day, and keeps the copy you were shown.
+They are public skills from four places. KOLONİ reads them as they are on GitHub that day, and keeps the copy you were shown.
 
-| Skill | What it does |
-|---|---|
-| `test-driven-development` | Writes the test first, then the code |
-| `requesting-code-review` | Has its work looked at before calling it done |
-| `receiving-code-review` | Checks whether a remark is right before acting on it |
-| `systematic-debugging` (has scripts) | Finds why something broke before anything is changed |
-| `verification-before-completion` | Runs the check before it says "it works" |
+| Skill | What it does | From |
+|---|---|---|
+| `frontend-design` | Gives a page a look of its own, not one like every other | [Anthropic](https://github.com/anthropics/claude-plugins-official), Apache 2.0 |
+| `ponytail` | Makes the smallest change that does the whole job | [ponytail](https://github.com/DietrichGebert/ponytail), MIT |
+| `ponytail-review` | Finds what a change got wrong, and what it could do without | ponytail |
+| `brainstorming` | Asks how it goes today before it designs anything | [KOLONİ](https://github.com/flyingriverhorse/Koloni/tree/main/skills), after superpowers, MIT |
+| `writing-plans` | Writes plans that several agents can work from side by side | KOLONİ, after superpowers, MIT |
+| `test-driven-development` | Writes the test first, then the code | [superpowers](https://github.com/obra/superpowers), MIT |
+| `requesting-code-review` | Has its work looked at before calling it done | superpowers |
+| `receiving-code-review` | Checks whether a remark is right before acting on it | superpowers |
+| `systematic-debugging` (has scripts) | Finds why something broke before anything is changed | superpowers |
+| `verification-before-completion` | Runs the check before it says "it works" | superpowers |
 
-Leave workflow skills (`brainstorming`, `writing-plans`, `using-superpowers`) off the shelf: the Orchestrator reads them too,
-and then plans and decides in your place. Skills written for Claude Code's own worktrees and sub-agents fit KOLONİ poorly.
+**`brainstorming` and `writing-plans`** are superpowers' own, changed for KOLONİ. You still approve on the
+[card](../use/plan-first.md), and the documents go to `.koloni/`:
+
+- With `brainstorming` on the shelf, the Orchestrator turns [Spec and plan](../use/plan-first.md#spec-and-plan) on when you
+  bring something that is not settled yet. Its first question is how it goes today, not which solution you want. Write "just
+  do it" to go without. The chat keeps Spec and plan until you turn it off in the level's menu. For something you choose by
+  eye, such as a page, it draws two or three drafts and shows them beside the chat. They stay in `.koloni/drafts/`; delete
+  them when you like.
+- With `writing-plans`, the part under **Details** settles the names, values and expected results that the agents share, so
+  more of them can work side by side. It gets longer; you need not open it.
+
+Do not add superpowers' own two beside them: they ask in the chat and write to other folders. Leave `using-superpowers`,
+`executing-plans` and `subagent-driven-development` off too: the last one kept a branch and notes of its own beside KOLONİ's
+in a trial. Skills written for Claude Code's own worktrees and sub-agents fit KOLONİ poorly.
 
 ## How a skill did
 

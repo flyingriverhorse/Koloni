@@ -8,9 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.planning_mixin import HELD, NOT_ASKED, ON_ITS_CARD, SPEC_ON, PlanningMixin
-from app.agent.words import PLAN_GO, PLAN_LISTED
 from app.db.models import Run
-from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
+from app.told.orchestrator import AGREE_PROMPT, PLAN_GO, PLAN_LISTED, WAYS_PROMPT
 from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
     decisions,
     hooked_app,

@@ -38,9 +38,8 @@ here. How long a command may take is in
 | Setting | What it does |
 |---|---|
 | **Project map** | The parts of your project, each with its test command |
-| **Measure command** | A command whose last line is a score from 0 to 100, such as `python measure.py`. [Candidates](candidates.md) are measured with it. Empty: an Evolve runs one round |
 
-**Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them when the work is together
+**Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them once, when the work is together and what its checkers found is mended
 and it judges them worth running, and says how they ended. KOLONİ runs no tests of its own.
 
 1. Find the part in the **Project map**. KOLONİ finds parts by their files, such as `pyproject.toml` or `package.json`, and asks no model.
@@ -131,5 +130,5 @@ sessions, its agents' worktrees, copies and usage, its memory, knowledge and To-
 a new, empty project.
 
 The delete is refused, and says why, while an answer or an agent is at work, a command it started still runs (a dev server, say), a
-kept copy waits for **Take in** or **Discard**, or its knowledge is learning. A finished branch on its **Merge** card does not stop
+kept copy waits for **Put it in** or **Throw it away**, or its knowledge is learning. A finished branch on its card does not stop
 it: the card goes with the chat, and the branch stays in git.

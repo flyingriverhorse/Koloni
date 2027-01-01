@@ -1,8 +1,8 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
-import { shortWords } from '../chat/planText'
+import { shortWords, waitingPlan } from '../chat/planText'
 import { asksSecret } from '../chat/toolSummary'
-import { isBeside, isKept } from '../changes/copies'
+import { isBeside, isKept, withoutTrials } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 
@@ -84,12 +84,12 @@ export const ENDED: Record<Run['status'], TurnEnded> = {
 
 function waitsIn(state: ConvState, run: Run): boolean {
   const here = <T extends { run_id: string }>(records: T[]) => records.filter(r => r.run_id === run.id)
-  return (
+  return Boolean(
     run.status === 'waiting_approval' ||
-    run.plan?.status === 'proposed' ||
+    (run.plan && waitingPlan(state.runs) === run) ||
     here(state.commands).some(c => c.status === 'proposed') ||
     here(state.questions).some(q => q.status === 'pending') ||
-    here(state.toolCalls).some(asksSecret)
+    here(state.toolCalls).some(asksSecret),
   )
 }
 
@@ -112,7 +112,7 @@ export function answersOf(state: Pick<ConvState, 'runs'>, run: Run): Run[] {
   return state.runs.filter(one => known.get(one.id) === known.get(run.id))
 }
 
-/** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3); so are a comparison's sides (slice 54). */
+/** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3). */
 export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
   const run = state.runs.find(one => one.id === runId)
   return run ? turnOfRun(state, run) : runId
@@ -120,10 +120,7 @@ export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
 
 /** Use the run already in hand when iterating over a whole conversation. */
 export function turnOfRun(state: Pick<ConvState, 'runs'>, run: Run): string {
-  return (
-    (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) ||
-    headsOf(state.runs).get(run.id)!
-  )
+  return headsOf(state.runs).get(run.id)!
 }
 
 /** What these runs did that is work, not only words: the sub-agents opened, and the files changed in the project. */
@@ -131,7 +128,7 @@ export function workOf(
   state: Pick<ConvState, 'agents' | 'fileChanges'>,
   runIds: string[],
 ): { agents: number; files: number } {
-  const changed = state.fileChanges.filter(
+  const changed = withoutTrials(state.fileChanges).filter(
     f => runIds.includes(f.run_id) && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   return {
@@ -169,12 +166,11 @@ export function workText({ agents, files }: { agents: number; files: number }, c
 export const endedOf = (run: Run): TurnEnded =>
   run.status === 'failed' && (run.error ?? '').startsWith('budget:') ? 'over budget' : ENDED[run.status]
 
-/** How a turn stands by its runs: at work while one is, or one side waits for the other; else as its newest answer ended -
- *  a comparison as the first side that did not end well. */
+/** How a turn stands by its runs: at work while one is; else as its newest answer ended. */
 function standing(runs: Run[]): TurnEnded {
   const each = runs.map(endedOf)
   if (each.includes('working') || (each.includes('queued') && each.some(e => e !== 'queued'))) return 'working'
-  return (runs[0].compare_id && each.find(e => e !== 'done')) || each[each.length - 1]
+  return each[each.length - 1]
 }
 
 /** The first user or trigger message starts a run. Later messages can arrive while it works. */
@@ -223,6 +219,41 @@ export function turnRows(state: ConvState): TurnRow[] {
         at: asked?.created_at ?? run.created_at,
       }
     })
+}
+
+/**
+ * The turn of the chat's last Best way, where it was open at `at`: something of it was at work then - a way, or an answer
+ * that chooses or opens the next round. Null: none was.
+ * shortcut: what is written between the last way's end and the answer that chooses counts as after it - a moment, or
+ * longer where that answer is held back (a plan that waits, Stop everything); have the server say that a round is open
+ * if that is seen.
+ */
+export function openWays(state: Pick<ConvState, 'agents' | 'runs'>, at: string): string | null {
+  const run = state.runs.find(one => one.id === state.agents.findLast(agent => agent.try_round)?.run_id)
+  if (!run) return null
+  const runs = answersOf(state, run)
+  const ids = new Set(runs.map(one => one.id))
+  const ends = [...runs, ...state.agents.filter(agent => ids.has(agent.run_id))].map(one =>
+    Date.parse(one.ended_at ?? ''),
+  )
+  const open = !overIn(state, runs) || ends.some(end => end > Date.parse(at))
+  return open ? turnOfRun(state, run) : null
+}
+
+/** The turns the canvas chooses from by itself: a message written while a Best way was open does not take the canvas from
+ *  it, also once it is over - the user reads there what came out -, till the next message; over, it does give way to one
+ *  written meanwhile that is at work or waits for the user. */
+export function rowsInFront(state: ConvState, rows: TurnRow[]): TurnRow[] {
+  const last = rows.findLast(row => !row.unattended)
+  const ways = last && openWays(state, last.at)
+  if (!ways) return rows
+  const after = rows.findIndex(row => row.runId === ways) + 1
+  const over = overIn(
+    state,
+    state.runs.filter(run => turnOfRun(state, run) === ways),
+  )
+  const goesOn = rows.slice(after).some(row => !row.unattended && (row.waits || row.answering || row.atWork > 0))
+  return over && goesOn ? rows : rows.slice(0, after)
 }
 
 /**

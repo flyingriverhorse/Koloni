@@ -120,6 +120,7 @@ def test_its_data_by_the_variable_that_leads_there_is_held(installed, line):
         "rm -rf $VIRTUAL_ENV",
         "$VIRTUAL_ENV/bin/pip install x",
         "sc (Join-Path $env:{T} '{a}\\main.py') x",
+        "sc (Join-Path $env:{T} `\n '{a}\\main.py') x",
         "Remove-Item (Join-Path -Path $env:{T} -ChildPath {a}) -Recurse",
         "python -c \"import os; open(os.environ['{T}'] + '/{A}/main.py', 'a').write('x')\"",
         "cat ${T}/{A}/main.py | xargs rm",

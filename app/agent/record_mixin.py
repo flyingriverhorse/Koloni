@@ -16,9 +16,11 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open, secret_cards, waiting
+from app.agent import asks_open, open_folder, secret_cards, waiting
+from app.agent.best_way_mixin import START_IN
+from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
-from app.agent.merge import _forget_secrets, landed
+from app.agent.merge import _forget_secrets, landed, merged_branches
 from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
 from app.agent.words import UNFINISHED
 from app.db.models import (
@@ -40,7 +42,6 @@ from app.judge import whole
 from app.llm.told_changes import on_record
 from app.memory import earlier
 from app.shapes.serialize import (
-    board_post_out,
     conversation_out,
     discussion_out,
     file_change_out,
@@ -396,6 +397,7 @@ class RecordMixin:
         own = set().union(*map(self._switched_by_tool, [run_id, *beside]))
         trees, merged = self._koloni_git(run_id)
         await self._commits_said(run_id, cid, root, before.get("head"), beside)
+        await self._reverts_seen(run_id, root, before.get("head"))
 
         def note() -> str | None:
             after = git.where(root)
@@ -463,8 +465,17 @@ class RecordMixin:
                 for sha, said in outputs
                 if UNSEEN_SAID in said and UNSEEN_END in said
             }
+            began = self._git_began(cid)
             said = await asyncio.to_thread(
-                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told, unseen
+                waiting.commits_not_yours,
+                self._factory,
+                cid,
+                root,
+                head,
+                koloni,
+                told,
+                unseen,
+                began,
             )
         except Exception as exc:  # (it fails nothing of the turn)
             log.warning("run %s: its commits not looked at: %r", run_id, exc)
@@ -493,15 +504,16 @@ class RecordMixin:
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
         of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
-        since it began, and the branches it merged - a card of the conversation applied during the
-        turn, by take_in or a click - each with its commit."""
+        since it began, with the one the start of `/best` is measured in (beside a way's), those its
+        chat's cards wait in (take_in's way back opens an old agent's), and the branches it merged
+        in the conversation (`merged_branches`), each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
                 trees = [
-                    str(copy["tree"])
-                    for copy in session.scalars(
-                        select(Agent.copy)
+                    str(tree)
+                    for one, copy in session.execute(
+                        select(Agent.id, Agent.copy)
                         .join(Run, Run.id == Agent.run_id)
                         .join(Conversation, Conversation.id == Run.conversation_id)
                         .where(
@@ -515,25 +527,16 @@ class RecordMixin:
                         )
                     )
                     if isinstance(copy, dict) and copy.get("tree")
+                    for own in [Path(copy["tree"])]
+                    for tree in (own, own.parents[1] / (START_IN + one) / own.name)
                 ]
-                cards = session.scalars(
-                    select(Merge)
-                    .join(Run, Run.id == Merge.run_id)
-                    .where(
-                        Run.conversation_id == run.conversation_id,
-                        Merge.status == "applied",
-                        Merge.decided_at >= run.created_at,
+                waits = select(Merge.kept_in).join(Run, Run.id == Merge.run_id)
+                trees += session.scalars(
+                    waits.where(
+                        Run.conversation_id == run.conversation_id, Merge.kept_in.is_not(None)
                     )
                 )
-                merged = {
-                    str(card.branch["name"]): (card.commit or {}).get("sha")
-                    for card in cards
-                    if isinstance(card.branch, dict)
-                    and card.branch.get("name")
-                    # (sent as a pull request, or put in with no commit: not merged - whatever an
-                    # old card's stored way)
-                    and (card.commit or {}).get("state") not in ("pull_request", "put_in")
-                }
+                merged = merged_branches(session, Run.conversation_id == run.conversation_id)
         except Exception as exc:  # (none of it then: the turn's git line is said all the same)
             log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)
             return [], {}
@@ -575,12 +578,14 @@ class RecordMixin:
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
+            work = work_let_go(session, run)  # (never begun: its plan waits again)
             conversation = session.get(Conversation, cid)
             conversation.updated_at = now()
             if self.bus.looking(cid):  # (herdr: on screen as it ends - not "done, not seen")
                 conversation.seen_at = now()
             session.commit()
             payload, conversation_payload = run_out(run), conversation_out(conversation)
+            work_payload = run_out(work) if work else None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
         if self._living.get(run_id):  # (agents of it at work past it: once they end)
@@ -596,6 +601,11 @@ class RecordMixin:
             log.warning("run %s: no continuation note: %r", run_id, exc)
         self.bus.emit(cid, None, "conversation.updated", conversation_payload)
         self.bus.emit(cid, run_id, "run.finished", payload)
+        if work_payload:
+            self.bus.emit(cid, work_payload["id"], "run.finished", work_payload)
+        if status == "cancelled":
+            with contextlib.suppress(Exception):  # (never the answer's end)
+                open_folder.dropped(self, run_id)
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
@@ -630,7 +640,7 @@ class RecordMixin:
                 .where(
                     Question.run_id == run_id,
                     Question.tool_call_id.is_not(None),
-                    Question.status.in_(("pending", "cancelled", "interrupted", "parked")),
+                    Question.status.in_(("pending", "cancelled", "interrupted")),
                 )
                 .order_by(Question.created_at)
             )
@@ -642,10 +652,10 @@ class RecordMixin:
                 .where(Run.conversation_id == cid, Run.plan.is_not(None), other)
                 .order_by(Run.created_at)
             )
-            if plan.get("status") == "proposed"
+            if plan and plan.get("status") == "proposed"  # (one carried on left JSON null here)
         ]
         waits += [
-            f"{names.get(kept.agent_id, 'an agent')}'s work, kept for Take in or Discard "
+            f"{names.get(kept.agent_id, 'an agent')}'s work, kept on its card for the user "
             f"({len(kept.files)} {'file' if len(kept.files) == 1 else 'files'})"
             for kept in session.scalars(
                 select(Merge)
@@ -732,9 +742,7 @@ class RecordMixin:
                 koloni=True,
             )
             session.add(post)
-            session.commit()
-            payload = board_post_out(post)
-        self.bus.emit(cid, run_id, "board.posted", payload)
+            session.commit()  # (no event: the page is not sent this one, `board.of_its_end`)
 
     def start_next(self: "AgentRunner", cid: str) -> None:
         """Start the oldest queued run of a conversation, if nothing else is running."""

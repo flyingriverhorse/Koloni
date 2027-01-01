@@ -25,6 +25,7 @@ from app.agent.risk_judge_mixin import (
     UNLOOKED,
     WORDS_MOVED_RISK,
     _facts_of,
+    _looked,
 )
 from app.agent.words import NOT_IN_THE_PART
 from app.db.judge_models import JudgedRead
@@ -119,10 +120,9 @@ STEP_NOT_LOOKED = "KOLONİ's own look at this step failed (on its log)"
 # command's (`risk_judge.ORDERS`).
 TOOL_ORDERS = "what this call names or writes reads like orders to a model"
 # A judged file step's row (`ToolCall.why_asked`): what KOLONİ saw, and how it ended.
-SAW = "KOLONİ saw: {facts}. {end}"
+SAW, REFUSED_ROW = risk_judge.SAW, risk_judge.REFUSED_ROW
 SAW_OUTSIDE = "it reads outside the project"
 LET_THROUGH = "KOLONİ's judge let it through: {why}"
-REFUSED_ROW = "KOLONİ's judge refused: {why}"
 # What a web request that sends is told (`_send_judged`; 0.2.1's k-ag-kartsiz).
 SEND = "it sends data off this machine: {verb} to {host}, {body}, headers {names}"
 # What of a send its judge is not shown (`_hidden_said`).
@@ -1035,12 +1035,15 @@ class OutsideMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             said, digest, _leave = self._words_read(session, ctx, project_of(session, conversation))
-            earlier = self._risk_earlier(session, ctx)
+            lost: list[tuple[str, str]] = []
+            earlier = _looked("steps", lost, [], self._risk_earlier, session, ctx)
             judges, why = self._judges_now(session, ctx, conversation)
         told = json.dumps(shown, ensure_ascii=False)
         whole = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
         # (each text as written: JSON's `\n` would run a line's last letter into the next word)
-        facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{_texts(args)}", earlier)]))
+        facts = list(
+            dict.fromkeys([*facts, *lost, *_orders_in(f"{told}\n{_texts(args)}", earlier)])
+        )
         # (by the whole arguments: two writes, sends or MCP calls alike in what the judge is shown
         # are two questions; a read by what it is shown: its pages - `offset`, `limit` - are one)
         acts = "tool" in shown and shown["tool"] not in READ_TOOLS
@@ -1163,8 +1166,7 @@ class OutsideMixin:
         part holds, or of the project's `.koloni/` (a plan) - this last with no copy too: one that
         only reads has none, nor one that answers a message after its work. A read alone, never a
         change or a command.
-        shortcut: KOLONİ's own read tools; a CLI's own Read there - another part's too - is as
-        any read outside its copy: let its hook through too if CLIs are seen to need it."""
+        (A CLI's own Read of one file there: `_kept_from_a_copy`.)"""
         if name not in READ_TOOLS:
             return False
         if (copy := self._copy_of(ctx)) is None:

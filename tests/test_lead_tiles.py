@@ -6,9 +6,9 @@ model makes gets no tool its maker's role lacks. Besides: what a CLI's own comma
 
 import pytest
 
-from app.agent.context_mixin import NO_WRITES_PROMPT
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
+from app.told.everyone import NO_WRITES_PROMPT
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
@@ -532,8 +532,8 @@ def test_where_nobody_writes_the_lead_is_not_told_to_hand_a_change_on(make_clien
 def test_a_plan_answer_with_candidates_is_not_told_to_hand_a_change_on(
     make_client, wait_run, project_dir
 ):
-    # (review of G97: a plan answer writes nothing, whoever it opens - `candidates_plans`)
-    from tests.test_plan_candidates import PLAN, asked, opens_two, planning
+    # (review of G97: a plan answer writes nothing, whoever it opens - `best_way_plans`)
+    from tests.test_best_way_plans import PLAN, asked, opens_two, planning
 
     client, model = make_client(
         {

@@ -24,6 +24,7 @@ from app import git
 from app.agent import _kept_framed
 from app.memory import knowledge, knows
 from app.shapes import schemas
+from app.told.asked import CODE_ASKED, GUIDE_ASKED
 from app.workspace import Workspace, copies, project_files, project_view, stray_in_koloni
 from tests.kept_helpers import OWN
 from tests.test_experts_scenarios import asker
@@ -336,8 +337,8 @@ def test_learning_keeps_its_code_as_text_and_writes_the_docs_guide_then_the_code
     assert learned is not None and learned.in_guide == read[2:]
     # Two requests: the docs' guide, then the code's - asked how the code works, of its files.
     assert [one[0]["content"][:60] for one in asked] == [
-        knowledge.GUIDE_ASKED.format(topic="Payments")[:60],
-        knowledge.CODE_ASKED.format(topic="Payments")[:60],
+        GUIDE_ASKED.format(topic="Payments")[:60],
+        CODE_ASKED.format(topic="Payments")[:60],
     ]
     assert "Take a payment" in asked[0][1]["content"] and "def pay" not in asked[0][1]["content"]
     assert "def pay(amount)" in asked[1][1]["content"]

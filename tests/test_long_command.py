@@ -9,21 +9,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, long_command_mixin, recover_interrupted
+from app.agent import AgentRunner, best_way, long_command_mixin, recover_interrupted
 from app.agent.ctx import Ctx
 from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks
 from app.db.models import Command, Event, Message, ToolCall
 from app.judge import injection
-from app.llm.model_native import (
-    CLAUDE_RULES,
-    NATIVE_RULES,
-    CodexNativeClient,
-    CopilotNativeClient,
-)
+from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.shapes.serialize import message_out
 from app.shell import command_runner
 from app.shell.commands import OutputMask
+from app.told.clis import CLAUDE_RULES, NATIVE_RULES
 from tests.keyed import OWN
 from tests.test_native_agent import native_app, start, wait_run  # noqa: F401  (fixtures)
 from tests.test_outlive_scenarios import until_true
@@ -162,6 +158,34 @@ def test_one_that_is_stopped_tells_nobody(
     (row,) = client.get(f"/api/conversations/{cid}").json()["commands"]
     assert row["status"] == ("interrupted" if how == "KOLONİ closes" else "killed")
     assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+@pytest.mark.parametrize("how", ["ends", "is stopped"])
+def test_an_evolve_waits_for_the_command_its_orchestrator_left_running(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    how,
+):
+    # ("I decide when the tests are done" ended it.)
+    client, provider, _ = native_app([slow(), {"say": "I decide when the tests are done."}])
+    cid, run_id, command = begins(client, provider, project_dir, wait_run)
+    runner = client.app.state.runner
+    wish = best_way.Wish(cid, 2, rounds=3, runs={run_id})
+    wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
+    best_way._wishes(runner)[run_id] = wish
+    client.portal.call(best_way.ends, runner, run_id)
+    assert best_way._wishes(runner) == {run_id: wish}
+    native_app.rescript([{"say": "They passed: done."}])
+    if how == "ends":
+        slow.go()
+    else:  # (it wakes no answer)
+        assert client.post(f"/api/commands/{command['id']}/stop", headers=OWN).status_code < 300
+    until_true(lambda: not best_way._wishes(runner), 30)
+    with client.app.state.session_factory() as session:
+        said = [one.content for one in session.query(Message).filter_by(role="koloni")]
+    assert "Best way ended after round 1 of 3." in said, said
 
 
 def test_a_turn_koloni_stops_takes_its_long_command_with_it(

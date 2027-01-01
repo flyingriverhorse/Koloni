@@ -15,6 +15,8 @@ from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
 from app.teams.roles import (
+    BROWSER,
+    LEAD,
     ORCHESTRATOR,
     closed,
     find_role,
@@ -23,6 +25,7 @@ from app.teams.roles import (
     title_of,
     typed_said,
 )
+from app.told.orchestrator import CAN_OPEN_PAGES, REVIEW_YOURS
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 
@@ -159,9 +162,20 @@ class OpenHereMixin:
     def _open_roles(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
-        return [title_of(role.name) for role in self._roles_open(session, ctx)]
+        return [title_of(role.name) for role in self._roles_open(session, ctx.run_id)]
 
-    def _roles_open(self: "AgentRunner", session, ctx: Ctx) -> list[Role]:
+    def _roles_open(self: "AgentRunner", session, run_id: str) -> list[Role]:
         """`_open_roles`' roles."""
-        named = self._named(session, ctx.run_id)
+        named = self._named(session, run_id)
         return [role for role in list_roles(session) if not closed(role, named)]
+
+    def _review_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """`REVIEW_YOURS`, with the roles open in this answer that can open a page, if any."""
+        given = {*BROWSER} & {*self._caps(ctx)}
+        roles = [
+            title_of(role.name)
+            for role in self._roles_open(session, ctx.run_id)
+            if role.name != LEAD and given & {*role.tools}
+        ]
+        pages = f" {CAN_OPEN_PAGES.format(roles=', '.join(roles))}" if roles else ""
+        return f"\n\n{REVIEW_YOURS}{pages}"

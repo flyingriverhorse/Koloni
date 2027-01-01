@@ -55,7 +55,7 @@ function installStep({ command, provider, avail, executable }: Props): Step {
     detail: `no ${command} command found`,
     ...(avail?.install && {
       told: avail.install,
-      todo: 'Run this in your own terminal. Just installed it? Restart KOLONİ, or give its full path above.',
+      todo: 'Run this in your own terminal, then press Check again. Still not found? Give its full path above.',
     }),
     docs: 'Install docs',
   }
@@ -126,13 +126,14 @@ function stepsOf(props: Props): Step[] {
 }
 
 /** A command for the user's own terminal: PowerShell's and Command Prompt's (which takes no $env:), where they differ. */
-function Commands({ told }: { told: RunCommand }) {
-  const forms = told.cmd
-    ? [
-        ['PowerShell', told.command],
-        ['Command Prompt', told.cmd],
-      ]
-    : [['', told.command]]
+export function Commands({ told }: { told: Pick<RunCommand, 'command' | 'cmd'> }) {
+  const forms =
+    told.cmd && told.cmd !== told.command
+      ? [
+          ['PowerShell', told.command],
+          ['Command Prompt', told.cmd],
+        ]
+      : [['', told.command]]
   return forms.map(([shell, command]) => (
     <div key={shell}>
       {shell && <span className="muted">{shell}</span>}

@@ -11,6 +11,7 @@ from app.api.deps import require_own_origin
 from app.config import E2E_PROJECT
 from app.shapes.schemas import FolderBrowseIn, FolderBrowseOut, FoldersOut
 from app.workspace import OWN_CODE, OWN_RECORD, _cased, _never_places, far_or_device, not_a_project
+from app.workspace.desktop import desktop
 
 router = APIRouter(prefix="/api/folders", tags=["folders"])
 # The most folders one listing holds.
@@ -56,16 +57,17 @@ def _entry(child: Path, attributes: int, link: bool) -> dict:
 
 
 def _shortcuts() -> list[dict]:
-    """The picker's shortcuts: home, Desktop and Documents where they exist, and the drives."""
+    """The picker's shortcuts: Documents, Desktop and home where they exist, and the drives - home,
+    which is no project, not first."""
     home = Path.home()
-    # shortcut: Desktop and Documents as folders of home; one Windows moved elsewhere (OneDrive)
-    # is not found - read the known folders from the shell if that is missed.
+    # shortcut: Documents as a folder of home; one Windows moved elsewhere (OneDrive) is not found -
+    # ask for it as `desktop` does if that is missed.
     places = [
         (name, place)
         for name, place in (
-            ("Home", home),
-            ("Desktop", home / "Desktop"),
             ("Documents", home / "Documents"),
+            ("Desktop", desktop() or home / "Desktop"),
+            ("Home", home),
         )
         if place.is_dir()
     ]
@@ -133,6 +135,7 @@ def browse(body: FolderBrowseIn):
         "path": str(folder),
         "parts": [{"name": part.name or part.anchor, "path": str(part)} for part in parts],
         "shortcuts": _shortcuts(),
+        "blocked": not_a_project(folder),
         "entries": [
             _entry(folder / name, attributes, link) for name, attributes, link in found[:MAX_LISTED]
         ],

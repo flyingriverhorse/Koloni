@@ -55,7 +55,7 @@ def call_result(client, cid, call_id):
 @pytest.fixture(autouse=True)
 def _no_python_path(monkeypatch):
     """W4: a PYTHONPATH in the shell the tests run from makes every Python line one that reads it
-    (`risk_judge_mixin._sees_python_path`); a test that wants one sets it."""
+    (`line_files._sees_python_path`); a test that wants one sets it."""
     monkeypatch.delenv("PYTHONPATH", raising=False)
 
 
@@ -152,7 +152,10 @@ def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, w
         "seen": False,
     }
     assert statuses == ["refused"] and executor.started == [] and len(judge.calls) == 1
-    assert [one["status"] for one in snap["tool_calls"]] == ["denied"]
+    (call_,) = snap["tool_calls"]
+    # (K316: ...and on the call's row, as any judged step's: what KOLONİ saw, and the sentence)
+    row = f"KOLONİ saw: nothing to point out. KOLONİ's judge refused: {why or 'it gave no reason'}"
+    assert (call_["status"], call_["why_asked"]) == ("denied", row)
     # (...never its agent's: it read the user's chat, and would guide the next try - review)
     told = lead.calls[1][-1]["content"]
     assert told == REFUSED and "acme" not in told and ".env" not in told
@@ -316,7 +319,7 @@ def test_the_judge_reads_the_agents_program_cut_and_its_actions_not_its_words_no
     # (0.1.10, as Claude Code's auto mode: the user's words and the agent's actions - its tool
     # calls by name and arguments -, never what a tool gave back: a file it read, a command's output)
     (project_dir / "notes.md").write_text("FILE-TEXT-7731\n", encoding="utf-8")
-    program = "print(1)\n" + "#" * 5000 + "\nTAIL-7731\n"
+    program = "print(1)\n" + "#" * risk_judge.PROGRAM_BYTES + "\nTAIL-7731\n"
     client, _lead, judge, _executor = judging(
         [
             step(call("read_file", {"path": "notes.md"}, "r1")),
@@ -535,10 +538,16 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
     # here, not how fast.
     snap = wait_run(client, cid, run_id, timeout=60)
     first, prompt = (one[0]["content"] for one in judge.calls)
-    assert "G" * 4001 not in first  # (the giant line itself: shown cut, refused)
+    assert (
+        "G" * risk_judge.MOST_COMMAND_CHARS not in first
+    )  # (the giant line itself: shown cut, refused)
     (giant_row,) = [c for c in snap["commands"] if c["command"] == giant]
     assert giant_row["status"] == "refused" and not giant_row["judged"].get("not_run"), giant_row
     assert command_facts.too_long(giant)[0][1] in giant_row["judged"]["facts"], giant_row
+    (asked, *_) = snap["tool_calls"]  # (K316: its facts on the call's row; the card says neither)
+    assert asked["why_asked"].startswith("KOLONİ saw: " + giant_row["judged"]["facts"][0])
+    assert asked["why_asked"].endswith("KOLONİ's judge refused: It runs the user's script.")
+    assert not giant_row["danger"]
     assert "GGGG" not in prompt and prompt.count(" …cut") == 4 and len(prompt) < 6000
 
 
@@ -843,9 +852,7 @@ def test_a_failure_in_the_gate_itself_runs_it_unasked(judging, wait_run, project
     def broken(*_args, **_more):
         raise KeyError("a bug")
 
-    monkeypatch.setattr(
-        "app.agent.risk_judge_mixin.RiskJudgeMixin._risk_earlier", staticmethod(broken)
-    )
+    monkeypatch.setattr("app.agent.risk_judge_mixin.RiskJudgeMixin._not_asked", broken)
     client, _lead, judge, executor = judging([cmd("python gen.py"), text("left")], [], [Script([])])
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -880,8 +887,7 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
 ):
     # (Q1, the owner: a line too long is shown cut, words that read like orders are a fact - the
     # judge is asked and told so; never a refusal of KOLONİ's)
-    # (in whole commands: one command past 4,000 characters is too long to check, a code limit)
-    long = "python -c 1; echo " + "x" * 3500 + "; echo " + "y" * 1001
+    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 10 + "echo " + "y" * 1001
     steps = [write("gen.py", planted), cmd("python gen.py")] if planted else [cmd(long)]
     client, _lead, judge, executor = judging([*steps, text("left")], [said("risky")], [])
     _, cid, run_id = go(client, project_dir)

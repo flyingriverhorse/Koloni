@@ -162,7 +162,12 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
-    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": "ok, take it"}
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": "ok, take it",
+        "run": snap["runs"][-1]["id"],
+    }
 
 
 def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_lists_it(
@@ -760,7 +765,8 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     from app.db.models import Merge
 
     named = set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"])
-    assert named == {"agent", "said", "way", "message"}  # (0.2.1: the words it goes in with)
+    # (0.2.1: the words it goes in with; 0.2.5: why this one of several ways, and how each was judged)
+    assert named == {"agent", "said", "way", "message", "why", "judged"}
     sent = {"agent": "Coder", "although": "red, but it is fine"}
     lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
     client, _cid, snap = run(
@@ -769,8 +775,12 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     told = plain(result_of(model_of(client), "t"))
     assert told.startswith(taken() + '\n[KOLONİ: take_in has no argument "although"; '), told
     (merge,) = snap["merges"]
-    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": None}
-    assert merge["check"] is None
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": None,
+        "run": snap["runs"][-1]["id"],
+    }
     with client.app.state.session_factory() as session:
         stored = session.get_one(Merge, merge["id"]).taken
     assert not {"although", "tests", "moved"} & set(stored), stored
@@ -790,7 +800,7 @@ def test_red_work_by_its_agents_report_goes_in_on_take_in(make_client, wait_run,
     assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None
+    assert merge["status"] == "applied"
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]

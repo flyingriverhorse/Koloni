@@ -179,8 +179,11 @@ def test_copilots_premium_counter_is_ai_credits_where_it_is_billed_by_tokens():
         assert shown(tokenBasedBilling=other)["windows"][0]["name"] == "premium requests"
     # What goes by the counter goes by either name: a step down, and room for auto while it lasts.
     copilot = Provider(id="g", name="Copilot", kind="copilot_cli", step_down_at=80)
+    later = (
+        datetime.now(UTC) + timedelta(days=9)
+    ).isoformat()  # (a reset that is past counts none)
     for billed in (True, False):
-        told = shown(remainingPercentage=10, tokenBasedBilling=billed)
+        told = shown(remainingPercentage=10, tokenBasedBilling=billed, resetDate=later)
         written = json.loads(json.dumps(told, default=datetime.isoformat))  # (as it is kept)
         kept = LimitReading(account="", read_at=datetime.now(UTC), reading=written)
         session = SimpleNamespace(get=lambda _of, _key, kept=kept: kept)

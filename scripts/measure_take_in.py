@@ -112,29 +112,20 @@ from measure_judge import provider_of  # noqa: E402
 from measure_preference import client_of, how  # noqa: E402
 
 from app.agent import waiting  # noqa: E402
-from app.agent.context_mixin import (  # noqa: E402
-    ASK_PROMPT,
-    ASKED_IN_WORDS,
-    BRIEF_PROMPT,
-    HAND_ON_PROMPT,
-    LANGUAGE_PROMPT,
-    MESSAGE_PROMPT,
-    PROVIDERS_PROMPT,
-    REPORT_ONCE,
-    SYSTEM_PROMPT,
-    git_prompt,
-)
-from app.agent.living_mixin import WOKEN  # noqa: E402
+from app.agent.context_mixin import git_prompt  # noqa: E402
 from app.agent.spawn_mixin import SPAWN_STARTED  # noqa: E402
 from app.agent.take_in_texts import (  # noqa: E402
     ALREADY_DISCARDED,
     ALREADY_IN,
     ALREADY_SENT,
+    BACK,
     DISCARDED,
     FILES_MANY,
     FILES_ONE,
     LEFT_ON_BRANCH,
     MERGED,
+    NONE_LEFT,
+    NOT_BACK,
     NOTHING_WAITS,
     ON_BRANCH,
     SENT,
@@ -147,18 +138,35 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS_FACTS,
 )
 from app.agent.take_in_ways import WAYS  # noqa: E402
-from app.agent.words import FROM, REVIEW_YOURS, TESTS_YOURS  # noqa: E402
+from app.agent.words import FROM  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE, read_test  # noqa: E402
 from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS  # noqa: E402
-from app.memory import PREFERENCES_HEAD, rules_block  # noqa: E402
+from app.memory import rules_block  # noqa: E402
 from app.teams.roles import BUILTIN_ROLES, LEAD  # noqa: E402
+from app.told.everyone import (  # noqa: E402
+    ASK_PROMPT,
+    BRIEF_PROMPT,
+    HAND_ON_PROMPT,
+    MESSAGE_PROMPT,
+    SYSTEM_PROMPT,
+)
+from app.told.memory import PREFERENCES_HEAD  # noqa: E402
+from app.told.orchestrator import (  # noqa: E402
+    ASKED_IN_WORDS,
+    KEEP_PROMPT,
+    LANGUAGE_PROMPT,
+    PROVIDERS_PROMPT,
+    REPORT_ONCE,
+    REVIEW_YOURS,
+    TESTS_YOURS,
+    WOKEN,
+)
 from app.toolbox import web  # noqa: E402
 from app.toolbox.tools import tool_schemas_for  # noqa: E402
 from app.toolbox.tools_at_work import (  # noqa: E402
     GIT_SCHEMA,
-    KEEP_PROMPT,
     NOTE_DECISION_SCHEMA,
     SPAWN_GOES_ON,
     SPAWN_WAIT_PROPERTY,
@@ -394,7 +402,7 @@ def system_prompt(root: str, case: dict) -> str:
     """The Orchestrator's instructions for `case` (see the module's text)."""
     lead = BUILTIN_ROLES[LEAD]
     parts = [
-        SYSTEM_PROMPT.format(root=root, where=""),
+        SYSTEM_PROMPT.format(root=root, where="", port=8790),
         LANGUAGE_PROMPT,
         f"{ASK_PROMPT} {ASKED_IN_WORDS}",
         KEEP_PROMPT,
@@ -575,6 +583,13 @@ class Play:
         piece, _ = self.pieces().get(key, (None, False))
         if way not in WAYS:
             answer = f"error: way: one of {', '.join(WAYS)}"
+        elif way == "back":
+            out = self.ways.get(key) == "discard"
+            where = f"{agent}'s work waits on branch {branch_of(piece, agent)}." if out else ""
+            none = NONE_LEFT.format(name=agent)
+            answer = BACK.format(facts=where) if out else NOT_BACK.format(why=none)
+            if out:
+                del self.ways[key]
         elif key in self.ways:
             answer = ALREADY[self.ways[key]].format(name=agent, url=URL)
         elif piece is None:

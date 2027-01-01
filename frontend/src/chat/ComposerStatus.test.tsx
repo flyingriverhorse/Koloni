@@ -1,13 +1,18 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agent, command, convState, question, run, toolCall } from '../test-fixtures'
+import { resetStoreForTests, useApp } from '../state/store'
 import { ComposerStatus } from './ComposerStatus'
 
 // The turn began at 10:00:00 (the fixtures'); it is 12s later.
-beforeEach(() =>
-  vi.useFakeTimers({ now: Date.parse('2026-10-05T10:00:12Z'), toFake: ['Date', 'setInterval', 'clearInterval'] }),
-)
+const health = (state: string) =>
+  useApp.setState({ health: { state, provider_id: 'p', provider_name: 'Claude Code' } as never })
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse('2026-10-05T10:00:12Z'), toFake: ['Date', 'setInterval', 'clearInterval'] })
+  resetStoreForTests()
+  health('ready')
+})
 afterEach(() => vi.useRealTimers())
 
 const at = { compact: false, running: false, onStop: vi.fn() }
@@ -78,4 +83,19 @@ test('the model is on the line in every tone: ready, at work and waiting for you
   expect(screen.getByRole('button', { name: 'Model: qwen' })).toBe(picker)
   rerender(<ComposerStatus {...at} conv={asks} running model={model} />)
   expect(screen.getByRole('button', { name: 'Model: qwen' })).toBe(picker)
+})
+
+test('"is ready" is said only where the model is: else what is missing, which leads to the first steps', async () => {
+  const { container } = render(<ComposerStatus {...at} conv={null} />)
+  const line = () => container.querySelector('.composer-status')
+  expect(line()).toHaveTextContent(/^Orchestrator is ready$/)
+  act(() => void useApp.setState({ health: null }))
+  expect(line()).toHaveTextContent(/^Orchestrator$/)
+  act(() => void health('signed_out'))
+  expect(line()).toHaveTextContent(/^Orchestrator$/) // (the providers are still being read)
+  act(() => useApp.setState({ firstRun: { providers: [], only_seeded: false, make_in: '' } }))
+  expect(line()).toHaveTextContent(/^Claude Code is not signed in$/)
+  expect(line()).not.toHaveClass('composer-status-ready')
+  await userEvent.click(screen.getByRole('button'), { advanceTimers: vi.advanceTimersByTime })
+  expect(useApp.getState().stepsAgain).toBe(true)
 })

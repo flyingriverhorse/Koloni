@@ -266,21 +266,24 @@ def test_two_agents_in_the_project_itself_take_turns_on_a_file(
     if repo:
         ready(project_dir)
         git(project_dir, "checkout", "-q", "--detach")
-    held = Gate()
+    held, second = Gate(), Gate()
     coder = [step(edit("two", "TWO-A")), held.step(text("A done"))]
     client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=[two(), text("ok")])
     model_of(client).by_agent["Coder 2"] = [
-        step(write("lines.txt", "B's whole file\n", "w2")),
+        second.step(step(write("lines.txt", "B's whole file\n", "w2"))),
         text("B done"),
     ]
     try:
         held.wait_partial()
+        second.release()  # (only now, the file held: else it may be first at it, and never wait)
         until(client, cid, lambda s: statuses(s).get("Coder 2") == "blocked", timeout=30)
         runner = client.app.state.runner
         holder = runner.claims.holder(str(project_dir), "lines.txt")
         assert holder == coder_of_name(client, "Coder"), holder
     finally:
+        second.release()
         held.release()
+        second.release()
     snap = wait_run(client, cid, run_id, 60)
     (wrote,) = [t for t in snap["tool_calls"] if t["name"] == "write_file"]
     assert wrote["status"] == "failed" and "read it again" in wrote["result"], wrote
@@ -321,7 +324,7 @@ def asked_of(make_client, project_dir, who, mode, request, before=()):
     def settled(s):
         return (
             any(c["status"] == "proposed" for c in s["file_changes"])
-            or any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            or any(c["status"] == "proposed" for c in s["commands"])
             or any(c["status"] == "pending" and c["name"] != "spawn_agent" for c in s["tool_calls"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         )
@@ -385,7 +388,7 @@ def switched(make_client, wait_run, project_dir, who):
         client,
         cid,
         lambda s: (
-            any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            any(c["status"] == "proposed" for c in s["commands"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         ),
         timeout=60,
@@ -500,7 +503,7 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     def settled(s):
         return (
             any(c["status"] == "proposed" for c in s["file_changes"])
-            or any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            or any(c["status"] == "proposed" for c in s["commands"])
             or any(c["status"] == "pending" and c["name"] != "spawn_agent" for c in s["tool_calls"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         )

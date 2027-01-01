@@ -17,12 +17,12 @@ export interface Edit {
   after: string[]
 }
 
-/** How a task stands on To-do, in a word: an agent's done waits for the user's. `push`: the night parked its push. */
-export const standsOn = (task: BacklogTask, push: boolean): [Stands, string] =>
-  asksDone(task) ? ['yours', 'waits for your Done'] : taskStands(task, push)
+/** How a task stands on To-do, in a word: an agent's done waits for the user's. */
+export const standsOn = (task: BacklogTask): [Stands, string] =>
+  asksDone(task) ? ['yours', 'waits for your Done'] : taskStands(task)
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-const NOT_IN = 'Its work is not in the project yet: take it in or discard it in its chat.'
+const NOT_IN = 'Its work is not in the project yet: put it in or throw it away in its chat.'
 
 /** What a task is: its type, its story, a priority other than normal, and the agent that added it. */
 function whatItIs(task: BacklogTask, card: Card | undefined) {
@@ -42,8 +42,6 @@ interface Props {
   card: Card | undefined
   /** Every task of To-do: what it waits for, and what waits for it. */
   listed: BacklogTask[]
-  /** The tasks whose push the night parked for you. */
-  pushes: ReadonlySet<string>
   choice: StoryChoice
   /** Its change being typed, kept while something else is open; null: none. */
   edit: Edit | null
@@ -61,7 +59,7 @@ interface Props {
 /** A task opened, at To-do's right: how it stands and what is asked of you, what it says, and all it can do. */
 export function TaskPanel(props: Props) {
   const { task, card, onChange, onClose } = props
-  const [stands, word] = standsOn(task, props.pushes.has(task.id))
+  const [stands, word] = standsOn(task)
   // Its change saved or left: the form goes with the focus, which stays in the panel.
   const editing = useRef(false)
   useEffect(() => {
@@ -156,7 +154,7 @@ function Next({ task, onChange, onWork }: Props) {
 }
 
 /** The facts of a task that its state does not say. */
-function Notes({ task, listed, pushes }: Props) {
+function Notes({ task, listed }: Props) {
   const held = agentDone(task) ? listed.filter(one => one.after.includes(task.id) && one.status !== 'done') : []
   const orders = task.po?.injection ?? []
   return (
@@ -166,7 +164,6 @@ function Notes({ task, listed, pushes }: Props) {
           {held.map(one => `“${one.title}”`).join(', ')} {held.length === 1 ? 'waits' : 'wait'} for your Done.
         </p>
       )}
-      {pushes.has(task.id) && !isDone(task) && <p className="wk-sub">Its push waits for you in its chat.</p>}
       {task.pending && <p className="wk-sub">A change to it waits under Waiting for your word.</p>}
       {orders.length > 0 && (
         <p role="note" className="wk-orders">
@@ -187,7 +184,7 @@ function Part({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** What a task says beyond its title: an agent's view of it, its detail, what makes it done, what it waits for, its notebook. */
-function Said({ task, listed, pushes, onTask }: Props) {
+function Said({ task, listed, onTask }: Props) {
   const waits = listed.filter(one => task.after.includes(one.id))
   const notes = task.notes ?? []
   return (
@@ -210,12 +207,12 @@ function Said({ task, listed, pushes, onTask }: Props) {
       )}
       {waits.length > 0 && (
         <Part name="Waits for">
-          <TaskList tasks={waits} onTask={onTask} pushes={pushes} />
+          <TaskList tasks={waits} onTask={onTask} />
         </Part>
       )}
       {notes.length > 0 && (
         <Part name="Its notebook">
-          <NotebookNotes notes={notes} of="task" />
+          <NotebookNotes notes={notes} />
         </Part>
       )}
     </>
@@ -223,19 +220,11 @@ function Said({ task, listed, pushes, onTask }: Props) {
 }
 
 /** Tasks named in a panel, each with how it stands: a press opens it. */
-export function TaskList({
-  tasks,
-  onTask,
-  pushes,
-}: {
-  tasks: BacklogTask[]
-  onTask: (taskId: string) => void
-  pushes: ReadonlySet<string>
-}) {
+export function TaskList({ tasks, onTask }: { tasks: BacklogTask[]; onTask: (taskId: string) => void }) {
   return (
     <ul className="wk-tasks">
       {tasks.map(task => {
-        const [stands, word] = standsOn(task, pushes.has(task.id))
+        const [stands, word] = standsOn(task)
         return (
           <li key={task.id}>
             <button type="button" onClick={() => onTask(task.id)}>

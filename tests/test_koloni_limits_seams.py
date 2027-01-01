@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.shell import command_facts
+from app.shell import command_facts, own_data
 from app.shell.command_facts import (
     KOLONI_DATA,
     KOLONI_REACH,
@@ -394,3 +394,102 @@ def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert float(done.stdout) < scaled(4), (shape, done.stdout)
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        # (1 Jan 2027, live: an agent's own picture of a page, its whole line refused)
+        (r"$d = 'x'; mkdir .koloni\browser\shots -Force | Out-Null; python a.py $d", False),
+        ("mkdir -p .koloni/browser/shots && python a.py", False),
+        (
+            r"if (Test-Path $e) { & $e; mkdir .koloni\browser\shots -Force | Out-Null; python a.py }",
+            False,
+        ),
+        ("New-Item -ItemType Directory -Force .koloni/browser | Out-Null; python a.py", False),
+        (r"ni -Force -ItemType Directory -Path '.koloni\browser\shots' | Out-Null", False),
+        ("New-Item -ItemType Directory .koloni/browser/profile-a", True),
+        ("New-Item -ItemType Junction .koloni/browser/shots -Target .koloni/browser/p", True),
+        ("New-Item -ItemType Directory -Force .koloni/browser | Remove-Item -Recurse", True),
+        ("New-Item -ItemType File -Force .koloni/browser", True),
+        ("(New-Item -ItemType Directory -Force .koloni/browser).Delete($true)", True),
+        ("$d = New-Item -ItemType Directory -Force .koloni/browser; cp -r $d/profile-a x", True),
+        ("mkdir .koloni/browser/shots | Out-Null; cp -r $_/../profile-a x", True),
+        ("try { python a.py } catch {}\nmkdir .koloni/browser/shots | Out-Null", False),
+        # (an argument of the line before it; the error a second making leaves; a text handed in)
+        ("rm -rf \\\nmkdir -p .koloni/browser", True),
+        ("$d =\nmkdir .koloni/browser | Out-Null\nrm -r $d", True),
+        ("rm -r a,\nmkdir .koloni/browser | Out-Null", True),
+        ("mkdir .koloni/browser | Out-Null; rm -r $Error[0].TargetObject", True),
+        ("xargs rm -r <<E\nmkdir .koloni/browser | Out-Null\nE", True),
+        ("mkdir -p .koloni/browser/profile-a", True),
+        ("mkdir -p .koloni/browser/shots/../profile-a", True),
+        ("mkdir -p .koloni/browser/shots && cp -r $_/../profile-a x", True),
+        ("mkdir .koloni/browser/shots | % { rm -r $_.Parent }", True),
+        # (the folder is no foothold: the profile and the working copies are one `..` away)
+        ("cp a.png .koloni/browser/shots/", True),
+        ("tar -C .koloni/browser/shots -cf x.tar ../profile-a", True),
+        ("d=.koloni/browser/shots; cp -r $d/../profile-a x", True),
+        ('cp -r "$(dirname .koloni/browser/shots)/profile-a" x', True),
+        ("cd .koloni; ln -s ../profile-a browser/shots/p", True),
+        ("mkdir -p .koloni/browser/shots; cd .koloni; ln -s ../profile-a browser/shots/p", True),
+    ],
+)
+def test_only_making_the_screenshots_folder_is_let_by(tmp_path, line, shut):
+    assert own_data.reaches_shut(line, tmp_path) is shut
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        # (1 Jan 2027, a security read: the second line, a look by itself, was the delete's word)
+        ("rm -rf \\\nls {at}", True),
+        ("rm -rf a \\\nls {at}", True),
+        ("Remove-Item -Recurse `\nls {at}", True),
+        ("rm -r a,\nls {at}", True),
+        ("xargs rm -r <<E\nls {at}\nE", True),
+        ("rd /s /q ^\ndir {at}", True),
+        # (the sign goes on in some shells alone: in another the delete is a command of its own)
+        ("ls src\\\nrm -r {at}", True),
+        ("echo done,\nrm -rf {at}", True),
+        ("git log --format=\nrm -rf {at}", True),
+        ("python a.py\nls {at}", False),
+        ("try { a } catch {}\nls {at}", False),
+        ("cat > n.txt <<'E'\nhello\nE\nls {at}", False),
+    ],
+)
+def test_a_command_that_goes_on_over_its_lines_end_is_one(tmp_path, line, shut):
+    assert own_data.reaches_shut(line.replace("{at}", ".koloni/worktrees"), tmp_path) is shut
+    code = f'"{(own_data.REPO_ROOT / "app").as_posix()}"'
+    assert own_data.reaches_own(line.replace("{at}", code), tmp_path) is shut
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        (r"$s=$s.Replace('a','/\p{L}.* .*\p{L}/u.test(s)')", False),
+        (r"$s -replace 'a', '(.*\w+)'", False),
+        (r"$s=$s.Replace('a','.*\d+/u')", False),
+        (r"ri '.*\w*'", True),  # (it fits `worktrees`)
+        (r"rm -rf .*\w+(orktrees)", True),
+        (r"ri ('.*\w{0}' -f 'orktrees')", True),
+        ("rm -rf .*/worktrees", True),
+        (r"ri .koloni\d+\..\worktrees", True),
+        (r"ri .koloni\\d+\..\worktrees", True),
+        (r"ri .*\p{L}\..\worktrees", True),
+        (r"""python -c "rmtree('.koloni/\p{a}'.format(a='/../w'+'orktrees'))" """, True),
+        (r"ri .*\w+\worktrees", False),  # (`.koloni/w+/worktrees`)
+    ],
+)
+def test_a_regular_expressions_signs_are_no_folder(line, shut, tmp_path):
+    assert own_data.reaches_shut(line, tmp_path) is shut
+
+
+@pytest.mark.parametrize("landed", ["/p/.koloni/x/../worktrees", "/p/.koloni/a/../../b/worktrees"])
+def test_a_climb_sh_takes_for_a_name_is_read_as_both(landed, monkeypatch):
+    # (off Windows `normpath` leaves `\..`: as `_plain` gives it there, on every platform)
+    plain, met = own_data._plain, []
+    monkeypatch.setattr(own_data, "_plain", lambda p: plain(p) if met else met.append(p) or p)
+    after = own_data._in_koloni(landed, Path("/p"))
+    assert after[0] == landed.split("/")[3:]
+    assert (["worktrees"] in after) is ("/x/" in landed)

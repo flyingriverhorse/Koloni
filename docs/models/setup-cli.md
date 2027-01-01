@@ -8,10 +8,11 @@ you. Read [Subscription rules](subscription-rules.md) first.
 
 1. Open **Models** and press **Add a provider**.
 2. Pick **Claude Code**, **Codex**, **GitHub Copilot** or, under **Experimental**, **agy**.
-3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI on your PATH, and **How it
+3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI by itself, and **How it
    runs** stands at the choice marked "(recommended)".
 4. It goes on at the **Setup** box. It says what is still missing and gives the command to install it or
-   sign in. Run that command in your own terminal.
+   sign in. Run that command in your own terminal. (The [first steps](../getting-started/quick-start.md#2-add-a-model) can
+   open one for Claude Code and Codex, with it typed in.)
 5. Press **Check again** until the box says **✓ Ready**. For agy it never does, as KOLONİ cannot tell its sign-in: go on
    once **Installed** has its **✓**.
 6. Press **Test**, then **Try a real run**. **Test** looks for the command and does not run it. **Try a real run** asks
@@ -50,8 +51,10 @@ many are done ("1 of 2 done").
 **Check again** looks for the CLI and asks it about its sign-in. It runs no model. On a model server of your own there
 is no sign-in row, as none is used.
 
-- **Still "Not installed" right after you installed it?** Restart KOLONİ, or write the command's full path in **Path to
-  the command**.
+- **Just installed it?** Press **Check again**. KOLONİ need not be restarted: it looks on your `PATH`, on Windows also as a
+  new terminal would see it, and in `~/.local/bin`, where Claude Code's installer puts it.
+- **Still "Not installed"?** Write the command's full path in **Path to the command**. `where.exe claude` (Windows) or
+  `which claude`, in a terminal where the CLI runs, shows it.
 - **To see the steps again**, click **✓ Ready**.
 - **When an answer fails** because the CLI is not installed or not signed in, **Open Setup** under the error opens this
   box. The button may be missing for Copilot and agy, whose words for this KOLONİ has not tried.
@@ -159,7 +162,8 @@ A **Native** Claude Code provider has **Use my own Claude Code setup**. Off, it 
 `.claude` settings, and none of your personal skills, plugins, hooks and MCP servers. On, it starts with your setup,
 which KOLONİ neither shows nor approves.
 
-Codex run **Native** has your own Codex skills and MCP servers switched off, and Copilot starts without your plugins and
+Codex run **Native** has your own Codex skills, MCP servers and the connectors of your ChatGPT account (GitHub, its online
+workspace) switched off, so what you ask for is made in your project. Copilot starts without your plugins and
 MCP servers. Give them through KOLONİ's [Tools](../tools/built-in.md) page instead.
 
 ### A model server instead of a plan
@@ -188,21 +192,29 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 | System | What to do |
 |---|---|
 | Windows 11, up to date (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later) | Nothing. KOLONİ asks Codex for Windows' own sandbox. No administrator is needed. Two accounts at work at once, and an older Codex, were not tried. |
-| An older Windows | Codex stops before it acts and says so. Update Windows, or set up Codex's older sandbox (below). |
+| An older Windows | Codex stops before it acts and says so. Update Windows, or run the provider as **One session per agent**. |
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
 
-To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks
-like this, with the account's folder filled in:
+**A server on this computer.** On Windows Codex's commands can open `localhost` and `127.0.0.1`: a Tester or a Reviewer
+tries your program while it runs. Which sandbox they do it in depends on the agent and its sign-in:
 
-```powershell
-$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user
-```
+| Agent | Where it runs | What it reaches |
+|---|---|---|
+| Changes no files, any sign-in | Windows' own sandbox (Windows 11, up to date) | This computer only |
+| Writes, a sign-in for KOLONİ alone or a model server | Windows' own sandbox | This computer only |
+| Writes, **My own** | The older sandbox, where your `config.toml` says `[windows] sandbox = "elevated"` and the agent has web tools | This computer and the internet, both whole. Otherwise no `localhost` |
 
-- It is for that one account's folder. Setting up a second account, or your own Codex, can make the first one need it
-  again (read in Codex's source, not tried).
-- The first command after it can take a minute or two.
-- On a model server of your own, run the provider as **One session per agent** instead: its folder is a new one each time.
+In all three KOLONİ's own data is shut to them, the key to its page too. Before each answer KOLONİ checks that the sandbox
+really holds Codex's commands so. If it does not, Codex starts with no way to `localhost`. In the older sandbox Codex
+leaves a rule on those folders that keeps out its sandbox's own Windows users, nobody else. Where your `config.toml` shuts
+the temp folders (`exclude_slash_tmp`, `exclude_tmpdir_env_var`), an agent that writes has no `localhost`
+([limits](../reference/known-limits.md#codex-run-native)).
+
+!!! warning "Set up Codex's older sandbox for your own Codex only"
+    Do not run `codex sandbox setup --elevated` for an account folder KOLONİ made. The setup belongs to the whole computer:
+    done for a second folder, it changes the passwords of the two Windows users the sandbox runs as, and the first folder
+    keeps the old ones (seen once, 30 December 2026). KOLONİ never asks for that sandbox in a folder of its own.
 
 Run as **One session per agent**, Codex needs no sandbox: its own tools are off (where Codex has no sandbox, tested with
 a stand-in only).

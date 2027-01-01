@@ -12,12 +12,7 @@ import type { ConvState } from '../state/applyEvent'
  */
 
 const nameOf = (agent: Agent) => titleOf(agent.name || agent.role_name)
-/** A lead's copy is its turn's (a night's job, a branch's, Fix it's) - or, in a side of a comparison (slice 54), the side's own. */
-const turnsCopy = (state: Pick<ConvState, 'runs'>, lead: Agent) =>
-  !state.runs.some(r => r.id === lead.run_id && r.compare_id)
 type Seen = Pick<ConvState, 'agents' | 'runs'> & Partial<Pick<ConvState, 'conversation'>>
-/** Whose a lead's copy is said to be: its turn's; null: a side's own. (An old chat's recipe copy reads as its turn's.) */
-const leadsCopy = (state: Seen, lead: Agent) => (turnsCopy(state, lead) ? 'the turn’s' : null)
 
 /** The agent whose copy this agent changes files in: itself, or the one above it that has one. */
 export function copyOwner(state: Pick<ConvState, 'agents'>, agent: Agent): Agent | null {
@@ -37,28 +32,9 @@ export function copyLine(state: Seen, agent: Agent): string | null {
   const owner = copyOwner(state, agent)
   if (!owner) return null
   // A lead works in the project: a copy in its name is the one its turn works in.
-  const whose = owner.depth === 0 ? leadsCopy(state, owner) : null
-  if (whose) return owner.id === agent.id ? `holds ${whose} copy` : `works in ${whose} copy`
+  if (owner.depth === 0) return owner.id === agent.id ? 'holds the turn’s copy' : 'works in the turn’s copy'
   if (owner.id !== agent.id) return `works in ${nameOf(owner)}'s copy`
   return owner.copy?.on_branch ? `works on branch ${owner.copy.on_branch}` : 'works in its own copy'
-}
-
-/**
- * Where a change is that was made in a working copy and is not in the project (yet):
- * "in Coder's copy". Null for every other change.
- */
-export function inCopyOf(state: Seen, change: Pick<FileChange, 'status' | 'agent_id'>): string | null {
-  if (change.status !== 'in_copy') return null
-  const agent = state.agents.find(a => a.id === change.agent_id)
-  const owner = agent && copyOwner(state, agent)
-  const whose = owner?.depth === 0 ? leadsCopy(state, owner) : null
-  if (whose) return `in ${whose} copy`
-  return owner ? `in ${nameOf(owner)}'s copy` : 'in its copy'
-}
-
-/** The changes of an agent that wait for your decision, if any do. */
-export function pendingMerge(state: Pick<ConvState, 'merges'>, agentId: string): Merge | null {
-  return state.merges.find(m => m.agent_id === agentId && m.status === 'pending') ?? null
 }
 
 /**
@@ -69,14 +45,16 @@ export function pendingMerge(state: Pick<ConvState, 'merges'>, agentId: string):
 export const isKept = (merge: Merge) =>
   (merge.status === 'kept' || merge.status === 'interrupted') && merge.kept_in != null
 
+/** Its work went in, and was not undone since. */
+export const isIn = ({ status, commit }: Pick<Merge, 'status' | 'commit'>) => status === 'applied' && !commit?.undone
+
 /**
- * How an agent's own working copy stands, by what you have to do about it: its work is finished and waits for your Take
- * in, it was kept, or the agent is still at work in it. Null: no copy of its own, or nothing left to do with it. One answer
+ * How an agent's own working copy stands, by what you have to do about it: it was kept for you to take in or discard, or
+ * the agent is still at work in it. Null: no copy of its own, or nothing left to do with it. One answer
  * for the Workspace's Changes and for Where the work is, so the two never disagree.
  */
-export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'waits' | 'kept' | 'at work' | null {
+export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'kept' | 'at work' | null {
   if (agent.copy?.state !== 'own') return null
-  if (pendingMerge(state, agent.id)) return 'waits'
   if (state.merges.some(m => m.agent_id === agent.id && isKept(m))) return 'kept'
   return AT_WORK.has(agent.status) ? 'at work' : null
 }
@@ -88,9 +66,9 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, a pull request, or why none). */
+/** A merge that has a card to show: its copy was kept, or what was taken of it has a commit on record (made, put in without one, or a pull request - not one an old card only offered: nothing is drawn of that). */
 export const hasCard = (merge: Merge) =>
-  merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'
+  isKept(merge) || (merge.commit != null && merge.commit.state !== 'not_offered') || merge.taken?.by === 'orchestrator'
 
 /** What is shown as a card for an agent (`hasCard`). */
 export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): Merge[] {
@@ -109,6 +87,32 @@ export const madeBy = (change: Pick<FileChange, 'origin'>, name: string): string
 /** The words for it, as under the answer (app/agent/merge.py BESIDE_LANDED). */
 export const BESIDE = 'Changed in the project meanwhile, by whom is not known'
 
+const NOT_MADE = new Set<FileChange['status']>(['proposed', 'approved', 'rejected', 'reverted', 'conflict', 'failed'])
+const counted = new WeakMap<FileChange[], FileChange[]>()
+/**
+ * The changes, but for a file an answer made new and deleted again (a trial page): not there any more, it is no changed file
+ * and nothing to open. One deleted that stood there before the answer is a change like any other.
+ */
+export function withoutTrials(changes: FileChange[]): FileChange[] {
+  const known = counted.get(changes)
+  if (known) return known
+  // (Each copy has its own files; the project's are everyone's.)
+  const inCopy = (f: FileChange) => f.status === 'in_copy' || f.status === 'discarded'
+  const fileOf = (f: FileChange) => JSON.stringify([f.run_id, inCopy(f) ? f.agent_id : null, f.path])
+  const ends = new Map<string, { made: boolean; deleted: boolean }>()
+  for (const f of changes) {
+    if (NOT_MADE.has(f.status)) continue
+    const made = ends.get(fileOf(f))?.made ?? (f.kind === 'create' && !isBeside(f))
+    ends.set(fileOf(f), { made, deleted: f.kind === 'delete' })
+  }
+  const left = changes.filter(f => {
+    const end = ends.get(fileOf(f))
+    return !(end?.made && end.deleted)
+  })
+  counted.set(changes, left)
+  return left
+}
+
 /** The changes that are in the project, or were: what "Changes" counts. One still in a copy is not. */
 export function inProject(changes: FileChange[]): FileChange[] {
   return changes.filter(c => c.status !== 'in_copy')
@@ -122,13 +126,17 @@ export function copyFiles(state: Pick<ConvState, 'agents' | 'fileChanges'>, agen
     return !!by && copyOwner(state, by)?.id === agent.id
   }
   return (
-    new Set(state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path)).size || null
+    new Set(
+      withoutTrials(state.fileChanges)
+        .filter(f => f.status === 'in_copy' && mine(f.agent_id))
+        .map(f => f.path),
+    ).size || null
   )
 }
 
 /** 0.2.1: what the Orchestrator did with it - its way is the card's status and commit. */
 export function decidedBy(merge: Pick<Merge, 'status' | 'commit'>) {
-  if (merge.status === 'discarded') return 'Discarded by the Orchestrator'
+  if (merge.status === 'discarded') return 'Thrown away by the Orchestrator'
   if (merge.commit?.state === 'put_in') return 'Put in by the Orchestrator, with no commit'
   return merge.commit?.state === 'pull_request'
     ? 'Sent as a pull request by the Orchestrator'

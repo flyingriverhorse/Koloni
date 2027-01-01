@@ -6,13 +6,14 @@ from datetime import timedelta
 import pytest
 
 from app.agent import spawn_mixin
-from app.agent.context_mixin import AGAIN_PROMPT, TEAM_PROMPT
 from app.agent.tiers_mixin import USERS_WORD
 from app.db.models import Provider
 from app.llm.model_client import ModelUnavailable
 from app.llm.plan_left import plans_left
 from app.teams import team as teams
 from app.teams.team import describe, guide
+from app.told.everyone import TEAM_PROMPT
+from app.told.orchestrator import AGAIN_PROMPT
 from tests.kept_helpers import patch_role
 from tests.test_chat_flow import text
 from tests.test_provider_limits_picks import reading

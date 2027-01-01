@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import os
 import re
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -14,7 +15,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app import levels
-from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
+from app.agent import NEW_CONVERSATION, TERMINAL, best_way, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import AGENT_TERMINAL, ByVoice
@@ -37,7 +38,6 @@ from app.db.models import (
     BoardPost,
     ChannelMessage,
     Command,
-    Compare,
     Conversation,
     Discussion,
     DiscussionPost,
@@ -95,6 +95,7 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import search_reason, web_rules_here
+from app.teams import board
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
@@ -127,7 +128,7 @@ def _conversation(session: Session, conversation_id: str) -> Conversation:
 
 def _listed(session: Session, *where) -> list[dict]:
     """The conversations that match `where`, latest first, each with whether a kept working copy
-    waits (`kept`), whether the user wrote in it (`wrote`) and its To-do task (`backlog_task`)."""
+    waits (`kept`), whether the user was answered in it (`answered`) and its `backlog_task`."""
     found = session.scalars(
         select(Conversation).where(*where).order_by(Conversation.updated_at.desc())
     ).all()
@@ -140,11 +141,11 @@ def _listed(session: Session, *where) -> list[dict]:
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
-    # The ones the user wrote in: the first steps are done once one is.
-    wrote = set(
+    # The ones the user was answered in: the first steps are done once one is.
+    answered = set(
         session.scalars(
             select(Run.conversation_id)
-            .where(Run.unattended.is_(False))
+            .where(Run.unattended.is_(False), Run.status == "completed")
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
@@ -167,7 +168,7 @@ def _listed(session: Session, *where) -> list[dict]:
         {
             **conversation_out(one),
             "kept": one.id in kept,
-            "wrote": one.id in wrote,
+            "answered": one.id in answered,
             # (its agents' reports no answer read yet - one put away wakes none: `_wake`)
             "reports": reports.get(one.id, 0),
             "backlog_task": of.get(one.id),
@@ -266,7 +267,7 @@ async def create_conversation(
 
 def _waits_in(session: Session, runs: list[Run]) -> set[str]:
     """Of a chat's older turns, those that hold what still waits for the user, whatever its age:
-    a plan, a message not sent (a restart), a comparison to choose from, a card to take in, a
+    a plan, a message not sent (a restart), a card to take in, a
     question or a command not answered, a change or a request asked about, and what was decided
     for them not OK'd yet - the page counts and answers each."""
     ids = [run.id for run in runs]
@@ -280,18 +281,9 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
         for run in runs
         if run.status not in TERMINAL or (run.plan or {}).get("status") == "proposed"
     }
-    held |= set(
-        session.scalars(
-            select(Run.id)
-            .join(Compare, Compare.id == Run.compare_id)
-            .where(Run.id.in_(ids), Compare.status == "open")
-        )
-    )
     for table, status in (
-        (Merge, ("pending", "interrupted")),
+        (Merge, ("interrupted",)),
         (Question, ("pending",)),
-        # (not "parked": nothing answers one - Approve is 409, recovery skips it - an older night's
-        # or one a crash left as a woken answer's card was closed, before 0.2.0 let it wait)
         (Command, ("proposed",)),
         (WebRequest, ("proposed",)),
     ):
@@ -367,7 +359,7 @@ async def snapshot(
     """A chat as it is: every turn - or, of `turns` (the page opening a long chat), its newest that
     many, every older one that still waits for the user, and how many are left out (`older`):
     `before` reads the page before that run. What needs the whole history (search, the decision
-    log, the night's report) reads it on the server, not here."""
+    log) reads it on the server, not here."""
     conversation = _conversation(session, conversation_id)
     # Read the cursor first: an event landing during the reads below is then seen in
     # both the snapshot and the stream, and applying it twice is harmless.
@@ -455,11 +447,6 @@ async def snapshot(
         .where(BoardPost.run_id.in_(run_ids))
         .order_by(BoardPost.created_at, literal_column("board_posts.rowid"))
     ).all()
-    # Who has read a note is what the record says: the agents it was handed to.
-    read_by: dict[str, list[str]] = {}
-    for message in messages:
-        if message.board_post_id and message.agent_id:
-            read_by.setdefault(message.board_post_id, []).append(message.agent_id)
     merges = session.scalars(
         select(Merge)
         .where(Merge.run_id.in_(run_ids))
@@ -524,7 +511,7 @@ async def snapshot(
         ],
         "discussions": [discussion_out(session, talk) for talk in discussions],
         "discussion_posts": [discussion_post_out(post) for post in posts],
-        "board_posts": [board_post_out(note, read_by.get(note.id, ())) for note in notes],
+        "board_posts": [board_post_out(note) for note in notes if not board.of_its_end(note)],
         "claims": claims,
         "merges": [merge_out(merge) for merge in merges],
         "attachments": [
@@ -566,10 +553,6 @@ def _left_in(session: Session, cid: str) -> str | None:
         return "changed files in"
     if _copy_waits(session, runs):
         return "has a working copy of"
-    if session.scalar(
-        select(Compare.id).where(Compare.conversation_id == cid, Compare.status == "open").limit(1)
-    ):
-        return "has a comparison waiting in"
     if session.scalar(select(BacklogTask.id).where(BacklogTask.conversation_id == cid).limit(1)):
         return "works on a To-do task of"
     return None
@@ -584,21 +567,34 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
     new = session.get(Project, to) if to is not None else None
     if to is not None and new is None:
         raise HTTPException(404, "project not found")
-    cid = conversation.id
-    busy = session.scalar(select(Run.id).where(Run.conversation_id == cid, busy_runs()).limit(1))
-    if why := outlived(session, Run.conversation_id == cid):
+    live = bool(request.app.state.runner.commands.live_outputs(conversation.id))
+    if why := why_stays(session, conversation, live, new.name if new else "no folder"):
         raise HTTPException(409, why)
-    if busy or request.app.state.runner.commands.live_outputs(cid):
-        raise HTTPException(
-            409, "this chat is at work: change its folder once its answer and commands are over"
-        )
+    moved(session, conversation, to)
+
+
+def why_stays(
+    session: Session, conversation: Conversation, live: bool, new: str, but: str | None = None
+) -> str | None:
+    """Why a chat's folder does not change to `new` now, or None: anything of it is at work (`live`:
+    a command), or it left something that holds a path in its folder. `but`: the turn that asks
+    (`app.agent.open_folder`), which is no reason itself - nor are the messages queued behind it."""
+    cid = conversation.id
+    if why := outlived(session, Run.conversation_id == cid):
+        return why
+    others = (Run.id != but, Run.status != "queued") if but else ()
+    at_work = select(Run.id).where(Run.conversation_id == cid, busy_runs(), *others)
+    if live or session.scalar(at_work.limit(1)):
+        return "this chat is at work: change its folder once its answer and commands are over"
     if left := _left_in(session, cid):
         old = project_of(session, conversation)
-        raise HTTPException(
-            409,
-            f"this chat {left} {old.name if old else 'no folder'}; open "
-            f"a new chat for {new.name if new else 'no folder'}",
-        )
+        return f"this chat {left} {old.name if old else 'no folder'}; open a new chat for {new}"
+    return None
+
+
+def moved(session: Session, conversation: Conversation, to: str | None) -> None:
+    """The chat put in another folder (None: none), with what goes with it. (Not committed.)"""
+    cid = conversation.id
     conversation.project_id = to
     if to is not None:
         # A site the chat kept with no folder becomes the folder's, one rule a site: Ask first
@@ -696,7 +692,7 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
     if why := outlived(session, Run.conversation_id == conversation.id):
         return why
     if _copy_waits(session, runs):
-        return "it has changes that are still yours to take in or discard"
+        return "it has changes that are still yours to put in or throw away"
     return None
 
 
@@ -707,8 +703,8 @@ def _copy_waits(session: Session, runs) -> bool:
             select(Merge.id)
             .where(
                 Merge.run_id.in_(runs),
-                (Merge.status == "pending")
-                | ((Merge.status == "interrupted") & Merge.kept_in.is_not(None)),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
             )
             .limit(1)
         )
@@ -946,6 +942,32 @@ def new_turn(
     return run, message
 
 
+def said_again(session: Session, asked: Run, project: Project) -> tuple[Run, Message]:
+    """The user's message that started `asked`, again in a turn of the project its chat has moved to
+    (`app.agent.open_folder`), right behind `asked` and before what is queued: theirs as it was,
+    with all a message sent there has. The page shows it once (`Message.again`). Not committed."""
+    conversation = session.get_one(Conversation, asked.conversation_id)
+    first = session.scalars(
+        select(Message)
+        .where(Message.run_id == asked.id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    ).one()
+    run, message = new_turn(
+        session,
+        conversation.id,
+        asked.topic_id,
+        first.content,
+        spoken=asked.spoken,
+        plan_turn=conversation.plan_first == "plan" or _asked_first(first.content) == "plan",
+        created_at=asked.created_at + timedelta(microseconds=1),
+    )
+    message.typed, message.pasted = first.typed, first.pasted
+    message.blocks = {**(first.blocks or {}), "again": first.id}
+    _users_own_message(project, conversation, run, first.typed or "")
+    return run, message
+
+
 def requeued(
     session: Session, turn: Run, words: list[Message], spoken: list[dict | None]
 ) -> list[Run]:
@@ -1138,18 +1160,12 @@ def _users_turn(
         content,
         spoken=body.spoken.model_dump() if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
-        # approved plan never plan first - nor a plain chat, with no project to plan in, nor
-        # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
-        # its candidates each writing a plan (`chat_candidates`).
-        plan_turn=(conversation.plan_first == "plan" or first == "plan")
-        and project is not None
-        and (body.candidates is None or _plans(conversation, body)),
+        # approved plan never plan first - nor a plain chat, with no project to plan in; `/best`
+        # with Plan first on plans too, each of its ways (`best_way`).
+        plan_turn=(conversation.plan_first == "plan" or first == "plan") and project is not None,
     )
-    if body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
-        wish = body.candidates
-        chat_candidates.asked(
-            request.app.state.runner, run.id, conversation.id, wish.kind, wish.most
-        )
+    if body.best is not None:  # (ordinary agents: the wish is the runner's, in memory)
+        best_way.asked(request.app.state.runner, run.id, conversation.id, body.best.most)
     return run, message, None, why
 
 
@@ -1173,7 +1189,7 @@ async def _as_answer(
     content = body.content.strip()
     if not body.now or not content or len(content) > ANSWER_MOST:
         return None
-    if body.attachments or body.candidates or body.new_topic or body.over_budget:
+    if body.attachments or body.best or body.new_topic or body.over_budget:
         return None
     if _asked_first(content):  # (a job of its own)
         return None
@@ -1202,32 +1218,20 @@ async def _as_answer(
 def _wish_refused(
     request: Request, session: Session, conversation: Conversation, body: MessageIn
 ) -> None:
-    """A message that asks for candidates fans out agent runs: taken only from the app's own page
-    (never read from its text: `body.candidates`), in a chat with a folder, as a turn of its own,
-    with no more than Settings' Candidates at most, for an Orchestrator that opens agents. 403 or
+    """A message that asks for ways fans out agent runs: taken only from the app's own page
+    (never read from its text: `body.best`), in a chat with a folder, as a turn of its own,
+    with no more than Settings' Ways at most, for an Orchestrator that opens agents. 403 or
     422, before anything is written."""
-    wish = body.candidates
+    wish = body.best
     if wish is None:
         return
     require_own_origin(request)
-    plans = _plans(conversation, body)
+    plans = conversation.plan_first == "plan"  # (its turn plans: `best_way_plans`)
     why = (
-        chat_candidates.NOT_NOW
-        if body.now
-        else chat_candidates.refused(session, conversation, wish.most, plans)
+        best_way.NOT_NOW if body.now else best_way.refused(session, conversation, wish.most, plans)
     )
     if why:
         raise HTTPException(422, why)
-
-
-def _plans(conversation: Conversation, body: MessageIn) -> bool:
-    """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
-    (`candidates_plans`)."""
-    return bool(
-        body.candidates
-        and conversation.plan_first == "plan"
-        and body.candidates.kind == "candidates"
-    )
 
 
 @router.post(

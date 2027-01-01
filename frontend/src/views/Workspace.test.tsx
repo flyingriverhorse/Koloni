@@ -8,7 +8,7 @@ import { resetStoreForTests, useApp } from '../state/store'
 import { agent, command, convState, fileChange, toolCall, view } from '../test-fixtures'
 import { Workspace } from './Workspace'
 import { CANVAS, NO_TABS, tabShown } from './tabs'
-import { type Item, servedOf } from './views'
+import { handedOn, type Item, servedOf } from './views'
 import { WorkTabs } from './WorkTabs'
 
 const lead = agent('r1', 'running', { id: 'r1', name: 'Lead' })
@@ -941,7 +941,7 @@ test('K-devir-4: a file’s history, under More: the last agents on it - each a 
       .map(one => one.textContent),
   ).toEqual([
     expect.stringMatching(/^Coder \d\d:\d\d.*changed, taken in$/),
-    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*changed, discarded, in chat Other$/),
+    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*changed, thrown away, in chat Other$/),
   ])
   await userEvent.click(within(line).getByRole('button', { name: /^Coder/ }))
   expect(useApp.getState().selectedNodeId).toBe('agent:a1')
@@ -1061,34 +1061,27 @@ test('K-degisenler, sample A: with git, the count is what git lists - as the top
   await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changed 2'))
 })
 
-test('K-degisenler, sample A: a copy that waits, or was kept, opens on what it holds, with the way to its card', async () => {
+test('K-degisenler, sample A: a kept copy opens on what it holds, with the way to its card', async () => {
   localStorage.setItem('koloni-files-list', JSON.stringify('changes'))
-  const merge = (status: string, kept_in: string | null) =>
-    ({
-      id: `g-${status}`,
-      run_id: 'r1',
-      agent_id: 'c',
-      status,
-      files: [],
-      kept_in,
-      created_at: 't',
-      decided_at: null,
-    }) as never
+  const held = {
+    id: 'g',
+    run_id: 'r1',
+    agent_id: 'c',
+    status: 'kept',
+    files: [],
+    kept_in: 'C:/kept',
+    created_at: 't',
+    decided_at: null,
+  } as never
   const coder = agent('r1', 'completed', { id: 'c', name: 'Coder', copy: { state: 'own' } })
-  for (const [held, button] of [
-    [merge('pending', null), 'Take in…'],
-    [merge('kept', 'C:/kept'), 'Look'],
-  ] as const) {
-    useApp.setState({ conv: convState({ merges: [held] }), selectedNodeId: null })
-    const { unmount } = panel({ agents: [lead, coder] })
-    await userEvent.click(
-      await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /^Coder's copy/ }),
-    )
-    expect(await screen.findByRole('region', { name: 'a.txt' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: button }))
-    expect(useApp.getState().selectedNodeId).toBe('agent:c')
-    unmount()
-  }
+  useApp.setState({ conv: convState({ merges: [held] }), selectedNodeId: null })
+  panel({ agents: [lead, coder] })
+  await userEvent.click(
+    await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /^Coder's copy/ }),
+  )
+  expect(await screen.findByRole('region', { name: 'a.txt' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Look' }))
+  expect(useApp.getState().selectedNodeId).toBe('agent:c')
 })
 
 test('a copy at work is under Working copies in Files, on a tab of its own; a tab clicked is shown; a diff side by side or in one column is remembered', async () => {
@@ -1260,4 +1253,34 @@ test('with no file open the Workspace shows all that changed, git first; git’s
   expect(within(treeOf()).getByRole('treeitem', { name: 'src changed' })).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(screen.getByRole('button', { name: /^old\.txt/ }))
   expect(tabs()).toEqual(['old.txt'])
+})
+
+test('a picture KOLONİ’s own browser saved is shown and opened from More; nothing else KOLONİ or git keeps apart offers either', async () => {
+  // (the user, 31 December 2026: both were there for `.koloni/browser/shots/…png`, and did nothing but a red "not shown")
+  const shot = '.koloni/browser/shots/32d7d585-61f5baba.png'
+  expect(handedOn(shot)).toBe(true)
+  for (const path of [
+    '.koloni/browser/profile/x.png',
+    '.koloni/browser/shots/sub/x.png',
+    '.koloni/browser/shots/x.html',
+    '.KOLONI/browser/shots/x.png',
+    '.koloni/worktrees/ab12/tree/a.png',
+    '.koloni/copies/ab12/a.png',
+    '.git/config',
+    'vendor/.git/hooks/a.png',
+    'C:/elsewhere/a.png',
+  ])
+    expect(handedOn(path), path).toBe(false)
+  for (const path of ['a.png', 'docs/browser/shots/a.png', '.github/a.png']) expect(handedOn(path), path).toBe(true)
+  const { unmount } = panel({}, shot)
+  await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Show in folder/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Open/ }))
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: shot }])
+  expect(posted('/api/projects/p/open-file')).toEqual([{ path: shot }])
+  unmount()
+  panel({}, '.koloni/browser/profile/x.png')
+  await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+  expect(screen.queryByRole('menuitem', { name: /^(Show in folder|Open)/ })).toBeNull()
 })

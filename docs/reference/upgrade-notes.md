@@ -28,11 +28,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4. What a later version
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4 and 0.2.5. What a later version
 took back is left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.5](#025) | `/candidates` and `/evolve` are `/best` now. Look at your saved commands that use them, and at a **Measure command** you had set: it is deleted. A slash command of your own named `/best`: rename it. Sub-agents have no limit unless you set one: if you want one, look at Settings › **Limits and money**. The scan **This project's code** is gone: to have agents know your project, have a model learn it. Old comparisons, rooms and nights are plain chat now. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -44,6 +45,65 @@ took back is left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.5
+
+**`/candidates` and `/evolve` are gone: use [`/best`](../use/best-way.md).** A message that still begins with one of them is sent as
+plain text. Change your own commands that use them. For what `/evolve` did, say how far to go: "until it takes under a second".
+
+**A slash command of your own named `/best`** comes after the built-in one now, and `/best` with words after it is always the
+built-in's: rename yours in Settings.
+
+**The project's Measure command is gone**: the update deletes what you had set, so copy it first if you want to keep it. What is
+measured is said with each `/best`, and the Orchestrator picks the command. To have it use yours, name it in the message, or put it
+into the project's rules. Over the API, a `PATCH` of a project with `measure_command` is refused, and a way's `taken.tried` carries
+`values` in place of `score`.
+
+**The command that measures is judged as any command of an agent's is**, at the level of the chat.
+
+**This project's code** is gone from **Memory** › **Sources**, and agents are told nothing of an old scan. Its files stay in
+the project's `.koloni/knowledge/code/` folder: you can delete that folder. To have agents know the project's documents or
+code, [have a model learn them](../knowledge.md#this-project).
+
+**What was left of Compare, rooms and ☾ Away is deleted.** Their chats still open, as ordinary messages.
+
+- The two sides of an old comparison are two ordinary answers. Which one you chose is no longer kept, so in such a
+  chat the model now reads both. A side that never started has **Send**. Work of a side you had not decided stays where it was,
+  and waits on that side's own card for your **Put it in** or **Throw it away**.
+- What was said in a room only, and the records of old nights, are deleted from the database. What had reached the chat stays.
+  The Orchestrator no longer knows what a room came to: if you go on in such a chat, tell it.
+- A command a night had parked is shown as rejected, and a question it had parked as not answered. Neither ran.
+
+**No limit on sub-agents unless you set one.** At first **Sub-agents per request** was 6 and **Agents at the same time** 2.
+Now both are empty, and the Orchestrator decides how many a job needs.
+
+- If yours was exactly 6 or exactly 2, the update takes that limit off, also where you had chosen that number yourself. Set
+  it again in Settings › **Limits and money** if you want it. Any other number stays.
+- Each provider's own limit still holds: [At most this many agents at once](../models/providers.md#the-provider-window).
+- Nothing else limits what one answer spends at first. **Tokens one message's work may take**, on the same page, does.
+
+**Change and redo** is gone from **Decided for you**. Such an answer has only **OK**: to change it, write what you want in its chat.
+
+**The Notes tab is gone.** Notes, older chats' too, are on **Talk**. To tell the agents something, write it in the chat.
+
+??? note "For scripts that use the API"
+
+    - `/api/compares/…`, `POST /api/decisions/{id}/redo`, `POST /api/projects/{id}/decisions/{id}/redo` and
+      `POST /api/runs/{id}/notes` are gone.
+    - A run has no `compare_id`, a message no `room_post_id`, a role's record no `compared`, and a decision no `options`.
+
+#### Migrations { #025-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
+| 0268 | Keeps what KOLONİ wrote around an agent's report apart from the agent's own words. Older reports stay as they were. Going back drops it. |
+| 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
+| 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
+| 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
+| 0272 | Deletes each project's **Measure command**. Going back brings it back empty. |
+| 0273 | Gives the built-in Coder, Tester and Reviewer new wording: the smallest change, and what must change. Keeps any wording you changed. |
+| 0274 | Gives the built-in Tester, Reviewer and Security reviewer new wording: as many cases as the work needs, and only the findings that matter. Keeps any wording you changed. |
 
 ### 0.2.4
 
@@ -482,8 +542,8 @@ Coming from 0.1.13, keep [a copy of the database](#a-copy-of-your-own) from befo
 - **Two roles whose names read the same are told apart**: one keeps its name, the other gets " (renamed)". Your saved
   commands that named it by its exact name follow. Look at a command that spells it another way: it opens the role that
   kept the name.
-- **Compare (`/compare`) is gone.** An open comparison can still be decided. To try a task several ways, use
-  [candidates](../use/candidates.md).
+- **Compare (`/compare`) is gone.** To try a task several ways, use
+  [`/best`](../use/best-way.md).
 
 ### 0.1.11
 
@@ -532,7 +592,7 @@ What else to know:
 - **Project notes moved to Memory.** Where the Orchestrator had them on, their newest lines, up to 4,000 characters, are
   in the **Project notes** box. The rest is still in the folder's `.koloni/knowledge/project-notes/pages/`: add what you
   want to the box.
-- **Rooms are gone**, and a room left running is ended. What was said in them stays in the database, not on a page.
+- **Rooms are gone**, and a room left running is ended. What was said in them stays in the database until 0.2.5, not on a page.
 - **Goals on To-do are gone.** Their stories stand at the top of the list.
 - **Copies and worktrees kept from before** stay where they were made, and are decided there ([where they
   are](../use/workspace.md#where-copies-and-worktrees-are)).

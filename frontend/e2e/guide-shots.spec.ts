@@ -197,26 +197,41 @@ async function video(browser: Browser, name: string, flow: (page: Page, poster: 
 }
 
 // (First of all: no folder is open yet and nothing is written.)
-test('First steps: Local does not answer, Claude Code is offered', async ({ page, request }) => {
-  type Provider = { id: string; name: string; base_url: string }
+test('First steps: Claude Code is ready, a folder is next', async ({ page, request }) => {
+  type Provider = { id: string; name: string }
   const local = ((await (await request.get('/api/providers')).json()) as Provider[]).find(one => one.name === 'Local')!
-  const serve = async (base_url: string) =>
-    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { base_url } })).ok()).toBe(true)
-  const claude = await request.post('/api/providers', {
+  const added = await request.post('/api/providers', {
     headers: OWN,
     data: { name: 'Claude Code', kind: 'claude_cli' },
   })
-  expect(claude.ok()).toBe(true)
-  await serve('http://127.0.0.1:9/v1') // (nothing listens there)
+  expect(added.ok()).toBe(true)
+  const claude = (await added.json()) as Provider
+  const makeDefault = async (id: string) =>
+    expect((await request.post(`/api/providers/${id}/default`, { headers: OWN })).ok()).toBe(true)
+  await makeDefault(claude.id)
+  const plan = readFileSync(CLAUDE_PLAN, 'utf8')
   try {
+    // (Its own list, as measured: the model it runs by itself, and one more.)
+    const models = [{ value: 'default', resolvedModel: 'claude-opus-5-5' }, { value: 'haiku' }]
+    writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), models }))
     await page.addInitScript(() => localStorage.removeItem('koloni-first-steps'))
+    // (Where a new folder would be made is this computer's own.)
+    await page.route(
+      url => url.pathname === '/api/first-steps',
+      async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), make_in: 'C:\\Users\\me\\Documents' } })
+      },
+    )
     await page.goto(LINK)
     const steps = page.getByRole('region', { name: 'First steps' })
-    await expect(steps.getByRole('button', { name: 'Use Claude Code for new chats' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByRole('button', { name: 'Make me an empty one' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByText('claude-opus-5-5')).toBeVisible({ timeout: 20_000 })
     await cropped(page, 'first-steps', [steps], 8)
   } finally {
-    await serve(local.base_url)
-    await request.delete(`/api/providers/${(await claude.json()).id}`, { headers: OWN })
+    writeFileSync(CLAUDE_PLAN, plan)
+    await makeDefault(local.id)
+    await request.delete(`/api/providers/${claude.id}`, { headers: OWN })
   }
 })
 
@@ -952,7 +967,7 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await expect(page.getByRole('button', { name: /^Release notes/ })).toContainText('Coder, Orchestrator')
     await page.getByRole('button', { name: /^Release notes/ }).click()
     await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setViewportSize({ width: 1280, height: 1030 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
@@ -1000,19 +1015,6 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
-test.describe('Candidates from the chat (0.1.12)', () => {
-  test('the / menu offers candidates and evolve', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
-    await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await page.getByLabel('Message', { exact: true }).fill('/')
-    await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
-    await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
-    await cropped(page, 'candidates-chat', [chat.getByRole('listbox'), chat.locator('.composer')])
-  })
-})
-
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer, on a git branch of its own)
   const id = await openChat(page)
@@ -1045,7 +1047,7 @@ const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat', exact: t
 const mergeCards = (page: Page) =>
   chatOf(page)
     .locator('.cmd-approval')
-    .filter({ hasText: /Merge koloni\// })
+    .filter({ hasText: /into your folder\?/ })
 
 test('the permission level’s menu', async ({ page }) => {
   await openChat(page)
@@ -1098,7 +1100,7 @@ test('a first piece of work: the README’s card, its diff open', async ({ page 
       'It waits on its card for you to look at.',
     )
     const card = mergeCards(page)
-    await card.locator('summary', { hasText: 'README.md' }).click()
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await expect(card.getByText('python shop.py')).toBeVisible()
     await page.getByRole('tab', { name: 'Canvas', exact: true }).click()
     await card.evaluate(el => el.scrollIntoView({ block: 'end' }))
@@ -1149,6 +1151,7 @@ test('a branch’s card', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1300 })
     await say(page, 'Add discount codes to the cart, with a test. I want to look first.', 'The work waits on its card.')
     const card = mergeCards(page)
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await card.locator('summary', { hasText: 'test_cart.py' }).click()
     await expect(card.getByText('test_a_discount_code')).toBeVisible()
     await picture(card, 'branch-card')
@@ -1157,26 +1160,23 @@ test('a branch’s card', async ({ page }) => {
   }
 })
 
-test('the candidates of one round, with KOLONİ’s order', async ({ page }) => {
+test('the ways of one round, with KOLONİ’s facts', async ({ page }) => {
   test.setTimeout(120_000)
   const own = await newShop(page.request)
   try {
-    const measured = { measure_command: 'python measure.py' }
-    expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
     const id = await openFreshConversation(page, { root: own.root })
     await setProject(page, { spawn_max_parallel: 3 }, own.root)
     await page.setViewportSize({ width: 1280, height: 1000 })
     const box = page.getByLabel('Message', { exact: true })
-    await box.fill('/candidates 3 make the search faster')
+    await box.fill('/best 3 make the search faster')
     await box.press('Enter')
     await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
     await nameChat(page, id, 'Make the search faster')
-    await expect(mergeCards(page)).toHaveCount(2)
+    await expect(mergeCards(page)).toHaveCount(0)
     await settled(page)
-    const order = chatOf(page).getByText(/^KOLONİ.s order of the 3 candidates/)
+    const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
-    // (One card at a time stands over the message box, "1 of 2".)
-    await cropped(page, 'candidates-order', [chatOf(page)], 0)
+    await cropped(page, 'best-way-chat', [chatOf(page)], 0)
   } finally {
     await own.drop()
   }

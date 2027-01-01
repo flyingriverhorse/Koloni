@@ -10,7 +10,6 @@ import type {
   Board,
   Day,
   DayWords,
-  Compare,
   CataloguePrice,
   Command,
   Conversation,
@@ -76,10 +75,10 @@ import type { CategoryActions } from '../agents/RoleHive'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
 import type { SettingsPlace } from '../shell/Settings'
-import { startsNewTurn } from '../canvas/turns'
+import { openWays, startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
-import { chatOf, closedAll, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
+import { chatOf, closedAll, closing, kept, opened, remember, remembered, tabOf, tabsWith } from '../shell/openTabs'
 import { FOLDER } from '../views/views'
 import { onPhone } from '../shell/phone'
 import {
@@ -109,7 +108,7 @@ import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 export type { BranchSaid }
 
 /** The tabs of the chat panel. */
-export type ChatTab = 'Chat' | 'Talk' | 'Notes'
+export type ChatTab = 'Chat' | 'Talk'
 
 /** Lines of a file, by their numbers in it now. */
 export type PickedLines = { from: number; to: number }
@@ -224,8 +223,6 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** What the user typed, written as tasks by a model asked once ("Split into tasks"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
-  /** Write a note on a turn's shared notebook. Throws ApiError. */
-  writeNote(runId: string, content: string): Promise<void>
 
   /** Load folders and chats, reopening the current chat on reload or the newest active chat otherwise. */
   loadProjects(): Promise<void>
@@ -387,9 +384,6 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   attached(attachment: Attachment): void
   /** The ×: a file taken off the next message, with its frames. Throws ApiError. */
   detach(attachmentId: string): Promise<void>
-  loadCompare(compareId: string): Promise<Compare>
-  /** Take one side's changes into the project (`runId`), or throw both away (null). Throws ApiError. */
-  decideCompare(compareId: string, runId: string | null): Promise<Compare>
   /** Name a topic. Throws ApiError. */
   renameTopic(topicId: string, title: string): Promise<void>
   stop(): Promise<void>
@@ -649,7 +643,7 @@ export const useApp = create<AppStore>()((set, get) => {
   }
 
   /** What an event of the open conversation says changed elsewhere: read again. */
-  function readAgainOn(type: string) {
+  function readAgainOn(type: string, payload: unknown) {
     // A skill was added (by you, or an agent on Full auto's judge's word).
     const { loadSkills } = get()
     if (type === 'skill.created') void loadSkills().catch(() => {})
@@ -663,8 +657,22 @@ export const useApp = create<AppStore>()((set, get) => {
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
-    // Renamed (its first message names it): its tab keeps the new name once it is left.
-    if (type === 'conversation.updated') void refreshConversations().catch(() => {})
+    if (type !== 'conversation.updated') return
+    // Moved to a folder by its Orchestrator: the page goes along. Renamed: its tab keeps the new name once it is left.
+    const [was, now] = [get().conv?.conversation, payload as Conversation & { project?: Project }]
+    const gone = was?.id === now.id && was.project_id !== now.project_id
+    void (gone ? goAlong(was.project_id, now) : refreshConversations()).catch(() => {})
+    // (A new project comes with it: its tab has its name before the list is read.)
+    const { project } = now
+    if (project && !get().projects.some(p => p.id === project.id)) set(s => ({ projects: [...s.projects, project] }))
+  }
+
+  /** The open chat is in another folder now than `was`: its tab, the board and the list go with it. */
+  async function goAlong(was: string | null, chat: Conversation) {
+    set({ tabs: tabsWith(get(), chat, was) })
+    follow(chat.project_id)
+    void get().loadBoard()
+    await refreshConversations()
   }
 
   /** (Before the event is folded into the conversation: an agent is compared with what it was.) */
@@ -773,8 +781,8 @@ export const useApp = create<AppStore>()((set, get) => {
       const open = get().conv?.conversation.id
       // Each other chat the Board says waits, by its newest page (older turns that wait come too); read again only when
       // what of its row says it waits changed (no events come from it) - not each step its other agents take meanwhile.
-      // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer, a
-      // night to start) is not read; they show in their own chat. Count them in app/api/board.py if missed.
+      // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer)
+      // is not read; they show in their own chat. Count them in app/api/board.py if missed.
       const all = get().cardsShown ? (get().everywhere?.conversations ?? []) : []
       const rows = waitingRows(all, open)
       const of = new Map(all.map(c => [c.conversation_id, c]))
@@ -817,11 +825,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async endDiscussion(discussionId) {
       await api.post(`/discussions/${discussionId}/end`)
-    },
-
-    async writeNote(runId, content) {
-      // The note itself arrives as an event, like everybody else's.
-      await api.post(`/runs/${runId}/notes`, { content })
     },
 
     closeAgentWindow() {
@@ -1017,22 +1020,11 @@ export const useApp = create<AppStore>()((set, get) => {
       const conv = get().conv
       // A chat that has a turn stays in its folder (slice 86e): the other folder's tab, with a new chat in it.
       if (!conv || conv.runs.length > 0) return void (await get().newConversation(projectId))
-      const was = tabOf(conv.conversation.project_id)
       const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, { project_id: projectId })
       // Another chat was opened meanwhile: its folder is the one open.
       if (get().conv?.conversation.id !== saved.id) return void refreshConversations()
       set(s => (s.conv ? { conv: { ...s.conv, conversation: saved } } : s))
-      // Its tab goes with it: the one it left becomes the new folder's where no other chat is there (a new chat's "No folder").
-      const tab = tabOf(saved.project_id)
-      const alone = !get().conversations.some(c => c.id !== saved.id && !c.archived_at && tabOf(c.project_id) === was)
-      const left = kept(get().tabs, get().conversations, get().projects)
-      const tabs = [...new Set(opened(alone ? left.map(one => (one === was ? tab : one)) : left, tab))]
-      set({ tabs })
-      remember(tabs)
-      rememberChat(tab, saved.id)
-      follow(saved.project_id)
-      void get().loadBoard()
-      await refreshConversations()
+      await goAlong(conv.conversation.project_id, saved)
     },
 
     async openFolder(path) {
@@ -1419,18 +1411,14 @@ export const useApp = create<AppStore>()((set, get) => {
             },
       )
       // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
-      const tab = tabOf(snapshot.conversation.project_id)
-      const tabs = opened(kept(get().tabs, get().conversations, get().projects), tab)
-      set({ tabs, noneOpen: false })
-      remember(tabs)
-      rememberChat(tab, id)
+      set({ tabs: tabsWith(get(), snapshot.conversation), noneOpen: false })
       // (One made since the list was read - by the backlog, another window - has its tab once the list has it.)
       listOnce(id)
       closeEvents = openEvents(
         id,
         snapshot.last_event_id,
         (eventId, type, payload) => {
-          readAgainOn(type)
+          readAgainOn(type, payload)
           if (type === 'settings.changed') settingsTold(payload) // (0.1.11: the app's, every chat is told)
           readBoardOn(type, payload)
           openWindowOn(type, payload)
@@ -1438,16 +1426,12 @@ export const useApp = create<AppStore>()((set, get) => {
             if (!s.conv || s.conv.conversation.id !== id) return s
             const conv = applyEvent(s.conv, eventId, type, payload)
             // A turn of the user's that starts is the one to look at, whatever was picked;
-            // a turn a trigger starts never takes the canvas from what the user is looking at.
+            // a turn a trigger starts never takes the canvas from what the user is looking at, nor
+            // does one written while a Best way was open.
             if ((type === 'run.started' || type === 'run.updated') && conv !== s.conv && s.turnId !== null) {
               const run = payload as Run
-              if (
-                startsNewTurn(
-                  s.conv.runs.find(r => r.id === run.id),
-                  run,
-                )
-              )
-                return { conv, turnId: null }
+              const before = s.conv.runs.find(r => r.id === run.id)
+              if (startsNewTurn(before, run) && !openWays(conv, run.created_at)) return { conv, turnId: null }
             }
             return { conv }
           })
@@ -1544,16 +1528,6 @@ export const useApp = create<AppStore>()((set, get) => {
       void refreshConversations()
       went?.(sent.run.id)
       return sent.queued_why ?? null
-    },
-
-    loadCompare(compareId) {
-      return api.get<Compare>(`/compares/${compareId}`)
-    },
-
-    decideCompare(compareId, runId) {
-      return runId
-        ? api.post<Compare>(`/compares/${compareId}/choose`, { run_id: runId })
-        : api.post<Compare>(`/compares/${compareId}/discard`)
     },
 
     attached(attachment) {

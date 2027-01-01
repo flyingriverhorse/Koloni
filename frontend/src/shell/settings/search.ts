@@ -42,7 +42,7 @@ const PARTS: Elsewhere[] = [
   part('data', 'Export everything', 'backup zip save copy secrets keys move computer'),
   part('data', 'Restore from a file', 'backup import zip'),
   part('data', 'The link to KOLONİ', 'key browser copy new address phone'),
-  part('data', 'Work kept for your word', 'copies discard all delete disk space'),
+  part('data', 'Work kept for your word', 'copies throw away discard all delete disk space'),
   part('data', 'Always blocked', 'places never open secret folders files', true),
   COMMANDS,
   part('voice', 'What it needs', 'download voice speech model reads aloud writes down'),
@@ -153,8 +153,8 @@ const PROJECT: Elsewhere[] = [
   {
     name: 'Tests and git',
     on: 'Project',
-    says: 'On this project’s own page: its test commands, its measure command and its git repository.',
-    find: 'test command measure commit repository',
+    says: 'On this project’s own page: its test commands and its git repository.',
+    find: 'test command commit repository',
     to: 'project',
   },
   {

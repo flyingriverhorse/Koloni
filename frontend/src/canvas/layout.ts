@@ -1,5 +1,17 @@
+import { type CrewData, placesOf } from './bestWay'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
-import { STEP_W, backRoom, draggedLine, isMap, mapSize, planLayout } from './planLayout'
+import {
+  LEAST_ROW,
+  STEP_W,
+  TWO_STEPS,
+  backRoom,
+  crewOf,
+  draggedLine,
+  inRow,
+  isMap,
+  mapSize,
+  planLayout,
+} from './planLayout'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -413,7 +425,10 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
 
   // (One turn's at a time, as the canvas draws it.)
   if (isMap(nodes)) {
-    const size = (node: GraphNode) => (node.kind === 'agent' ? box(node) : sizeOf(node, box))
+    const size = (node: GraphNode) => {
+      if (node.kind === 'crew') sizes[node.id] = placesOf(node.data as CrewData, axis.down).size
+      return sizes[node.id] ?? (node.kind === 'agent' ? box(node) : sizeOf(node, box))
+    }
     return planLayout(nodes, edges, direction, columns, { sizeOf: size, positions, sizes })
   }
 
@@ -430,7 +445,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
     const opener = (talk: GraphNode) =>
       agents.some(a => key(a) === talk.agentId) ? talk.agentId : roots[0] && key(roots[0])
     const byId = new Map(own.map(n => [n.id, n]))
-    // Everyone's card: beside the Lead - each side's, in a compare turn -, level with it, on a short line from it. Going
+    // Everyone's card: beside the Lead, level with it, on a short line from it. Going
     // down each agent's is beside its own box too: right of the turn its line would run through those beside it, and under
     // its box the lines of the work would run behind it.
     const besides = besideCards(own, edges, agents, runId, axis.down)
@@ -528,16 +543,35 @@ const STEADY = 24
  * read so, else as many - two at least, where two can be read - as draw it largest. `now`, while the room is about the same.
  */
 export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, now: number): number {
+  const best = isMap(nodes) ? mapColumns(nodes, edges) : largest(nodes, edges, room)
+  return [-STEADY, 0, STEADY].some(by => best(room.width + by) === now) ? now : best(room.width)
+}
+
+/** Of a map: as many steps in a row as its rows have room for, `LEAST_ROW` at least - what does not fit is looked at in
+ *  parts; and 1 where the message has none beside the Orchestrator, or two steps none beside each other: it stands over it. */
+function mapColumns(nodes: GraphNode[], edges: GraphEdge[]) {
+  const lead = nodes.find(node => node.kind === 'agent')
+  const steps = nodes.filter(inRow)
+  const reach = (own: GraphNode[], columns: number) => reachOf(own, layoutGraph(own, edges, 'down', columns)).width
+  const map = nodes.filter(node => node === lead || inRow(node) || node.kind === 'goal')
+  const rows = [5, 4, LEAST_ROW].map(columns => [columns, reach(map, columns)])
+  const head = nodes.filter(node => node === steps[0] || !(inRow(node) || node.kind === 'goal'))
+  const least = Math.max(reach(head, LEAST_ROW), TWO_STEPS)
+  return (width: number): number => {
+    const room = (width - 2 * EDGE) / LEAST_ZOOM
+    return least > room ? 1 : (rows.find(([, wide]) => wide <= room)?.[0] ?? LEAST_ROW)
+  }
+}
+
+function largest(nodes: GraphNode[], edges: GraphEdge[], room: Size) {
   const pictures = Array.from({ length: PER_ROW }, (_, i) => {
     const layout = layoutGraph(nodes, edges, 'down', i + 1)
     return { ...reachOf(nodes, layout), groups: layout.groups.length }
   })
-  const best = (width: number): number => {
+  return (width: number): number => {
     const wide = (columns: number) => (width - 2 * EDGE) / pictures[columns - 1].width
     const zoom = (columns: number) =>
       Math.min(wide(columns), (room.height - 2 * EDGE) / pictures[columns - 1].height, FIT_MAX_ZOOM)
-    const readAt = (least: number) => [5, 4, 3, 2].find(columns => wide(columns) >= least)
-    if (isMap(nodes)) return readAt(READ_ZOOM) ?? readAt(LEAST_ZOOM) ?? 1
     // (With their cards under them if need be.)
     const oneRow = [PER_ROW, PER_ROW - 1].find(columns => !pictures[columns - 1].groups && wide(columns) >= LEAST_ZOOM)
     if (oneRow) return oneRow
@@ -545,12 +579,14 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
     // (Of two as large the one with more side by side.)
     return readable.reduce((most, columns) => (zoom(columns) >= zoom(most) * 0.98 ? columns : most), readable[0] ?? 1)
   }
-  return [-STEADY, 0, STEADY].some(by => best(room.width + by) === now) ? now : best(room.width)
 }
 
-/** How far left the lines beside the rows go. */
-export const leftmost = ({ ways, trunks }: Pick<Layout, 'ways' | 'trunks'>) =>
-  Math.min(...Object.values(ways).map(way => way.x), ...Object.values(trunks).flatMap(line => line.map(p => p.x)))
+/** How far left of the boxes, and over them, the lines beside them go - on a map with what one says. */
+export const nearest = (nodes: GraphNode[], { ways, trunks }: Pick<Layout, 'ways' | 'trunks'>): Point => {
+  const corners = Object.values(trunks).flat()
+  const left = Math.min(...Object.values(ways).map(way => way.x), ...corners.map(p => p.x))
+  return { x: left - (isMap(nodes) ? SAID / 2 : EDGE), y: Math.min(...corners.map(p => p.y)) }
+}
 /** How far right of the boxes, and under them, a line that goes back to an earlier step runs, with what it says - and one
  *  from an agent of a step to another. */
 export const farthest = (nodes: GraphNode[], { positions, trunks }: Pick<Layout, 'positions' | 'trunks'>): Point => {
@@ -565,8 +601,9 @@ function reachOf(nodes: GraphNode[], { positions, sizes, ways, trunks }: Layout)
   const boxes = nodes
     .filter(n => !n.parent && positions[n.id])
     .map(n => ({ ...positions[n.id], ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }))
-  const left = Math.min(...boxes.map(b => b.x), leftmost({ ways, trunks }) - EDGE)
-  const top = Math.min(...boxes.map(b => b.y))
+  const near = nearest(nodes, { ways, trunks })
+  const left = Math.min(...boxes.map(b => b.x), near.x)
+  const top = Math.min(...boxes.map(b => b.y), near.y)
   const far = isMap(nodes) ? farthest(nodes, { positions, trunks }) : { x: -Infinity, y: -Infinity }
   return {
     width: Math.max(far.x, ...boxes.map(b => b.x + b.width)) - left,
@@ -582,7 +619,7 @@ const ASIDE = 8
 /** And findings beside talk, whose colours would mix. */
 const APART = 6
 
-/** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
+/** An agent's line to the one whose file it waits for (by its id). */
 export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
 
 /** `card`: how much of its height is under its box: its cards beside it where they reach lower - of your words, their files. */
@@ -1142,6 +1179,9 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   }
 }
 
+/** Your message, and what came with it. */
+const MESSAGE = ['request', 'attachment', 'files']
+
 /** A map's lines: as laid out where both ends stand there still, else from box to box. */
 function mapLines(
   nodes: GraphNode[],
@@ -1156,18 +1196,22 @@ function mapLines(
     const foot = edges
       .filter(e => e.shared && e.source === id && Math.abs(positions[e.target].x - box.x) < 1)
       .map(e => positions[e.target].y + sizes[e.target].height - box.y - box.height)
-    return { ...box, under: Math.max(0, ...foot) }
+    return { ...box, under: Math.max(0, ...foot), crew: crewOf(byId.get(id)!) }
   }
   // (Which way the work goes: from the Orchestrator's foot, or its side.)
   const first = edges.find(e => e.step && trunks[e.id])
   const down = !first || trunks[first.id][0].x === trunks[first.id][1].x
+  const message = nodes.filter(n => !n.parent && MESSAGE.includes(n.kind)).map(n => rect(n.id))
+  const line = (e: GraphEdge) =>
+    draggedLine(e, rect(e.source), rect(e.target), {
+      down,
+      others: nodes
+        .filter(n => !n.parent && ![...MESSAGE, 'shared'].includes(n.kind) && ![e.source, e.target].includes(n.id))
+        .map(n => rect(n.id)),
+      message: byId.get(e.target)!.kind === 'agent' ? message : [],
+    })
   return Object.fromEntries(
-    edges
-      .filter(e => trunks[e.id])
-      .map(e => [
-        e.id,
-        stands(e.source) && stands(e.target) ? trunks[e.id] : draggedLine(e, rect(e.source), rect(e.target), down),
-      ]),
+    edges.filter(e => trunks[e.id]).map(e => [e.id, stands(e.source) && stands(e.target) ? trunks[e.id] : line(e)]),
   )
 }
 

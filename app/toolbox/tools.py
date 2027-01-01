@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import DIAGRAM, LEAD, WRITE, title_of
+from app.teams.roles import ALL_TOOLS, LEAD, can_do, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.arguments import PICK_PROPERTIES
@@ -134,7 +134,8 @@ TOOL_SCHEMAS = [
                 "end by itself, such as a dev server (npm run dev, vite, flask run): it keeps "
                 "running, with no timeout, and the tool answers once it prints the address it "
                 "serves on (or after a few seconds). The page is shown to the user beside the "
-                "chat, under Preview. At most three in a conversation; only on this machine.",
+                "chat, under Preview. At most three in a conversation; only on this machine: "
+                "python -m http.server needs --bind 127.0.0.1. A plain HTML file needs no server.",
             },
         },
         ["command"],
@@ -192,7 +193,8 @@ def skill_schemas(skills, run: bool) -> list[dict]:
     schemas = [
         _fn(
             "use_skill",
-            "Read the whole of one of your skills before you follow it - or another of its files.",
+            "Read one of your skills whole: the first step of any job one is for, a small one "
+            "too - or another of its files.",
             {
                 "name": {"type": "string", "description": "The skill's name."},
                 "file": {
@@ -306,27 +308,26 @@ MESSAGE_FOR = (
 )
 
 
-def _no_files(role) -> str:
-    """What a role's line in spawn_agent says of one with none of the tiles that write files (seen
-    live: a Tester opened to write tests)."""
-    return "" if any(tool in role.tools for tool in (*WRITE, *DIAGRAM)) else " (changes no files)"
-
-
-def spawn_schema(roles, team=()) -> dict:
-    """The spawn_agent tool, listing the roles that exist right now (not the Orchestrator's own:
-    it opened a second one of itself) - and, when the user lets agents choose any, the providers of
-    the team guide."""
-    listed = "\n".join(
-        f"- {title_of(role.name)} — {role.description}{_no_files(role)}"
+def role_lines(roles, team=(), caps=ALL_TOOLS) -> str:
+    """The roles that can be opened, a line each with what it can do of what `caps` lets any (seen
+    live: a Tester opened to write tests, a Reviewer to try web pages) - not the Orchestrator's own:
+    it opened a second one of itself."""
+    return "\n".join(
+        f"- {title_of(role.name)} — {role.description} ({can_do(role.tools, caps)})"
         f"{tier_rule(role) if team else ''}"
         for role in roles
         if role.name != LEAD
     )
+
+
+def spawn_schema(roles, team=(), caps=ALL_TOOLS) -> dict:
+    """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
+    agents choose any, the providers of the team guide."""
     description = (
         "Hand a separate part of the work to a sub-agent in one of the roles below and get its "
         "report back. The sub-agent starts with a clean context: it sees only the task you write, "
         f"not this conversation. You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
-        f"Available roles:\n{listed}\n{ROLES_BY_THE_USER}"
+        f"Available roles:\n{role_lines(roles, team, caps)}\n{ROLES_BY_THE_USER}"
     )
     properties: dict[str, dict] = {
         "role": {"type": "string", "description": "Name of one of the available roles."},
@@ -362,8 +363,9 @@ def spawn_schema(roles, team=()) -> dict:
         "type": "string",
         "enum": list(EFFORTS),
         "description": "Optional: how hard its model thinks: low for easy reading or summaries, "
-        "medium for normal code, high for a hard bug or a design; say why in why. The user's most "
-        "for its role holds. Left out: its role's own, else medium.",
+        "medium for normal code, high for a hard bug, a design, or testing or checking work "
+        "already done; say why in why. The user's most for its role holds. Left out: its role's "
+        "own, else high for a role that checks (Tester, Reviewer), medium for the rest.",
     }
     properties["findings_from"] = {
         "type": "string",
@@ -475,7 +477,6 @@ _DISCUSS_INPUTS: dict[str, dict] = {
     },
     "rounds": {"type": "integer", "description": "At most how many rounds, 1 to 20. Default 3."},
 }
-DISCUSS_SCHEMA = discuss_schema()
 
 MAX_MESSAGE_CHARS = 8000
 CAN = {
@@ -802,19 +803,20 @@ def tool_schemas_for(
     others=(),
     earlier=(),
     show: bool = False,
+    caps=ALL_TOOLS,
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
     given its tools once, before anybody else exists. `team` is the team guide, and
     `others` the other agents of the turn as discuss lists them. `earlier`: the agents
     of earlier turns of the topic that the agent can go on with. `show`: offered after the
-    file tools, whatever the role (`SHOW_SCHEMA`)."""
+    file tools, whatever the role (`SHOW_SCHEMA`). `caps`: the most a sub-agent may be given."""
     schemas = [s for s in TOOL_SCHEMAS if s["function"]["name"] in agent_tools]
     if show:
         schemas.append(SHOW_SCHEMA)
     schemas += [schema for name, schema in WEB_SCHEMAS.items() if name in agent_tools]
     if "spawn_agent" in agent_tools:
-        schemas.append(spawn_schema(roles, team))
+        schemas.append(spawn_schema(roles, team, caps))
     schemas += [
         schema
         for name, schema in (

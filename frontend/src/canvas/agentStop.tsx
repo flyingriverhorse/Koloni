@@ -4,18 +4,17 @@ import type { Agent } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { PROOF_CALL } from '../chat/toolSummary'
 
 const STOPPABLE: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'waiting', 'blocked'])
 
 /**
  * D3 (0.1.11): whether the user may stop this agent alone - one at work below the Orchestrator that an agent opened with
- * spawn_agent. Not KOLONİ's own look of an old chat's Checked. The server holds the same rule (`stop_agent`).
+ * spawn_agent, or went on with by message_agent (one of an earlier answer). The server holds the same rule (`stop_agent`).
  */
 export function canStop(state: ConvState | null, agent: Agent | undefined): boolean {
   if (!state || !agent?.parent_agent_id || !STOPPABLE.has(agent.status)) return false
   const call = state.toolCalls.find(one => one.id === agent.tool_call_id)
-  return call?.name === 'spawn_agent' && !call.provider_call_id.startsWith(PROOF_CALL)
+  return call?.name === 'spawn_agent' || call?.name === 'message_agent'
 }
 
 /** Its window opened at its Tell box (or the Orchestrator's, for a CLI that hears nothing while it works). */
@@ -59,7 +58,7 @@ export function StopAndMessage({ agentId, name, panel = false }: { agentId: stri
           type="button"
           className={style}
           aria-label={`Stop ${name}`}
-          title={`Stop ${name}: its work so far is kept for your Take in`}
+          title={`Stop ${name}: its work so far is kept on its card`}
           disabled={busy}
           onClick={event => {
             event.stopPropagation()

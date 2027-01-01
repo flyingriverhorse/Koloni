@@ -3,15 +3,18 @@ opening settles, what a step brings back, several steps in one call -, on a stan
 (`tests.computer_fake`)."""
 
 import json
+import sys
 import threading
 import time
 
 import pytest
 
+from app.agent import AgentRunner
 from app.agent.computer_mixin import IN_A_WINDOW, ROW_CHARS, _briefly, _in_short
 from app.computer import base
 from app.computer.worker import QUIET, Worker
 from app.judge import risk_judge
+from app.judge.outside_read import TEMP_NAMES
 from tests.computer_fake import NOTES, computer  # noqa: F401  (a fixture)
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -115,6 +118,70 @@ def test_what_an_opening_does_not_settle_is_asked_about(
         judging, project_dir, wait_run, [opens(), press(7, 1)], [answer, said("fine")]
     )
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 2 and len(prompts(held)) == 2
+
+
+def test_the_judge_reads_the_file_an_opening_hands_a_shell(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """Refused live (30 Dec 2026): an agent opened a copy of its own app in the temporary folder."""
+    windows = sys.platform == "win32"
+    name, shell, option = ("x.bat", "cmd.exe", "/c") if windows else ("x.sh", "bash", "-c")
+    body = "echo off\ncd kitap\npython kutuphane.py\n"
+    copy = tmp_path.resolve() / "temp" / "kitap-kopya-1716530451" / name
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(body.encode())
+    for one in TEMP_NAMES:
+        monkeypatch.setenv(one, str(copy.parent.parent))
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    hands = {"program": shell, "arguments": f'{option} "{copy}"'}
+    steps = [call("write_file", {"path": name, "content": body}, "w"), call("computer_open", hands)]
+    _c, snap, held = run(judging, project_dir, wait_run, steps, [lets("fine")])
+    assert [one[1] for one in calls(snap)] == ["succeeded"]
+    (opened,) = prompts(held)
+    assert json.dumps(body) in opened and "a line to a shell or a wrapper" not in opened
+    assert "it names a path outside the project" in opened
+
+
+@pytest.mark.parametrize("name", ["README.md", "LICENSE", "kayit.bat"])
+def test_a_file_opened_is_shown_where_it_runs(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    name,
+):
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    steps = [call("write_file", {"path": name, "content": "@echo 7731\n"}, "w"), opens(name)]
+    _c, _snap, held = run(judging, project_dir, wait_run, steps, [lets("fine")])
+    (opened,) = prompts(held)
+    none = f"{risk_judge.PROGRAM_HEAD}\n(none)" in opened
+    assert none != name.endswith(".bat")
+
+
+@pytest.mark.parametrize("name", ["https://example.com/app.js", "www.example.com/app.js", "app.js"])
+def test_a_web_address_with_a_scripts_ending_is_no_script(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    monkeypatch,
+    name,
+):
+    known, whole = [], AgentRunner._as_command
+
+    async def looked(self, *args, **more):
+        known.append(more["known"])
+        return await whole(self, *args, **more)
+
+    monkeypatch.setattr(AgentRunner, "_as_command", looked)
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    run(judging, project_dir, wait_run, [opens(name)], [lets("fine")])
+    assert known == [name == "app.js"]
 
 
 # --- a step brings back what it led to ---------------------------------------------------------
@@ -419,6 +486,41 @@ def test_each_step_of_a_call_does_what_it_is(
     assert prompts(held) == []
 
 
+def test_a_slider_is_judged_as_a_press_and_a_scroll_by_an_element_as_any(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """In a program of the user's that is no yes: each time, told what it sets, and to what."""
+    computer.set(
+        elements={"5": {"kind": "slider", "name": "Amount to pay", "stands": "at 3 from 0 to 999"}},
+        found={"Mails": 6},
+    )
+    slides = {"window": 2, "element": 5, "then": "nothing"}
+    turns = [
+        call("computer_scroll", {**slides, "dy": 2}, "a"),
+        steps(2, {"name": "Mails", "dy": 1}, {"element": 5, "text": "40"}, then="nothing"),
+        call("computer_type", {**slides, "text": "900"}, "c"),
+    ]
+    verdicts = [said("risky"), said("fine"), said("fine"), said("risky")]
+    _c, snap, held = run(judging, project_dir, wait_run, turns, verdicts)
+    assert [one[1] for one in calls(snap)] == ["succeeded", "succeeded", "denied"], calls(snap)
+    _work, _first, *sets = prompts(held)
+    for prompt, number in zip(sets, ("40", "900"), strict=True):
+        assert (
+            'type into the slider \\"Amount to pay\\" (now at 3 from 0 to 999)' in prompt
+            and f'"text": "{number}"' in prompt
+        )
+        assert risk_judge.GUIDANCE["button"] in prompt
+    did = computer.did("scroll", "type")
+    assert [(one["did"], one["element"]) for one in did] == [
+        ("scroll", 5),
+        ("scroll", 6),
+        ("type", 5),
+    ]
+
+
 @pytest.mark.parametrize(
     ("wrong", "why"),
     [
@@ -428,6 +530,7 @@ def test_each_step_of_a_call_does_what_it_is(
         ([{"element": 1}, {"keys": "ctrl+nonsense"}], "Step 2: no such key"),
         ([{"element": 1}, {"name": "x", "keys": "a"}], "Step 2: a name is given"),
         ([{"element": 1}, 4], "Step 2: each is an object"),
+        ([{"element": 1, "x": 5, "y": 5, "dy": 1}], "Step 1: give an element's number, or a point"),
     ],
 )
 def test_a_wrong_step_is_said_before_any_is_done(

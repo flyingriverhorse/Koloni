@@ -271,7 +271,9 @@ test('a large turn: six agents, each with tools, commands, files and own sub-age
       command(`k-in-${id}`, 'r', { agent_id: id, tool_call_id: `run-${id}` }),
       ...[1, 2, 3].map(n => command(`k${n}-${id}`, 'r', { agent_id: id })),
     ]),
-    fileChanges: ids.flatMap(id => [1, 2, 3, 4].map(n => fileChange(`f${n}-${id}`, 'r', { agent_id: id }))),
+    fileChanges: ids.flatMap(id =>
+      [1, 2, 3, 4].map(n => fileChange(`f${n}-${id}`, 'r', { agent_id: id, path: `${n}.py` })),
+    ),
   })
   const whole = deriveGraph(state)
   const graph = foldGraph(whole, foldAll(whole, true))
@@ -582,27 +584,6 @@ test('an approved plan stands over the Lead of its work turn, the request level 
   expect(pos['planned:p']).toEqual({ x: FIRST, y: row })
   expect(pos['agent:a']).toEqual({ x: FIRST, y: 2 * row })
   expect(pos['request:a']).toEqual({ x: 0, y: 2 * row })
-})
-
-test('21 Nov: a compare turn’s second Everyone card stands beside its own Orchestrator, as the first does', () => {
-  // (Its card keeps its own run's id: it was laid out as an agent's card, one column further right on a long line.)
-  const state = convState({
-    runs: [run('s1', 'completed', { compare_id: 'cmp' }), run('s2', 'completed', { compare_id: 'cmp' })],
-    messages: [userMessage('s1', 'compare it'), { ...userMessage('s2', 'compare it'), id: 'm-s2' }],
-    // (Each Lead was given a fact from the memory: each side has an Everyone card.)
-    agents: [agent('s1', 'completed', { facts_given: ['f'] }), agent('s2', 'completed', { facts_given: ['f'] })],
-  })
-  const g = foldGraph(oneTurn(deriveGraph(state), 's1'), {})
-  expect(g.nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:s1:top', 'shared:s2:top'])
-  const { positions: pos, lines } = layoutGraph(g.nodes, g.edges, 'right')
-  for (const side of ['s1', 's2']) {
-    expect(pos[`shared:${side}:top`], side).toEqual({
-      x: pos[`agent:${side}`].x + NODE_W + COL_GAP,
-      y: pos[`agent:${side}`].y,
-    })
-    expect(lines[`shared:shared:${side}:top`], side).toBeDefined()
-  }
-  expectSound(g.nodes)
 })
 
 test('a line close to the box it goes to is bent half way; farther, just left of that box; leftward, never under the cards', () => {

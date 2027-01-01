@@ -64,6 +64,14 @@ const OPENED = new Set('.pdf .docx .xlsx .pptx .png .jpg .jpeg .gif .webp .bmp'.
 /** Whether Open is offered for a file: its last suffix, in any case, is a document's. */
 export const opensAsDocument = (path: string) => OPENED.has(/\.[^./\\]+$/.exec(path)?.[0].toLowerCase() ?? '')
 
+/** In KOLONİ's own folders or git's; and a picture its browser saved for you there. */
+const KEPT_APART = /(^|\/)(\.git|\.koloni\/(worktrees|copies|browser))(\/|$)/i
+const ownShot = (path: string) =>
+  /^\.koloni\/browser\/shots\/[^/]+$/.test(path) && /\.(png|jpe?g|gif|webp|bmp)$/i.test(path)
+/** Whether Show in folder and Open are offered for a file: one the server hands on (`app/workspace/opening.py` `located`
+ *  decides; a name with a comma, or a file with a second name, it refuses there, with why). */
+export const handedOn = (path: string) => !outside(path) && (!KEPT_APART.test(path) || ownShot(path))
+
 /** A server an agent's command keeps running (slice 42b): its page, live, under Previews. */
 export interface Served {
   id: string
@@ -97,13 +105,14 @@ export const shownIn = (conv: ConvState | null): string[] =>
 export const asShown = (conv: ConvState | null, v: Item): string =>
   `${v.id} ${v.kind === 'server' ? 0 : shownIn(conv).filter(path => keyOf(path) === keyOf(v.path)).length}`
 
-/** What the list is read again for: a change made or decided, a file shown. */
+/** What the list is read again for: a change made or decided, a file shown, a command over (it may have deleted one). */
 export function viewsStamp(conv: ConvState): string {
   return [
     ...conv.fileChanges.map(f => f.id + f.status),
     ...conv.toolCalls
       .filter(c => /^(show|browser_screenshot|view_image|computer_.*|diagram_image)$/.test(c.name))
       .map(c => c.id + c.status),
+    String(conv.commands.filter(c => c.ended_at).length),
     // (R161: what a command made is put there with no call of its own.)
     String(conv.shown),
   ].join(' ')

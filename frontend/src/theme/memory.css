@@ -131,37 +131,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The ways candidates tried, under the sentence kept of them. */
-.ways h4 {
-  margin: 14px 0 4px;
-  color: var(--muted);
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-}
-
-.ways ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ways li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  padding: 4px 0;
-  overflow-wrap: anywhere;
-}
-
-.ways li .sentence-facts {
-  display: block;
-  margin: 0;
-}
-
-.way-place {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .memory-lines {
   display: flex;
   flex-direction: column;
@@ -203,22 +172,6 @@ a.btn {
 
 .memory-count {
   font-size: var(--text-meta);
-}
-
-.memory-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.memory-side {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 .memory-row {
@@ -360,13 +313,6 @@ a.btn {
 
 .memory-form .more .memory-row {
   margin-top: 8px;
-}
-
-/* An old ☾ Away's one line in the chat (no night starts since 0.2.0): its moon beside its words. */
-.away-said {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .todo-half > .memory-page {

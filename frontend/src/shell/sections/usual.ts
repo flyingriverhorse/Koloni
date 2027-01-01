@@ -15,13 +15,12 @@ export const USUAL = {
   longest_command: 0,
   pass_env: null,
   canary: true,
-  measure_command: null,
   monthly_budget: null,
   turn_token_limit: null,
   max_agents: null,
-  spawn_max_parallel: 2,
+  spawn_max_parallel: null,
   spawn_max_depth: 2,
-  spawn_max_agents: 6,
+  spawn_max_agents: null,
   discussion_budget: null,
   candidates_most: 3,
   evolve_rounds: 4,
@@ -52,7 +51,6 @@ const NAMES: Record<keyof ProjectSettingsValues, string> = {
   also_in: 'Other folders',
   read_in: 'Other folders',
   pass_env: 'Secret variables commands may see',
-  measure_command: 'Measure command',
   memory_links: 'Also look in the memory of',
 }
 

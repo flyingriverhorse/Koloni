@@ -11,8 +11,8 @@ from sqlalchemy import select
 
 from app import judge
 from app.agent import push_words
-from app.agent.words import APPROVED
 from app.db.models import Agent, Message, Question, Run, now
+from app.told.orchestrator import APPROVED
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_message_origin import chat_at, over
@@ -55,7 +55,7 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
                 )
             )
         session.commit()
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
     # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older. An
     # answer to the Orchestrator's own question is one of them, its question shown beside it -
     # k-push-2 G103 - and counted nothing: six answers, six questions)
@@ -93,7 +93,7 @@ def test_answered_questions_never_push_a_typed_take_back_or_the_standing_word_ou
                 )
             )
         session.commit()
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
     typed = [one.text for one in said if one.asks and not one.answer]
     assert typed == [STANDING, stop], said
     assert [one.text for one in said if one.answer] == [f"Option {n}" for n in range(4)], said
@@ -107,7 +107,7 @@ def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
     _sent(client, cid, "Push it.")
     second = _sent(client, cid, "Fix the footer. " + "x" * (judge.MOST_CHARS - 20))
     with client.app.state.session_factory() as session:
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
         assert [one.asks for one in said] == [True] and "Push it." not in said[0].text
         (now,) = push_words.read(session, cid, second)[0]
         assert now.when == "now" and "Push it." not in now.text, now
@@ -137,7 +137,7 @@ def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
             )
         )
         session.commit()
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
         assert [(one.asks, one.text) for one in said][-1] == (False, wait), said
         assert [one.text for one in push_words.read(session, cid, run_id)[0] if one.asks] == [
             "Fix the footer. Push it."
@@ -166,7 +166,7 @@ def test_fix_it_s_reply_by_its_own_route_can_take_back(make_client, project_dir)
             )
         )
         session.commit()
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
     assert [(one.asks, one.text) for one in said][-1] == (False, "do not push it"), said
 
 

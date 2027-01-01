@@ -1,12 +1,13 @@
 """0.2.2: what no agent opens or uses on the user's computer, and which programs are the chat's own:
 the decisions in code, by the shapes of each system on every system."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.computer_mixin import _never_opened
+from app.agent.computer_mixin import Desk, _never_opened
 from app.computer import base, macos, macos_calls, start_menu
 from tests.computer_fake import MAIL, NOTES, TERMINAL, computer  # noqa: F401  (a fixture)
 from tests.test_computer import calls, held, prompts, run
@@ -280,6 +281,182 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
     for one in (program, step):
         assert "this chat started it" in one and "no agent of this chat" not in one
     assert [one["window"] for one in computer.did("press")] == [1]
+
+
+ALL = "every console KOLONİ sees in that window was started by what an agent of this chat opened"
+SOME = "also holds a console KOLONİ did not see an agent of this chat open"
+
+
+@pytest.mark.parametrize("front", [False, True])
+@pytest.mark.parametrize("beside", [False, True])
+def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_closed(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    beside,
+    front,
+):
+    """Windows hands a .bat's console to Windows Terminal, a program the agent did not start: the
+    close was refused as one of the user's (live, 30 Dec 2026). Asked about still; the judge knows."""
+    (project_dir / "app.bat").write_text("pause")
+    shown = {**TERMINAL, "program": "WindowsTerminal.exe", "line": [[900, 1]]}
+    shown["consoles"] = [[777, 5, True], *([[50, 2, True]] if beside else [])]
+    computer.set(started=[777, 5], windows=[shown])
+    _client, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_open", {"program": "app.bat"}, "a"),
+            *([call("computer_window", {"window": 3, "action": "front"}, "b")] if front else []),
+            call("computer_window", {"window": 3, "action": "close"}, "c"),
+        ],
+        [said("fine")] * 3,
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * (2 + front)
+    *before, close = prompts(held)
+    assert (SOME in close) is beside and (f'{ALL}: ["app.bat"]' in close) is not beside
+    # (with all in it the agent's, "the user's own" beside it misled the judge; once let in: not said)
+    assert ("the user's own - its name" in close) is (beside and not front)
+    assert not any(ALL in one for one in before)
+
+
+OPENED = "this window came up within"
+UNKNOWN = "KOLONİ cannot tell whose program runs in"
+USERS = "the user's own - its name"
+HELPER = [35816, 5, False]  # (Terminal's own `OpenConsole.exe -Embedding`, not the .bat's cmd.exe)
+FOUND = {"window": 3, "program": "WindowsTerminal.exe", "line": [[900, 1]], "consoles": [HELPER]}
+DIALOG = {"window": 3, "program": "OpenWith.exe", "line": [[900, 1]]}
+
+
+@pytest.mark.parametrize("window", [FOUND, DIALOG])
+def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    window,
+):
+    """Refused live (30 Dec 2026): the agent's own terminal, as holding a console of another's, and
+    the "Pick an app" its open brought up."""
+    (project_dir / "Lap counter.bat").write_text("pause")
+    shown = {**window, "title": "t", "path": "w"}
+    computer.set(started=[33828, 5], windows=[shown], came=[3])
+    _client, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_open", {"program": "Lap counter.bat"}, "a"),
+            call("computer_window", {"window": 3, "action": "close"}, "b"),
+        ],
+        [said("fine")] * 2,
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 2
+    close = prompts(held)[-1]
+    assert re.search(f"{OPENED} [0-9]+ s of an agent of this chat opening ..Lap counter.bat", close)
+    assert SOME not in close and UNKNOWN not in close
+    # (what came up is told of a dialog too, but not that it is the agent's: nothing measured says so)
+    assert (USERS in close) is (window is DIALOG)
+
+
+@pytest.mark.parametrize("seen", ["as it was closed", "in the list"])
+def test_a_window_seen_gone_is_not_taken_for_the_next_of_its_number(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    seen,
+):
+    """The same process may be given the same number for another window: the user's this time."""
+    (project_dir / "x.bat").write_text("pause")
+    shown, notes = {**FOUND, "title": "t", "path": "w"}, {**NOTES, "line": [[50, 5]]}
+    again = {"windows": [shown, notes], "leads_to": {}}
+    gone = {"windows": [notes], "leads_to": again}
+    # (what each act leads to: the opening nothing, the next one that it is gone, then it is there)
+    computer.set(started=[777, 5], windows=[shown, notes], came=[3], leads_to={"leads_to": gone})
+    front = lambda one: call("computer_window", {"window": 1, "action": "front"}, one)  # noqa: E731
+    close = lambda one: call("computer_window", {"window": 3, "action": "close"}, one)  # noqa: E731
+    middle = [front("b"), call("computer_windows", {}, "c")] if "list" in seen else [close("b")]
+    steps = [call("computer_open", {"program": "x.bat"}, "a"), *middle, front("d"), close("e")]
+    _client, snap, held = run(judging, project_dir, wait_run, steps, [said("fine")] * 5)
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * len(steps)
+    assert '"does": "close"' in prompts(held)[-1] and OPENED not in prompts(held)[-1]
+
+
+@pytest.mark.parametrize(
+    ("then", "now", "told", "users"),
+    [
+        (FOUND, {}, [OPENED, "all KOLONİ sees in it is what that open started"], False),
+        # (a tab more since: the user's, for all KOLONİ knows - also where the first one ended)
+        (FOUND, {"consoles": [HELPER, [50, 9, False]]}, [OPENED, "not come with it: 1 "], True),
+        (FOUND, {"consoles": [[50, 9, True]]}, [OPENED, "not come with it: 1 "], True),
+        # (read before a console was there: whose the one in it now is, nobody saw)
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER]}, [OPENED, "not come with it: 1 "], True),
+        ({**FOUND, "consoles": []}, {"consoles": [[777, 5, True]]}, [ALL], False),
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER, [50, 9, True]]}, [OPENED, ": 2 "], True),
+        # (it was there, and got a tab more; its number is another process's now: nothing claimed)
+        ({**FOUND, "before": True}, {}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"line": [[901, 7]]}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"line": [[900, 8]]}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"window": 4}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        ({**FOUND, "line": []}, {"line": []}, [UNKNOWN], True),
+        # (a program that is no agent's is one, whatever else is not known)
+        ({**FOUND, "before": True}, {"consoles": [HELPER, [50, 9, True]]}, [SOME], True),
+        (
+            {**FOUND, "before": True},
+            {"consoles": [HELPER, [777, 5, True]]},
+            [f"{UNKNOWN} 1 of"],
+            True,
+        ),
+        (FOUND, {"consoles": [[777, 5, True]]}, [ALL], False),
+        # What has no console may be the user's, come up at that moment, or their program's that ran
+        # with its window hidden (`opened`: known by its id in the Start menu).
+        (DIALOG, {}, [OPENED, "opened in it since, KOLONİ does not know"], True),
+        ({**DIALOG, "program": "notepad.exe"}, {}, [OPENED, "opened in it since"], True),
+        ({**DIALOG, "opened": True}, {}, [OPENED, "opened in it since"], True),
+        ({**DIALOG, "browser": True}, {}, [OPENED, "opened in it since"], True),
+        ({**DIALOG, "before": True}, {}, [], True),
+    ],
+)
+def test_what_is_said_of_a_window_to_close_is_what_was_measured(then, now, told, users):
+    runner, ctx = SimpleNamespace(_desk=Desk()), SimpleNamespace(cid="c")
+    came = {"browser": False, **then}
+    AgentRunner._opened_kept(runner, ctx, {"process": [777, 5], "windows": [came]}, "x.bat", 3)
+    facts, its = AgentRunner._window_told(runner, ctx, base.Target(**{**came, **now}))
+    assert its is users and len(facts) == bool(told)
+    assert all(kind == "button" and one in fact for kind, fact in facts for one in told), facts
+    others, _its = AgentRunner._window_told(
+        runner, SimpleNamespace(cid="another"), base.Target(**{**came, **now})
+    )
+    assert not any(OPENED in fact for _kind, fact in others)
+
+
+def test_of_two_windows_that_came_up_neither_is_said_to_be_the_agents_own():
+    """The user opened a terminal by hand as the agent opened a program: closing it lost their work
+    on the word that what is in it is the agent's."""
+    runner, ctx = SimpleNamespace(_desk=Desk()), SimpleNamespace(cid="c")
+    came = [{"browser": False, **one} for one in (FOUND, {**DIALOG, "window": 4})]
+    AgentRunner._opened_kept(runner, ctx, {"process": [777, 5], "windows": came}, "calc", 3)
+    facts, users = AgentRunner._window_told(runner, ctx, base.Target(**came[0]))
+    assert users and "not come with it: 1 " in facts[0][1], facts
+
+
+def test_a_terminals_window_is_closed_only_with_the_consoles_the_judge_was_told_of():
+    mine, theirs, close = [777, 5, True], [50, 2, False], ("window", {"action": "close"})
+    one, two = {"consoles": [tuple(mine)]}, {"consoles": [mine, theirs]}
+    assert "not what it was" in held(*close, one, two)[0]
+    assert held(*close, one, {"consoles": [mine]})[0] == ""
+    assert held(*close, two, {"consoles": [theirs, mine]})[0] == ""  # (their order is no matter)
+    # (nor are they for any other step, nor where nobody was asked)
+    assert held(*close, one, two, free=True)[0] == ""
+    for step in (
+        ("window", {"action": "front"}),
+        ("type", {"text": "a"}),
+        ("keys", {"keys": "f2"}),
+    ):
+        assert held(*step, one, two)[0] == "", step
 
 
 # --- a browser's page with no site ------------------------------------------------------------------

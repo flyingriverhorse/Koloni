@@ -26,6 +26,8 @@ NULL_CLEARS = frozenset(
         "monthly_budget",
         "turn_token_limit",
         "max_agents",
+        "spawn_max_parallel",
+        "spawn_max_agents",
         "discussion_budget",
         "search_url",
         "new_chat_provider_id",
@@ -57,12 +59,12 @@ class AppSettingsOut(Out):
     monthly_budget: float | None
     turn_token_limit: int | None
     max_agents: int | None
-    spawn_max_parallel: int
+    spawn_max_parallel: int | None
     spawn_max_depth: int
-    spawn_max_agents: int
+    spawn_max_agents: int | None
     discussion_budget: int | None
-    # The most candidates the Orchestrator may open when a chat asks for Candidates (and a number
-    # the user types may ask); an Evolve's rounds in all.
+    # Of a chat's Best way: the most ways the Orchestrator may open (and a number the user types may
+    # ask); its rounds in all, at most.
     candidates_most: int
     evolve_rounds: int
     # Memory and web: the user's own SearXNG (None: none), what is tried after it; whether a
@@ -134,7 +136,7 @@ class AppSettingsPatch(BaseModel):
     discussion_budget: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     candidates_most: int | None = Field(default=None, ge=2, le=5, strict=True)
     # Rounds in all, the first one too.
-    evolve_rounds: int | None = Field(default=None, ge=2, le=6, strict=True)
+    evolve_rounds: int | None = Field(default=None, ge=1, le=6, strict=True)
     # Empty: none. An http or https address, without a user name or password (`web.settable`).
     search_url: str | None = Field(default=None, max_length=500)
     search_order: Literal["builtin", "cli"] | None = None
@@ -214,8 +216,8 @@ JUDGE_RISKY_GONE_SAID = (
 SPAWN_ASK_GONE = frozenset({"spawn_approval"})
 SPAWN_ASK_GONE_SAID = (
     "gone in 0.2.1 - nothing asks you before a sub-agent opens: its window shows its model and who "
-    "picked it, and one on a provider paid per token is marked so; Limits and money's sub-agents "
-    "per request and token limit hold one answer (reload a page left open from before)"
+    "picked it, and one on a provider paid per token is marked so; to hold one answer, set Limits "
+    "and money's sub-agents per request or token limit (reload a page left open from before)"
 )
 # Secret files hidden from commands, gone in 0.2.1 with the sandbox KOLONİ gave Copilot.
 HIDE_SECRETS_GONE = frozenset({"hide_secrets"})
@@ -223,6 +225,11 @@ HIDE_SECRETS_GONE_SAID = (
     "gone in 0.2.1 - only the sandbox KOLONİ gave Copilot run Native read it, and it gives none "
     "any more: Copilot's own check looks at its steps (reload a page left open from before)"
 )
+MEASURE_GONE = frozenset({"measure_command"})
+MEASURE_GONE_SAID = (
+    "gone in 0.2.5 - the Orchestrator says with each /best what is measured, and by which command"
+)
+
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -234,6 +241,7 @@ GONES = (
     (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
     (SPAWN_ASK_GONE, SPAWN_ASK_GONE_SAID),
     (HIDE_SECRETS_GONE, HIDE_SECRETS_GONE_SAID),
+    (MEASURE_GONE, MEASURE_GONE_SAID),
 )
 
 

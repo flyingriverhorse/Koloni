@@ -8,11 +8,17 @@ itself. The user's word that they are away is the Orchestrator's own reading (`U
 import asyncio
 from datetime import datetime, timedelta
 
-from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
-from app.agent.push_words import timeline
-from app.agent.questions_mixin import AWAY_LEFT, RECORDED, RECORDED_IN_ANSWER, WENT_ON_LINE
+from app.agent.push_words import read
+from app.agent.questions_mixin import (
+    AWAY_DESIGN,
+    AWAY_LEFT,
+    RECORDED,
+    RECORDED_IN_ANSWER,
+    WENT_ON_LINE,
+)
 from app.teams.team import quoted
+from app.told.orchestrator import USER_AWAY
 from tests.conftest import Gate
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import bg
@@ -31,7 +37,7 @@ from tests.test_question_to_orchestrator import (
     when,
 )
 from tests.test_questions import OWN, answer
-from tests.test_spawn import begin, role_id, step
+from tests.test_spawn import begin, call, role_id, step
 from tests.turn_helpers import NOT_SLOW, HeldClock, fire, lead_timers
 
 # (Settings' `away_minutes` here: not a new KOLONİ's 5 - a watched Orchestrator's slow-model clock
@@ -88,9 +94,34 @@ def test_unanswered_in_its_minutes_the_orchestrators_question_comes_back_to_it(
     # (no answer of the user's on record: nothing that reads their words - the push judge's
     # timeline - takes the question or what the Orchestrator was told)
     with client.app.state.session_factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
     assert not [one for one in said if "Strict or lenient?" in str(one)], said
     assert not [one for one in said if "has not answered" in str(one)], said
+
+
+def test_no_answer_is_no_yes_to_a_design_that_waits_for_one(make_client, wait_run, project_dir):
+    # Spec and plan, on in the menu or by the Orchestrator's own agree_first in this very answer;
+    # the approved design's work goes by the words of any other question.
+    card = step(call("agree_first", {"way": "plan", "plan": "1. A calm page"}, "a"))
+    by_itself = step(call("agree_first", {"way": "spec"}, "s"))
+    for first, settings in (([], {"plan_first": "spec"}), ([by_itself], {})):
+        steps = [*first, ask(), card, text("It waits on its card."), ask(id="q2"), text("Done.")]
+        client, _model = make_client({"Lead": steps})
+        clock = held_at(client)
+        cid, run_id = begin(client, project_dir, mode="full_auto", **settings)
+        wait_status(client, cid, "waiting_approval")
+        minutes_up(client, clock)
+        snap = wait_run(client, cid, run_id)
+        assert result_of(snap, "q1")["result"] == LEFT + AWAY_DESIGN
+        (run,) = snap["runs"]
+        assert run["plan"]["status"] == "proposed", run["plan"]
+
+        done = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN)
+        assert done.status_code == 200, done.text
+        wait_status(client, cid, "waiting_approval")
+        minutes_up(client, clock)
+        snap = wait_run(client, cid, done.json()["run_id"])
+        assert result_of(snap, "q2")["result"] == LEFT
 
 
 def test_at_waits_the_orchestrators_question_waits_for_the_user(make_client, wait_run, project_dir):

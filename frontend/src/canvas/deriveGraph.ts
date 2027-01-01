@@ -1,12 +1,14 @@
 import { SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
+import { isAnswered, looksOf } from '../agents/foundLooks'
+import { type FoundLook, foundState } from '../agents/foundWords'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
-import { isBeside, isBesideCall, pendingMerge } from '../changes/copies'
+import { isBeside, isBesideCall, withoutTrials } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { asksSecret, kolonisAgent, skillOf, toolSummary } from '../chat/toolSummary'
+import { asksSecret, skillOf, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -14,10 +16,11 @@ import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
 import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
-import { handOns } from './handOns'
+import { handOns, onTheWay } from './handOns'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
+import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
 
 export type NodeKind =
@@ -34,6 +37,8 @@ export type NodeKind =
   // A step of the request's list, and when all of it is done (planMap.ts).
   | 'step'
   | 'goal'
+  // Those opened side by side for a step or for none: the ways of a round (bestWay.ts).
+  | 'crew'
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -98,16 +103,21 @@ export interface AgentData extends GroupData {
   kind: string | null
   /** What was counted of its own tool calls; null: nothing. */
   sign: Agent['sign']
-  /** Its work was ended for that count - an old record's loop guard (KOLONİ stops none for it now): its error says so. */
-  signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
-  findings: { line: string; detail: string } | null
+  findings: FoundSaid | null
   /** The short name its opener gave its job; none: not named. */
   job?: string | null
   /** What it spent, where its provider counts so: "0.45 AI credits", "2 premium requests"; none: not counted. */
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
+}
+
+/** What an agent's look found: how it stands, by its mark and on a short line, and each of them in `detail`. */
+export interface FoundSaid {
+  look: FoundLook
+  line: string
+  detail: string
 }
 
 export interface DiscussionData {
@@ -148,6 +158,7 @@ export interface GraphNode {
   size?: { width: number; height: number }
   data:
     | StepData
+    | CrewData
     | GoalData
     | RequestData
     | AgentData
@@ -185,8 +196,20 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
+  /** ...on a map of steps, once looked at again or ticked: how many, round by round ("2 findings, then 1"). */
+  past?: string
+  /** ...and while they are on their way: "1 of 3 mended". */
+  said?: string
+  /** How they stand: the mark beside that. */
+  look?: FoundLook
+  /** For the pointer: once over, each round of them; and why some were left. */
+  whys?: string
+  /** ...the one agent that found them all, and the one they all went to: where its step shows it, the line meets its box. */
+  agents?: { from?: string; to?: string }
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
+  /** Findings to or from one of those side by side (`crew`): the two agents' own nodes. */
+  ends?: readonly [from: string, to: string]
   /** K-shared-bagli: an agent's line to its card, in its colour. */
   shared?: { colour: string; dotted?: boolean }
   /**
@@ -197,26 +220,31 @@ export interface GraphEdge {
 }
 
 /**
- * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, Tester"),
- * and each finding in `detail`; null where it said nothing of findings.
+ * What an agent's newest look found: how it stands and, till something is said of it, the roles it is for ("3 findings → Coder ×2,
+ * Tester"), and each finding in `detail`; null where it said nothing of findings.
  */
-export function findingsLine(findings: Agent['findings']): { line: string; detail: string } | null {
-  if (!findings) return null
-  if (!findings.length) return { line: 'no findings', detail: 'Its report said it found nothing.' }
+export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
+  const newest = looksOf(state, agent).at(-1)
+  if (!newest) return null
+  const { findings } = newest
+  const { look, words, whys } = foundState(findings, newest)
+  if (!findings.length) return { look, line: NONE, detail: 'Its report said it found nothing.' }
   const byRole = new Map<string, number>()
   for (const f of findings) byRole.set(f.role ?? 'no role', (byRole.get(f.role ?? 'no role') ?? 0) + 1)
   const roles = [...byRole].map(([role, n]) => (n > 1 ? `${role} ×${n}` : role)).join(', ')
   // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
-  const faults = findings.filter(f => f.blocking !== false).length
-  const ideas = findings.length - faults
-  const said = [faults && plural(faults, 'finding'), ideas && plural(ideas, 'suggestion')].filter(Boolean).join(', ')
   return {
-    line: `${said} → ${roles}`,
+    look,
+    // (Once something is said of them, that has the room.)
+    line: findings.some(one => one.became) ? words : `${words} → ${roles}`,
     detail: findings
       .map(f => `${f.what} (${f.kind}${f.blocking === false ? ', suggestion' : ''}) → ${f.role ?? 'no role named'}`)
+      .concat(whys ?? [])
       .join('\n'),
   }
 }
+
+const NONE = 'no findings'
 
 /** Its state in plain words (the user's, 5 Nov): what it does now, or how it ended. */
 export function statusWords({
@@ -228,7 +256,7 @@ export function statusWords({
   if (left) return left.charAt(0).toUpperCase() + left.slice(1)
   if (status === 'running') return `Working · ${activity.charAt(0).toLowerCase()}${activity.slice(1)}`
   if (activity === 'Waits for your approval') return 'Waits for your OK'
-  if (status === 'completed') return findings && findings.line !== 'no findings' ? `Done · ${findings.line}` : 'Done ✓'
+  if (status === 'completed') return findings && findings.line !== NONE ? `Done · ${findings.line}` : 'Done ✓'
   if (status === 'failed' && !/^(Failed|Stopped)/.test(activity)) return `Failed: ${activity}`
   return activity
 }
@@ -256,7 +284,7 @@ export function askedLine(agent: Agent, state: ConvState): string | undefined {
 }
 
 /** Whether its card for a secret is open (`SecretWanted`): it works on meanwhile. */
-const wantsSecret = (agent: Agent, state: ConvState) =>
+export const wantsSecret = (agent: Agent, state: ConvState) =>
   state.toolCalls.some(call => call.agent_id === agent.id && asksSecret(call))
 
 /** Whether it waits for that secret, with nothing else left to do: its second ask_secret is at work. */
@@ -266,8 +294,6 @@ const heldBySecret = (agent: Agent, state: ConvState) =>
 /** Whether this agent waits for the user's decision on something it asked for. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
-    // What it changed in its working copy waits to be taken into the project.
-    pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
     heldBySecret(agent, state) ||
     wonders(agent, state)
@@ -331,7 +357,7 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
   // Only so many agents work at once; this one is next.
-  if (agent.status === 'queued') return 'Waiting for a slot'
+  if (agent.status === 'queued') return 'Waiting for its turn'
   // For a file another agent holds, until that one's work is done.
   if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state)
@@ -431,10 +457,8 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   const opened = new Set(state.agents.map(a => a.tool_call_id))
   // Which turn of its topic each turn is: for an agent that goes on from an earlier one.
   const numbers = turnNumbers(state)
-  // A comparison's later sides and the answers a report woke, by run: each with the turn it is drawn in.
+  // The answers a report woke, by run: each with the turn it is drawn in.
   const drawnIn = new Map<string, string>()
-  // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
-  const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
   const requests = requestsByRun(state.messages)
   const groups = agentsByRun(state.agents)
@@ -444,7 +468,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     const start = nodes.length
     const request = requests.get(run.id)
     const agents = groups.get(run.id) ?? []
-    // A comparison's later side hangs under its first side's message: one "You", two Leads.
     const turn = turnOfRun(state, run)
     if (turn !== run.id) drawnIn.set(run.id, turn)
     const requestId = requestIdOf(run, turn)
@@ -454,7 +477,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     // A turn still queued has no agent yet: only its request is shown. (An old chat's teams and recipe steps are not
     // read: its agents are a tree under the Orchestrator, as any.)
     for (const agent of agents) {
-      if (kolonis.has(`agent:${agent.id}`)) continue
       agentNodes(state, run, agent, nodes, link, { opened, request, requestId })
     }
 
@@ -475,9 +497,9 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   }
   discussionPlaces(state, nodes, edges)
   agentLines(state, nodes, edges)
-  // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's, a request's answers as its first.)
+  // (Drawn, laid out and picked as the turn they are: a request's answers as its first.)
   for (const node of nodes) node.runId = drawnIn.get(node.runId) ?? node.runId
-  return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
+  return { nodes, edges }
 }
 
 type Link = (source: string, target: string, active: boolean, spawn?: boolean) => void
@@ -629,7 +651,11 @@ function agentNodes(
   const subs = mine.filter(isOwnSubAgent)
   const subIds = new Set(subs.map(s => s.id))
   const commands = state.commands.filter(c => c.agent_id === agent.id)
-  const changes = state.fileChanges.filter(f => f.agent_id === agent.id && !isBeside(f))
+  const files = new Set(
+    withoutTrials(state.fileChanges)
+      .filter(f => f.agent_id === agent.id && !isBeside(f))
+      .map(f => f.path),
+  )
   // Its tools, counted on its node (the user's, 5 Nov: what it did is in the side panel). A message to another agent is
   // drawn on the line between the two; a command, an agent it opened or a sub-agent is counted apart.
   const shown = mine.filter(
@@ -657,11 +683,10 @@ function agentNodes(
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
-    signStopped: agent.status === 'failed' && !!agent.sign && !!agent.error?.includes(agent.sign.text),
-    findings: findingsLine(agent.findings),
+    findings: findingsLine(state, agent),
     inside: 0,
     job: agent.job,
-    summary: summaryOf(shown.length, commands.length, changes.length, subs.length),
+    summary: summaryOf(shown.length, commands.length, files.size, subs.length),
     attention: attentionOf(agent, state),
     finished: status in ENDED,
     open: true,
@@ -719,10 +744,19 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
 function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
   talkLines(state, drawn, edges)
-  for (const { from, to, found, active } of handOns(state)) {
+  for (const one of handOns(state)) {
+    const { from, to, active } = one
+    if (one.own || one.over) continue
+    const { found, ...more } = onTheWay(
+      [one],
+      isAnswered(
+        state,
+        state.agents.find(({ id }) => id === from)!,
+      ),
+    )
     const [source, target] = [`agent:${from}`, `agent:${to}`]
     if (drawn.has(source) && drawn.has(target))
-      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found })
+      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found, ...more })
   }
   waitLines(state, drawn, edges)
 }

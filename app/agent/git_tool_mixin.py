@@ -74,7 +74,7 @@ NOT_SIGNED_IN = (
 )
 IN_A_COPY = (
     "git is not available in a turn that works in a copy of the project: the tool works on the "
-    "project's own repository, and this turn's work reaches it by the user's Take in"
+    "project's own repository, and this turn's work reaches it by the user's Put it in"
 )
 NOT_PLAIN = "a remote of that name is pushed to by the user themselves, in Source Control"
 MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"
@@ -107,6 +107,12 @@ TITLE_MOST = 200
 BODY_MOST = 20_000
 INTO = "into: the branch the pull request asks to go into"
 NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
+# Where the project has a `.git` and git did not answer in time (`_git_look_again`): never told as
+# no repository - an Orchestrator told so asked the user whether to install git.
+NOT_IN_TIME = (
+    "git did not answer in time just now, though the project has a .git: try again, or go on "
+    "without {what}"
+)
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
 MESSAGE_MOST = 20_000
@@ -119,6 +125,10 @@ NAMED_LIKE_SECRETS = (
     "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly, "
     "without opening them (a diff that shows what they hold may be refused), and name them to the "
     "user in your answer."
+)
+AS_KOLONI = (  # (`git.nameless`)
+    "\nIt is KOLONİ's, as git knows no name here: say in a line of your answer that the user can "
+    "set their own in Source Control."
 )
 COMMITTED_SECRETS = (
     "\nIt holds files named like secrets: {files} - name them to the user in your answer; if one "
@@ -210,7 +220,10 @@ def _texts(seen: dict, there: str = "") -> str:
     if len(said) == 1:
         said.append("Nothing changed: the folder is as the last commit has it.")
     if seen["identity"] is None:
-        said.append("git does not know who commits here: the user sets that in Source Control.")
+        said.append(
+            "git does not know who commits here: with no remote your commit is KOLONİ's; the user "
+            "sets their own name in Source Control."
+        )
     return "\n".join(said)
 
 
@@ -437,23 +450,35 @@ class GitToolMixin:
 
     def _git_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the turn's project is a repository's top folder, as read when the turn began
-        (`_git_start`): the same all through the turn."""
-        return self._git_at.get(ctx.run_id) is not None
+        (`_git_start`): the same all through the turn. Offered too where git did not answer then:
+        a call looks again (`_git_look_again`)."""
+        return bool(self._git_seen(ctx.run_id)) or self._git_unread(ctx.run_id)
 
-    async def _git_tool(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """One action of the `git` tool: the call's status and what it is told."""
-        action = args.get("action")
-        if action not in ACTIONS:
-            raise ToolError(f"action: one of {', '.join(ACTIONS)}")
-        if action == "pr_comments":
-            return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
+    def _git_root(self: "AgentRunner", ctx: Ctx, action: str) -> Path:
+        """The repository an action of the `git` tool works on; a ToolError where it may not."""
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
         # (Its file tools and commands work in a copy - its branch's worktree, a side's copy:
         # the project's own repository is not this turn's to stage, commit or push.)
         if self._works_in(ctx):
             raise ToolError(IN_A_COPY)
-        root = Path(ctx.root)
+        # (git read only later in the turn is no start to compare what goes out with)
+        if action in ("push", "pull_request") and not self._git_at.get(ctx.run_id):
+            raise ToolError(push_judge.NOT_READ_AT_START)
+        return Path(ctx.root)
+
+    async def _git_tool(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
+        """One action of the `git` tool: the call's status and what it is told."""
+        action = args.get("action")
+        if action not in ACTIONS:
+            raise ToolError(f"action: one of {', '.join(ACTIONS)}")
+        if action in ("push", "pull_request"):
+            self._git_root(ctx, action)  # (with no start read, no later look opens it: none waited)
+        if not await self._git_look_again(ctx):
+            raise ToolError(NOT_IN_TIME.format(what="the git tool"))
+        if action == "pr_comments":
+            return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
+        root = self._git_root(ctx, action)
         try:
             if (looked := await self._git_looked(root, action, args)) is not None:
                 return "succeeded", looked
@@ -752,7 +777,8 @@ class GitToolMixin:
             # (a file named like a secret is said above: no diff of it to look at; nor is one a
             # merge brings, settled: unstaged, the commit would drop the other branch's side)
             open_ = [one for one in taken if not is_secret(one) and one not in brought]
-            others = waiting.not_yours(self._factory, cid, root, open_)
+            began = self._git_began(cid) if cid else None
+            others = waiting.not_yours(self._factory, cid, root, open_, began)
             files = waiting.paths_said([path for path, _whose in others])
             mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
             return (
@@ -793,7 +819,9 @@ class GitToolMixin:
             secrets = [one["path"] for one in ours if one["secret"]]
             staged = [one["path"] for one in ours]
             cid = ctx.cid if ctx else None
-            others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
+            began = self._git_began(ctx.cid) if ctx else None
+            asked = waiting.not_yours(self._factory, cid, root, staged, began)
+            others = [one for one, _whose in asked]
             partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
             # (one whose own changes alone the tool staged is no part whose lines are not known)
             unseen = [
@@ -802,7 +830,8 @@ class GitToolMixin:
                 if waiting.path_key(path) in partly
                 and not own_stage.ours(self._factory, cid, root, path)
             ]
-            made = git.commit_own(root, message, signoff=signoff)
+            nameless = git.nameless(root)
+            made = git.commit_own(root, message, signoff=signoff, as_koloni=nameless)
             own_stage.forget(root, [one["path"] for one in now_staged["staged"]])
             said = [
                 *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
@@ -811,6 +840,7 @@ class GitToolMixin:
             back = COMMIT_BACK.format(sha=made[:12]) if said else ""
             back = waiting.taken_back(back, made, not now_staged["born"])
             named = COMMITTED_SECRETS.format(files=waiting.paths_said(secrets)) if secrets else ""
+            named += AS_KOLONI if nameless else ""
             return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + named + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]

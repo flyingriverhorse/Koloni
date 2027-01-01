@@ -89,6 +89,11 @@ def leaks(client, name, args_of):
         ("learn_source", lambda key: {"source": f"https://example.com/?k={key}"}),
         ("browser_open", lambda key: {"url": f"https://example.com/?k={key}"}),
         ("theirs__send", lambda key: {"text": key}),  # an MCP tool's, by its name
+        # (what KOLONİ runs to measure a way is a command as run_command's: its name is enough)
+        (
+            "try_ways",
+            lambda _key: {"measure": [{"what": "Time", "command": f"echo %{CANARY}%"}]},
+        ),
     ],
 )
 def test_a_web_browser_or_mcp_call_carrying_the_key_is_refused_and_the_turn_stops(

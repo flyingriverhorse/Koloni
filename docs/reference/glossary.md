@@ -38,18 +38,17 @@ KOLONİ's own words, as they appear on screen.
   answer ended, the budget reached 80%. Its number counts the notes since you last opened it.
   See [Chat and canvas](../use/chat-and-canvas.md#the-bell).
 
+**Best way**
+: `/best` before a message: the Orchestrator has several agents of one role each do the whole task their own way, each on
+  a branch of its own, and takes in the one it judges best. It may run another round, or ask you first. See [Best
+  way](../use/best-way.md).
+
 **Branch (an agent's) and its card**
 : Each agent the Orchestrator opens works on a git branch of its own, `koloni/coder-3f2a91`, in a folder of its
   own (a worktree) under your project's `.koloni/worktrees/`. It starts from your folder as it is, your uncommitted
-  files too. Its finished work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with **Merge** and
-  **Discard**, and **Open pull request** where the project's origin is on GitHub. Where git can hold no branch, the
+  files too. Its finished work waits on a card, **Put README.md into your folder?**, with **Look at it**, **Put it in** and
+  **Throw it away** (the branch is under **Details**), and **Open pull request** where the project's origin is on GitHub. Where git can hold no branch, the
   agent works in the project itself. See [Branches](../use/workspace.md#branches).
-
-**Candidates**
-: `/candidates` before a message: the Orchestrator has 2 to 5 agents of one role try the same task, each on a branch of
-  its own, and takes in the one it judges best. `/evolve` goes on round after round. KOLONİ measures each with the
-  project's **Measure command** and tells the Orchestrator their order. See [Candidates from the
-  chat](../use/candidates.md).
 
 **Card**
 : A box that waits for your answer: a plan, a question of the Orchestrator's, a secret an agent asks for, finished
@@ -93,7 +92,7 @@ KOLONİ's own words, as they appear on screen.
   its row says so. It is a net, not a wall. See [Full auto's judge](../use/permissions.md#full-autos-judge).
 
 **Kept card**
-: A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
+: A card for work kept on disk as files, not as a branch to merge, with **Put it in** and **Throw it away**. It comes from
   before 0.2.0, or from a worktree that could not be read. Only your click takes it in: it writes every file
   your project did not change since, and lists the rest under **Copy by hand**. See [Taking work
   in](../use/workspace.md#taking-work-in).
@@ -115,10 +114,6 @@ KOLONİ's own words, as they appear on screen.
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
   **Servers**. See [MCP servers and trust](../tools/mcp.md).
 
-**Measure command**
-: A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from
-  0 to 100. It scores candidates.
-
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,
   and what was learned. See [Memory](../memory.md).
@@ -128,8 +123,8 @@ KOLONİ's own words, as they appear on screen.
   runs](#how-a-cli-runs).
 
 **Notebook**
-: On To-do, a story's short notes, for you to read. In a chat, the **Notes** tab: what the agents of one answer wrote
-  for each other. See [The story's notebook](../automation/todo.md#the-storys-notebook).
+: On To-do, a story's short notes, for you to read. In a chat, what the agents of one answer
+  wrote for all of them; you read it on the **Talk** tab. See [The story's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, does small jobs itself, and hands parts of the work to
@@ -294,7 +289,8 @@ Still met in old chats and in the [upgrade notes](upgrade-notes.md):
 | Word | What it was |
 |---|---|
 | **Always run** | Until 0.2.1, a button on a command's card that kept a rule for that chat. A page's scripts still have an **Always run in this chat** of their own ([Workspace](../use/workspace.md)). |
-| **Compare** | Until 0.1.12, one message to two models side by side. Now: [Candidates](../use/candidates.md). |
+| **Candidates**, **Evolve** | Until 0.2.5, one task tried several ways, once or round after round. Now: [Best way](../use/best-way.md). |
+| **Compare** | Until 0.1.12, one message to two models side by side. Now: choose the other model in the chat's model picker and ask again. |
 | **Room** | Until 0.1.10, several agents at work in one working copy. Now: a [discussion](../agents/discussions.md), or sub-agents. |
 | `run_checks` | Until 0.2.1, KOLONİ's own run of the tests and an answer's **Checked** section. Now the Orchestrator runs the project's tests and says what ran. |
 

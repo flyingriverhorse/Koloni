@@ -11,6 +11,7 @@ import pytest
 from app.agent import _kept_framed
 from app.agent.spawn_mixin import _plans_in_full
 from app.memory import knowledge, knows
+from app.told.memory import HAND_ON, MAP, MORE, PAGES, RECALLS
 from app.toolbox import web
 from app.toolbox.tools import run_read_tool
 from app.workspace import Workspace, copies, koloni
@@ -27,7 +28,7 @@ from tests.test_spawn import begin, call, spawn, step
 
 PRICES = {"topic": "Prices", "sources": ["docs/prices.md"]}
 # What the Orchestrator is told, whole.
-SAID = knows.MAP.format('"Prices" ({}/guide.md)') + knows.PAGES + knows.RECALLS + knows.HAND_ON
+SAID = MAP.format('"Prices" ({}/guide.md)') + PAGES + RECALLS + HAND_ON
 HOME = ".koloni/knowledge/prices"
 
 
@@ -94,7 +95,7 @@ def test_a_long_list_is_cut_the_oldest_first(client, project_dir):
     at = f"{project_dir.as_posix()}/.koloni/knowledge"
     assert f'follow): "Topic 0" ({at}/topic-0/guide.md); "Topic 1" (' in told
     assert '"Topic 9" (' in told and '"Topic 10" (' not in told
-    assert knows.MORE.format(count=3, folder=at) + "." in told
+    assert MORE.format(count=3, folder=at) + "." in told
 
 
 def test_a_guide_is_not_read_to_say_that_it_is_there(client, project_dir, monkeypatch):

@@ -14,6 +14,7 @@ edited](../diagrams/README.md))*
 | You want to change | Start at |
 |---|---|
 | What an agent may do, or a new tool | `app/toolbox/tools.py` (what the model is offered), `app/agent/loop_mixin.py` (where a call is run) |
+| What an agent is told | `app/told/`, whose docstring says which file is read when |
 | How a command is held | `app/shell/command_facts.py`, `app/agent/risk_judge_mixin.py` |
 | A CLI | `app/llm/model_native.py`, `app/llm/model_session.py`, `app/llm/cli_surface.py` |
 | Something on the page | `frontend/src/App.tsx`, then the folder of that page ([below](#frontend-frontend)) |
@@ -31,7 +32,7 @@ The tests are in `tests/` (Python), beside each file in `frontend/src/` (`*.test
    its own. Its answer can end while they work.
 4. A step out of the ordinary goes to Full auto's judge. What needs you becomes a card. An agent asking for a secret
    works on where it can.
-5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Merge** takes it in. Its report wakes a
+5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Put it in** takes it in. Its report wakes a
    new answer if the one that opened it has ended. So does the end of GitHub's checks that KOLONİ was asked to watch.
 6. Every step is recorded, and the page draws the chat and the canvas from that record.
 
@@ -55,6 +56,7 @@ At the root of `app/`:
 | `shapes/` | The API's request and answer shapes | `schemas.py`, `serialize.py` |
 | `db/` | The tables | `models.py`, `session.py` |
 | `agent/` | The agent runner ([below](#inside-the-agent-runner)) | `__init__.py`, whose docstring lists the parts |
+| `told/` | The standing instructions the agents are given, by who reads them | `__init__.py`, whose docstring gives the order |
 | `llm/` | Models and CLIs: the clients, the CLI drivers, which provider runs a role, what a plan has left | `providers.py`, `model_client.py`, `model_native.py`, `model_session.py`, `mcp_bridge.py` |
 | `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams | `tools.py`, `browser.py`, `web.py` |
 | `shell/` | How a command's line is read, the few limits kept in code, running it | `command_facts.py`, `own_data.py`, `command_runner.py` |
@@ -64,9 +66,9 @@ At the root of `app/`:
 | `git/` | Running git: branches, worktrees, merges, your own commits and pushes | `copies.py`, `merge.py`, `remote.py` |
 | `workspace/` | The project's files; access is confined to the folders you open | `__init__.py`, `copies.py` |
 | `memory/` | Project memory, Knowledge, the map of the code | `__init__.py`, `knowledge.py` |
-| `teams/` | Roles, and the work between agents: hand-offs, discussions, candidates | `roles.py`, `handoff.py` |
+| `teams/` | Roles, and the work between agents: hand-offs, discussions, the ways of a Best way | `roles.py`, `handoff.py` |
 | `todo/` | To-do: stories and tasks | `backlog.py`, `stories.py` |
-| `nights/` | Decided for you, Change and redo | `decisions.py`, `redo.py` |
+| `nights/` | Decided for you | `decisions.py` |
 | `extensions/` | Your MCP servers and skills | `mcp_client.py`, `skills.py` |
 | `voice/` | Talk: the models' files, and the process they run in | `engine.py` (KOLONİ's side), `worker.py` (the process) |
 | `computer/` | Your computer's programs (Windows, macOS) | `client.py` (KOLONİ's side), `worker.py` (the process) |
@@ -82,7 +84,7 @@ React, Vite, React Flow for the canvas, and Zustand for the store. In `frontend/
 | `api/` | The client (`client.ts`), live events (`sse.ts`), the generated types |
 | `chat/`, `canvas/`, `inspector/`, `topics/`, `discussion/` | A chat: its messages, its picture, an agent's details |
 | `agents/`, `models/`, `tools/`, `memory/`, `knowledge/`, `backlog/`, `ready/`, `usage/` | One page each (`backlog/` is To-do, `ready/` is Work) |
-| `changes/`, `git/`, `views/`, `commands/`, `claims/`, `notes/`, `board/` | Diffs and merge cards, Source Control, file views, command rows, who holds which file, notes, what waits |
+| `changes/`, `git/`, `views/`, `commands/`, `claims/`, `board/` | Diffs and merge cards, Source Control, file views, command rows, who holds which file, what waits |
 | `voice/` | Talk, dictation, reading aloud |
 | `theme/` | The styles, light and dark |
 

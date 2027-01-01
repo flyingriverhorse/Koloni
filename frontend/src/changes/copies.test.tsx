@@ -10,7 +10,7 @@ import { applyEvent, type ConvState, fromSnapshot } from '../state/applyEvent'
 import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { AgentWindow } from '../agents/AgentWindow'
 import { CHANGE_LABEL } from './changeLabel'
-import { copyLine, copyOwner, inCopyOf, inProject, pendingMerge } from './copies'
+import { copyLine, copyOwner, inProject } from './copies'
 import { MergeCard } from './MergeCard'
 import { NotApplied } from './NotApplied'
 
@@ -20,12 +20,12 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   id: 'g1',
   run_id: 'r',
   agent_id: 'coder',
-  status: 'pending',
+  status: 'kept',
   files: [
     { path: 'a.txt', kind: 'new', state: 'ready', diff: DIFF, additions: 1, deletions: 0, note: null },
     { path: 'b.txt', kind: 'changed', state: 'ready', diff: DIFF, additions: 2, deletions: 1, note: null },
   ],
-  kept_in: null,
+  kept_in: 'C:/koloni/kept',
   created_at: '2026-10-09T10:00:00Z',
   decided_at: null,
   ...over,
@@ -106,22 +106,15 @@ test('where an agent changes files: in its own copy, in the copy of the agent ab
   expect(copyLine(state, { ...coder, copy: undefined } as never)).toBeNull()
 })
 
-test('a change that is still in a copy says whose; one in the project says nothing of a copy', () => {
-  const [mine, helpers, leads] = state.fileChanges
-  expect(inCopyOf(state, mine)).toBe("in Coder's copy")
-  expect(inCopyOf(state, helpers)).toBe("in Coder's copy")
-  expect(inCopyOf(state, leads)).toBeNull()
-  // "Changes" counts what is in the project
+test('“Changes” counts what is in the project, not a change still in a copy', () => {
   expect(inProject(state.fileChanges).map(c => c.id)).toEqual(['f3'])
 })
 
 test('an agent’s changes on their way into the project come with the snapshot and are kept up to date', () => {
   let s = fromSnapshot({ merges: [merge()], last_event_id: 4 } as Snapshot)
-  expect(pendingMerge(s, 'coder')?.id).toBe('g1')
-  expect(pendingMerge(s, 'lead')).toBeNull()
+  expect(s.merges.map(m => [m.id, m.status])).toEqual([['g1', 'kept']])
   s = applyEvent(s, 5, 'merge.updated', merge({ status: 'applied' }))
-  expect(s.merges).toHaveLength(1)
-  expect(pendingMerge(s, 'coder')).toBeNull()
+  expect(s.merges.map(m => [m.id, m.status])).toEqual([['g1', 'applied']])
   s = applyEvent(s, 6, 'merge.updated', merge({ id: 'g2', agent_id: 'lead' }))
   expect(s.merges.map(m => m.id)).toEqual(['g1', 'g2'])
   // a server from before working copies sends none, not nothing
@@ -130,33 +123,39 @@ test('an agent’s changes on their way into the project come with the snapshot 
 
 // --- the card ------------------------------------------------------------------------------
 
-test('one card for an agent: how many files, each with its diff to open, Apply and Discard', async () => {
+test('one card for an agent: how many files, each with its diff to open, Put it in and Throw it away', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   render(<MergeCard merge={merge()} name="Coder" onDecide={onDecide} />)
-  expect(screen.getByText("Take in Coder's work? · 2 files")).toBeInTheDocument()
-  const list = screen.getByRole('group', { name: 'Files to take in' })
+  expect(screen.getByText('Put 2 files into your folder?')).toBeInTheDocument()
+  expect(
+    screen.getByText('Coder changed them: 1 new file, 1 changed file, 3 lines added, 1 line removed.'),
+  ).toBeInTheDocument()
+  // the files are a press away, and go again with the next
+  const look = screen.getByRole('button', { name: 'Look at it', expanded: false })
+  await userEvent.click(look)
+  const list = screen.getByRole('group', { name: 'Its files' })
   expect(within(list).getByText('a.txt')).toBeInTheDocument()
   expect(within(list).getByText('b.txt')).toBeInTheDocument()
   expect(within(list).getByText('+2')).toBeInTheDocument()
   expect(screen.queryByText('Changed in the project meanwhile')).not.toBeInTheDocument()
   expect(screen.queryByText(/did not finish/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Put it in' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {})
   // (K38: asked once more, on the card - it cannot be brought back)
-  await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
-  const sure = screen.getByRole('alertdialog', { name: /^Discard Coder's work\? It is nowhere else/ })
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away' }))
+  const sure = screen.getByRole('alertdialog', { name: /^Throw Coder's work away\? It is nowhere else/ })
+  expect(screen.getByRole('button', { name: 'Put it in' })).toBeDisabled()
   await userEvent.keyboard('{Enter}') // (the focus starts on Keep it: Enter twice deletes nothing)
   expect(sure).not.toBeInTheDocument()
   expect(onDecide).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('button', { name: 'Discard' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Discard it' }))
+  expect(screen.getByRole('button', { name: 'Throw it away' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away for good' }))
   expect(onDecide).toHaveBeenLastCalledWith('reject')
   expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
 })
 
-test('files that changed in the project meanwhile stand apart, to copy by hand, and what is already in is not asked about', () => {
+test('files that changed in the project meanwhile stand apart, to copy by hand, and what is already in is not asked about', async () => {
   const mixed = merge({
     files: [
       { path: 'a.txt', kind: 'new', state: 'applied', diff: DIFF, additions: 1, deletions: 0, note: null },
@@ -182,13 +181,15 @@ test('files that changed in the project meanwhile stand apart, to copy by hand, 
     ],
   })
   render(<MergeCard merge={mixed} name="Coder" unfinished onDecide={vi.fn()} />)
-  // the count is of what Take in takes
-  expect(screen.getByText("Take in Coder's work? · 1 file")).toBeInTheDocument()
+  // the count is of what Put it in takes
+  expect(screen.getByText('Put blob.bin into your folder?')).toBeInTheDocument()
   // (what the card says of such a file: MergeCard.test.tsx)
   const apart = screen.getByRole('group', { name: 'Copy by hand' })
   expect(within(apart).getByText('hello.py', { selector: '.merge-file-path' })).toBeInTheDocument()
-  expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('blob.bin')).toBeInTheDocument()
-  // a file that is not text has no diff, and no numbers are made up for it
+  await userEvent.click(screen.getByRole('button', { name: 'Look at it' }))
+  expect(within(screen.getByRole('group', { name: 'Its files' })).getByText('blob.bin')).toBeInTheDocument()
+  // a file that is not text has no diff, and no numbers are made up for it: it opens in the Workspace
+  expect(screen.getByRole('button', { name: 'Open blob.bin' })).toBeInTheDocument()
   expect(screen.getByText(/Not text, or too large to show/)).toBeInTheDocument()
   expect(screen.getByText(/Already in the project/)).toHaveTextContent('a.txt')
   expect(screen.getByText(/Not taken/)).toHaveTextContent('.github/x.yml — no trigger allows it')
@@ -200,28 +201,26 @@ test('files that changed in the project meanwhile stand apart, to copy by hand, 
 const KEPT = 'C:\\runtime\\copies\\coder\\tree'
 const kept = (over: Partial<Merge> = {}) => merge({ status: 'kept', kept_in: KEPT, ...over })
 
-test('a kept copy comes back as a card: what it had changed, where it is, Apply or Discard', async () => {
+test('a kept copy comes back as a card: what it had changed, where it is, Put it in or Throw it away', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   render(<MergeCard merge={kept()} name="Coder" onDecide={onDecide} />)
-  expect(
-    screen.getByText("Coder's changes did not reach the project — take in what it had changed? · 2 files"),
-  ).toBeInTheDocument()
-  expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('a.txt')).toBeInTheDocument()
-  expect(screen.getByText(/Its working copy is kept in/)).toHaveTextContent(`${KEPT}. Discard deletes that folder.`)
+  expect(screen.getByText('Put 2 files into your folder?')).toBeInTheDocument()
+  expect(screen.getByText(/Its working copy is kept in/)).toHaveTextContent(
+    `${KEPT}. Throw it away deletes that folder.`,
+  )
   // its turn is over: nothing is held, and the card does not say so
-  expect(screen.queryByText(/Until you decide it holds these files/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Put it in' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {})
-  await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Discard it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away for good' }))
   expect(onDecide).toHaveBeenLastCalledWith('reject')
 })
 
-test('Discard of a card whose files are all in the project asks nothing: no work is lost', async () => {
+test('Throw it away on a card whose files are all in the project asks nothing: no work is lost', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   const files = merge().files.map(file => ({ ...file, state: 'applied' as const }))
   render(<MergeCard merge={merge({ files })} name="Coder" onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw it away' }))
   expect(onDecide).toHaveBeenLastCalledWith('reject')
 })
 
@@ -232,10 +231,10 @@ test('a kept copy that cannot be compared is only to discard, and says where it 
   })
   render(<MergeCard merge={unread} name="Coder" onDecide={vi.fn()} />)
   expect(
-    screen.getByText("Coder's changes did not reach the project — nothing of it can be taken in from here"),
+    screen.getByText("Coder's changes did not reach the project — nothing of it can be put in from here"),
   ).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Take in' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Put it in' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Throw it away' })).toBeInTheDocument()
   expect(screen.getByText(/Not taken/)).toHaveTextContent(`a.txt — ${why}`)
   expect(screen.getByText(/Its working copy is kept in/)).toHaveTextContent(KEPT)
 })
@@ -249,24 +248,20 @@ test('a copy kept for files that were not taken says that some of it is in the p
   const { rerender } = render(<MergeCard merge={kept({ files })} name="Coder" onDecide={vi.fn()} />)
   expect(
     screen.getByText(
-      "Some of Coder's changes are in the project, the rest is kept in its copy — nothing more of it can be taken in from here",
+      "Some of Coder's changes are in the project, the rest is kept in its copy — nothing more of it can be put in from here",
     ),
   ).toBeInTheDocument()
   expect(screen.queryByText(/Interrupted/)).not.toBeInTheDocument()
   expect(screen.getByText(/Already in the project/)).toHaveTextContent('a.txt')
   expect(screen.getByText(/Not taken/)).toHaveTextContent(`out/b.txt — ${link}`)
-  expect(screen.queryByRole('button', { name: 'Take in' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Put it in' })).not.toBeInTheDocument()
   // with a file still to take, that is what is asked
   rerender(<MergeCard merge={kept({ files: [...files, merge().files[1]] })} name="Coder" onDecide={vi.fn()} />)
-  expect(
-    screen.getByText(
-      "Some of Coder's changes are in the project, the rest is kept in its copy — take in what it had changed? · 1 file",
-    ),
-  ).toBeInTheDocument()
+  expect(screen.getByText('Put b.txt into your folder?')).toBeInTheDocument()
   // nothing of it in the project: whether its turn broke off is not on the card, and is not said
   rerender(<MergeCard merge={kept({ files: [files[1]] })} name="Coder" onDecide={vi.fn()} />)
   expect(
-    screen.getByText("Coder's changes did not reach the project — nothing of it can be taken in from here"),
+    screen.getByText("Coder's changes did not reach the project — nothing of it can be put in from here"),
   ).toBeInTheDocument()
 })
 
@@ -279,17 +274,17 @@ test('a kept copy with nothing to say what it started from shows its files again
     ],
   })
   render(<MergeCard merge={unknown} name="Coder" onDecide={vi.fn()} />)
-  // which side changed a file is not known: Take in writes none of them over yours
+  // which side changed a file is not known: Put it in writes none of them over yours
   expect(
-    screen.getByText("Coder's changes did not reach the project — nothing of it can be taken in from here"),
+    screen.getByText("Coder's changes did not reach the project — nothing of it can be put in from here"),
   ).toBeInTheDocument()
   const group = screen.getByRole('group', { name: 'Copy by hand' })
   expect(within(group).getByText('a.txt')).toBeInTheDocument()
   expect(within(group).getByText('b.txt')).toBeInTheDocument()
   expect(group).toHaveTextContent(
-    `Differs from your project - Take in leaves these: copy what you want by hand from ${KEPT}, before you Discard.`,
+    `Differs from your project - Put it in leaves these: copy what you want by hand from ${KEPT}, before you throw it away.`,
   )
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Discard'])
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Throw it away'])
 })
 
 test('such a card does not offer the files nothing says the agent changed, and says how many and why', () => {
@@ -311,8 +306,8 @@ test('such a card does not offer the files nothing says the agent changed, and s
     ],
   })
   const { rerender } = render(<MergeCard merge={unknown} name="Coder" onDecide={vi.fn()} />)
-  // they are not among what Take in takes, and are not listed one by one
-  expect(screen.getByText(/nothing of it can be taken in from here$/)).toBeInTheDocument()
+  // they are not among what Put it in takes, and are not listed one by one
+  expect(screen.getByText(/nothing of it can be put in from here$/)).toBeInTheDocument()
   expect(
     screen.getByText(
       '2 other files differ from the project and are not offered: what this copy started from is not known.',
@@ -327,7 +322,7 @@ test('such a card does not offer the files nothing says the agent changed, and s
       '1 other file differs from the project and is not offered: what this copy started from is not known.',
     ),
   ).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Take in' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Put it in' })).not.toBeInTheDocument()
   // once it is decided they are not lines of what was not applied: nothing says they were the agent's
   cleanup()
   render(
@@ -376,7 +371,7 @@ test('B-189: a new file git ignores is said by name as not offered and not kept,
 test('the chat and the inspector show the kept copy as its card, not as lines of what was not applied', () => {
   const after = { ...state, runs: [run('r', 'interrupted')], merges: [kept()] }
   render(<MessageList {...handlers} state={after} onDecideMerge={vi.fn()} />)
-  expect(screen.getAllByText(/Coder's changes did not reach the project/)).toHaveLength(1)
+  expect(screen.getAllByText('Put 2 files into your folder?')).toHaveLength(1)
   expect(screen.queryByRole('group', { name: "Not all of Coder's work reached the project" })).not.toBeInTheDocument()
   cleanup()
   const renderMerge = vi.fn((m: Merge, of: Agent) => (
@@ -409,17 +404,9 @@ test('the chat and the inspector show the kept copy as its card, not as lines of
   expect(screen.getByText('a.txt').parentElement).toHaveTextContent('a.txt — the folder its files were kept in is gone')
 })
 
-test('the agent whose changes wait is the one that asks, not the lead', () => {
+test('an agent whose copy waits on its card is done, and asks nothing by itself', () => {
   const g = deriveGraph(state)
-  expect(agentData(g, 'agent:coder')).toMatchObject({
-    status: 'waiting_approval',
-    activity: 'Waits for your approval',
-    attention: true,
-  })
-  expect(agentData(g, 'agent:lead')).toMatchObject({ status: 'waiting', attention: false })
-  // once they are in the project it is done like any other
-  const after = deriveGraph({ ...state, merges: [merge({ status: 'applied' })] })
-  expect(agentData(after, 'agent:coder')).toMatchObject({ status: 'completed', attention: false })
+  expect(agentData(g, 'agent:coder')).toMatchObject({ status: 'completed', attention: false })
 })
 
 // --- the chat and the inspector --------------------------------------------------------------
@@ -427,10 +414,10 @@ test('the agent whose changes wait is the one that asks, not the lead', () => {
 test('the chat shows the one card under the agent, and its buttons carry the decision', async () => {
   const onDecideMerge = vi.fn().mockResolvedValue(undefined)
   const { rerender } = render(<MessageList {...handlers} state={state} onDecideMerge={onDecideMerge} />)
-  expect(screen.getAllByText(/Take in Coder's work\?/)).toHaveLength(1)
+  expect(screen.getAllByText('Put 2 files into your folder?')).toHaveLength(1)
   // nothing is asked change by change
   expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Put it in' }))
   expect(onDecideMerge).toHaveBeenCalledWith('g1', 'approve', {})
   // decided: the card is gone
   rerender(
@@ -440,7 +427,7 @@ test('the chat shows the one card under the agent, and its buttons carry the dec
       onDecideMerge={onDecideMerge}
     />,
   )
-  expect(screen.queryByText(/Take in Coder's work/)).not.toBeInTheDocument()
+  expect(screen.queryByText('Put 2 files into your folder?')).not.toBeInTheDocument()
 })
 
 test('the inspector shows the card with the agent it is of, and says where the agent works', () => {
@@ -490,7 +477,7 @@ test('the top bar names the agent whose changes wait for you, not one that is st
       board={null}
       every={60_000}
       onOpen={() => {}}
-      projects={[]}
+      onChats={() => {}}
       projectId={null}
     />
   )
@@ -543,8 +530,8 @@ test('an agent that went on on a new branch says so under it', () => {
   expect(screen.getByText(said)).toBeInTheDocument()
 })
 
-test('a change thrown away with its copy is discarded; rejected is what you said no to', () => {
-  expect(CHANGE_LABEL.discarded[0]).toBe('Discarded')
+test('a change thrown away with its copy was never made; rejected is what you said no to', () => {
+  expect(CHANGE_LABEL.discarded[0]).toBe('Never made')
   expect(CHANGE_LABEL.rejected[0]).toBe('Rejected')
 })
 
@@ -561,17 +548,22 @@ test('once it is settled, each file that did not reach the project is a line tha
   expect(within(lines).queryByText('a.txt')).not.toBeInTheDocument()
   // what you turned down says so; after a restart it says where the files are
   rerender(<NotApplied merge={merge({ status: 'rejected' })} name="Coder" />)
-  expect(screen.getByText('a.txt').parentElement).toHaveTextContent('a.txt — you discarded it')
+  expect(screen.getByText('a.txt').parentElement).toHaveTextContent('a.txt — you threw it away')
   // also for a file that had changed in the project meanwhile: the reason it is not there is your no
   const turnedDown = merge({
     status: 'rejected',
     files: [file('hello.py', { state: 'conflict' }), file('c.txt', { note: 'could not be written' })],
   })
   rerender(<NotApplied merge={turnedDown} name="Coder" />)
-  expect(screen.getByText('hello.py').parentElement).toHaveTextContent('hello.py — you discarded it')
-  expect(screen.getByText('c.txt').parentElement).toHaveTextContent('c.txt — you discarded it')
+  expect(screen.getByText('hello.py').parentElement).toHaveTextContent('hello.py — you threw it away')
+  expect(screen.getByText('c.txt').parentElement).toHaveTextContent('c.txt — you threw it away')
   const kept = 'interrupted by a restart: its files are kept in C:\\runtime\\copies\\coder'
-  rerender(<NotApplied merge={merge({ status: 'interrupted', files: [file('a.txt', { note: kept })] })} name="Coder" />)
+  rerender(
+    <NotApplied
+      merge={merge({ status: 'interrupted', kept_in: null, files: [file('a.txt', { note: kept })] })}
+      name="Coder"
+    />,
+  )
   expect(screen.getByText('a.txt').parentElement).toHaveTextContent(`a.txt — ${kept}`)
   // nothing while the card still asks, and nothing when all of it is in
   rerender(<NotApplied merge={merge()} name="Coder" />)
@@ -610,7 +602,7 @@ test('a card discarded on a branch that a later card merged no longer says its f
   const quiet = { ...state, runs: [run('r', 'completed', { unattended: true })], fileChanges: [], merges: [dropped] }
   const { rerender } = render(<MessageList {...handlers} state={quiet} />)
   expect(screen.getByRole('group', { name: "Not all of Coder's work reached the project" })).toHaveTextContent(
-    'the Orchestrator discarded it',
+    'the Orchestrator threw it away',
   )
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, later] }} />)
   expect(screen.queryByRole('group', { name: /reached the project/ })).not.toBeInTheDocument()
@@ -618,24 +610,38 @@ test('a card discarded on a branch that a later card merged no longer says its f
   const sent = merge({ ...later, commit: { state: 'pull_request', message: 'Text' } })
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, sent] }} />)
   expect(screen.getByRole('group', { name: /reached the project/ })).toBeInTheDocument()
-  // ...nor does one of its name after you turned it down: your Discard deleted that branch
+  // ...nor does one of its name after you turned it down: your Throw it away deleted that branch
   const turnedDown = merge({ ...dropped, status: 'rejected', taken: null })
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [turnedDown, later] }} />)
-  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you discarded it')
+  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you threw it away')
 })
 
-test('an agent whose card waits is not said to be done: its row says its changes wait for you', () => {
-  const { rerender } = render(<MessageList {...handlers} state={state} />)
-  const row = () => screen.getByRole('button', { name: /Coder/, description: 'Show this agent on the canvas' })
-  expect(row()).toHaveTextContent('changes wait for your decision')
-  expect(row()).not.toHaveTextContent('done')
-  rerender(<MessageList {...handlers} state={{ ...state, merges: [merge({ status: 'applied' })] }} />)
-  expect(row()).toHaveTextContent('done')
-  // and so its own window
-  rerender(
-    <AgentWindow state={state} agentId="coder" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+test('a way of a Best way the Orchestrator discarded is not said to miss the project; what a taken one left out is', () => {
+  const box = () => screen.queryByRole('group', { name: "Not all of Coder's work reached the project" })
+  const [lead, coder] = state.agents
+  const chat = (card: Merge, try_round: number | null) => (
+    <MessageList
+      {...handlers}
+      state={{ ...state, runs: [run('r', 'completed')], agents: [lead, { ...coder, try_round }], merges: [card] }}
+    />
   )
-  expect(screen.getByLabelText('Agent window')).toHaveTextContent('changes wait for your decision')
+  const branch = { name: 'koloni/coder', into: 'main' }
+  const tried = { round: 1, rounds: 2, values: [] }
+  const dropped = merge({ ...settled, status: 'discarded', branch, taken: { by: 'orchestrator', waits: false } })
+  const { rerender } = render(chat(dropped, 1))
+  expect(box()).toBeNull()
+  // (the row above it says where its work is)
+  expect(screen.getByRole('note', { name: 'Taken in' })).toHaveTextContent(/Thrown away by the Orchestrator.*koloni/)
+  // brought back in a later answer and discarded again: its card is a way's, its agent of no round
+  rerender(chat({ ...dropped, taken: { by: 'orchestrator', waits: false, tried } }, null))
+  expect(box()).toBeNull()
+  // another agent's work; a way taken in but for a file; one you turned down: as ever
+  rerender(chat(dropped, null))
+  expect(box()).toHaveTextContent('the Orchestrator threw it away')
+  rerender(chat({ ...settled, taken: { by: 'orchestrator', waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('hello.py — changed in the project meanwhile')
+  rerender(chat({ ...dropped, status: 'rejected', taken: { waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('you threw it away')
 })
 
 test('a file that could not be written says why on the card that asks again', () => {
@@ -644,7 +650,7 @@ test('a file that could not be written says why on the card that asks again', ()
   expect(screen.getByText(/could not be taken: the disk is full/)).toBeInTheDocument()
 })
 
-test('an agent that waits for a file whose holder waits for you says so', () => {
+test('an agent that waits for a file another holds says so', () => {
   const waiting = {
     ...state,
     agents: [
@@ -661,8 +667,6 @@ test('an agent that waits for a file whose holder waits for you says so', () => 
     ],
     claims: [{ path: 'a.txt', agent_id: 'coder' }],
   }
-  const { rerender } = render(<Inspector state={waiting} selectedId="agent:coder2" onClose={() => {}} />)
-  expect(screen.getByRole('note')).toHaveTextContent("Coder's changes wait for you: it goes on when you have decided.")
-  rerender(<Inspector state={{ ...waiting, merges: [] }} selectedId="agent:coder2" onClose={() => {}} />)
+  render(<Inspector state={waiting} selectedId="agent:coder2" onClose={() => {}} />)
   expect(screen.getByRole('note')).toHaveTextContent('It goes on when Coder is done with the file.')
 })

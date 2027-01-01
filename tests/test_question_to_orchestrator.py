@@ -13,16 +13,16 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import select
 
-from app.agent import candidates_plans, lead_questions
-from app.agent.context_mixin import ASK_NOT_REPORT
+from app.agent import best_way_plans, lead_questions
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER
-from app.agent.push_words import TOLD, timeline
+from app.agent.push_words import TOLD, read
 from app.db.models import Agent, Message, Question
 from app.judge import injection
 from app.teams.team import quoted
-from tests import test_plan_candidates as plans
-from tests.conftest import answer_question, scaled
+from app.told.sub_agents import ASK_NOT_REPORT
+from tests import test_best_way_plans as plans
+from tests.conftest import Gate, answer_question, scaled
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_questions import OWN
@@ -157,7 +157,7 @@ def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wai
     # (the Orchestrator's answer is not among the user's words the push judge is given)
     factory = client.app.state.runner._factory
     with factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
         assert not session.query(Question).count()
     assert not [one for one in said if "Strict." in str(one)], said
     # (nor KOLONİ's note of the question to it)
@@ -253,6 +253,8 @@ def test_an_answer_over_is_woken_for_the_question_and_answers_it(make_client, pr
     # (KOLONİ's note of it is in the answer it woke, its first: the page heads that answer "after
     # Coder's question" - `woken.ts`)
     (note,) = [m for m in snap["messages"] if (m["question"] or {}).get("part") == "asked"]
+    # (named by its id: that answer may have a Coder of its own)
+    assert f"message_agent to Coder #{note['question']['asker_id'][:6]}:" in note["content"]
     woke = next(r for r in snap["runs"] if r["id"] == note["run_id"])
     read = [m for m in snap["messages"] if m["run_id"] == woke["id"] and m["role"] == "agent"]
     assert woke["woken"] and read[0]["id"] == note["id"], (snap["runs"], read)
@@ -640,12 +642,11 @@ def test_a_sub_agents_question_goes_to_the_orchestrator_not_its_opener(
 def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     session_app, wait_run, project_dir
 ):
-    holder: dict = {}
+    holder, reviewed = {}, Gate()
     client, provider, _default = session_app(
         [{"call": "spawn_agent", "args": {"role": "Coder", "task": "review"}}, {"say": "At work."}],
         default_steps={
-            # (its third step: the stand-in CLI follows its later script again on the report)
-            "Coder": [when(lead_waits(holder), ask()), text("Reviewed strictly."), text("ok")]
+            "Coder": [when(lead_waits(holder), ask()), reviewed.step(text("Reviewed strictly."))]
         },
         later_when="a question for you",
         later_script=[
@@ -657,6 +658,9 @@ def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
     cid, run_id = start(client, project_dir, provider)
+    until(reviewed._partial_seen.is_set)
+    session_app.rescript([{"say": "Read."}])  # (the report's step: its message once, not again)
+    reviewed.release()
     snap = wait_run(client, cid, run_id, timeout=60)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
@@ -738,7 +742,7 @@ def test_no_name_makes_the_question_note_read_as_the_users_word(make_client, wai
     snap = answered_snap(client, cid)
     assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict."))
     with holder["runner"]._factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
     assert not [one for one in said if "Which way" in str(one) or name in str(one)], said
 
 
@@ -1006,12 +1010,11 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_and_goes_on(
     no_card(client, cid)
 
 
-def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_once(
+def test_one_a_cli_orchestrator_sent_on_asks_it_and_is_answered(
     session_app, wait_run, project_dir, tmp_path
 ):
-    # (a CLI Orchestrator's message_agent waits for the reply in its call - nothing lets it go -,
-    # so a question asked in that turn is told at once to say what it needs in its reply; the
-    # chat says so, and no card is made)
+    # (its message_agent does not wait for the reply: a question asked in that turn comes to it as
+    # any other, and is answered; no card is made)
     go = tmp_path / "go"
     holder: dict = {}
     client, provider, _default = session_app(
@@ -1022,8 +1025,18 @@ def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_o
             {"say": "Done."},
         ],
         default_steps={
-            "Coder": [text("Reviewed."), ask(), text("Said what I need."), text("ok"), text("ok")]
+            "Coder": [
+                text("Reviewed."),
+                when(lead_waits(holder), ask()),
+                text("Strict it is."),
+                text("ok"),
+            ]
         },
+        later_when="a question for you",
+        later_script=[
+            {"call": "message_agent", "args": {"to": "Coder", "message": "Strict."}},
+            {"say": "Answered it."},
+        ],
     )
     holder["runner"] = client.app.state.runner
     local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
@@ -1033,16 +1046,7 @@ def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_o
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=60)
     asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
-    assert asked_call["result"] == lead_questions.IN_REPLY, snap["tool_calls"]
-    # (its own line: it was told to ask in its reply - not that it went on without an answer)
-    in_reply = lead_questions.IN_REPLY_LINE.format(
-        name="Coder", question=quoted("Strict or lenient?")
-    )
-    assert lines(snap) == [in_reply], lines(snap)
-    # (Talk has the question too, and the line says how it ended: for the page alone)
-    (row,) = [c for c in snap["channel_messages"] if c["content"] == "Strict or lenient?"]
-    (mark,) = [m["question"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert (mark["part"], mark["row"], mark["outcome"]) == ("line", row["id"], "in_reply"), mark
+    assert asked_call["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap["tool_calls"]
     no_card(client, cid)
     assert not holder["runner"]._to_lead and not holder["runner"]._waited_on
 
@@ -1092,7 +1096,7 @@ def test_a_plan_turns_candidate_asks_and_the_orchestrator_answers_it(
     assert run["plan"]["text"] == plans.PLAN, run["plan"]
     assert "PLAN A: add a cache, strictly." in str(lead_steps(model)[-1])
     no_card(client, cid)
-    assert lines(snap) == ["2 of 2 plan candidates reported: Coder, Coder 2."]  # (no "no answer")
+    assert lines(snap) == ["2 of 2 plans reported: Coder, Coder 2."]  # (no "no answer")
 
 
 def test_a_plan_turns_spawn_is_answered_with_its_plan_when_nobody_asks(
@@ -1165,7 +1169,7 @@ def test_a_plan_turn_does_not_go_on_with_an_earlier_messages_agent(
     planned = plans.asked(client, cid)
     snap = wait_run(client, cid, planned, 60)
     went = result_of(snap, "g1")
-    refused = candidates_plans.EARLIER_AGENT.format(name="Reviewer")
+    refused = best_way_plans.EARLIER_AGENT.format(name="Reviewer")
     assert went["status"] != "succeeded" and refused in str(went["result"]), went
     assert [a["name"] for a in snap["agents"]].count("Reviewer") == 1
 
@@ -1383,7 +1387,7 @@ def test_a_plan_turn_does_not_direct_an_earlier_messages_agent_still_at_work(
     planned = plans.asked(client, cid)
     snap = wait_run(client, cid, planned, 60)
     went = result_of(snap, "m1")
-    refused = candidates_plans.EARLIER_AGENT.format(name="Coder")
+    refused = best_way_plans.EARLIER_AGENT.format(name="Coder")
     assert went["status"] != "succeeded" and refused in str(went["result"]), went
     holder["go"] = True
     settled(client, cid)

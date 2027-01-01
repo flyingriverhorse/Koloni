@@ -52,13 +52,27 @@ test('the numbers: each held to its range, its rule said, and kept as it was whe
       '1440',
       { longest_command: 1440 },
     ],
-    ['Limits and money', 'Agents at the same time', ['0', '33'], 'from 1 to 32.', '9', { spawn_max_parallel: 9 }],
-    ['Limits and money', 'Sub-agents per request', ['21'], 'from 1 to 20.', '4', { spawn_max_agents: 4 }],
+    [
+      'Limits and money',
+      'Agents at the same time',
+      ['0', '33'],
+      'from 1 to 32, or empty for no limit.',
+      '9',
+      { spawn_max_parallel: 9 },
+    ],
+    [
+      'Limits and money',
+      'Sub-agents per request',
+      ['21'],
+      'from 1 to 20, or empty for no limit.',
+      '4',
+      { spawn_max_agents: 4 },
+    ],
     ['Limits and money', 'Sub-agent levels', ['0', '5'], 'from 1 to 4.', '1', { spawn_max_depth: 1 }],
     ['Limits and money', 'Agents at work, all chats together', ['lots'], 'from 1 to', '4', { max_agents: 4 }],
     ['Limits and money', 'Tokens of one discussion', ['1.5'], 'above zero', '200000', { discussion_budget: 200000 }],
-    ['Limits and money', 'Candidates at most', ['1', '6'], 'from 2 to 5.', '5', { candidates_most: 5 }],
-    ['Limits and money', 'Evolve rounds', ['1', '7'], 'from 2 to 6.', '6', { evolve_rounds: 6 }],
+    ['Limits and money', 'Ways at most', ['1', '6'], 'from 2 to 5.', '5', { candidates_most: 5 }],
+    ['Limits and money', 'Rounds at most', ['0', '7'], 'from 1 to 6.', '6', { evolve_rounds: 6 }],
     ['Limits and money', 'Stuck after', ['2'], 'from 5 to 1,440.', '45', { stuck_minutes: 45 }],
     ['Limits and money', 'A background agent runs at most', ['73'], 'from 1 to 72', '9', { turn_hours: 9 }],
     [
@@ -115,6 +129,8 @@ test('a limit emptied is no limit, sent as its server keeps it', async () => {
   const { sent } = await openSettings({
     longest_command: 30,
     max_agents: 4,
+    spawn_max_parallel: 3,
+    spawn_max_agents: 6,
     turn_token_limit: 5,
     discussion_budget: 5,
     monthly_budget: 5,
@@ -128,6 +144,8 @@ test('a limit emptied is no limit, sent as its server keeps it', async () => {
   for (const label of [
     'Monthly budget',
     'Tokens one message’s work may take',
+    'Agents at the same time',
+    'Sub-agents per request',
     'Agents at work, all chats together',
     'Tokens of one discussion',
     'A background agent runs at most',
@@ -141,6 +159,8 @@ test('a limit emptied is no limit, sent as its server keeps it', async () => {
     { longest_command: 0 },
     { monthly_budget: null },
     { turn_token_limit: null },
+    { spawn_max_parallel: null },
+    { spawn_max_agents: null },
     { max_agents: null },
     { discussion_budget: null },
     { turn_hours: null },
@@ -152,7 +172,7 @@ test('− and + go a step, never past the ends; above 8 agents at once is said i
   const { sent } = await openSettings({ spawn_max_parallel: 8, spawn_max_depth: 1 })
   await nav('Limits and money')
   expect(screen.queryByText(/may strain this computer/)).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'More: Agents at the same time' }))
+  await write('Agents at the same time', '9')
   const strain = await screen.findByText('This may strain this computer and your subscription.')
   expect(strain.closest('.hint')).toBeNull()
   expect(screen.getByText('Orchestrator → sub-agent (it opens no more)')).toBeVisible()
@@ -355,6 +375,24 @@ test('the team’s picture has a cell for each sub-agent and one for the Orchest
   expect(picture()).toHaveTextContent('At most 20 sub-agents, 3 at the same time.')
 })
 
+test('with no limit the fields say so, and the picture names no number that is not set', async () => {
+  await openSettings()
+  await nav('Limits and money')
+  for (const label of ['Agents at the same time', 'Sub-agents per request']) {
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    expect(screen.getByLabelText(label)).toHaveAttribute('placeholder', 'No limit')
+  }
+  expect(screen.getByText('The Orchestrator opens as many as the job needs.')).toBeVisible()
+  const team = () => picture().querySelector('.st-team')
+  expect(team()).toHaveTextContent(/^As many sub-agents as the job needs\. A dot/)
+  await write('Agents at the same time', '3')
+  expect(team()).toHaveTextContent(/^As many sub-agents as the job needs, 3 at the same time\./)
+  expect(team()!.querySelectorAll('.st-at-work')).toHaveLength(3)
+  await write('Agents at the same time', '')
+  await write('Sub-agents per request', '4')
+  expect(team()).toHaveTextContent(/^At most 4 sub-agents\. A dot/)
+})
+
 test('a cell of the picture goes to its setting, a folded one’s fold open; looking at a row lights its cell', async () => {
   await openSettings()
   await userEvent.click(within(picture()).getByRole('button', { name: /^No plan first/ }))
@@ -426,7 +464,7 @@ test('What I changed counts and lists what is not its default, by section, each 
   expect(sent).toEqual([['/compaction', { compact_at: 75 }]])
   expect(found()).toEqual(['when_away', 'spawn_max_parallel'])
   await userEvent.click(screen.getByRole('button', { name: 'Back to The Orchestrator decides' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Back to 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Back to no limit' }))
   expect(await screen.findByRole('heading', { name: 'You changed nothing here' })).toBeVisible()
   expect(mine).toHaveAccessibleName('What I changed (0)')
 })

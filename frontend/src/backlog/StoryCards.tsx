@@ -17,7 +17,7 @@ const doneOf = (card: Card) => card.all.filter(isDone).length
 function whyOf(task: BacklogTask): string | null {
   const said = [
     agentDone(task) ? 'An agent says it is done' : asksDone(task) && 'It waits for your Done',
-    task.not_in && 'Its work is not in the project yet: take it in or discard it in its chat',
+    task.not_in && 'Its work is not in the project yet: put it in or throw it away in its chat',
     task.status === 'blocked' && task.assessment,
     task.po?.injection?.length && ordersSaid(task.po.injection),
   ].filter(Boolean)
@@ -29,7 +29,6 @@ export interface CardsProps {
   /** The task open at the right, and one added just now: honey for a moment. */
   openTask: string | null
   isFresh: (task: BacklogTask) => boolean
-  pushes: ReadonlySet<string>
   errors: Record<string, string>
   onTask: (taskId: string) => void
   onStory: (key: string) => void
@@ -129,7 +128,7 @@ export function StoryCards(props: CardsProps) {
 }
 
 /** A card's head: its name, how many of all its tasks are done, a small cell for each, and +. */
-function CardHead({ card, pushes, onStory, onAddTo }: { card: Card } & CardsProps) {
+function CardHead({ card, onStory, onAddTo }: { card: Card } & CardsProps) {
   const title = titleOf(card)
   const said = card.all.length > 0 ? `${doneOf(card)} of ${card.all.length} done` : ''
   return (
@@ -149,7 +148,7 @@ function CardHead({ card, pushes, onStory, onAddTo }: { card: Card } & CardsProp
       {card.all.length <= 12 && (
         <span className="wk-minis" aria-hidden="true">
           {card.all.map(task => {
-            const [stands, word] = standsOn(task, pushes.has(task.id))
+            const [stands, word] = standsOn(task)
             return <Cell key={task.id} {...CELL[stands]} label={`${task.title}: ${word}`} hidden />
           })}
         </span>
@@ -174,12 +173,11 @@ function TaskLine({
   drag,
   openTask,
   isFresh,
-  pushes,
   errors,
   onTask,
   onDone,
 }: { task: BacklogTask; drag: object } & CardsProps) {
-  const [stands, word] = standsOn(task, pushes.has(task.id))
+  const [stands, word] = standsOn(task)
   const marks = [...(task.priority === 'high' ? ['High'] : []), ...(task.kind === 'bug' ? ['Bug'] : [])]
   const quietMarks = task.priority === 'low' ? ['Low'] : []
   return (
@@ -246,7 +244,6 @@ const STATE: Record<Story['state'], [Stands, string]> = {
 
 interface PanelProps {
   card: Card
-  pushes: ReadonlySet<string>
   chats: Record<string, string>
   onOpen: (conversationId: string) => void
   /** Changes the story: whether it went through. */
@@ -259,7 +256,7 @@ interface PanelProps {
 
 /** A story opened, at To-do's right: how it stands, its chat, its tasks and its notebook, and what is done with all of it. */
 export function StoryPanel(props: PanelProps) {
-  const { card, pushes, onTask, onClose } = props
+  const { card, onTask, onClose } = props
   const { story, all } = card
   return (
     <>
@@ -268,16 +265,12 @@ export function StoryPanel(props: PanelProps) {
       <StoryGo {...props} />
       <section className="wk-part">
         <h4>Tasks</h4>
-        {all.length > 0 ? (
-          <TaskList tasks={all} onTask={onTask} pushes={pushes} />
-        ) : (
-          <p className="wk-sub">No task yet.</p>
-        )}
+        {all.length > 0 ? <TaskList tasks={all} onTask={onTask} /> : <p className="wk-sub">No task yet.</p>}
       </section>
       {story && story.notes.length > 0 && (
         <section className="wk-part" aria-label="The job’s notebook">
           <h4>The job’s notebook</h4>
-          <NotebookNotes notes={story.notes} of="story" />
+          <NotebookNotes notes={story.notes} />
         </section>
       )}
       {story && <StoryActs story={story} {...props} />}

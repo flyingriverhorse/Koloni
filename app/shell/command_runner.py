@@ -175,6 +175,14 @@ def _push_held_to(judgement: dict | None, line: str) -> dict | None:
     return judgement
 
 
+def _why_refused(asked: ToolCall, judgement: dict | None) -> str | None:
+    """What a `run_command` its judge refused has on its row (`risk_judge.refused_row`); None for
+    any other - a skill's script too: `recallable` reads its row as a file step's."""
+    if not (judgement and _refuses(judgement) and asked.name == "run_command"):
+        return None
+    return risk_judge.refused_row(judgement) or None
+
+
 def _refuses(judgement: dict | None) -> bool:
     """Whether what was decided of a command refuses it."""
     return judgement is not None and judgement["verdict"] == "refuse"
@@ -718,8 +726,8 @@ class CommandRunner:
                 else None
             )
             refused = bool(planted)
-            if planted and asked is not None and not asked.why_asked:
-                asked.why_asked = planted
+            if asked is not None and not asked.why_asked:
+                asked.why_asked = planted or _why_refused(asked, judgement)
             # ("approved" from the first: while its start is waited for it is not shown as
             # waiting for anyone, and a turn that ends before it starts does not leave it open)
             command = Command(
@@ -854,6 +862,8 @@ class CommandRunner:
         cancelled = False
         try:
             code = await asyncio.wait_for(running.wait(), timeout)
+            if heard is not None:  # (its launcher ended: the server it left on holds the output)
+                await asyncio.wait({drain})
             status = "exited"
             # The process is done. Whatever it left running may still hold the output
             # open, so the rest of the output gets a moment, not forever.
@@ -899,11 +909,11 @@ class CommandRunner:
     ) -> None:
         """Why a command may not keep running here, as a ToolError: said before anything of
         it is on record. A sub-agent's goes with its work (`end_with`).
-        `lead`: the agent is the turn's Lead, in a copy only in a side's or a night job's turn."""
+        `lead`: the agent is the turn's Lead."""
         if lead and (where is not None or ws.root != Path(project.root_path).resolve()):
             raise ToolError(
                 "keep_running does not run in the copy you work in: start it once the work is "
-                "taken into the project (the user's Take in), or run the server and its test in "
+                "taken into the project (the user's Put it in), or run the server and its test in "
                 "one command without keep_running"
             )
         if not ask:

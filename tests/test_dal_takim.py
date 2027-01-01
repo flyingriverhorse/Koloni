@@ -261,7 +261,7 @@ def test_at_full_auto_a_finished_branch_is_taken_in_and_nothing_is_left(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None  # (no test before it: 0.2.0)
+    assert merge["status"] == "applied"
     assert [(f["path"], f["state"]) for f in merge["files"]] == [
         ("lines.txt", "applied"),
         (OWN, "applied"),
@@ -333,7 +333,7 @@ def test_at_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_t
     )
     assert branch["note"] is None, branch
     # (0.2.0: no test of KOLONİ's runs before the card, at any level - nor a card that asks to)
-    assert lines(repo)[1] == "two" and merge["check"] is None
+    assert lines(repo)[1] == "two"
     assert client.get(f"/api/conversations/{cid}").json()["commands"] == []
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
@@ -510,15 +510,15 @@ def test_a_file_of_the_users_git_ignores_is_never_merged_over(repo, runtime):
 
 
 def test_a_new_file_where_the_project_has_its_own_is_not_committed(make_client, wait_run, repo):
-    """Finding 1b: a new file the project has, which git ignores there, is not taken."""
+    """Finding 1b: a new file the project has, ignored there, given to git by force (else: K325)."""
     (repo / ".gitignore").write_text(".venv/\nlocal.cfg\n")
     (repo / "local.cfg").write_text("the user's\n")
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [
-            step(write("local.cfg", "agent's\n")),
-            step(edit("two", "TWO-agent", "e2")),
+            step(write("local.cfg", "agent's\n"), edit("two", "TWO-agent", "e2")),
+            step(call("run_command", {"command": "git add -f local.cfg"}, "g")),
             own_test("TWO-agent"),
             text("A done"),
         ],
@@ -688,7 +688,7 @@ def test_no_hook_of_the_repository_runs_for_an_agents_own_commit_on_its_branch(
 
 
 def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree(make_client, wait_run, repo):
-    from app.agent import GIT_ON_BRANCH, NO_GIT
+    from app.told.sub_agents import GIT_IN_WORKTREE, NO_GIT
 
     models: list = []
     client, cid, run_id = on_branch(
@@ -697,7 +697,7 @@ def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree(make_client, wai
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     said = "\n".join(str(m.get("content")) for m in models[0].calls_of["Coder"][-1])
-    assert GIT_ON_BRANCH.format(branch="koloni/fix") in said and NO_GIT not in said
+    assert GIT_IN_WORKTREE.format(branch="koloni/fix") in said and NO_GIT not in said
 
 
 def test_a_secret_is_found_in_a_file_that_is_not_utf8(repo, runtime):
@@ -2064,7 +2064,7 @@ def test_a_clash_with_the_users_deletion_brought_up_to_date_on_its_branch(
     not merge cleanly; told to bring its branch up to date, the agent does - and a modify/delete
     clash leaves no conflict marks to catch it putting the user's deleted file back."""
     held = Gate()
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    up = step(call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m"))
     client, cid, run_id = on_branch(
         make_client,
         repo,
@@ -2274,8 +2274,8 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("1 file on koloni/fix" in one for one in said), said
+    said = str([m["content"] for m in snap["messages"] if m["role"] in ("koloni", "landed")])
+    assert "Not in the project yet: lines.txt" in said and "WAITS: " not in said, said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"

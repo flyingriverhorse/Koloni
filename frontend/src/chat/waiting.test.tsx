@@ -3,20 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge } from '../api/types'
 import { useApp } from '../state/store'
-import {
-  agent,
-  assistantMessage,
-  command,
-  convState,
-  fileChange,
-  question,
-  run,
-  toolCall,
-  userMessage,
-} from '../test-fixtures'
+import { agent, command, convState, fileChange, question, run } from '../test-fixtures'
 import { QuestionRow } from '../agents/QuestionCard'
-import { MessageList, WaitingCard } from './MessageList'
-import { waitingOf, waitingSummary } from './waiting'
+import { WaitingCard } from './MessageList'
+import { waitingOf } from './waiting'
 
 /** K-bekleyenler: everything that waits for you, each answered at its own card. */
 
@@ -25,7 +15,7 @@ const merge = (id: string, over: Partial<Merge> = {}): Merge => ({
   id,
   run_id: 'r',
   agent_id: 'lead',
-  status: 'pending',
+  status: 'kept',
   files: [
     {
       path: 'config/app.yaml',
@@ -38,8 +28,7 @@ const merge = (id: string, over: Partial<Merge> = {}): Merge => ({
       note: null,
     },
   ],
-  kept_in: null,
-  check: null,
+  kept_in: 'C:/koloni/kept',
   commit: null,
   created_at: '2026-10-27T10:00:00Z',
   decided_at: null,
@@ -135,12 +124,14 @@ test('a kept card with nothing left to take in - its files to copy by hand, or n
       ],
     })
   for (const state of ['conflict', 'refused'] as const) {
-    const rows = waitingOf(left(state))
-    expect(rows.map(row => [row.kind, row.key])).toEqual([['decision', 'k']])
-    expect(waitingSummary(rows)).toBe('1 card to copy from or discard')
+    expect(waitingOf(left(state)).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+      ['decision', 'merge', 'k', true],
+    ])
   }
   // With a file to take in it is ready to take in, and said so.
-  expect(waitingSummary(waitingOf(left('ready')))).toBe('1 copy to take in')
+  expect(waitingOf(left('ready')).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+    ['ready', 'merge', 'k', true],
+  ])
   // G55: a waiting branch's card whose files an older restart stamped "conflict" is ready to merge all the same.
   const branch = { name: 'koloni/x', into: 'main', conflicts: [], dirty: [], note: null }
   const stamped = convState({
@@ -172,14 +163,16 @@ test('B-156: a copy that changed nothing is no copy to take in - its Ready for y
     ],
     merges: [merge('kept', { status: 'interrupted', kept_in: 'C:/copies/x', files: [] })],
   })
-  expect(waitingOf(empty).map(row => [row.kind, row.key])).toEqual([['decision', 'ready']])
-  expect(waitingSummary(waitingOf(empty))).toBe('1 question')
+  expect(waitingOf(empty).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+    ['decision', 'question', 'ready', true],
+  ])
   // what its copy holds, as the records say: a change in it, or a command that ran there (what it wrote is known at Take in)
   for (const holds of [
     { fileChanges: [fileChange('fc', 'r', { status: 'in_copy' })] },
     { commands: [command('c', 'r')] },
   ]) {
-    expect(waitingSummary(waitingOf({ ...empty, ...holds }))).toBe('1 copy to take in')
+    const rows = waitingOf({ ...empty, ...holds })
+    expect(rows.map(row => [row.kind, row.what, row.key, row.current])).toEqual([['ready', 'question', 'ready', true]])
   }
 })
 
@@ -208,47 +201,8 @@ test('each is answered at its own card; a question no longer asked cannot be ans
   expect(within(card('clash').getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml')).toBeVisible()
   await userEvent.click(card('ready').getByRole('button', { name: 'Take in' }))
   expect(on.onAnswer).toHaveBeenCalledWith('ready', 'Take in')
-  expect(card('kept').getByRole('button', { name: 'Take in' })).toBeInTheDocument()
+  expect(card('kept').getByRole('button', { name: 'Put it in' })).toBeInTheDocument()
   expect(card('kept').getByText(/kept in/)).toBeInTheDocument()
-})
-
-test('B-128: in the chat, a Take in that met a clash is not answered - its card is under the turn’s last Take in, once', () => {
-  // Two Take ins in one turn (one spawn call each): the clash's card is under the later alone.
-  const spawned = (id: string) => toolCall(id, 'r', 'spawn_agent', 'succeeded', '{}', { agent_id: 'lead' })
-  const ready = (id: string, call: string, text: string, at: string) =>
-    question(id, 'r', {
-      agent_id: 'lead',
-      tool_call_id: call,
-      leave: true,
-      question: text,
-      status: 'answered',
-      answer: 'Take in',
-      created_at: at,
-    })
-  const chat = convState({
-    runs: [run('r', 'waiting_approval')],
-    messages: [userMessage('r', 'build it'), assistantMessage('m', 'r', '')],
-    toolCalls: [spawned('s1'), spawned('s2')],
-    agents: [
-      lead,
-      { ...coder, status: 'completed', tool_call_id: 's1' },
-      { ...coder, id: 'coder2', status: 'completed', tool_call_id: 's2' },
-    ],
-    questions: [
-      ready('in2', 's2', `${READY} Later.`, '2026-10-27T10:05:00Z'),
-      ready('in1', 's1', READY, '2026-10-27T10:00:00Z'),
-    ],
-    merges: [merge('clash')],
-  })
-  render(<MessageList state={chat} onRemoveQueued={vi.fn()} onOpenChange={vi.fn()} onDecide={vi.fn()} />)
-  // (Its one file changed on both sides: nothing to take in, only to copy by hand - or Discard.)
-  expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
-  const [apply] = screen.getAllByRole('group', { name: 'Copy by hand' })
-  expect(screen.getAllByRole('group', { name: 'Copy by hand' })).toHaveLength(1)
-  // (Each Take in one line in the chat, K-hazir-satir: the later one is s2's, the second.)
-  const lines = screen.getAllByText(/^Teams' work is ready/)
-  expect(lines).toHaveLength(2)
-  expect(lines[1].compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('a question asked again because its files changed waits for nothing; in the chat it says why', () => {

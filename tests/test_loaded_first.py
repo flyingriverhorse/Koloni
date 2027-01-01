@@ -83,12 +83,18 @@ def test_no_other_cli_has_a_mark_and_with_the_set_empty_claude_code_neither(monk
 def test_each_name_of_the_set_is_a_tool_koloni_has():
     from app.agent.native_mixin import COLLABORATION_TOOLS
     from app.agent.take_in_texts import TAKE_IN_SCHEMA
-    from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA
+    from app.toolbox.tools_at_work import (
+        AGREE_FIRST_SCHEMA,
+        OPEN_FOLDER_SCHEMA,
+        START_PLAN_SCHEMA,
+        TELL_USER_SCHEMA,
+        TRY_WAYS_SCHEMA,
+    )
 
-    lead = {
-        one["function"]["name"] for one in (TAKE_IN_SCHEMA, AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA)
-    }
-    assert lead | set(COLLABORATION_TOOLS) >= LOADED_FIRST
+    its = (TAKE_IN_SCHEMA, AGREE_FIRST_SCHEMA, START_PLAN_SCHEMA, TRY_WAYS_SCHEMA)
+    lead = {one["function"]["name"] for one in (*its, OPEN_FOLDER_SCHEMA, TELL_USER_SCHEMA)}
+    # (use_skill: given to one that has skills, `tools.skill_schemas`)
+    assert lead | set(COLLABORATION_TOOLS) | {"use_skill"} >= LOADED_FIRST
 
 
 @pytest.mark.parametrize(("kind", "native"), [("claude", True), ("claude", False)])

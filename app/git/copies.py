@@ -20,57 +20,57 @@ from pathlib import Path, PurePosixPath
 from app import git as core
 from app.workspace import secret_in_branch
 
-# Paths handed to one `check-ignore`: far below what a Windows command line holds.
+# How many ignored files a project's own list names at most (`bring_mixin`).
 IGNORED_AT_ONCE = 200
 
 
-def ignored(project: Path, paths: list[str], above: bool = False) -> set[str]:
+def ignored(
+    project: Path, paths: list[str], above: bool = False, seconds: float | None = None
+) -> set[str]:
     """Those of `paths` (relative to the project, as given) that its git leaves out by .gitignore.
     That is git's own `check-ignore`, a look as `look` takes one: read only, no program of the
     repository's run. A tracked file is never one (git's rule). Empty where the project shows no
     git or git does not answer: nothing is left out then. `above`: in a subfolder of a repository
-    too (`_above`), as for a copy made of what git tracks."""
+    too (`_above`), as for a copy made of what git tracks. `seconds`: its time, where not
+    LOOK_SECONDS."""
     # (Not `--literal-pathspecs`, which check-ignore refuses: a name that starts with `:`,
-    # pathspec magic to it, is not asked - so not left out.)
-    asked = {path.replace("\\", "/"): path for path in paths if not path.startswith(":")}
-    found: set[str] = set()
-    try:
-        git, until = core._looking(project, above) if asked else ("", 0.0)
-        names = list(asked)
-        for at in range(0, len(names), core.IGNORED_AT_ONCE):
-            # (exit 1: none of them is ignored; 128: git could not say - nothing is.)
-            # shortcut: a line each (`-z` needs the names on stdin: `run`'s `stdin`); a name git
-            # quotes - a tab, a newline, a quote in it - is not matched, so not left out.
-            code, out, _err = core.run(
-                [
-                    git,
-                    "-c",
-                    "core.fsmonitor=false",
-                    "-c",
-                    "safe.bareRepository=explicit",
-                    *core.UNASKED,
-                    "-c",
-                    "core.quotePath=false",
-                    "check-ignore",
-                    "--",
-                    *names[at : at + core.IGNORED_AT_ONCE],
-                ],
-                project,
-                core._left(until),
-                **core.UNASKED_ENV,
-            )
-            said = out.decode("utf-8", "replace").splitlines() if code == 0 else []
-            found |= {asked[name] for name in said if name in asked}
-    except core.Refused:
+    # pathspec magic to it, is asked from `./` on.)
+    named = ((path.replace("\\", "/"), path) for path in paths)
+    asked = {f"./{name}" if name.startswith(":") else name: path for name, path in named}
+    if not asked:
         return set()
-    return found
+    try:
+        git, until = core._looking(project, above, seconds)
+        # (exit 1: none of them is ignored; 128: git could not say of one - those before it stand.)
+        _code, out, _err = core.run(
+            [
+                git,
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "safe.bareRepository=explicit",
+                *core.UNASKED,
+                "check-ignore",
+                "-z",
+                "--stdin",
+            ],
+            project,
+            core._left(until),
+            core._nul(asked),
+            **core.UNASKED_ENV,
+        )
+    except (core.Refused, UnicodeError):
+        return set()
+    said = out.decode("utf-8", "surrogateescape").split("\0")
+    return {asked[name] for name in said if name in asked}
 
 
-def listed(project: Path) -> list[str] | None:
+def listed(project: Path, *which: str) -> list[str] | None:
     """What a working copy of a project too big to copy whole holds (`copies.make`), in git.
     That is the files git tracks and those it does not ignore (`ls-files`, started in the project:
     relative to it, and only below it) in a repository (`_above`); a submodule, or a repository
-    inside, by its folder. None where it shows no git or git does not answer: no copy is made then.
+    inside, by its folder. `which`: `ls-files`' own words, where others than these are asked for.
+    None where it shows no git or git does not answer: no copy is made then.
     A look as `look` takes one: read only, no hook, filter or fetch of the repository's."""
     try:
         git = core._above(project, core.SHORT_SECONDS)
@@ -80,8 +80,7 @@ def listed(project: Path) -> list[str] | None:
             *core.UNASKED,
             "ls-files",
             "-z",
-            "--cached",
-            "--others",
+            *(which or ("--cached", "--others")),
             "--exclude-standard",
             seconds=core.SHORT_SECONDS,
             **core.UNASKED_ENV,
@@ -552,13 +551,19 @@ def _cut(said: str) -> str:
 
 
 def add_worktree(
-    project: Path, tree: Path, name: str, no_hooks: Path, most: tuple[int, int]
+    project: Path,
+    tree: Path,
+    name: str,
+    no_hooks: Path,
+    most: tuple[int, int],
+    at: str | None = None,
 ) -> tuple[str, str, str, str | None, str | None, list[str]]:
     """Open a worktree at `tree` (a folder that is not there yet) on a new branch
     `koloni/<name>` - `-2`, `-3` where that is taken - from the user's folder as it is
-    (`_snapshot`, `most` its caps), or from where the project's branch is: no hook, no filter of
-    the repository's runs. Returns the branch, the project's branch it was made from and that
-    one's commit (what `branch_look` holds a merge to), the snapshot it starts from (None: from
+    (`_snapshot`, `most` its caps), or from where the project's branch is - or, `at`, from that
+    commit alone, no snapshot made: no hook, no filter of the repository's runs. Returns the
+    branch, the project's branch it was made from and that one's commit (what `branch_look` holds a
+    merge to), the snapshot it starts from (None: from
     that commit) and why not from the folder (None where it is as that commit has it) - a
     snapshot git could not make, too (`NOT_TAKEN`) - and what of the user's own the snapshot left
     out (a secret by its name, a link). Refused, with why, as `_on_a_branch`, and where git will
@@ -585,10 +590,14 @@ def add_worktree(
     while branch in taken:
         count += 1
         branch = f"{core.BRANCH_PREFIX}{name}-{count}"
-    code, out, _said = core._in(project, git, "rev-parse", "--verify", "HEAD")
+    code, out, _said = core._in(project, git, "rev-parse", "--verify", at or "HEAD")
     sha = out.decode("ascii", "replace").strip()
     try:
-        snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        snapshot, why, left = (
+            (None, None, [])
+            if at
+            else core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        )
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
     core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
@@ -813,13 +822,16 @@ def _merge_without(
     return [one for one in staged if one not in stray]
 
 
-def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
-    """Of `paths`, those `git add` is given: in the worktree's folder or in its index - there
-    also spelled as the file system takes it (another case on Windows and macOS, NFD for NFC),
-    which `add` then refuses, as it does not match: said, never passed over. One the index
+def _addable(tree: Path, git: str, paths: list[str]) -> dict[str, list[str]]:
+    """Of `paths`, those `git add` is given, by how: "-u" for one its index has (`-A` refuses it
+    where a rule ignores its folder), "-A" for any other - in the worktree's folder, or in the index
+    as the file system takes it (another case on Windows and macOS, NFD for NFC), which `add` then
+    refuses, as it does not match: said, never passed over. One the index
     lacks in any spelling, and the folder too, is staged as gone already (an agent's own `git
     rm` or `git mv`: in HEAD alone) or is nowhere (an agent committed it gone itself) - `add`
-    would refuse it. Refused where git does not list the index."""
+    would refuse it. So it would one git ignores there, untracked (`ignored`: the branch's own new
+    .gitignore, say), and all the others with it: never forced in. Refused where git does not list
+    the index."""
     code, out, said = core._in(tree, git, "ls-files", "-z", seconds=core.SHORT_SECONDS)
     if code != 0:
         raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
@@ -827,14 +839,22 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
         fold = lambda name: unicodedata.normalize("NFC", name).casefold()  # noqa: E731
     else:
         fold = lambda name: name  # noqa: E731
-    indexed = {fold(one.decode("utf-8", "surrogateescape")) for one in out.split(b"\0") if one}
-    return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
+    has = set(core._listed(out))
+    indexed = {fold(one) for one in has}
+    there = {one for one in paths if os.path.lexists(tree / one)}
+    new = [one for one in there if fold(one) not in indexed]
+    there -= core.ignored(tree, new, seconds=core.SHORT_SECONDS)
+    given = [one for one in paths if one in there or fold(one) in indexed]
+    return {
+        "-u": [one for one in given if one in has],
+        "-A": [one for one in given if one not in has],
+    }
 
 
 @core._chained
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone
-    (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
+    (by an agent's own `git rm`, `git rm --cached` or `git mv` too) - and nothing else, as KOLONİ,
     unsigned, with no hook or filter of the repository's: what else is staged there (an
     agent's own `git add`, a `git mv`'s new name not among them) stays staged, uncommitted.
     One spelled otherwise
@@ -847,6 +867,10 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
     is not as KOLONİ made it (`_own_tree`)."""
     git = core._on(tree, branch)
+    # (Not a repository inside, in the index already: `git add` of it would look into it.)
+    if (inside := core.gitlinks(tree)) is None:
+        raise core.Refused("git ls-files failed: it did not say what is in the index")
+    paths = [path for path in paths if path not in inside]
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])
@@ -859,14 +883,17 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         listed = Path(empty) / "paths"  # (a list, not a command line: any number of them)
         hooks = ("-c", f"core.hooksPath={empty}", "-c", "commit.gpgsign=false", *core.KEEP_REFLOG)
         # (none: no `add` at all - an empty list would be `add -A` of the whole worktree)
-        if present := core._addable(tree, git, paths):
+        given = core._addable(tree, git, paths)
+        for how, present in given.items():
+            if not present:
+                continue
             listed.write_bytes(b"\0".join(path.encode("utf-8") for path in present))
             code, out, said = core._in(
                 tree,
                 git,
                 *hooks,
                 "add",
-                "-A",
+                how,
                 f"--pathspec-from-file={listed}",
                 "--pathspec-file-nul",
                 seconds=core.COMMIT_SECONDS,
@@ -878,11 +905,18 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         # (Only macOS's file system takes an NFD name for its NFC twin: elsewhere they are two.)
         fold = partial(unicodedata.normalize, "NFC") if sys.platform == "darwin" else lambda x: x
         asked = {fold(path) for path in paths}
+        # (Taken out of git by its agent, ignored and in the folder still: `--only` would add it.)
+        left = asked - {fold(path) for present in given.values() for path in present}
+        left = {one for one in staged if fold(one) in left and os.path.lexists(tree / one)}
         mine = [one for one in staged if fold(one) in asked]
-        going, only = mine, ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+        going, only = mine, ()
         if under_way == "a merge":
-            going, only = core._merge_without(tree, git, staged, set(mine), hooks, listed), ()
-        else:
+            going = core._merge_without(tree, git, staged, set(mine), hooks, listed)
+        elif not left or len(mine) < len(staged):
+            # shortcut: beside something else staged, that git stops tracking `left` is not
+            # committed; commit from an index of KOLONİ's own if that is ever seen.
+            mine = going = [one for one in mine if one not in left]
+            only = ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
             # (As the index spells them; not a file a folder took the place of - `--only` reads
             # the folder as a submodule, and the files under it, committed, take its place.)
             folders = {str(up) for one in staged for up in PurePosixPath(one).parents}
@@ -921,6 +955,61 @@ def paths_since(project: Path, start: str, tip: str) -> list[str]:
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""
+    return core._named_since(tree, start, "HEAD")
+
+
+@core._chained
+def built_since(tree: Path, start: str) -> list[str]:
+    """The files in a branch's worktree in a folder that no copy holds (`copies.BUILT`: `dist`,
+    `build`) which its git has - tracked, committed or staged with `git add -f` - and which are not
+    as at `start`, by path; not one in a folder never taken (`node_modules/x/dist/`). And those new
+    beside one of `start`'s that is changed or gone, but for what git ignores: a build tracked goes
+    in whole, and one file tracked there brings nothing else. Read only, no filter run. Empty where
+    git does not say: they stay in the worktree, as `unsaved` tells."""
+    from app.workspace import copies  # (here: it is made of what this imports)
+
+    try:
+        off = core._no_filters(tree, core.repository(tree)[0], core.SHORT_SECONDS)
+    except core.Refused:
+        return []
+
+    def built(path: str) -> bool:
+        parts = path.split("/")
+        if copies.under(parts, copies.NEVER_TAKEN):
+            return False
+        if "/".join(parts[:2]).casefold() in copies._LEFT_OUT:  # (KOLONİ's own)
+            return False
+        return copies.under(parts, copies.BUILT) is not None
+
+    # (a repository inside is not looked into: git would run what its own config names)
+    since = ("--ignore-submodules=dirty", start)
+    found = [path for path in core._named_since(tree, *since, **off) if built(path)]
+    # (a repository inside is listed by its folder: "/" at its end)
+    new = [path for path in core.listed(tree, "--others") or () if built(path) and path[-1] != "/"]
+    if found and new:
+        # (but for the added: only one git had says that a build of it was made)
+        had = core._named_since(tree, "--diff-filter=a", *since, **off)
+        beside = {path.rpartition("/")[0] for path in had}
+        found += [path for path in new if path.rpartition("/")[0] in beside]
+    return found
+
+
+def gitlinks(tree: Path) -> list[str] | None:
+    """The repositories inside that a worktree's index has as one entry each (a submodule, an
+    agent's own), by path; None where git does not say. git's own look at what is changed in one
+    runs the filters its config names: none of KOLONİ's goes in (`--ignore-submodules=dirty`)."""
+    if (git := core.find()) is None:
+        return None
+    asks = (*core.UNASKED, "ls-files", "-z", "--stage")
+    code, out, _said = core._in(tree, git, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV)
+    # (any bytes in a name: one that is no UTF-8 hides no other)
+    has = [one for one in out.split(b"\0") if one.startswith(b"160000 ")]
+    names = [one.split(b"\t", 1)[1].decode("utf-8", "surrogateescape") for one in has]
+    return names if code == 0 else None
+
+
+def _named_since(tree: Path, *between: str, **more) -> list[str]:
+    """`git diff --name-only` of a worktree: `committed_since`, `built_since`."""
     git = core.find()
     if git is None:
         return []
@@ -933,10 +1022,11 @@ def committed_since(tree: Path, start: str) -> list[str]:
         "-z",
         "--no-renames",
         "--no-ext-diff",
-        start,
-        "HEAD",
+        *between,
+        "--",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **more,
     )
     listed = out.split(b"\0")
     return [one.decode("utf-8", "replace") for one in listed if one] if code == 0 else []

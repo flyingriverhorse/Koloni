@@ -32,17 +32,48 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 | **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
-| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
+| **Security reviewer** ▶ | Reviews code for security problems: what lets someone in, reach what is not theirs or bring it down with a single request, not what takes many requests, connections or uploads to slow it, fill it or keep others out, nor hardening whose lack opens nothing. The Orchestrator is told to open it unasked, once, where the work carries sign-in, permissions, secrets, payments, files others send or input from outside, however small it is, and not for an offline page or a script on your own files with none of that; a small model may leave it out, so ask for it where it matters |
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
 such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
-After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
-start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
-nothing is wrong that the people it is made for, or someone misusing it, could meet. An unlikely case is left, and named
-in the answer or on the To-do list. A later look keeps to what was mended: what it finds new beside what you asked for is
-named the same way. What is only a matter of taste may stay. All this takes longer: say so where you want it quick.
+Anything new you can see on the screen or on paper, be it one box or one list, is for a Tester: the Orchestrator is told to have it tried
+from start to end, as the person it is made for would. A Reviewer reads any other big change. A small edit needs
+neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
+does it itself, or tells you that it was not checked.
+
+A Tester is told to number its cases first, as many as the work needs: what you asked for, used from start to end, then the few ways it
+would most likely break. At the end of each it looks at a picture of the whole screen, wide and narrow.
+What comes only after a while, such as a lock that ends, it is told to try with that time made short in a copy, or to say that
+it was not tried, never to wait it out.
+
+What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
+so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only
+where it saw that itself. What it cannot settle is mended only where the harm would be serious, and else named as not settled.
+
+It is told to have mended what is so and would trouble them, small things too where a line or two does it, each by the smallest
+change. There is no limit on the rounds:
+
+- It waits until all who look have reported, then has that mended in one go: a few small things itself, more by who
+  wrote it. It need not wait where one thing blocks all the rest.
+- After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
+  nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
+  What was mended after a Security reviewer it tries itself: that role looks again only at a hole that let someone in, or
+  read, change or run what is not theirs, and that the Orchestrator cannot try.
+- Whoever looks is told to write down only what it tried or read itself and what those who use the work would really meet, or code or
+  options nobody asked for. What may be serious but was not tried is written down as untried. What takes several unlikely things
+  at once, taste and ideas are left out: small work has few findings. A sum, a date or saved work that comes out wrong without a
+  sign is written down though it is seldom.
+- What people meet in ordinary use, a security hole that can be used, a test or command that fails, and what you asked for and did
+  not get must change. A fault the work can live with is a suggestion.
+- A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
+  what you asked for, the Orchestrator is told to stop and tell you. A security hole that can be used is mended all the same.
+
+The rest is left: what is not so, a wish for something you did not ask for, what would trouble
+nobody, what costs more than the harm, or what is yours to decide. The chat says which and why
+[beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
+longer: say so where you want it quick.
 
 A role of your own that already had the name of a new one of KOLONİ's keeps it. KOLONİ's is then not added until you give
 yours another name. Where both were there before, KOLONİ's has "(built-in)" after its name.
@@ -65,7 +96,9 @@ six-sided cell, in the frame of its category: **Plan**, **Build** and **Check**,
 | **Open agents** | Open sub-agents |
 
 A lit side: it can. A dotted one: with a part of those tools. An empty one: it cannot. The same is said in words when you
-open the role, and to a screen reader on each cell. A tool switched off on the [Tools page](../tools/built-in.md) lights
+open the role, and to a screen reader on each cell. The Orchestrator reads the same sides beside each role when it picks
+one, also for a plan, such as "can only read files, run commands". What you switch here it reads in its next answer. For
+**Use a screen** it reads "open pages" for the browser and "use the computer" for your computer. A tool switched off on the [Tools page](../tools/built-in.md) lights
 no side: no role can use it, and the side says **off on the Tools page**.
 
 In the cell stand the role's name, the first words of what it does, and the model it last ran on, or the rule you set
@@ -76,6 +109,7 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 - Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools. A line
   at the foot of the page says where it is now, with **Undo**.
   A role in **Check** ends its report with findings for the other roles; the others report in their own words.
+  Each is asked to begin with two or three plain sentences: what came out, and what is missing.
   When one looks again, its row shows what it found last.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
@@ -135,7 +169,7 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   ([Tiles on a Native CLI](#tiles-on-a-native-cli)).
 - **Writing means a branch.** A role that can write files or run commands works on a branch of its own. One that can do
   neither looks at the work where it is, and so do the built-in **Reviewer** and **Security reviewer**, their commands
-  too. Beside a role that cannot write files the Orchestrator reads "changes no files" when it picks one.
+  too.
 - **The Orchestrator** comes with every tool. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its
@@ -154,9 +188,8 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
 - **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
   page](../tools/built-in.md#the-switches) to have such a command refused.
 - **While the Orchestrator plans** it has no web tools, on a CLI run Native either. Only where you asked for [several
-  plans](../use/candidates.md#with-plan-first-on-the-candidates-write-plans) does a CLI run Native keep its own.
-- **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
-  its search and its apps off is not measured for Native.
+  plans](../use/best-way.md#with-plan-first-on-the-ways-are-plans) does a CLI run Native keep its own.
+- **Codex** run Native always starts with its connected apps off. That it leaves its own search off is not measured.
 - **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.
 
 ## Editing a role
@@ -175,8 +208,9 @@ On **Overview** each question about the model is one line with its answer. Click
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
 choice.
 
-An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where none
-is left for it, it does not open, and the Orchestrator is told what you can do.
+An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where the
+chat's own model is not allowed and nothing else is named, the agent runs on an allowed model of the same provider. Where
+none is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
     A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a
@@ -185,7 +219,8 @@ is left for it, it does not open, and the Orchestrator is told what you can do.
 ### How hard it thinks
 
 - **Auto**: the agent that opens it picks a level for each task together with the model, from Low up to the level marked **most** (High unless
-  you move it). Without a pick, KOLONİ sends Medium.
+  you move it). Without a pick, KOLONİ sends High to a role in **Check**, such as the Tester
+  or the Reviewer, and Medium to the others.
 - **One fixed level**: every task gets the level you click.
 
 Struck levels are ones the model does not take; it gets the nearest lower one. The Orchestrator has no **most**, since nobody opens

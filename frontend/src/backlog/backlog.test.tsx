@@ -205,8 +205,8 @@ test('a task at "done?" asks for its Done on its row; one whose work is not in t
   await press(panel, 'Reopen')
   expect(props.onChange).toHaveBeenLastCalledWith('asks', { status: 'todo' })
   const calc = row('calc')
-  expect(calc).toHaveTextContent('waits for Take in')
-  expect(calc).toHaveTextContent('Its work is not in the project yet: take it in or discard it in its chat')
+  expect(calc).toHaveTextContent('waits to go in')
+  expect(calc).toHaveTextContent('Its work is not in the project yet: put it in or throw it away in its chat')
   expect(within(calc).queryByRole('button', { name: /^Done/ })).toBeNull()
   await press(await open('calc'), 'Open chat')
   expect(props.onOpen).toHaveBeenCalledWith('c9')
@@ -929,12 +929,6 @@ test('the stories, each a plain list of its tasks: a word only where one is at w
   expect(names()).toEqual(['Şifre sıfırlama: 0 of 2 done', 'Without a story: 0 of 1 done', 'Login düzelt: 1 of 1 done'])
   // (A closed story takes no new task.)
   expect(screen.queryByRole('button', { name: 'Add a task to Login düzelt' })).toBeNull()
-})
-
-test('a task whose push the night parked says so, on its row and in its panel', async () => {
-  render(<BacklogPage {...page()} backlog={[task({ title: 'one' })]} pushes={new Set(['one'])} />)
-  expect(row('one')).toHaveTextContent('push waits for you')
-  expect(await open('one')).toHaveTextContent('Its push waits for you in its chat.')
 })
 
 test('a story opened: its state, chat, tasks and notebook; Esc or Close shuts it, the focus back on its name', async () => {

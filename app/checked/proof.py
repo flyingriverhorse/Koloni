@@ -13,12 +13,14 @@ from app.memory.code_map import tested
 from app.shell.commands import only_reads, only_searches
 
 # KOLONİ's own test run of a chat before 0.2.1 (run_checks', and an end check's before 0.2.0): its
-# call's id starts so - kept out of an old chat's history and its readers.
+# call's id starts so. Nothing writes one now; it is kept out of the history an old chat sends.
 PROOF_CALL = "koloni_proof_"
 # The list KOLONİ wrote from an approved plan (`LeadToolsMixin._plan_listed`), under its id: the
 # model is told of it in its instructions, never as a call of its own.
 LISTED_CALL = "koloni_listed_"
 UNSAID_CALLS = (PROOF_CALL, LISTED_CALL)
+# How the id of a tell_user message begins (no hex digit first): the model has it in its call.
+TOLD_USER = "told"
 
 # By the file's name, casefolded (a name wins over an extension).
 KIND_BY_NAME: dict[str, str] = {
@@ -87,7 +89,7 @@ _MORE_TESTS = re.compile(r"(?:^|/)(?:[^/]+Tests?\.(?:java|cs)|[^/]+_spec\.rb)$")
 
 def is_test(path: str) -> bool:
     """Whether a path is a test file - the one rule (the waiting work's facts, a push's removed
-    tests and a candidate's facts read it): by its name or folder (`code_map.tested`: `test_x.py`,
+    tests and a way's facts read it): by its name or folder (`code_map.tested`: `test_x.py`,
     `x.test.ts`, anything under a `tests/`, `test/`, `__tests__/` or `e2e/` folder), or
     `_MORE_TESTS`'."""
     path = path.replace("\\", "/")

@@ -417,7 +417,6 @@ test('at 340 px a kept copy’s long folder wraps on its card: nothing in the ch
     status: 'kept',
     files: [file],
     kept_in: keptIn,
-    check: null,
     commit: null,
     created_at: at,
     decided_at: null,

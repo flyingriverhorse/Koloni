@@ -129,10 +129,14 @@ class Worker:
         window behind may be known only once it is in front (Explorer names its list there, and its
         chosen file in front): that alone is no difference, but for what `_unasked` says."""
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
-            return any(now[key] != was[key] for key in ("window", "path"))
+            # (a close is judged by the consoles in it: `ComputerMixin._window_told`)
+            closes = self.op == "window" and self.args.get("action") == "close"
+            told = closes and not was.get("free")
+            keys = ("window", "path", "consoles") if told else ("window", "path")
+            return any(now[key] != was[key] for key in keys)
         if self._elsewhere(now["site"], was):
             return True
-        known = {key: was[key] for key in ("front", "site")}
+        known = {key: was[key] for key in ("front", "site", "consoles")}
         named = was["front"] and (was["kind"] or was["name"])
         if not named and self.at["element"] is self.at["x"] is None:
             if self._unasked(now, was):
@@ -343,7 +347,9 @@ def _same(one: base.Target) -> dict:
     """What of a target must still be so when it is acted on (a title changes by itself)."""
     kept = asdict(one)
     keys = ("window", "path", "shell", "kind", "name", "password", "chooses", "front", "outside")
-    return {key: kept[key] for key in keys} | {"site": base.site(one)}
+    # (as JSON brings them back, in one order: windows change theirs as they come to the front)
+    consoles = sorted(list(each) for each in one.consoles)
+    return {key: kept[key] for key in keys} | {"site": base.site(one), "consoles": consoles}
 
 
 def serve(make: Callable[[Callable[[dict], None]], base.Backend]) -> None:

@@ -25,11 +25,12 @@ MESSAGE_NOW = (
     "and leaves its work half done. It remembers its own work, not yours, so say what it needs "
     "to know."
 )
-# ask_user's last sentence, now and before 0.2.1.
+# What ask_user is for, now and before 0.2.1.
 _SAID = ASK_USER_SCHEMA["function"]["description"]
 ASKED = (
-    _SAID[_SAID.index("Not for what you can find out yourself") :],
-    "Do not ask what you can find out yourself with the other tools.",
+    _SAID[_SAID.index("Use it only where") :],
+    "Use it when the request is ambiguous, when you need a decision only they can make, or before "
+    "a step that is hard to undo. Do not ask what you can find out yourself with the other tools.",
 )
 ANSWERED_WAS = "it answers from what it knows and can read files; it changes nothing"
 

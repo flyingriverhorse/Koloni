@@ -9,7 +9,7 @@ import pytest
 
 from app.shell import command_facts
 from app.shell.command_facts import line_facts
-from app.shell.commands import with_cwd
+from app.shell.commands import reaches_shared_git, with_cwd
 
 
 def kinds(line, roots=()):
@@ -70,3 +70,65 @@ def test_the_projects_own_absolute_path_a_comment_and_a_switch_are_not_outside(t
     assert kinds("cat /dev/null > out.log") == []
     # (a copy's line naming the project it is made of: no place outside)
     assert kinds(f"cat {Path(root) / 'src' / 'a.py'}", [tmp_path / "copy", root]) == []
+
+
+NAMES = "if l: l += [1]\nwith open(p) as f:\n    d = {k: 1}\nfor x in c: print(x)"
+
+
+@pytest.mark.parametrize(
+    ("line", "told"),
+    [
+        # (live, 31 Dec 2026: a Coder's own measurement was refused, `l:` told as a drive)
+        (f"@'\n{NAMES}\n'@ | python -", False),
+        (f"@'\n{NAMES}\n'@ | Set-Content a.py", False),
+        (f"python - <<'E'\n{NAMES}\nE", False),
+        (f"cat > a.py <<'E'\n{NAMES}\nE", False),
+        (f"python - <<'E'\n{NAMES}\nos.chdir('d:')\nE", True),
+        (f"python - <<'E'\n{NAMES}\nE\ncopy a.txt D:", True),
+        (f"python - <<'E'\n{NAMES}\nE\nrm -rf D:", True),
+        ("bash <<'E'\ncd d:\nls\nE", True),
+        # (what runs the text is read, not what else the line names)
+        ("sh <<'F'\nmv build D:\nF\npython a.py", True),
+        ("python a.py && sh <<'F'\ncp -r build D:\nF", True),
+        ("python x.py; Invoke-Expression @'\nCopy-Item a.txt D: \n'@", True),
+        ("@'\nCopy-Item a.txt D:\n'@ | Set-Content run.ps1; python x.py", True),
+        ("bash <<'A'\ncp -r dist D:\ncat > t.py <<'B'\nprint(1)\nB\npython t.py\nA", True),
+        ("cat <<'E' | python -\nif l: x\nE", False),
+        ("copy a.txt D:", True),
+    ],
+)
+def test_a_name_and_a_colon_in_code_is_no_drive(line, told):
+    assert ("outside" in kinds(line)) == told
+
+
+@pytest.mark.parametrize(
+    ("line", "own"),
+    [
+        ("git ls-files --eol a.py b.py", True),
+        ("git ls-files --stage --recurse-submodules", False),
+        ('run(["git", "show", "45be8f8:a.py"], text=True)', True),
+        ("run(['git', 'diff', '--stat'])", True),
+        ("run(['git', 'show', 'a:b']); run(['git', 'push'])", False),
+        ("run(['git', 'commit', '-m', 'x'], cwd='../main')", False),
+        ("run(['git', 'diff', '--output=x'])", False),
+        ("run(['git', '-C', '..', 'show', 'HEAD'])", False),
+        ("run(['git', 'show', '--', '../x'])", False),
+        ("run(['git', 'show'] + more)", False),
+        ("run(['ssh', 'host'] + ['git', 'log'])", False),
+        ("@'\nrun([\n'git'\n,'status'])\nrun(['git', 'push'])\n'@ | python -", False),
+        ("run(' '.join(['git', 'log']) + '; git push', shell=True)", False),
+        ("words = ['git', 'show']; words += more; run(words)", False),
+    ],
+)
+def test_a_git_that_only_looks_from_a_script_is_its_own_work(line, own):
+    assert (
+        reaches_shared_git(f"python - <<'E'\n{line}\nE" if line[:4] in ("run(", "word") else line)
+        == ""
+    ) == own
+
+
+def test_a_text_in_a_text_is_said_once():
+    nested = "bash <<'A'\npython - <<'B'\nif l: pass\nB\nA\npython t.py"
+    assert command_facts._names_apart(nested) == nested
+    many = "python " + "<<'E'\n" * 300 + "if l:"  # (it grew by the square of them)
+    assert len(command_facts._names_apart(many)) <= len(many)

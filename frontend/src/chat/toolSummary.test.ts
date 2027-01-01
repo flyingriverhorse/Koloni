@@ -16,9 +16,8 @@ test('summaries name the target and survive bad arguments', () => {
 })
 
 test('agent tools name the role they are about', () => {
-  expect(toolSummary({ name: 'spawn_agent', arguments: '{"role":"Reviewer","task":"x"}' })).toBe('spawn_agent Reviewer')
-  expect(toolSummary({ name: 'create_role', arguments: '{"name":"Documenter","tools":[]}' })).toBe(
-    'create_role Documenter',
+  expect(toolSummary({ name: 'spawn_agent', arguments: '{"role":"Reviewer","task":"x"}' })).toBe(
+    'Open an agent: Reviewer',
   )
 })
 
@@ -52,12 +51,31 @@ test('a deletion names the file', () => {
   expect(toolSummary({ name: 'delete_file', arguments: '{"path":"old.txt"}' })).toBe('delete_file old.txt')
 })
 
+test('a CLI’s own tool says what it read or searched for', () => {
+  const own = (name: string, args: unknown) => toolSummary({ name, arguments: JSON.stringify(args), origin: 'cli' })
+  expect(own('claude__WebFetch', { url: 'https://example.com/news?p=2', prompt: 'What is new?' })).toBe(
+    'read example.com/news?p=2',
+  )
+  expect(own('claude__WebSearch', { query: 'coffee prices' })).toBe('searched the web for "coffee prices"')
+  expect(own('web_search', { query: '' })).toBe('searched the web')
+  expect(own('claude__Read', { file_path: 'C:\\work\\site\\shop\\cart.py' })).toBe('read shop/cart.py')
+  expect(own('agy__view_file', { AbsolutePath: '/work/a.py' })).toBe('read work/a.py')
+  expect(own('claude__Grep', { pattern: 'total', path: 'src' })).toBe('searched for "total"')
+  expect(own('claude__ToolSearch', { query: 'select:x' })).toBe('looked up its own tools')
+  // not known, or without its target: its name, without the CLI's
+  expect(own('claude__TodoWrite', {})).toBe('TodoWrite')
+  expect(own('claude__Read', {})).toBe('Read')
+  // KOLONİ's own page reader too; a user's MCP tool of the same name is not taken for the CLI's
+  expect(toolSummary({ name: 'read_page', arguments: '{"url":"http://a.example/x"}' })).toBe('read a.example/x')
+  expect(own('files__Read', { path: 'a.py' })).toBe('files · Read a.py')
+})
+
 test('a tool of an MCP server the user connected is shown as server · tool', () => {
   expect(toolName({ name: 'rea__analyze_binary' })).toBe('rea · analyze_binary')
   expect(toolSummary(tc('rea__analyze_binary', '{"path":"a.exe"}'))).toBe('rea · analyze_binary a.exe')
   expect(toolSummary(tc('rea__scan__all', '{oops'))).toBe('rea · scan__all')
   // a CLI's own tool has a name of the CLI's making, and KOLONİ's own tools have no server
-  expect(toolName({ name: 'claude__Read', origin: 'cli' })).toBe('claude__Read')
+  expect(toolName({ name: 'claude__Read', origin: 'cli' })).toBe('Read')
   expect(toolName({ name: 'read_file' })).toBe('read_file')
   expect(toolName({ name: 'Not_A_Server__tool' })).toBe('Not_A_Server__tool')
 })
@@ -107,7 +125,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
     ['search', { pattern: 1 }],
     ['spawn_agent', { role: 1 }],
     ['message_agent', {}],
-    ['create_role', {}],
     ['recall', {}],
     ['web_search', {}],
     ['http_request', { method: 'GET' }],
@@ -120,23 +137,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
   expect(toolSummary(tc('read_file', ''))).toBe('read_file')
   expect(toolSummary(tc('read_file', 'null'))).toBe('read_file')
   expect(toolSummary(tc('list_dir', '"x"'))).toBe('list_dir')
-})
-
-test('k-canli-016: a look KOLONİ opened at a turn’s end reads as its own, not as the Orchestrator’s spawn', () => {
-  const look = {
-    name: 'spawn_agent',
-    arguments: JSON.stringify({ role: 'Security reviewer', task: 'KOLONİ’s own test run:\n\n✓ …' }),
-  }
-  expect(toolSummary({ ...look, provider_call_id: 'koloni_proof_review_1a2b' })).toBe(
-    'KOLONİ’s look: Security reviewer',
-  )
-  expect(toolSummary({ ...look, provider_call_id: 'call_7' })).toBe('spawn_agent Security reviewer')
-})
-
-test('a test run of KOLONİ’s made aside says it runs in a temporary copy, never in the project', () => {
-  const ran = { name: 'run_command', arguments: JSON.stringify({ command: 'pytest -q' }) }
-  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_aside_1a2b' })).toBe('run_command · in a temporary copy')
-  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_1a2b' })).toBe('run_command')
 })
 
 test('a step with the computer is in words, with the program it was in once it is done (0.2.2)', () => {

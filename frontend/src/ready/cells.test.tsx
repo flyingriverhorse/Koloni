@@ -15,10 +15,8 @@ test('a cell is named by its label, its title too: its colour never says it alon
 
 test('a task stands as its row says it', () => {
   expect(taskStands(task({ status: 'done' }))).toEqual(['done', 'done'])
-  expect(taskStands(task({ status: 'done' }), true)).toEqual(['done', 'done'])
-  expect(taskStands(task({}), true)).toEqual(['yours', 'push waits for you'])
   expect(taskStands(task({ status: 'review' }))).toEqual(['yours', 'done?'])
-  expect(taskStands(task({ status: 'review', not_in: true }))).toEqual(['yours', 'waits for Take in'])
+  expect(taskStands(task({ status: 'review', not_in: true }))).toEqual(['yours', 'waits to go in'])
   expect(taskStands(task({ status: 'doing' }))).toEqual(['running', 'doing'])
   expect(taskStands(task({ status: 'doing', waiting: true }))).toEqual(['yours', 'waits for you'])
   expect(taskStands(task({ status: 'blocked' }))).toEqual(['stuck', 'blocked'])

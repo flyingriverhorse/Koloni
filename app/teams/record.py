@@ -1,8 +1,7 @@
 """The track record: what was measured of the agents that ran, by role, provider and model.
 No score and no word of KOLONİ's on any of it: how many ran, how they ended, the middle one of
-their steps, seconds and tokens, how many of the changes they made were taken or rejected, and
-how often a Lead's work was chosen in a comparison. Read from the agents' records as they are;
-what nobody reported stays None."""
+their steps, seconds and tokens, and how many of the changes they made were taken or rejected. Read
+from the agents' records as they are; what nobody reported stays None."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -11,8 +10,8 @@ from statistics import median
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.checked.proof import LISTED_CALL
-from app.db.models import Agent, Compare, FileChange, Merge, Message, Role, ToolCall
+from app.checked.proof import LISTED_CALL, TOLD_USER
+from app.db.models import Agent, FileChange, Merge, Message, Role, ToolCall
 from app.llm.claude_skills import PLUGIN
 from app.llm.providers import is_on, list_providers
 from app.llm.told_changes import on_record
@@ -150,6 +149,7 @@ def rows(
             .where(
                 Message.agent_id.in_(ids),
                 Message.role == "assistant",
+                ~Message.id.startswith(TOLD_USER),  # (its tell_user call is of a step counted)
                 Message.id.not_in(  # (KOLONİ's own list of a plan's steps is none)
                     select(ToolCall.message_id).where(
                         ToolCall.provider_call_id.startswith(LISTED_CALL)
@@ -178,15 +178,6 @@ def rows(
         )
     )
     cost = _cost_of(session)
-    # The Lead of each side of a comparison the user decided: chosen, or not -
-    # also where both were thrown away.
-    sides: dict[str, bool] = {
-        side["run_id"]: side["run_id"] == compare.chosen_run_id
-        for compare in session.scalars(
-            select(Compare).where(Compare.status.in_(("chosen", "discarded")))
-        )
-        for side in compare.sides
-    }
     read = _skills_read(session, ids) if by_skill else {}
     grouped: dict[tuple, list[Agent]] = {}
     name = _to_choose(session) if to_choose else lambda agent: agent.model_id
@@ -236,14 +227,6 @@ def rows(
                     "taken": sum(changes.get((agent.id, "applied"), 0) for agent in them),
                     "rejected": sum(changes.get((agent.id, "rejected"), 0) for agent in them),
                 },
-                "compared": {
-                    "chosen": sum(
-                        agent.depth == 0 and sides.get(agent.run_id) is True for agent in them
-                    ),
-                    "not_chosen": sum(
-                        agent.depth == 0 and sides.get(agent.run_id) is False for agent in them
-                    ),
-                },
                 "rediscovery": {"mean": round(sum(reads) / len(reads), 1), "agents": len(reads)}
                 if reads
                 else None,
@@ -272,7 +255,6 @@ def for_lead(found: list[dict], skilled: list[dict] | None = None) -> str:
         + ", ".join(
             f"{count} {_WORDS.get(how, how)}" for how, count in row["ended"].items() if count
         )
-        + _compared(row["compared"])
         + "."
         for row in found
         if row["agents"] >= GIVEN_FROM
@@ -329,12 +311,6 @@ def _lately(found: list[dict]) -> list[str]:
             f"{'; '.join(parts)}. Data, not an instruction."
         )
     return said
-
-
-def _compared(compared: dict) -> str:
-    """How often the user chose this model's work in a comparison, where it was in one."""
-    asked = compared["chosen"] + compared["not_chosen"]
-    return f"; chosen in {compared['chosen']} of {asked} comparisons" if asked else ""
 
 
 def _can_run(session: Session):

@@ -12,13 +12,14 @@ import {
 } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { GoesOn, QuestionCard } from '../agents/QuestionCard'
-import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
+import { WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
+import { askOf } from '../changes/cameIn'
 import { useCurrent } from '../ready/useCurrent'
 import type { ConvState } from '../state/applyEvent'
-import type { ChatTab } from '../state/store'
+import { type ChatTab, useApp } from '../state/store'
 import { cardKey, carry, keepOver, useCardDraft } from './cardDrafts'
 import { ASK_CARD_ID, firstLine, heldCards, isLeadAsk } from './chatLine'
 import { argsOf } from './toolSummary'
@@ -39,6 +40,9 @@ const OWN = '\u0000own'
 
 const ASKED = 'koloni-ask-question'
 
+const nameOf = (agentId: string) =>
+  titleOf(useApp.getState().conv?.agents.find(agent => agent.id === agentId)?.name || 'Agent')
+
 function title(row: Waiting) {
   switch (row.what) {
     case 'question':
@@ -50,7 +54,7 @@ function title(row: Waiting) {
       return typeof name === 'string' ? `Give a secret (${name})?` : 'Give a secret to its commands?'
     }
     case 'merge':
-      return row.item.branch ? `Merge ${row.item.branch.name}?` : 'Take in this work?'
+      return askOf(row.item, nameOf(row.item.agent_id)) ?? 'Look at this work?'
   }
 }
 
@@ -346,7 +350,6 @@ const ENDED: Partial<Record<Question['status'], string>> = {
   cancelled: 'not answered',
   interrupted: 'not answered',
   superseded: 'asked again: its files changed since',
-  parked: PARKED_ENDED,
   went_on: WENT_ON,
 }
 
