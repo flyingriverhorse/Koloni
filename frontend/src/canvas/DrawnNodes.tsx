@@ -30,6 +30,8 @@ export interface DrawnData extends Record<string, unknown> {
 /** The words, written in place: kept when left or at Ctrl+Enter, dropped at Esc. */
 function Words({ data, label }: { data: DrawnData; label: string }) {
   const box = useRef<HTMLTextAreaElement>(null)
+  // Done with by a key: a browser may still say that it lost the focus as it goes.
+  const done = useRef(false)
   // (The canvas moves to it by itself: the browser's own scroll would push the whole canvas aside.)
   useEffect(() => box.current?.focus({ preventScroll: true }), [])
   const title = data.thing.title != null
@@ -42,15 +44,18 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
       rows={title ? 1 : 6}
       maxLength={title ? 200 : 8000}
       defaultValue={data.thing.title ?? data.thing.text ?? ''}
-      onBlur={event => data.write(event.target.value)}
+      onBlur={event => {
+        if (!done.current) data.write(event.target.value)
+      }}
       onKeyDown={event => {
         event.stopPropagation()
         const node = event.currentTarget.closest<HTMLElement>('.react-flow__node')
-        if (event.key === 'Escape') data.drop()
-        else if (event.key === 'Enter' && (title || event.ctrlKey || event.metaKey)) {
-          event.preventDefault()
-          data.write(event.currentTarget.value)
-        } else return
+        const keeps = event.key === 'Enter' && (title || event.ctrlKey || event.metaKey)
+        if (!keeps && event.key !== 'Escape') return
+        event.preventDefault()
+        done.current = true
+        if (keeps) data.write(event.currentTarget.value)
+        else data.drop()
         // (Back to the thing itself, for the next key.)
         requestAnimationFrame(() => node?.focus({ preventScroll: true }))
       }}
@@ -110,12 +115,13 @@ export function DrawnGroup({ data, selected }: NodeProps<Node<DrawnData>>) {
   )
 }
 
-/** Among the canvas's own buttons, whether anything was drawn yet or not. */
-export const AddNote = ({ onAdd }: { onAdd: () => void }) => (
-  <ControlButton title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
-    <NotePencil />
-  </ControlButton>
-)
+/** Among the canvas's own buttons while a chat is open, whether anything was drawn yet or not. */
+export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: () => void }) =>
+  chat && (
+    <ControlButton title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
+      <NotePencil />
+    </ControlButton>
+  )
 
 const SHOWN: [Shown, string][] = [
   ['both', 'Both'],

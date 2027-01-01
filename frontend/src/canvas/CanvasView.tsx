@@ -1394,7 +1394,7 @@ export function CanvasView({
                   <CornersOut />
                 </ControlButton>
                 <DirectionButton down={down} onTurn={turnIt} />
-                {state && <AddNote onAdd={() => void (centre.current = drawings.add())} />}
+                <AddNote chat={state} onAdd={() => void (centre.current = drawings.add())} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"

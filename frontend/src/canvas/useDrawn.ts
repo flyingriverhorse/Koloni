@@ -16,6 +16,11 @@ const ABOUT: Size = { width: 240, height: 88 }
 /** Arrow keys move a thing a little each: kept once they rest. */
 const REST_MS = 300
 
+/** What a screen reader calls it. */
+function calledOf(thing: CanvasThing): string {
+  if (isGroupOf(thing)) return `Group: ${thing.title}`
+  return thing.by === 'user' ? 'Your note' : 'Drawing'
+}
 const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
 
 interface Patch {
@@ -150,39 +155,46 @@ export function useDrawn(state: ConvState | null) {
     return DRAWN + id
   }
 
+  /** How big a thing is made: a group always, a text only where it was given a size. */
+  const madeBig = (thing: CanvasThing): Size | undefined => {
+    const place = places.get(thing.id)
+    const made = isGroupOf(thing) || !!sized(thing).size
+    return place && made ? { width: place.width, height: place.height } : undefined
+  }
+  const nodeOf = (thing: CanvasThing, corner: Point): Node<DrawnData> => {
+    const { id } = thing
+    const at = moved?.at[id] ?? places.get(id)!
+    const parent = thing.in && places.has(thing.in) ? DRAWN + thing.in : undefined
+    const open = draft?.open === true && draft.thing.id === id
+    const size = madeBig(thing)
+    return {
+      id: DRAWN + id,
+      type: isGroupOf(thing) ? 'drawnGroup' : 'drawnText',
+      position: parent ? { x: at.x, y: at.y } : { x: corner.x + at.x, y: corner.y + at.y },
+      parentId: parent,
+      ...size,
+      // (One being written is on the page at once: what is hidden until it is measured takes no focus.)
+      measured: size ?? measured[id] ?? (open ? ABOUT : undefined),
+      selected: picked === id,
+      ariaLabel: calledOf(thing),
+      data: {
+        thing,
+        open,
+        sized: !!size,
+        edit: () => edit(id),
+        remove: () => remove(id),
+        write,
+        drop: () => setDraft(null),
+      },
+    }
+  }
+
   /** The nodes and arrows, in their area from `corner` on. */
   const from = (corner: Point): { nodes: Node<DrawnData>[]; edges: Edge[] } => {
     if (shown === 'work') return { nodes: [], edges: [] }
     const boxes = things.filter(one => places.has(one.id))
-    const nodes = [...boxes.filter(isGroupOf), ...boxes.filter(one => !isGroupOf(one))].map(
-      (thing): Node<DrawnData> => {
-        const place = places.get(thing.id)!
-        const parent = thing.in && places.has(thing.in) ? thing.in : undefined
-        const at = moved?.at[thing.id] ?? place
-        const open = draft?.open === true && draft.thing.id === thing.id
-        const size = isGroupOf(thing) || sized(thing).size ? { width: place.width, height: place.height } : undefined
-        return {
-          id: DRAWN + thing.id,
-          type: isGroupOf(thing) ? 'drawnGroup' : 'drawnText',
-          position: parent ? { x: at.x, y: at.y } : { x: corner.x + at.x, y: corner.y + at.y },
-          ...(parent && { parentId: DRAWN + parent }),
-          ...size,
-          // (One being written is on the page at once: what is hidden until it is measured takes no focus.)
-          measured: size ?? measured[thing.id] ?? (open ? ABOUT : undefined),
-          selected: picked === thing.id,
-          ariaLabel: isGroupOf(thing) ? `Group: ${thing.title}` : thing.by === 'user' ? 'Your note' : 'Drawing',
-          data: {
-            thing,
-            open,
-            sized: !!size,
-            edit: () => edit(thing.id),
-            remove: () => remove(thing.id),
-            write,
-            drop: () => setDraft(null),
-          },
-        }
-      },
-    )
+    // (A group before what it holds, as React Flow asks.)
+    const nodes = [...boxes.filter(isGroupOf), ...boxes.filter(one => !isGroupOf(one))].map(one => nodeOf(one, corner))
     const edges = things.filter(isArrow).flatMap((arrow): Edge[] => {
       const [source, target] = [arrow.from!, arrow.to!]
       const ends = [across(things, places, source), across(things, places, target)]
