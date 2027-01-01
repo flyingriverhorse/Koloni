@@ -77,6 +77,7 @@ const snapshot: Snapshot = {
   attachments: [],
   warnings: [],
   ci_watches: [],
+  canvas_seq: 0,
   last_event_id: 0,
 }
 const base = (): ConvState => fromSnapshot(snapshot)

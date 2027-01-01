@@ -111,6 +111,15 @@ export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<str
   return { x: Math.max(lines, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: Math.min(...boxes.map(b => b.y)) }
 }
 
+/** What a thing is called where it is not seen: its first words, without the signs of Markdown. */
+export const firstWords = (thing: CanvasThing | undefined) =>
+  (thing?.title ?? thing?.text ?? '')
+    .replace(/[|#*`>-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 6)
+    .join(' ')
+
 /** A thing's place counted from the area's corner, whatever it is in. */
 export function across(things: CanvasThing[], places: Map<string, Rect>, id: string): Rect | undefined {
   const at = places.get(id)

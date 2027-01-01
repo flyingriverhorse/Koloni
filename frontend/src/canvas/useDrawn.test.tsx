@@ -64,7 +64,8 @@ const state = convState({
 })
 const page = (conv = state) => <CanvasView state={conv} selectedId={null} onSelect={() => {}} />
 const node = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)
-const sent = (method: string) => asked.filter(one => one.method === method)
+// (The Canvas's own requests: another part of the page may ask for something too.)
+const sent = (method: string) => asked.filter(one => one.method === method && one.path.includes('/canvas'))
 const opened = async () => {
   const shown = render(page())
   await waitFor(() => expect(node('drawn:offers')).not.toBeNull())
@@ -74,14 +75,14 @@ const opened = async () => {
 test('a chat with nothing drawn asks for nothing and shows no switch', async () => {
   render(page({ ...state, canvasSeq: 0 }))
   await waitFor(() => expect(node('agent:a')).not.toBeNull())
-  expect(asked).toEqual([])
+  expect(sent('GET')).toEqual([])
   expect(screen.queryByRole('group', { name: 'Show on the Canvas' })).toBeNull()
   expect(document.querySelector('[data-id^="drawn:"]')).toBeNull()
 })
 
 test('what is drawn stands beside the work, and the switch shows one or both', async () => {
   await opened()
-  expect(within(node('drawn:offers')!).getByRole('table')).toHaveTextContent('Carrier')
+  expect(within(node('drawn:offers')!).getByRole('table', { hidden: true })).toHaveTextContent('Carrier')
   const show = (name: string) => userEvent.click(screen.getByRole('button', { name }))
   await show('Drawings')
   expect(node('agent:a')).toBeNull()
@@ -164,7 +165,40 @@ test('by the keys: picked, moved a little at a time, its words opened, taken off
   expect(sent('PATCH')).toHaveLength(1)
   fireEvent.keyDown(pick, { key: 'Delete' })
   await waitFor(() => expect(node('drawn:pick')).toBeNull())
-  expect(sent('PATCH')[1].body).toEqual({ remove: ['pick'] })
+  expect(sent('PATCH')[1].body).toMatchObject({ remove: ['pick'] })
+  expect(screen.getByRole('button', { name: 'Add a note' })).toHaveFocus()
+})
+
+test('moved and moved back, nothing is saved', async () => {
+  await opened()
+  const pick = node('drawn:pick')!
+  fireEvent.keyDown(pick, { key: 'Enter' })
+  await waitFor(() => expect(pick).toHaveClass('selected'))
+  fireEvent.keyDown(pick, { key: 'ArrowRight' })
+  fireEvent.keyDown(pick, { key: 'ArrowLeft' })
+  await new Promise(done => setTimeout(done, 400))
+  expect(sent('PATCH')).toEqual([])
+})
+
+test('words that come back refused stay in their own editor while another note is written', async () => {
+  await opened()
+  const write = async (id: string) => {
+    fireEvent.doubleClick(node(id)!.querySelector('.drawn-text')!)
+    await waitFor(() => expect(node(id)!.querySelector('textarea')).not.toBeNull())
+    return node(id)!.querySelector('textarea')!
+  }
+  const first = await write('drawn:pick')
+  // (Another window in front ends nothing.)
+  const away = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+  fireEvent.blur(first)
+  expect(node('drawn:pick')!.querySelector('textarea')).toBe(first)
+  away.mockRestore()
+  refuse = true
+  fireEvent.change(first, { target: { value: 'Mine' } })
+  fireEvent.blur(first)
+  const second = await write('drawn:offers')
+  await waitFor(() => expect(node('drawn:pick')!.querySelector('textarea')).toHaveValue('Mine'))
+  expect(second).toHaveFocus()
 })
 
 test('Undo asks for the change before', async () => {

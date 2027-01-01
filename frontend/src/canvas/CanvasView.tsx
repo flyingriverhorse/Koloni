@@ -30,7 +30,7 @@ import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
 import { besideWork, isDrawn } from './drawn'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
-import { useDrawn } from './useDrawn'
+import { useCorner, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -462,8 +462,8 @@ export function CanvasView({
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))
   // What the Orchestrator and the user drew, beside the work - or alone.
-  const drawings = useDrawn(state)
-  const { shown: parts, show: showDrawn } = drawings
+  const drawings = useDrawn(state, () => hold())
+  const { shown: parts, show: showDrawn, writes } = drawings
   const alone = parts === 'drawings'
   // The turn as it is drawn.
   const folded = useMemo(() => (alone ? { nodes: [], edges: [] } : foldGraph(own, folds)), [own, folds, alone])
@@ -805,6 +805,12 @@ export function CanvasView({
     setFollow(false)
   }
 
+  /** A drawn thing picked or written in: the view stays where it is, and the agent picked is let go of. */
+  const hold = () => {
+    theirs()
+    onSelect(null)
+  }
+
   /** Turned: laid out anew - what was dragged is there again once it is turned back -, the view the canvas's own again. */
   const turnIt = () => {
     turn()
@@ -815,7 +821,7 @@ export function CanvasView({
     recount()
   }
 
-  const corner = besideWork(graph.nodes, auto, sizes)
+  const corner = useCorner(besideWork(graph.nodes, auto, sizes), drawings.writing)
   const beside = drawings.from(corner)
   const nodeCount = graph.nodes.length + beside.nodes.length
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
@@ -837,12 +843,13 @@ export function CanvasView({
   }, [nodeCount, reach, direction, columns, fit, parts])
 
   useEffect(() => {
-    // Another turn is drawn: it is fitted, wherever the view was left on the one before.
+    // Another turn is drawn: it is fitted, wherever the view was left on the one before - not from under a note being written.
+    if (writes.current) return
     userMoved.current = false
     wantsAll.current = false
     recount()
     if (current && !centre.current) requestAnimationFrame(fit)
-  }, [current, fit, recount])
+  }, [current, fit, recount, writes])
 
   useEffect(() => {
     // The stage narrows when the inspector opens: the turn is not drawn smaller for that. It
@@ -1334,7 +1341,7 @@ export function CanvasView({
                 if (source?.kind === 'goal' || source?.kind === 'crew') return
                 setTalk(null)
                 setLight(null)
-                if (isDrawn(node.id)) return onSelect(null)
+                if (isDrawn(node.id)) return hold()
                 if (source?.kind === 'step') {
                   if (selectedId === node.id) document.getElementById(node.id)?.focus({ preventScroll: true })
                   return onSelect(selectedId === node.id ? null : node.id)

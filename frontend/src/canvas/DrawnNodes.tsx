@@ -9,10 +9,10 @@ import {
   Panel,
   Position,
 } from '@xyflow/react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { CanvasThing } from '../api/types'
 import { Markdown } from '../chat/Markdown'
-import type { Shown, useDrawn } from './useDrawn'
+import { ADD, type Shown, type useDrawn } from './useDrawn'
 
 export interface DrawnData extends Record<string, unknown> {
   thing: CanvasThing
@@ -33,7 +33,10 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
   // Done with by a key: a browser may still say that it lost the focus as it goes.
   const done = useRef(false)
   // (The canvas moves to it by itself: the browser's own scroll would push the whole canvas aside.)
-  useEffect(() => box.current?.focus({ preventScroll: true }), [])
+  // (And words that come back refused take it from no others that are being written.)
+  useEffect(() => {
+    if (!document.activeElement?.closest('.drawn-edit')) box.current?.focus({ preventScroll: true })
+  }, [])
   const title = data.thing.title != null
   return (
     <textarea
@@ -45,7 +48,8 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
       maxLength={title ? 200 : 8000}
       defaultValue={data.thing.title ?? data.thing.text ?? ''}
       onBlur={event => {
-        if (!done.current) data.write(event.target.value)
+        // (Another window in front is no end of the writing.)
+        if (!done.current && document.hasFocus()) data.write(event.target.value)
       }}
       onKeyDown={event => {
         event.stopPropagation()
@@ -56,8 +60,13 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
         done.current = true
         if (keeps) data.write(event.currentTarget.value)
         else data.drop()
-        // (Back to the thing itself, for the next key.)
-        requestAnimationFrame(() => node?.focus({ preventScroll: true }))
+        // Back to the thing itself, for the next key - gone, or about to be: to the button that adds one.
+        const stays = !keeps || event.currentTarget.value.trim()
+        requestAnimationFrame(() =>
+          (stays && node?.isConnected ? node : document.querySelector<HTMLElement>(`.${ADD}`))?.focus({
+            preventScroll: true,
+          }),
+        )
       }}
     />
   )
@@ -92,15 +101,16 @@ function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
 }
 
 export function DrawnText({ data, selected }: NodeProps<Node<DrawnData>>) {
+  const { text } = data.thing
+  // (Drawn anew only for other words: a move hands every thing its data again.)
+  const words = useMemo(() => <Markdown written>{text}</Markdown>, [text])
   return (
     <div className={`drawn-text${data.sized ? ' drawn-sized' : ''}`} onDoubleClick={data.edit}>
       <Around data={data} selected={selected} />
       {data.open ? (
         <Words data={data} label="Note" />
       ) : (
-        <div className={`markdown${data.sized ? ' nowheel' : ''}`}>
-          <Markdown written>{data.thing.text}</Markdown>
-        </div>
+        <div className={`markdown${data.sized ? ' nowheel' : ''}`}>{words}</div>
       )}
     </div>
   )
@@ -118,7 +128,7 @@ export function DrawnGroup({ data, selected }: NodeProps<Node<DrawnData>>) {
 /** Among the canvas's own buttons while a chat is open, whether anything was drawn yet or not. */
 export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: () => void }) =>
   chat && (
-    <ControlButton title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
+    <ControlButton className={ADD} title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
       <NotePencil />
     </ControlButton>
   )

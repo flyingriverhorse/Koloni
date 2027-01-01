@@ -1,9 +1,21 @@
 import { type Edge, MarkerType, type Node, type NodeChange } from '@xyflow/react'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { CanvasDrawn, CanvasThing } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { DRAWN, type Point, across, arrange, groupAt, isArrow, isDrawn, isGroupOf, laidNow, sidesOf } from './drawn'
+import {
+  DRAWN,
+  type Point,
+  across,
+  arrange,
+  firstWords,
+  groupAt,
+  isArrow,
+  isDrawn,
+  isGroupOf,
+  laidNow,
+  sidesOf,
+} from './drawn'
 import type { DrawnData } from './DrawnNodes'
 import type { Size } from './viewport'
 
@@ -18,10 +30,13 @@ const REST_MS = 300
 
 /** What a screen reader calls it. */
 function calledOf(thing: CanvasThing): string {
-  if (isGroupOf(thing)) return `Group: ${thing.title}`
-  return thing.by === 'user' ? 'Your note' : 'Drawing'
+  const kind = isGroupOf(thing) ? 'Group' : thing.by === 'user' ? 'Your note' : 'Drawing'
+  return `${kind}: ${firstWords(thing)}`
 }
 const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
+
+const whole = ([x, y]: [number, number]): [number, number] => [Math.round(x), Math.round(y)]
+const same = (a: [number, number], b: [number, number]) => String(whole(a)) === String(whole(b))
 
 interface Patch {
   put?: (Partial<CanvasThing> & { id: string })[]
@@ -29,12 +44,31 @@ interface Patch {
   laid?: Record<string, number[]>
 }
 
+/** Words being written: of which thing as it was when they were opened, and, once let go of, what they are. */
+interface Draft {
+  thing: CanvasThing
+  said?: string
+  open: boolean
+}
+
+/** The button that adds a note: where the keys go on once a thing is gone. */
+export const ADD = 'drawn-add'
+const toAdd = () => document.querySelector<HTMLElement>(`.${ADD}`)?.focus({ preventScroll: true })
+
+/** The corner of the drawings' area; it stands while one writes there, though the work beside it grows. */
+export function useCorner(beside: Point, writing: boolean): Point {
+  const [corner, setCorner] = useState(beside)
+  if (writing || (corner.x === beside.x && corner.y === beside.y)) return corner
+  setCorner(beside)
+  return beside
+}
+
 /**
  * What the Orchestrator and the user drew on a chat's Canvas (app/canvas.py), and the user's hands on it. Read again when
  * the chat's state knows of a newer change than is held here; a chat with nothing drawn asks for nothing.
- * (One chat's: the canvas is made anew for another, App.tsx.)
+ * (One chat's: the canvas is made anew for another, App.tsx.) `touched`: the user picked a drawn thing, or writes.
  */
-export function useDrawn(state: ConvState | null) {
+export function useDrawn(state: ConvState | null, touched: () => void) {
   const path = state ? `/conversations/${state.conversation.id}/canvas` : null
   const [held, setHeld] = useState(NOTHING)
   const [error, setError] = useState<string | null>(null)
@@ -44,8 +78,12 @@ export function useDrawn(state: ConvState | null) {
   // On their way: what the user drags or moves, by its node's place; what they resize; the words they write, which
   // nothing that comes meanwhile takes from them.
   const [moved, setMoved] = useState<{ at: Record<string, Point>; rests: boolean } | null>(null)
-  const [resized, setResized] = useState<{ id: string; size: Size } | null>(null)
-  const [draft, setDraft] = useState<{ thing: CanvasThing; said?: string; open: boolean } | null>(null)
+  const [resized, setResized] = useState<{ id: string; size: Size; from: Size } | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const writing = Object.values(drafts).some(draft => draft.open)
+  // (For what moves the view: read when it is about to.)
+  const writes = useRef(false)
+  useEffect(() => void (writes.current = writing))
 
   const take = (got: CanvasDrawn) => setHeld(was => (got.seq >= was.seq ? got : was))
   const newest = state?.canvasSeq ?? 0
@@ -53,9 +91,15 @@ export function useDrawn(state: ConvState | null) {
   useEffect(() => {
     if (!path || !behind) return
     const gone = new AbortController()
-    api.get<CanvasDrawn>(path, gone.signal).then(take, (err: unknown) => {
-      if (!gone.signal.aborted) setError(errorText(err))
-    })
+    api.get<CanvasDrawn>(path, gone.signal).then(
+      got => {
+        take(got)
+        setError(null)
+      },
+      (err: unknown) => {
+        if (!gone.signal.aborted) setError(errorText(err))
+      },
+    )
     return () => gone.abort()
   }, [path, newest, behind])
 
@@ -74,10 +118,13 @@ export function useDrawn(state: ConvState | null) {
   const go = (way: 'undo' | 'redo') => void sent(api.post<CanvasDrawn>(`${path}/${way}`))
 
   // The words being written stand over what is there - the thing itself gone meanwhile too.
-  const worded = (one: CanvasThing): CanvasThing =>
-    draft && one.id === draft.thing.id ? { ...one, [wordsOf(one)]: draft.said ?? draft.thing[wordsOf(one)] } : one
-  const gone = draft && !held.things.some(one => one.id === draft.thing.id)
-  const things = [...held.things, ...(gone ? [draft.thing] : [])].map(worded)
+  const stands = (id: string) => held.things.some(one => one.id === id)
+  const worded = (one: CanvasThing): CanvasThing => {
+    const draft = drafts[one.id]
+    return draft ? { ...one, [wordsOf(one)]: draft.said ?? draft.thing[wordsOf(one)] } : one
+  }
+  const gone = Object.values(drafts).flatMap(({ thing }) => (stands(thing.id) ? [] : [thing]))
+  const things = [...held.things, ...gone].map(worded)
   const sized = (one: CanvasThing): CanvasThing =>
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
   const places = arrange(things.map(sized), ({ id, size }) =>
@@ -85,26 +132,28 @@ export function useDrawn(state: ConvState | null) {
   )
   const thingOf = (id: string) => things.find(one => one.id === id)
 
+  /** What was sent of a move is no longer on its way: what was moved on since stays so. */
+  const arrived = (at: Record<string, Point>) =>
+    setMoved(now => {
+      const left = Object.entries(now?.at ?? {}).filter(([id, to]) => to !== at[id])
+      return now && left.length > 0 ? { ...now, at: Object.fromEntries(left) } : null
+    })
+
   /** What was moved, where it was let go of: in the group it was dropped on, or out of its own. */
   const putDown = async (drop: NonNullable<typeof moved>) => {
     const put = Object.entries(drop.at).flatMap(([id, at]) => {
-      const [thing, place] = [thingOf(id), places.get(id)]
-      if (!thing || !place) return []
-      const was = places.get(thing.in ?? '')
-      const here = { ...place, x: at.x + (was?.x ?? 0), y: at.y + (was?.y ?? 0) }
-      const group = isGroupOf(thing) ? undefined : groupAt(things, places, here)
+      const [thing, place, stood] = [thingOf(id), places.get(id), across(things, places, id)]
+      if (!thing || !place || !stood) return []
+      const here = { ...stood, x: stood.x + at.x - place.x, y: stood.y + at.y - place.y }
+      const group = isGroupOf(thing) ? null : (groupAt(things, places, here) ?? null)
       const box = group && places.get(group)
-      const to = box ? { x: here.x - box.x, y: here.y - box.y } : here
-      return [
-        {
-          id,
-          at: [Math.round(to.x), Math.round(to.y)] as [number, number],
-          ...(group !== (thing.in ?? undefined) && { in: group ?? null }),
-        },
-      ]
+      const to: [number, number] = box ? [here.x - box.x, here.y - box.y] : [here.x, here.y]
+      const other = group !== (thing.in ?? null)
+      if (!other && same(to, [place.x, place.y])) return []
+      return [{ id, at: whole(to), ...(other && { in: group }) }]
     })
     if (put.length > 0) await save({ put, laid: laidNow(things, places, Object.keys(drop.at)) })
-    setMoved(now => (now === drop ? null : now))
+    arrived(drop.at)
   }
   useEffect(() => {
     if (!moved?.rests) return
@@ -116,42 +165,62 @@ export function useDrawn(state: ConvState | null) {
   }, [moved])
 
   const keepSize = async (id: string, size: Size) => {
-    const now = { id, size }
+    const from = resized?.id === id ? resized.from : places.get(id)
+    if (!from || same([size.width, size.height], [from.width, from.height])) return setResized(null)
+    const now = { id, size, from }
     setResized(now)
-    const whole: [number, number] = [Math.round(size.width), Math.round(size.height)]
-    await save({ put: [{ id, size: whole }], laid: laidNow(things, places, []) })
+    await save({ put: [{ id, size: whole([size.width, size.height]) }], laid: laidNow(things, places, []) })
     setResized(was => (was === now ? null : was))
   }
 
   const edit = (id: string) => {
     const thing = thingOf(id)
-    if (thing && !isArrow(thing)) setDraft({ thing, open: true })
+    if (!thing || isArrow(thing)) return
+    touched()
+    // (Words that were refused, or are on their way, go on from there.)
+    setDrafts(all => ({ ...all, [id]: { thing, ...all[id], open: true } }))
+  }
+  /** The words of `id` as `next` has them, null: done with; given `was`, only while they are still those. */
+  const redraft = (id: string, next: Draft | null, was?: Draft) =>
+    setDrafts(all => {
+      if (was && all[id] !== was) return all
+      const { [id]: _done, ...others } = all
+      return next ? { ...others, [id]: next } : others
+    })
+  /** Taken off, the rest where it stands: what was in a group too. */
+  const takeOff = (id: string) => {
+    if (moved) arrived({ [id]: moved.at[id] })
+    return save({ remove: [id], laid: laidNow(things, places, []) })
+  }
+  const remove = (id: string) => {
+    toAdd()
+    void takeOff(id)
   }
   /** The words written, let go of: kept, or the thing taken off where none are left. Refused, they stay open. */
-  const write = async (said: string) => {
+  const write = async (id: string, said: string) => {
+    const draft = drafts[id]
     if (!draft?.open) return
     const { thing } = draft
     const key = wordsOf(thing)
-    const stands = held.things.some(one => one.id === thing.id)
-    if (said === thing[key] && stands) return setDraft(null)
+    if (said === thing[key] && stands(id)) return redraft(id, null)
     if (!said.trim()) {
-      setDraft(null)
-      if (stands) await save({ remove: [thing.id] })
+      redraft(id, null)
+      if (stands(id)) await takeOff(id)
       return
     }
     const kept = { thing, said, open: false }
-    setDraft(kept)
-    const taken = await save({ put: [{ id: thing.id, [key]: said }] })
-    setDraft(now => (now !== kept ? now : taken ? null : { ...kept, open: true }))
+    redraft(id, kept)
+    const taken = await save({ put: [{ id, [key]: said }] })
+    redraft(id, taken ? null : { ...kept, open: true }, kept)
   }
-  const remove = (id: string) => void save({ remove: [id] })
 
   /** A note of the user's own, its words open to be written; its node's id. It is kept once it has some. */
   const add = () => {
     const id = `note-${Math.random().toString(36).slice(2, 10)}`
     setShown(was => (was === 'work' ? 'both' : was))
     setPicked(id)
-    setDraft({ thing: { id, text: '', by: 'user' }, open: true })
+    touched()
+    redraft(id, { thing: { id, text: '', by: 'user' }, open: true })
     return DRAWN + id
   }
 
@@ -165,7 +234,7 @@ export function useDrawn(state: ConvState | null) {
     const { id } = thing
     const at = moved?.at[id] ?? places.get(id)!
     const parent = thing.in && places.has(thing.in) ? DRAWN + thing.in : undefined
-    const open = draft?.open === true && draft.thing.id === id
+    const open = drafts[id]?.open === true
     const size = madeBig(thing)
     return {
       id: DRAWN + id,
@@ -183,8 +252,8 @@ export function useDrawn(state: ConvState | null) {
         sized: !!size,
         edit: () => edit(id),
         remove: () => remove(id),
-        write,
-        drop: () => setDraft(null),
+        write: said => void write(id, said),
+        drop: () => redraft(id, null),
       },
     }
   }
@@ -208,7 +277,7 @@ export function useDrawn(state: ConvState | null) {
           sourceHandle: `out-${out}`,
           targetHandle: `in-${into}`,
           className: 'drawn-arrow',
-          ariaLabel: `Arrow from ${source} to ${target}`,
+          ariaLabel: `Arrow from ${firstWords(thingOf(source))} to ${firstWords(thingOf(target))}`,
           // (Over a group: an arrow may go to what is in it.)
           zIndex: 1,
           markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: 'var(--tool-team)' },
@@ -218,21 +287,25 @@ export function useDrawn(state: ConvState | null) {
     return { nodes, edges }
   }
 
+  const grown = (id: string, size: Size, resizing?: boolean) => {
+    if (resizing) setResized(was => ({ id, size, from: was?.id === id ? was.from : places.get(id)! }))
+    else if (resizing === false) void keepSize(id, size)
+    else setMeasured(was => ({ ...was, [id]: size }))
+  }
   /** What React Flow says of a node, where it is one of these; false: it is not. */
   const changed = (change: NodeChange, corner: Point): boolean => {
     if (!('id' in change) || !isDrawn(change.id)) return false
     const id = change.id.slice(DRAWN.length)
-    if (change.type === 'select') setPicked(was => (change.selected ? id : was === id ? null : was))
-    else if (change.type === 'position' && change.position) {
+    if (change.type === 'select') {
+      setPicked(was => (change.selected ? id : was === id ? null : was))
+      if (change.selected) touched()
+    } else if (change.type === 'position' && change.position) {
       const thing = thingOf(id)
       const base = thing?.in && places.has(thing.in) ? { x: 0, y: 0 } : corner
       const at = { x: change.position.x - base.x, y: change.position.y - base.y }
       setMoved(was => ({ at: { ...was?.at, [id]: at }, rests: !change.dragging }))
     } else if (change.type === 'dimensions' && change.dimensions) {
-      const size = change.dimensions
-      if (change.resizing) setResized({ id, size })
-      else if (change.resizing === false) void keepSize(id, size)
-      else setMeasured(was => ({ ...was, [id]: size }))
+      grown(id, change.dimensions, change.resizing)
     }
     return true
   }
@@ -254,6 +327,8 @@ export function useDrawn(state: ConvState | null) {
   }
 
   return {
+    writing,
+    writes,
     shown,
     show: setShown,
     /** Something was drawn here once: there is a switch, and an Undo. */
