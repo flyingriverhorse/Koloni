@@ -768,11 +768,13 @@ from app.git.history import (  # noqa: E402, F401
     reverted,
 )
 from app.git.merge import (  # noqa: E402, F401
+    _PLAIN_ATTRIBUTES,
     ASSUMED,
     GIT_OWN,
     HALF_SAID,
     HALF_SQUASH,
     MARKS,
+    MOST_ATTRIBUTES,
     MOST_CARRIED,
     NOT_FILES,
     NOT_OWN_TREE,
@@ -796,6 +798,7 @@ from app.git.merge import (  # noqa: E402, F401
     _names_between,
     _on,
     _own_tree,
+    _plain_attributes,
     _project_of,
     _rewritten,
     _share,

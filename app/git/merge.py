@@ -100,11 +100,11 @@ def _plain_attributes(project: Path, git: str, ref: str, path: str) -> bool:
         return False
     there = core._in(project, git, "cat-file", "-e", f"HEAD:{path}")[0] == 0
     for commit in (ref, "HEAD") if there else (ref,):
-        raw = core.blob_at(project, commit, path, MOST_ATTRIBUTES, filters=False)
+        raw = core.blob_at(project, commit, path, core.MOST_ATTRIBUTES, filters=False)
         if raw is None:
             return False
         lines = raw.decode("utf-8", "replace").split("\n")
-        if not all(_PLAIN_ATTRIBUTES.fullmatch(line.removesuffix("\r")) for line in lines):
+        if not all(core._PLAIN_ATTRIBUTES.fullmatch(line.removesuffix("\r")) for line in lines):
             return False
     return True
 
@@ -741,7 +741,7 @@ def branch_look(
         for path, (_letter, mode) in touched.items()
         if mode in core.NOT_FILES
         or path.rsplit("/", 1)[-1].rstrip(" .").casefold() in core.GIT_OWN
-        and not _plain_attributes(project, git, ref, path)
+        and not core._plain_attributes(project, git, ref, path)
     )
     unmerged = core._in(
         project,
