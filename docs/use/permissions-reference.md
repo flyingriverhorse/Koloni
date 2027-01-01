@@ -92,8 +92,7 @@ An agent closes the server or the browser its own script started, and the line d
 in a variable that the line also prints (`S=$!; echo $S; kill $S`), a look-up (`lsof -ti:8022 | xargs kill`,
 `Get-CimInstance … | % { Stop-Process -Id $_.ProcessId }`), a part of a command line (`pkill -f "python server.py"`). At
 Full auto the judge decides each time. It is told KOLONİ's own process id, how KOLONİ was started and its port, and that
-KOLONİ could not read which process the line stops. `Get-Process python | Stop-Process` is such a line too: the judge is
-to call it risky. The line does not run where no judge reads all of it: at Full access, with the judge off or not
+KOLONİ could not read which process the line stops. The line does not run where no judge reads all of it: at Full access, with the judge off or not
 answering, or when KOLONİ cannot read the line to its end ([below](#how-the-limits-read-a-line)). A CLI's
 own command, where that CLI runs Native, goes to the same judge. A line typed with **Use this computer** does not run. The agent can always stop a program by its id written as a number.
 

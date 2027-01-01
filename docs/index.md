@@ -1,4 +1,4 @@
-![KOLONİ. Your coding agents, working together in one chat on your own machine.](images/banner.png)
+![KOLONİ. Your agents, working together in one chat on your own machine.](images/banner.png)
 
 # The KOLONİ guide
 
@@ -19,8 +19,8 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
 
 -   **Get work done**
 
-    [Chat](use/chat-and-canvas.md), [keep talking](use/talk-while-agents-work.md) while agents work, or
-    [agree on a plan first](use/plan-first.md).
+    [Chat](use/chat-and-canvas.md), [keep talking](use/talk-while-agents-work.md) while agents work,
+    [agree on a plan first](use/plan-first.md), or [take the best of several ways](use/best-way.md).
 
 -   **Say it aloud**
 
@@ -33,7 +33,7 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
 
 -   **Bring the work in**
 
-    [Merge an agent's branch](use/workspace.md), [commit and push](use/source-control.md), and have
+    [Put an agent's work in](use/workspace.md), [commit and push](use/source-control.md), and have
     [GitHub's checks watched](tools/built-in.md#waiting-for-githubs-checks).
 
 -   **Give agents more tools**

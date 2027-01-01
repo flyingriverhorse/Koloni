@@ -84,9 +84,12 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 
 **Change and redo** is gone from **Decided for you**. Such an answer has only **OK**: to change it, write what you want in its chat.
 
+**The Notes tab is gone.** Notes, older chats' too, are on **Talk**. To tell the agents something, write it in the chat.
+
 ??? note "For scripts that use the API"
 
-    - `/api/compares/…`, `POST /api/decisions/{id}/redo` and `POST /api/projects/{id}/decisions/{id}/redo` are gone.
+    - `/api/compares/…`, `POST /api/decisions/{id}/redo`, `POST /api/projects/{id}/decisions/{id}/redo` and
+      `POST /api/runs/{id}/notes` are gone.
     - A run has no `compare_id`, a message no `room_post_id`, a role's record no `compared`, and a decision no `options`.
 
 #### Migrations { #025-migrations }
@@ -94,12 +97,13 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 | Migration | What it does to your data |
 |---|---|
 | 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
+| 0268 | Keeps what KOLONİ wrote around an agent's report apart from the agent's own words. Older reports stay as they were. Going back drops it. |
 | 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
 | 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
 | 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
 | 0272 | Deletes each project's **Measure command**. Going back brings it back empty. |
 | 0273 | Gives the built-in Coder, Tester and Reviewer new wording: the smallest change, and what must change. Keeps any wording you changed. |
-| 0274 | Tells the built-in Tester to try as many cases as the work needs, a handful for a small page. Keeps any wording you changed. |
+| 0274 | Gives the built-in Tester, Reviewer and Security reviewer new wording: as many cases as the work needs, and only the findings that matter. Keeps any wording you changed. |
 
 ### 0.2.4
 

@@ -121,7 +121,7 @@ record of each run.
 
 ![A round on the canvas: under the step it belongs to a dashed frame, Best way · round 1, with the search time before, 6.69 s; in it a box for each way with what way it is, its value and what it changed, 0.16 s and 0.06 s; the one with 0.16 s was taken, has a green edge and says why; the next step stands below](../images/best-way-canvas.png)
 
-*The same round on the canvas. The number alone does not decide: the slower one was taken here, as it is shorter and simpler, and the
+*Another round, on the canvas. The number alone does not decide: the slower one was taken here, as it is shorter and simpler, and the
 other is ahead only where several searches run in one go.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
@@ -149,7 +149,8 @@ or a Reviewer found. It opens another round only where that would make the work 
 tells you.
 
 - **You said how far to go**, such as "until it is good enough" or "until it takes under a second": it goes on without asking, and stops there.
-- **You did not:** it asks you briefly first. Your question can wait: the round stays open until you answer.
+- **You did not:** it asks you briefly first. Without an answer it decides itself after 5 minutes, or waits, if you
+  [set that](../automation/answering-for-you.md#when-you-are-not-at-the-screen).
 
 The new round starts from your project as it is then, with the best way in it if it was taken. What it looks for and what is measured
 stay the same, and "before" is your project measured again, with all that is in it by then. The chat says why: "Best way: round 2 of 4 opened by the
@@ -237,7 +238,8 @@ Nothing is changed or measured meanwhile, so the project need not be a git repos
 
     - It may list, read and search files, look at pictures, read notes, memory and To-do, and ask a question, which goes to the Orchestrator. Where its
       role has them, it may also use **Search the web** and **Read pages**.
-    - Writing, commands, git, **Web requests**, MCP and skills are refused and not offered.
+    - Writing, commands, git, **Web requests**, MCP and a skill's scripts are refused and not offered. A skill
+      itself it may read.
     - On Claude Code, Codex or Copilot run Native, or on agy, it is opened as a read-only role is. A tool KOLONİ does not know, such as an MCP server
       of your own Claude Code setup, is refused at every level.
     - A CLI that KOLONİ cannot hold to reading is not started. The Orchestrator is told to use another provider.

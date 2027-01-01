@@ -73,7 +73,8 @@ at. KOLONİ tells the judge that a file is such a one only where its record is s
 tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
 then. To a sub-agent on its own branch it also says which names no file had in the project as that branch began, and none
 has in your folder now. In the project itself it says so of names no file had as the answer began to work: not who made them,
-as you may have made one meanwhile. A file that was there and only got a new name
+as you may have made one meanwhile. Where each came to be while a command of an agent of this chat ran, such as the
+database of a trial, it says that too, and that such a command may only have brought it in, from a stash for example. A file that was there and only got a new name
 is not called new; one the agent copied, renamed and then wrote anew, or moved out of a folder such as `node_modules`, may be. Of any other line that deletes there,
 also one whose paths it cannot read, it says that the line starts in the agent's own copy, not in your folder, and which files are new in
 that copy; and that such a path may still lead out of it. A file you asked for is not one of these.
@@ -81,6 +82,7 @@ that copy; and that such a path may still lead out of it. A file you asked for i
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
 is in it, never is. An agent may also write files of its own for a trial there, such as the old version of a file to compare with.
+KOLONİ tells the judge which of the things a line names there were made while a command of an agent of this chat ran.
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some
@@ -113,7 +115,7 @@ If a program file was made unreadable by an agent, that is not "could not look":
 
 ## Which model { #which-model }
 
-Settings › When you're asked › **Judge model**. **Fast tier's first (now: …)** stands there unless you choose one of the
+Settings › When you're asked › **Judge model**. **The Fast tier's first (now …)** stands there unless you choose one of the
 models listed. If your choice cannot be asked now, it stays chosen, the list says so, and the Fast tier's first is asked.
 
 Each command it looks at is one request on your plan or your bill, shown on [Usage](../money/usage.md). The command

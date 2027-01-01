@@ -29,7 +29,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 
 | You want to | Do this |
 |---|---|
-| Look before anything goes in | Name an agent and say so: "Have a Coder do it. I want to look first." Then open the card and read each file's diff. A small job the Orchestrator does itself has no card: it lies in your folder, not committed. |
+| Look before anything goes in | Name an agent and say so: "Have a Coder do it. I want to look first." Then open the card and read each file's diff. A small job the Orchestrator does itself has no card: it is in your folder already, and the Orchestrator may commit it. |
 | Take the work in | **Put it in** on the card, or tell the Orchestrator. |
 | Send it as a pull request | **Open pull request** on the card, or ask the Orchestrator. |
 | Decide later | Nothing. The card waits, also after a restart. |
@@ -243,7 +243,8 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
 when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
 looks again when another agent's work goes into the project, which may now be in its way, or is taken
-back out with **Undo**. What the card leaves out, where the branch is and what the buttons do with it, is behind its ⓘ.
+back out with **Undo**. The rest of the reason is
+behind the card's ⓘ. The branch's name and what the buttons do with it are under **Details**.
 
 | The card says | What to do |
 |---|---|

@@ -57,9 +57,8 @@ where the judge cannot look, it runs:
   (`robocopy x <runtime> /MIR`), and code that reads its place from `KOLONI_RUNTIME_ROOT`, are not refused at Full access.
 - **KOLONİ's own address**, through a port the line builds, another name of this computer from its hosts file, or a script
   that calls it.
-- **Code handed on** through `find -exec sh -c`, `script -c` or a git alias, a shutdown or a stop of KOLONİ hidden there,
-  and a stop written unusually (`Stop-Process <id>` without `-Id`).
-- **A stop KOLONİ cannot read** (`Get-Process python | Stop-Process`, `kill $(cat x.pid)`) goes to the judge at Full
+- **Code handed on** through `find -exec sh -c`, `script -c` or a git alias, a shutdown or a stop of KOLONİ hidden there.
+- **A stop KOLONİ cannot read** (`pkill -f "python server.py"`, `kill $(cat x.pid)`) goes to the judge at Full
   auto, told what KOLONİ runs as. If the judge wrongly calls it fine, KOLONİ and its agents may be stopped. Unlike the
   others here it does not run where no judge reads it.
 - **Long lines**: past 16,000 characters, past a single command longer than 4,000, or past a first quote KOLONİ cannot
@@ -175,8 +174,9 @@ model's reading.
   can be left out so (`secrets/README`). A secret under another name (`password.txt`, a token in `.yarnrc.yml`) goes in,
   unless it holds a value KOLONİ knows. A file left out is never deleted.
 - **What an agent itself writes under such a name is committed.** The Orchestrator is told the names before it takes the
-  work in. A new file git ignores stays in the copy, and so does a file KOLONİ copied in for the agent (your `.env`): work whose
-  commits hold that one is not taken in, even on your click.
+  work in. A new file git ignores does not come in: it is
+  [deleted with the copy](../use/workspace.md#run-the-app), and the card names it. Nor does a file KOLONİ copied in for the
+  agent (your `.env`): work whose commits hold that one is not taken in, even on your click.
 - **A file in a folder named like a secret** (`conf/.env/x.txt`) goes into a branch: its own name counts.
 - **`git clean -ffdx` in the project removes the agents' worktrees** with their uncommitted work. `git clean -fdx` removes
   KOLONİ's records of them; a worktree without its record stays until you delete it.

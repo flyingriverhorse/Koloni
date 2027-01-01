@@ -967,7 +967,7 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await expect(page.getByRole('button', { name: /^Release notes/ })).toContainText('Coder, Orchestrator')
     await page.getByRole('button', { name: /^Release notes/ }).click()
     await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setViewportSize({ width: 1280, height: 1030 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
