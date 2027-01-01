@@ -21,7 +21,7 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
-## [0.2.5] - 2027-01-01
+## [0.2.5] - 2027-01-02
 
 ### Added
 
