@@ -361,7 +361,7 @@ LOOK_AT_IT = (
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
     "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
-    "look at."
+    "look at. Delete what your tries left outside the project, a copy of the user's records first."
 )
 
 

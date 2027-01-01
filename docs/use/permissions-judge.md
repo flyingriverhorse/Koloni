@@ -33,8 +33,9 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
 - the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, or one git has in the
-  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`) is shown where the agent wrote just
-  that text in this answer. Any other, such as one that was downloaded, is not shown, except where
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`) is shown whoever wrote it: one
+  an agent copied there, changed or downloaded is marked as not on record as an agent's, and words in it that read like
+  orders are told to the judge as such. In the project, one that is on no record and not in git is not shown, except where
   KOLONİ itself runs the line to [measure a way](best-way.md#what-is-measured). On a line of several commands
   the first three are shown, in whichever part they stand, a pipe's later one too (`echo. | cmd /c .\x.bat`). So is one
   that a program is handed whose name stands in a variable (`& $ps5 -File .\x.ps1`); which program that is, KOLONİ says it
@@ -155,7 +156,7 @@ Stopping only an agent that works on after its answer leaves your message's word
 - **A key written in a script reaches the judge's provider** with the script's text, where KOLONİ does not know the
   value as a secret.
 - **A script is read only in part**: its first 16 KB, not what it imports, not a tool an agent changed but did not write,
-  not a new file an agent made by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
+  not a new file an agent made in the project by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
   judge sees the text, but not that an agent changed it. An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.
 - **Files the Orchestrator made by a command**, in the project itself, are not told to be its own: only that no file of that
