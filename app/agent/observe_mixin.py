@@ -312,7 +312,7 @@ class ObserveMixin:
             shared = shared or watch.shared
             beside = watch.copy is None and (shared or _no_own_writes(ctx))
             recorded = self._record_found(
-                ctx, transcript, found, how, parent, watch.copy, named, shared
+                ctx, transcript, found, how, parent, watch.copy, named, shared, watch.unwritten
             )
             made, watch.view.made = watch.view.made, set()
             await self._record_made(ctx, watch.view.root, made, watch.copy)
@@ -374,6 +374,7 @@ class ObserveMixin:
         copy: copies.Copy | None = None,
         named: Collection[str] = (),
         shared: bool = False,
+        unwritten: set[str] | None = None,
     ) -> set[str]:
         """Write down files that differ from what they last held; returns their paths.
         `copy`: the working copy they were found in - then the changes are on record
@@ -381,7 +382,8 @@ class ObserveMixin:
         changes is written down: a file another agent's changes brought into it
         (`Copy.refresh`) is not the CLI's doing. `named`: as `_look`'s - its own, whatever it was
         started with (agy, reading only, by the user's own settings). `shared`: another chat's
-        agent may have written what is not `named` (`_Watch.shared`)."""
+        agent may have written what is not `named` (`_Watch.shared`). `unwritten`: its watch's, of
+        the files past the most one look writes down."""
         if copy is not None:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
@@ -428,6 +430,23 @@ class ObserveMixin:
         found = [one for one in found if one[0] not in hidden]
         if not found:
             return hidden
+        seen = {one[0] for one in found}
+        unwritten = set() if unwritten is None else unwritten
+        # (one it made unrecorded is new when it is first written down, and no news once gone)
+        found = [
+            (path, None if path in unwritten else before, after)
+            for path, before, after in found
+            if after is not None or path not in unwritten
+        ]
+        unwritten -= seen
+        # The files nearest the project's top first: a library put into a folder of its own took all
+        # the places, and the letter it was for was on no record (live, 1 Jan 2027).
+        # shortcut: work deeper than the heap beside it is still passed over; count by folder then.
+        if len(found) > MAX_CHANGES_PER_LOOK:
+            found.sort(key=lambda one: one[0].count("/"))
+        unwritten |= {one[0] for one in found[MAX_CHANGES_PER_LOOK:] if one[1] is None}
+        if not found:
+            return hidden | seen
         message_id = transcript.take()  # one look is one step, however many files
         for relative, before, after in found[:MAX_CHANGES_PER_LOOK]:
             name = (
@@ -478,7 +497,7 @@ class ObserveMixin:
                 message_id,
                 parent,
             )
-        return hidden | {relative for relative, _before, _after in found}
+        return hidden | seen
 
     def _other_chats(
         self: "AgentRunner", ctx: Ctx, found: list[tuple[str, str | None, str | None]]

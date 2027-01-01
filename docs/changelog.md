@@ -85,6 +85,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
   word of it.
 - **Agents**: in Native with Claude Code, a Tester or another role that only looks is told from the start that a trial
   script goes into the temp folder. Claude Code sometimes stopped one that found out on its own, and nothing was tried.
+- **Work**: when an agent makes a great many files at once, such as a library it needs for the job, the files it made for
+  you are still on record. Before, the library took all the places, and the chat's last line named only files that were
+  already gone.
+- **Chat**: the last line under an answer names the Word, Excel and PDF files and the pictures it made in the project.
+  Before, it could say "Nothing of this answer is in the project now" beside the letter you had asked for.
+- **Work**: on a phone, a report with a long line of code is no longer cut off at both sides.
 - **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
   that reaches KOLONİ's own folder.
 - **Judge**: a script of more than 4,000 characters that ends a program it started itself goes to the judge, as a short

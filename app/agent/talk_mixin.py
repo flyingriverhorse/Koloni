@@ -1378,7 +1378,9 @@ class TalkMixin:
                     ShownFile.conversation_id == ctx.cid, ShownFile.agent_id == ctx.agent_id
                 )
             )
-        wanted = sorted(rel for rel in paths if rel not in had and views.made_here(rel))
+        # (nearest the project's top first, as `_record_found`: not a library's own templates)
+        wanted = [rel for rel in paths if rel not in had and views.made_here(rel)]
+        wanted.sort(key=lambda rel: (rel.count("/"), rel))
         if left <= 0 or not wanted:
             return
 
