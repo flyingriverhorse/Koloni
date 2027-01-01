@@ -14,7 +14,13 @@ from app.agent import TERMINAL, AgentRunner, plan_document
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import approved_work
-from app.api.conversations import new_turn, project_of, queue_or_start, refuse_above_shown
+from app.api.conversations import (
+    new_turn,
+    on_its_own,
+    project_of,
+    queue_or_start,
+    refuse_above_shown,
+)
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.db.models import Agent, Conversation, Message, Run, now
@@ -104,6 +110,7 @@ async def send_again(
     conversation = session.get_one(Conversation, run.conversation_id)
     refuse_above_shown(conversation, body.shown_level if body else None)
     _over(session, conversation, bool(body and body.over_budget))
+    on_its_own(session, run)  # (the work it was to go into ended with the restart)
     queue_or_start(session, run)
     # The newest turn: last in the chat, in what its Lead is given and in the queue.
     run.ended_at, run.created_at = None, now()

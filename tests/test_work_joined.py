@@ -4,6 +4,7 @@ where the work is an approved plan's. Their message stays their own word: whose 
 is as it was (`chain_of`, never `request_of`)."""
 
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -220,6 +221,50 @@ def test_work_past_its_token_limit_takes_no_message_with_it(make_client, wait_ru
     gate.release()
 
 
+def test_one_queued_leaves_work_that_passes_its_token_limit_before_it_starts(
+    make_client, wait_run, project_dir
+):
+    held = Gate()
+    plan = text("1. E\n2. F")
+    client, _model, cid, _work, coder, tester = working(
+        make_client, wait_run, project_dir, held.step(text("so far")), plan, text("x"), text("x")
+    )
+    one = now(client, cid, "how far is it?").json()["run"]["id"]
+    held.wait_partial()
+    url, own = f"/api/conversations/{cid}/messages", {"Origin": "http://127.0.0.1:8790"}
+    later = client.post(url, json={"content": "and D too"}, headers=own).json()["run"]
+    assert (later["status"], later["woken_by"], later["plan_turn"]) == ("queued", one, False)
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 1000}, headers=own)
+    with client.app.state.session_factory() as session:
+        _agent(session, one, spent=5000, name="Earlier")
+        session.commit()
+    held.release()
+    run = run_of(wait_run(client, cid, later["id"]), later["id"])
+    assert (run["status"], run["woken_by"], run["plan_turn"]) == ("completed", None, True), run
+    coder.release()
+    tester.release()
+
+
+def test_one_sent_again_after_a_restart_is_a_message_of_its_own(make_client, wait_run, project_dir):
+    client, _model, cid, work, coder, tester = working(
+        make_client, wait_run, project_dir, text("read"), text("1. E\n2. F"), text("x"), text("x")
+    )
+    run = now(client, cid, "and D too").json()["run"]
+    assert (run["woken_by"], run["plan_turn"]) == (work, False)
+    wait_run(client, cid, run["id"])
+    with client.app.state.session_factory() as session:  # (as a restart leaves one still queued)
+        row_ = session.get_one(Run, run["id"])
+        row_.status, row_.started_at = "interrupted", None
+        session.commit()
+    own = {"Origin": "http://127.0.0.1:8790"}
+    again = client.post(f"/api/runs/{run['id']}/send", json={}, headers=own).json()["run"]
+    assert (again["woken_by"], again["plan_turn"]) == (None, True)
+    wait_run(client, cid, run["id"])
+    coder.release()
+    tester.release()
+
+
 def test_one_taken_out_of_the_queue_is_no_answer_of_the_work(make_client, wait_run, project_dir):
     held = Gate()
     client, _model, cid, work, coder, tester = working(
@@ -283,6 +328,7 @@ def test_the_plans_words_ask_for_nothing_in_a_message_into_its_work(client, join
         plan.content, plan.typed, plan.pasted = f"{APPROVED}1. Push it to main", "make a page", []
         said = session.query(Message).filter_by(run_id=new).one()
         said.content, said.typed, said.pasted = "and a button", "and a button", []
+        said.created_at = plan.created_at + timedelta(seconds=1)
         session.get_one(Run, new).woken_by = work if joined else None
         woken = Run(conversation_id=cid, status="running", woken=True, woken_by=new)
         session.add(woken)

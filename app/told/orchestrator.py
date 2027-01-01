@@ -121,7 +121,7 @@ STEPS_SO_FAR = (
 )
 # ...and in an answer to what the user wrote while that request's agents work on (`work_joined`).
 STEPS_GO_ON = (
-    "The user wrote while the work on your list of steps goes on:\n{steps}\n"
+    "The user wrote while the work on your list of steps was going on:\n{steps}\n"
     "What they ask for now is part of that work: send the same list with update_plan, the done "
     "ones marked completed, and go on. What they add is a new step of it. What they no longer "
     "want is left_out, with why, and you stop the agent at work on it (stop_agent). Ask for no "

@@ -1001,6 +1001,17 @@ def requeued(
     return runs
 
 
+def on_its_own(session: Session, run: Run) -> None:
+    """A turn of the user's not begun yet leaves the work it was to go into (`work_joined`), where
+    it went into one: planned first where the chat plans first. Not committed."""
+    if run.woken_by and not run.woken:
+        conversation = session.get_one(Conversation, run.conversation_id)
+        run.woken_by = None
+        run.plan_turn = (
+            conversation.plan_first == "plan" and project_of(session, conversation) is not None
+        )
+
+
 def queue_or_start(session: Session, run: Run) -> None:
     """A turn the user sends: running, or queued behind a turn of its conversation that is
     not over yet (`new_turn`, `app.api.runs.send_again`)."""

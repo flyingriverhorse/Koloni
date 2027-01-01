@@ -32,9 +32,10 @@ of its own, but the same [list of steps](chat-and-canvas.md#the-steps-of-a-job) 
     - `/plan` or `/spec` with a job after it, and `/best`.
     - A message in a new or another topic.
     - A message while a plan is being written or waits for your word: it is about that plan.
-    - With Plan first or Spec and plan on, a message while work goes on that has no plan you approved. It is planned first, as any.
+    - With Plan first or Spec and plan on, a message you wrote while no approved work was going on. It is planned first, as any.
     - A message sent once no agent is at work any more.
-    - A message sent once that work is over its token limit. It starts from zero.
+    - A message sent once that work is over its token limit, or one that still waits its turn when it gets there. It starts from zero.
+    - A message that still waited its turn when KOLONİ restarted, once you send it again.
 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 

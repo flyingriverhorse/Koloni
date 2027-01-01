@@ -746,6 +746,8 @@ class RecordMixin:
 
     def start_next(self: "AgentRunner", cid: str) -> None:
         """Start the oldest queued run of a conversation, if nothing else is running."""
+        from app.api.conversations import on_its_own  # (it imports this package)
+
         if self._closing:
             return
         with self._factory() as session:
@@ -757,6 +759,8 @@ class RecordMixin:
             if not runs or runs[0].status != "queued":
                 return
             run = runs[0]
+            if self._over_tokens(session, run.id):  # (passed since it was sent: `work_joined`)
+                on_its_own(session, run)
             run.status, run.started_at = "running", now()
             session.commit()
             run_id, payload = run.id, run_out(run)
