@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.agent import own_lines, own_stage, waiting
+from app.db.models import now
 from tests.conftest import scaled
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_own_stage import committed, index, staged_own, users, wrote
@@ -295,8 +296,9 @@ def test_a_commit_that_swept_one_file_whole_is_not_said_of_one_staged_with_own(r
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
     monkeypatch.setattr(waiting, "own_texts", lambda _factory, _cid, path: rows[path])
     told = {run(repo, "rev-parse", "HEAD")[:12]}
-    said = waiting.commits_not_yours(None, "c", repo, head, set(), told)
-    assert "were in a.js and" in said, said
+    began = (now(), {*names})
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), told, began=began)
+    assert "were in a.js before" in said, said
 
 
 def test_a_look_past_its_time_or_of_too_many_equal_lines_is_refused(monkeypatch):

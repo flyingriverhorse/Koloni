@@ -474,25 +474,19 @@ CLOCKS = timedelta(milliseconds=50)
 
 
 def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Began) -> set[str]:
-    """K365: of `paths`, the build output (`UNREAD_FOLDERS`) a command of the chat's agents wrote or
-    deleted in the project since `began`. No look keeps a record of what changes in those folders,
-    so by what the disk says: it held no change of others' as the answer began, and was written
+    """K365: of `paths`, what a command of the chat's agents wrote in the project since `began`: a
+    build's output, a file a script made or mended (K442). No record names these, so by what the
+    disk says: it held no change of others' as the answer began, and was written
     last while such a command ran - not a server, nor one of an agent in a working copy. A deleted
-    one has no time of its own: its folder's stands in, the nearest one left of the build folder.
-    shortcut: one the user saved, or deleted, in a build folder while a command ran is taken for
+    one has no time of its own: in a build folder (`UNREAD_FOLDERS`) its folder's stands in, the
+    nearest one left of it; elsewhere it is not known.
+    shortcut: one the user saved while a command ran is taken for
     the command's - over its whole run: minutes, or most of the turn for one a CLI has in the
-    background; and any folder of such a name counts, one of hand-written files too. And what a
-    command changed outside those folders is not looked at: where no record says whose it is, the
-    user may have saved it in their editor meanwhile (told, as ever); a look at the project
-    before and after each command could say, if that is told too often."""
+    background; a look at the project before and after each command could say, if that is missed."""
     if cid is None or began is None:
         return set()
     since, dirty = began
-    asked = [
-        path
-        for path in paths
-        if (key := path_key(path)) not in dirty and UNREAD_FOLDERS & {*key.split("/")[:-1]}
-    ]
+    asked = [path for path in paths if path_key(path) not in dirty]
     if not asked:
         return set()
     with factory() as session:
@@ -514,6 +508,39 @@ def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Beg
     return {path for path in asked if any(a <= _written(root, path) <= b for a, b in ran)}
 
 
+def made_in_answers(factory, cid: str, root: Path, paths: Iterable[str], began: Began) -> set[str]:
+    """Of `paths`, changed as an answer of the chat begins, those last written since `began` while
+    an earlier one ran, or a command of its agents between two: the chat's own, left uncommitted.
+    Not one that held someone else's change before that, whoever wrote it last."""
+    if began is None:
+        return set()
+    since, dirty = began
+    with factory() as session:
+        times = select(Run.started_at, Run.ended_at).where(
+            Run.conversation_id == cid, Run.started_at.is_not(None), Run.ended_at >= since
+        )
+        commands = (
+            select(Command.started_at, Command.ended_at)
+            .join(Run, Run.id == Command.run_id)
+            .where(
+                Run.conversation_id == cid,
+                Command.started_at >= since,
+                Command.ended_at.is_not(None),
+                Command.keep_running.is_(False),
+            )
+        )
+        ran = [
+            ((started - CLOCKS).timestamp(), (ended + CLOCKS).timestamp())
+            for asked in (times, commands)
+            for started, ended in session.execute(asked)
+        ]
+    return {
+        path
+        for path in paths
+        if path_key(path) not in dirty and any(a <= _written(root, path) <= b for a, b in ran)
+    }
+
+
 def _written(root: Path, path: str) -> float:
     """When `path` was last written or made, or the nearest folder left of a deleted one - 0.0 where
     its whole build folder is gone: the folder over it changes with any other file. (Made too: one
@@ -521,7 +548,7 @@ def _written(root: Path, path: str) -> float:
     at = root / path
     while at != root and not os.path.lexists(at):
         at = at.parent
-    if not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
+    if at != root / path and not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
         return 0.0
     try:
         seen = at.lstat()
@@ -567,8 +594,8 @@ def _whose_now(
 
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
-    others = [path for path, one in by.items() if one != "yours"]
-    by |= dict.fromkeys(built(factory, cid, root, others, began), "yours")
+    made = built(factory, cid, root, paths, began)
+    by |= dict.fromkeys(made, "yours")
     until = time.monotonic() + own_stage.MOST_SECONDS
     for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
         left = None
@@ -578,7 +605,12 @@ def _whose_now(
             own_lines.UNTIL.reset(token)
         by[path] = {True: "mixed", False: "theirs", None: "unsure"}[left]
     for path in paths:  # (one only seen to change while its CLI worked: maybe the user's save)
-        if cid and by[path] == "yours" and own_stage.watched(factory, cid, root, path):
+        if (
+            cid
+            and by[path] == "yours"
+            and path not in made
+            and own_stage.watched(factory, cid, root, path)
+        ):
             by[path] = "unsure"
     return by
 
@@ -681,8 +713,12 @@ def commits_not_yours(
     committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
-    the files as it said them), `COMMIT_UNSEEN`. What a command of the chat's built is its own
-    (`built`), where it is on disk as committed. None where none.
+    the files as it said them), `COMMIT_UNSEEN`. None where none.
+    Only a file that held someone else's change as the answer began (`began`; not known: none). Any
+    other was changed in it, often by a command no record names - a PDF it printed, a program it
+    built, a script's edit -, and was said to be the user's 21 times of 21 in our trials.
+    shortcut: what the user saves while the answer runs and it then commits is not said; look at
+    the files before and after each command if that is missed.
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
@@ -722,19 +758,14 @@ def commits_not_yours(
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
         }
-        others = [
-            path
-            for path, (now, one) in by.items()
-            if one != "yours" and copies.digest(root / path) in now
-        ]
-        for path in built(factory, cid, root, others, began):
-            by[path] = (by[path][0], "yours")
+        before = {path for path in by if path_key(path) in (began[1] if began else ())}
         # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
-        beside = any(one != "theirs" for _now, one in by.values())
+        beside = any(one != "theirs" or path not in before for path, (_now, one) in by.items())
         files = [
             path
             for path, (now, one) in by.items()
-            if (one == "mixed" or (beside and one == "theirs"))
+            if path in before
+            and (one == "mixed" or (beside and one == "theirs"))
             and (
                 copies.digest(root / path) in now
                 or sha[:12] in told

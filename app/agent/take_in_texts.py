@@ -460,9 +460,8 @@ COMMIT_UNSEEN = (
     + TAKE_BACK
 )
 COMMIT_NOT_YOURS = (
-    "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
-    "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
-    + TAKE_BACK
+    "The commit {sha} ({subject}) also holds changes that were in {files} before this answer "
+    "began. If they were yours and not ready, " + TAKE_BACK
 )
 # G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
 # was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -
