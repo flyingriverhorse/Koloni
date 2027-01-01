@@ -640,11 +640,23 @@ _REPLACES = re.compile(
 )
 
 
+# A command that goes on over its line's end: `rm -rf \\`, a backtick, PowerShell's `rm a,`, `$d =`.
+# With its next line read as a command of its own, `ls <folder>` there was a look (1 Jan 2027).
+_ENDS_OPEN = re.compile(r"(?:[\\`]|(?<=[,=+]))[ \t]*\r?\n")
+# ...and a text handed to what runs its words.
+_XARGS_FED = re.compile(r"(?i)(?<![\w.-])xargs(?![\w.-])[^\n]*<<")
+
+
+def _joined(line: str) -> str:
+    """A line with each command that goes on over a line's end on one (`_ENDS_OPEN`)."""
+    return _ENDS_OPEN.sub(" ", line)
+
+
 def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
     (`; rm $_`; not `$?`, a number)."""
-    return bool(re.search(r"\$(?!\?)", line)) or _piped_on(line)
+    return bool(re.search(r"\$(?!\?)", line) or _XARGS_FED.search(line)) or _piped_on(line)
 
 
 def _piped_on(line: str) -> bool:
@@ -712,6 +724,7 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
     Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
+    line = _joined(line)
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -1140,17 +1153,22 @@ def past_texts(line: str, powershell: bool) -> str:
 # The folder of its screenshots made, and nothing else: what an agent does before it puts a picture
 # there (1 Jan 2027, live). Not the folder let free: the profile is one `..` away from it.
 _MAKES_SHOTS = re.compile(
-    r"(?i)\s*(?:mkdir|md)(?:\s+-p|\s+-force)?\s+([\"']?)\.koloni[\\/]browser[\\/]shots[\\/]?\1"
+    r"(?i)\s*(?:mkdir|md|(?:new-item|ni)(?:\s+-force)?\s+-(?:itemtype|type)\s+directory)"
+    r"(?:\s+-p|\s+-force)?(?:\s+-path)?\s+([\"']?)\.koloni[\\/]browser(?:[\\/]shots)?[\\/]?\1"
     r"(?:\s+-force)?\s*(\|\s*out-null\s*)?"
 )
 
 
+# What may take that path up again: sh's `$_` with a path after it, PowerShell's `$Error`, a text
+# handed in (`xargs rm <<E`).
+_TAKES_MADE = re.compile(r"(?i)\$\{?(?:_\}?[\"']?[\\/]|error\b)|<<|@[\"']")
+
+
 def _makes_shots(line: str, piece: str) -> bool:
-    """Whether a piece of a line only makes that folder, its path handed to nothing: thrown away, or
-    `_alone` (sh's `$_` after it would be it)."""
+    """Whether a piece of a line (`_joined`) only makes that folder, its path handed to nothing:
+    thrown away, or `_alone`."""
     made = _MAKES_SHOTS.fullmatch(piece)
-    thrown = made and made[2] and not re.search(r"\$\{?_\}?[\"']?[\\/]", line)
-    return bool(thrown or made and _alone(line, piece))
+    return bool(made and not _TAKES_MADE.search(line) and (made[2] or _alone(line, piece)))
 
 
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
@@ -1160,7 +1178,7 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
     it (`_listed_alone`)."""
-    line = _done(line, root)
+    line = _joined(_done(line, root))
     line = "".join(
         " "
         if _looks(one.split("|")[0])

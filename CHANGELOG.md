@@ -245,6 +245,7 @@ How to write an entry (every release looks the same):
 
 ### Security
 
+- **Limits**: a delete that goes on over the end of its line (`rm -rf \`, then `ls .koloni/worktrees`) was read as two commands, the second a harmless look. It is one now: the agents' working copies, their browser's profile and KOLONİ's own code are not reached that way.
 - **Dependencies**: `js-yaml` 4.3.3, a tool used only to build the page's types; the version before it had a known hole.
 - **Full auto's judge**: a key KOLONİ knows that lies where a long command is cut is hidden whole; its first half was shown. And where a provider says the question is too large, a shorter one is asked. That was taken for "no room", and the command could run unjudged ([docs](docs/use/permissions-judge.md#when-it-is-asked)).
 - **Browser**: a page an agent only tries can no longer start a program on your screen by itself. A form that writes an e-mail opened your mail program as an agent tried the page. Now the agent is told the address the page would open, such as `mailto:`. Agents still open programs on purpose, your mail program too, with **Use this computer** ([docs](docs/tools/built-in.md#browser)).

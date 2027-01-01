@@ -406,7 +406,22 @@ def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
             r"if (Test-Path $e) { & $e; mkdir .koloni\browser\shots -Force | Out-Null; python a.py }",
             False,
         ),
+        ("New-Item -ItemType Directory -Force .koloni/browser | Out-Null; python a.py", False),
+        (r"ni -Force -ItemType Directory -Path '.koloni\browser\shots' | Out-Null", False),
+        ("New-Item -ItemType Directory .koloni/browser/profile-a", True),
+        ("New-Item -ItemType Junction .koloni/browser/shots -Target .koloni/browser/p", True),
+        ("New-Item -ItemType Directory -Force .koloni/browser | Remove-Item -Recurse", True),
+        ("New-Item -ItemType File -Force .koloni/browser", True),
+        ("(New-Item -ItemType Directory -Force .koloni/browser).Delete($true)", True),
+        ("$d = New-Item -ItemType Directory -Force .koloni/browser; cp -r $d/profile-a x", True),
         ("mkdir .koloni/browser/shots | Out-Null; cp -r $_/../profile-a x", True),
+        ("try { python a.py } catch {}\nmkdir .koloni/browser/shots | Out-Null", False),
+        # (an argument of the line before it; the error a second making leaves; a text handed in)
+        ("rm -rf \\\nmkdir -p .koloni/browser", True),
+        ("$d =\nmkdir .koloni/browser | Out-Null\nrm -r $d", True),
+        ("rm -r a,\nmkdir .koloni/browser | Out-Null", True),
+        ("mkdir .koloni/browser | Out-Null; rm -r $Error[0].TargetObject", True),
+        ("xargs rm -r <<E\nmkdir .koloni/browser | Out-Null\nE", True),
         ("mkdir -p .koloni/browser/profile-a", True),
         ("mkdir -p .koloni/browser/shots/../profile-a", True),
         ("mkdir -p .koloni/browser/shots && cp -r $_/../profile-a x", True),
@@ -422,3 +437,24 @@ def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
 )
 def test_only_making_the_screenshots_folder_is_let_by(tmp_path, line, shut):
     assert own_data.reaches_shut(line, tmp_path) is shut
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        # (1 Jan 2027, a security read: the second line, a look by itself, was the delete's word)
+        ("rm -rf \\\nls {at}", True),
+        ("rm -rf a \\\nls {at}", True),
+        ("Remove-Item -Recurse `\nls {at}", True),
+        ("rm -r a,\nls {at}", True),
+        ("xargs rm -r <<E\nls {at}\nE", True),
+        ("python a.py\nls {at}", False),
+        ("ls \\\n{at}", False),
+        ("try { a } catch {}\nls {at}", False),
+        ("cat > n.txt <<'E'\nhello\nE\nls {at}", False),
+    ],
+)
+def test_a_command_that_goes_on_over_its_lines_end_is_one(tmp_path, line, shut):
+    assert own_data.reaches_shut(line.replace("{at}", ".koloni/worktrees"), tmp_path) is shut
+    code = f'"{(own_data.REPO_ROOT / "app").as_posix()}"'
+    assert own_data.reaches_own(line.replace("{at}", code), tmp_path) is shut
