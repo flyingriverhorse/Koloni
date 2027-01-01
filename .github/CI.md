@@ -127,8 +127,9 @@ newer Python by hand (`py -3.14`).
 - **Releases** need nothing more: `release-drafter.yml` and `release.yml` use the run's own
   `GITHUB_TOKEN` with `contents: write` on the one job that writes. To release: set the version in
   `pyproject.toml`, move the `[Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, set the wheel's
-  address in `docs/getting-started/install.md` to the version (a test holds it to that), and merge to
-  `main`; the release and its tag `vX.Y.Z` (at the merge commit) come out by themselves. Check the
+  address in `docs/getting-started/install.md` and `quick-start.md` to the version (a test holds them
+  to that), and merge to `main`; the release and its tag `vX.Y.Z` (at the merge commit) come out by
+  themselves. Check the
   notes first with `python .github/scripts/release_notes.py --ready`; notes longer than GitHub
   takes (125,000 characters; 0.2.0's were 147,527) come out shortened, whole sections' entries
   left out - Fixed first, then Changed, Removed, Added, Security - each as one line that points at

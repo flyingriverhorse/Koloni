@@ -4,9 +4,28 @@ From nothing to a first finished piece of work, in five steps.
 
 ## 1. Install and start { #1-install-and-start }
 
-You need [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/), Python 3.12, 3.13 or 3.14, and
-[Node.js](https://nodejs.org/en/download) 24.
-Open a terminal where KOLONİ's folder should go, and run:
+You need [Git](https://git-scm.com/downloads). Open a terminal and run these two lines; they bring all the rest:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    & "$HOME/.local/bin/uv" tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    ```
+
+=== "macOS and Linux"
+
+    ```bash
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ~/.local/bin/uv tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    ```
+
+Then open a new terminal and type `koloni`. Where your data goes and how to update: [Install](install.md#in-two-lines).
+
+### Or from the source folder { #from-the-source-folder }
+
+This way lets you change KOLONİ's code. It also needs [uv](https://docs.astral.sh/uv/), Python 3.12, 3.13 or 3.14, and
+[Node.js](https://nodejs.org/en/download) 24. Open a terminal where KOLONİ's folder should go, and run:
 
 === "Windows (PowerShell)"
 
@@ -37,7 +56,11 @@ Open a terminal where KOLONİ's folder should go, and run:
 "Running scripts is disabled on this system"? See [When Windows refuses
 npm](install.md#windows-refuses-npm).
 
-The last line starts KOLONİ. It prints a link and opens it in your browser:
+The last line starts KOLONİ.
+
+### The first start
+
+Either way, KOLONİ prints a link and opens it in your browser:
 
 ```
 KOLONİ is open at http://127.0.0.1:8790/#key=…

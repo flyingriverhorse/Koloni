@@ -1,8 +1,8 @@
 # Install
 
 There are two ways: [two lines](#in-two-lines), or [from the source folder](#install-and-start), which needs a few tools
-more and lets you change KOLONİ's code. The [Quick start](quick-start.md) has the source folder's commands and goes on to
-a first piece of work.
+more and lets you change KOLONİ's code. The [Quick start](quick-start.md) has the commands of both and goes on to a first
+piece of work.
 
 ## What you need
 

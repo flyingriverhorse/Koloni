@@ -1,7 +1,7 @@
 # Run from source
 
-KOLONİ always runs from its source folder: [Install](../getting-started/install.md) sets it up. This page is about working
-on it.
+To change KOLONİ's code, run it from its source folder: [Install](../getting-started/install.md#install-and-start) sets
+that up. A KOLONİ [installed in two lines](../getting-started/install.md#in-two-lines) has no source folder to work in.
 
 ## Live reload for the page
 

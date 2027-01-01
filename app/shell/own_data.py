@@ -106,6 +106,9 @@ _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
     r"|local-server\.json|skills|voice|page|restore(?:[.-][\w.-]*)?)(?![\w-])"
 )
+# An installed KOLONİ's data by the end of its path, which is the same on every machine: the folder
+# before it may be worked out (`[Environment]::GetFolderPath(...) + '\KOLONI\runtime\...'`).
+_INSTALLED_AT = re.compile(r"(?<![\w.-])koloni/runtime/([\w.-]+)")
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
 # quadratic, 1.3 s on 16 KB)
@@ -417,9 +420,12 @@ def _variable_held(text: str) -> bool:
 def _tail_held(text: str, roots: tuple[str, ...]) -> bool:
     """Whether a variable that holds a folder above a runtime root stands before the rest of the way
     to a held folder there: `Join-Path $env:LOCALAPPDATA 'KOLONI\\runtime\\data\\x'`,
-    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`.
+    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`; or, of an installed KOLONİ, whether
+    that rest stands there at all (`_INSTALLED_AT`).
     shortcut: words alone that say both, in this order, are read so too (a commit's message on where
     the database lies); leave such a text out if one is refused."""
+    if INSTALLED and any(map(_HELD.match, _INSTALLED_AT.findall(_slashed(text)))):
+        return True
     return any(_spelt_in(after, tails) for after, _above, tails in _after_variables(text, roots))
 
 
@@ -757,13 +763,15 @@ def _hands_on(line: str) -> bool:
 
 
 def _gives_anew(line: str) -> bool:
-    """Whether a line may give a variable it reads another value: `read HOME; rm $HOME`."""
+    """Whether a line may give a variable it reads another value: `read HOME; rm $HOME` (not where
+    the name is a folder's in a path: `/home/me`)."""
     names = {found[1] for found in _READ_VARIABLE.finditer(line)}
     rest = _READ_VARIABLE.sub(
         lambda found: found[0] if _GIVEN.match(line, found.end()) else " ", line
     )
+    name = f"(?:{'|'.join(map(re.escape, names))})"
     return bool(names) and bool(
-        re.search(rf"(?i)(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)", rest)
+        re.search(rf"(?i)(?<![\w\\/]){name}(?!\w)|(?<=[\\/]){name}(?![\w\\/])", rest)
     )
 
 
