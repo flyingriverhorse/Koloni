@@ -87,7 +87,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: work that is finished is not looked at again for what hardly ever happens. The Orchestrator had been told two things on when somebody looks again after a mend; now it is one: it tries the mend itself, and another look is only for a security hole it cannot try, or for a mend as big as new work ([docs](agents/roles.md#the-roles)).
+- **Chat**: where a report comes after the Orchestrator's answer, the new answer no longer quotes KOLONİ's own note as if you had written it, and it is told to keep to your language.
 - **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back. The Orchestrator is no longer told so of them either ([docs](use/source-control.md#your-own-unfinished-work)).
+- **Copilot** and **agy**: where the CLI's own check refuses a step, the agent is told that the check did, not you, so that its answer no longer says you refused it. A Copilot agent is told to ask you where only your word is missing.
 - **Copilot**: run **Native** on a Claude model, which `fusion` may pick too, it reaches KOLONİ's tools again. Before, KOLONİ refused its search for them, so it could not commit or open an agent. Agents on Copilot are also told its own names for KOLONİ's tools, and one that still gets a name wrong is told the right ones. Before, a run as a **Session** ended there with no answer.
 - **Chat**: an answer is not written twice where a command the agent left running in Claude Code, run **Native**, ends after it. What the agent still says then is a sentence in a paragraph of its own, and it is told to stop what it no longer needs, such as a server it tried a page on, before it answers.
 - **Chat**: what you write while the Orchestrator works stands where you said it, with its answer under it. Before, all you wrote during one answer stood in a row over it, and the answers came far below.
