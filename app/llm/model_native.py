@@ -4067,9 +4067,9 @@ class CopilotNativeClient(CodexNativeClient):
     # change. Its own file tools are file cards - create and edit, or apply_patch on models that
     # have no others; KOLONİ's write tools it has only read-only.
     rules = NATIVE_RULES + (
-        "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
-        "is yours (KOLONİ's write_file / edit_file where you have them), not a patch run as a "
-        "shell command (git apply, a patch piped into apply_patch in the shell)."
+        "\n\nKOLONİ's tools are named koloni-… here (koloni-ask_user). To change a file, "
+        "use your own: create and edit, or apply_patch where that is yours (KOLONİ's write_file / "
+        "edit_file where you have them), not a shell command (git apply, a patch piped into one)."
     )
 
     def __init__(

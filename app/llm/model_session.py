@@ -574,6 +574,7 @@ class CliSessionClient(KeepsSessions, CliStepClient):
     NO_SESSION: re.Pattern | None = None
     # What it is told besides SESSION_RULES where it is offered ask_user; "" for nothing.
     asks = ""
+    prefix = PREFIX  # how it names KOLONİ's tools to its model: what SESSION_RULES says
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
         """Always raises OwnStop: a session client runs a whole session (`run_session`), not one
@@ -677,7 +678,8 @@ class CliSessionClient(KeepsSessions, CliStepClient):
                     line = self._kept_line(line, resume)
                     env |= {self.kept_env: str(folder)} if self.kept_env else {}
                 asks = self.asks if f"{PREFIX}ask_user" in allowed else ""
-                rules = "\n\n".join(filter(None, (SESSION_RULES, asks, resume and RESUMED)))
+                named = SESSION_RULES.replace(PREFIX, self.prefix)
+                rules = "\n\n".join(filter(None, (named, asks, resume and RESUMED)))
                 arguments, prompt = await asyncio.to_thread(  # (its pictures are read)
                     self._given,
                     self._leveled(line, effort),
@@ -1100,6 +1102,7 @@ class CopilotSessionClient(CliSessionClient):
     # it is given KOLONİ's token, or finds gh's login. No other secret variable either.
     logins = frozenset()
     asks = ASKING_WORKS
+    prefix = COPILOT_PREFIX
     kept_env = "COPILOT_HOME"  # (its sessions are in its home: measured natively, and with -p)
     # Measured with -p, 22 Dec 2026: "Error: No session, task, or name matched '<id>'.", exit code
     # 1, nothing on stdout and nothing sent to a model.

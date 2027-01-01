@@ -119,6 +119,8 @@ def test_its_own_tool_search_goes_on_to_koloni_s_tools(
     )
     client.__exit__(None, None, None)
     assert "print('hi')" in json.dumps(seen["results"])  # (KOLONİ's tool, served after the search)
+    # (F1139, live: told Claude Code's names, haiku called mcp__koloni__list_dir and was stopped)
+    assert "koloni-read_file here" in seen["stdin"] and "mcp__koloni__" not in seen["stdin"]
 
 
 def test_what_auto_picked_is_on_record_also_when_the_session_is_stopped(
