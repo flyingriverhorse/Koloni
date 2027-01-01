@@ -76,7 +76,6 @@ from app.llm.model_cli import (
 )
 from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.model_session import (
-    COPILOT_FINDS,
     COPILOT_PREFIX,
     LET_GO,
     PREFIX,
@@ -1448,8 +1447,7 @@ class CodexNativeClient(CliStepClient):
             if what == "command_execution" and item.get("id") is not None:
                 (busy.add if phase == "started" else busy.discard)(str(item["id"]))
             await on_item(phase, item)
-            # (One that ends in the background opens no message: what is said on it is a paragraph.)
-            return said and what == "command_execution" and phase == "completed"
+            return said and (what, phase) == ("command_execution", "completed")  # (said on its end)
         return said
 
     async def _converse(  # noqa: C901
@@ -3663,10 +3661,9 @@ ROOT_PREFIX = (
     "-PassThru -ErrorAction Ignore)) {{ exit 1 }}; "
 )
 COPILOT_RUNS = ("powershell", "bash", "shell")
-# ...its search for the tools it may call, and its tool that only says what it is about to do: none
-# of these ran unasked.
-# shortcut: that last by its name as remembered, not measured; add any other that never acts.
-COPILOT_QUIET = ("report_intent", *COPILOT_FINDS, *COPILOT_FOLLOWS)
+# ...its search for tools (`COPILOT_FINDS`), its word of what it is about to do: none ran unasked.
+# shortcut: `report_intent` is a name remembered, not measured; add any other that never acts.
+COPILOT_QUIET = ("report_intent", "tool_search_tool", *COPILOT_FOLLOWS)
 # The line Copilot ends a shell tool's output with; nothing before it is the exit code.
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
