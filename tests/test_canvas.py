@@ -85,6 +85,13 @@ def test_a_place_kolonis_page_chose_is_kept_as_nobodys(drawn):
     assert now["line"] == drawn["line"] and "gone" not in now
 
 
+def test_a_group_with_no_place_of_its_own_leaves_its_things_where_the_page_had_them():
+    group = {"id": "g", "title": "G"}
+    drew = apply({}, put(group, {"id": "a", "text": "x", "in": "g"}), "model")
+    now = apply(drew, {"remove": ["g"], "laid": {"g": [200, 10], "a": [16, 44]}}, "user")
+    assert now["a"]["at"] == [216, 54] and "in" not in now["a"]
+
+
 def test_what_goes_takes_its_arrows_and_a_group_leaves_its_things_where_they_stood(drawn):
     assert list(apply(drawn, {"remove": ["offers", "line"]}, "model")) == ["ship", "choice"]
     assert "near" not in apply(drawn, {"remove": ["offers"]}, "user")["choice"]

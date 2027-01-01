@@ -45,10 +45,10 @@ def apply(things: dict[str, dict], patch: dict, by: str) -> dict[str, dict]:
     they do not move as another does - nobody's doing, so `placed_by` stays. `by`, model or user:
     who the change is of, whatever the patch says. NotTaken: all of it is refused."""
     now = {own: dict(one) for own, one in things.items()}
-    _remove(now, _list(patch, "remove"))
     for own, at in (patch.get("laid") or {}).items():
         if own in now and "at" not in now[own] and kind_of(now[own]) != "arrow":
             now[own]["at"] = _pair(own, "at", at, -FARTHEST, FARTHEST)
+    _remove(now, _list(patch, "remove"))  # (after it: what was in a group stays where that stood)
     for one in _list(patch, "put"):
         _put(now, one, by)
     _holds_together(now)
