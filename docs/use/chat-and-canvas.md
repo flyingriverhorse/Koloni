@@ -182,8 +182,8 @@ work, and who is at work and since when. Click the line for the whole list. Clic
   already". Where the Orchestrator gives no reason it reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done". A step of your approved plan that it only forgot to list stays as it was.
 - **Added on the way** stands under a step your approved plan did not have, with the reason if one was given. In a list of the
-  Orchestrator's own it stands under a step that came after work on the list had begun. Where another step went from the list in the
-  same go, or where the steps have no numbers, it does not: the new one may be an old step in other words.
+  Orchestrator's own it stands under a step that came after work on the list had begun. Where another step went from the list or got
+  other words in the same go, or where the steps have no numbers, it does not: the new one may be an old step in other words.
 - When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.

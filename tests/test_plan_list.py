@@ -213,6 +213,10 @@ def test_with_no_plan_a_step_that_came_once_work_had_begun_is_added():
     other = [{"id": n, "step": f"Other {n}", "status": "pending"} for n in range(1, 6)]
     assert added(other, steps) == added([*begun[:2], row(4)], begun) == []
     assert added(more, [{k: v for k, v in one.items() if k != "id"} for one in begun]) == []
+    # The new one put in the middle: known by the others' words, and not where one has other words.
+    new = row(3) | {"step": "New"}
+    assert added([*begun[:2], new, row(3) | {"id": 4}], begun) == [4]
+    assert added([*begun[:2], new, row(4) | {"step": "The last, and the new"}], begun) == []
 
 
 def states(steps):

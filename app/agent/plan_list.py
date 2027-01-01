@@ -258,7 +258,8 @@ def brought_up(
     plan is never lost: it keeps its words, and one the call dropped stands as it was - only the
     model says that one is left out (seen live: haiku forgot two of seven and did them, and they
     read "Left out"). One the plan did not have is `added`; with no such plan, one that came after
-    work on the list had begun, where no other is gone from it - else it may be that one, reworded.
+    work on the list had begun, where every other stands in its own words - else it may be an old
+    one (seen live: haiku put the new one in as 4, and the old 4 under it as 5, in other words).
     Any step that was done stays, done, where a call with ids drops it (models send what is left) -
     but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
@@ -271,6 +272,11 @@ def brought_up(
     kept = set() if unsaid else done
     goes_on = len(was) == len(before) and begun(before) and not anew
     goes_on = goes_on and was.keys() - numbered.keys() <= kept
+    goes_on = goes_on and all(
+        _same(one["step"]) in ("", _same(was[own]["step"]))
+        for own, one in numbered.items()
+        if own in was
+    )
     steps, reworded = [], []
     for own, one in numbered.items():
         if one["status"] == LEFT_OUT and own not in {**was, **approved}:
