@@ -53,7 +53,8 @@ def test_the_wheel_is_given_every_file_and_none_without_the_page(monkeypatch, tm
 
 def test_the_guides_install_line_names_no_older_version():
     guide = REPO_ROOT / "docs/getting-started"
-    pages = [REPO_ROOT / "README.md", guide / "install.md", guide / "quick-start.md"]
+    site = REPO_ROOT / "pages/index.html"
+    pages = [REPO_ROOT / "README.md", site, guide / "install.md", guide / "quick-start.md"]
     text = "".join(page.read_text(encoding="utf-8") for page in pages)
     found = set(re.findall(r"/v([\d.]+)/koloni_agent-([\d.]+)-py3", text))
     ours = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))

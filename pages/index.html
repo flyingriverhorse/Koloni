@@ -227,15 +227,15 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
     <tr><th scope="row">Permissions</th><td>Agents run commands with your own account; KOLONİ has no sandbox of its own. A new chat starts at Full auto: agents change files and run commands without asking you. KOLONİ’s judge, or the CLI’s own check, looks at some of them first, and can be wrong. At Full access nobody looks. What is deleted stays deleted. <a href="manual/use/permissions/">Permission levels</a></td></tr>
     <tr><th scope="row">Your code</th><td>What an agent reads goes to the provider of its model; a command to check may go to another. KOLONİ sends no telemetry. <a href="manual/security/privacy/">Privacy</a></td></tr>
     <tr><th scope="row">Your data</th><td>Most of it is in <code>runtime/</code> inside KOLONİ’s folder, API keys in plain text: keep it private. To remove KOLONİ, stop it, look in each project’s <code>.koloni/</code> for work you want, then delete those folders and KOLONİ’s own. <a href="manual/security/privacy/#deleting">What else to delete</a></td></tr>
-    <tr><th scope="row">Release</th><td>0.2.4, for one user on one machine, installed from source. New releases come often and can change how things work. <a href="manual/reference/known-limits/">Known limits</a> · <a href="manual/roadmap/">Roadmap</a></td></tr>
+    <tr><th scope="row">Release</th><td>0.2.5, for one user on one machine. New releases come often and can change how things work. <a href="manual/reference/known-limits/">Known limits</a> · <a href="manual/roadmap/">Roadmap</a></td></tr>
   </table>
 </section>
 
 <section class="block start" id="start">
   <div>
-    <h2>Start it from source.</h2>
-    <p>You need Python 3.12 to 3.14 with <a href="https://docs.astral.sh/uv/">uv</a>, Node.js 24, Git, and one model: a CLI you are signed in to, an API key or a llama.cpp server.</p>
-    <p>The last command opens KOLONİ in your browser, where First steps asks for a model, a folder and a message. Ctrl+C stops it; the same command starts it again. To update, stop it and run <code>scripts/update.ps1</code>, or <code>scripts/update.sh</code> on Linux and macOS.</p>
+    <h2>Start it in two lines.</h2>
+    <p>You need Git and one model: a CLI you are signed in to, an API key or a llama.cpp server. The first line installs <a href="https://docs.astral.sh/uv/">uv</a>, the second KOLONİ with a Python of its own.</p>
+    <p>Then open a new terminal and type <code>koloni</code>. It opens in your browser, where First steps asks for a model, a folder and a message. Ctrl+C stops it; <code>koloni</code> starts it again. <a href="manual/getting-started/install/#in-two-lines">Your data, updates, and the source folder</a></p>
     <p><a href="manual/getting-started/quick-start/">Your first project, step by step</a> <a href="#before">What it may do on your machine</a></p>
   </div>
   <div class="code">
@@ -245,22 +245,10 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
       <label><input type="radio" name="system" id="on-unix"><span>Linux, macOS</span></label>
       <button type="button" hidden aria-live="polite">Copy</button>
     </fieldset>
-    <pre class="windows" tabindex="0" aria-label="Commands for PowerShell on Windows">git clone https://github.com/flyingriverhorse/Koloni.git
-cd Koloni
-uv venv .venv --python 3.12
-uv pip install --python .venv/Scripts/python.exe -r requirements-dev.lock
-uv pip install --python .venv/Scripts/python.exe --no-deps -e .
-npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/Scripts/python.exe -m app.main</pre>
-    <pre class="unix" tabindex="0" aria-label="Commands for Linux and macOS">git clone https://github.com/flyingriverhorse/Koloni.git
-cd Koloni
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python -r requirements-dev.lock
-uv pip install --python .venv/bin/python --no-deps -e .
-npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/bin/python -m app.main</pre>
+    <pre class="windows" tabindex="0" aria-label="Commands for PowerShell on Windows">powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+&amp; "$HOME/.local/bin/uv" tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl</pre>
+    <pre class="unix" tabindex="0" aria-label="Commands for Linux and macOS">curl -LsSf https://astral.sh/uv/install.sh | sh
+~/.local/bin/uv tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl</pre>
   </div>
 </section>
 

@@ -21,6 +21,8 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+## [0.2.5] - 2027-01-01
+
 ### Added
 
 - **First steps**: on a new install KOLONİ adds GitHub Copilot by itself too where its CLI is installed, as it does Claude Code and Codex. It starts on its model `fusion`, which costs little ([docs](docs/models/setup-cli.md#steps)).
