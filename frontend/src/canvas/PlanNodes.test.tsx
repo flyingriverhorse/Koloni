@@ -173,7 +173,7 @@ const found = (looks: FoundRow['look'][]): FoundRow[] =>
   }))
 const many = (look: FoundRow['look'], n: number) => Array.from({ length: n }, () => look)
 
-test('the last box of a map says that some of the work was undone since', () => {
+test('the last box of a map says that some of the work was undone or thrown away since', () => {
   const goal = (undone: boolean) => {
     const data: GoalData = { points: [], over: true, undone, measured: false, found: [] }
     return (
@@ -185,7 +185,7 @@ test('the last box of a map says that some of the work was undone since', () => 
   const { rerender } = render(goal(false))
   expect(screen.queryByText(/undone since/)).toBeNull()
   rerender(goal(true))
-  expect(screen.getByText('Some of this work was undone since.')).toBeInTheDocument()
+  expect(screen.getByText('Some of this work was undone or thrown away since.')).toBeInTheDocument()
 })
 
 test('at the foot of a map many left are one line that opens, few a line each', async () => {

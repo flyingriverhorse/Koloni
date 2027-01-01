@@ -1044,12 +1044,13 @@ test('a step whose agents are back says where its work stands, from the record a
   expect(back({ runs: over }, { status: 'failed', error: 'boom' })).toContain('Not said to be done')
 })
 
-test('a done step says so where its work was undone since', () => {
+test('a done step says so where its work was undone since, or thrown away by the user', () => {
   const card = taken('Coder', 'applied')
   const line = (merge: typeof card) =>
     mapOf(planWork([shows([row(1, 'completed'), row(2)])], [worker('Coder', 1, 1, 3)], { merges: [merge] })).box(1).line
   expect(line(card)).not.toContain('Undone')
   expect(line({ ...card, commit: { ...card.commit, undone: true } as never })).toMatch(/Undone since$/)
+  expect(line({ ...card, status: 'rejected' })).toMatch(/Thrown away by you$/)
 })
 
 test('one stopped after it was sent on is not said to have its work in the project, though its first went in', () => {
