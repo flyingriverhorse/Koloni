@@ -312,7 +312,8 @@ a copy of the project cannot use it.
 | "Set this aside for now" | `stash` |
 
 Each action shows in the chat as a command does, with what git said. The commit is yours all the same: your name and e-mail,
-your hooks.
+your hooks. The Orchestrator is told to commit on the
+branch the project is on, unless you or the project's rules ask for another.
 
 **What decides whether it runs:**
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.png" width="100%" alt="KOLONİ. Your coding agents, working together in one chat on your own machine.">
+<img src="docs/images/banner.png" width="100%" alt="KOLONİ. Your agents, working together in one chat on your own machine.">
 
 <br>
 
@@ -111,7 +111,7 @@ A CLI's use counts against your own plan with its vendor. [Set up a CLI](docs/mo
 
 - KOLONİ is in daily use on Windows. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come.
 - New releases come often and can change how things work: [Upgrade notes](docs/reference/upgrade-notes.md).
-- It listens only on `127.0.0.1` and sends no telemetry. Your code does go to the model providers you use.
+- It listens only on `127.0.0.1` and sends no telemetry. What your agents read does go to the model providers you use.
 - At Full auto, the default, agents run commands without asking. A second model, or the CLI's own check, looks at risky ones; it is no wall.
 - On Windows and on a Mac, agents can also use the programs open on your computer, with your sign-ins. [Switch it off](docs/tools/computer.md#switching-it-off) on the Tools page.
 - API keys are stored as plain text in `runtime/`. Keep that folder private.

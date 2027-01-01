@@ -197,7 +197,7 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 
 Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
 found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
-rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
+rest behind a button such as **Show 3 more**. Once the answer is over, one line stands there in place of the lists, such as
 "Tester: all 8 mended · looked 3 times" or "Tester: 3 findings: 1 mended, 2 left on purpose". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
 
 Once the answer is over, **What was found** lists all of it in one place, a line for each finding and one for what became of it. Press
@@ -245,6 +245,7 @@ Under a sub-agent's report KOLONİ counts what the agent did from its own record
 | **picked tests passed** | The run picked tests, by name, by file or with `-k` |
 | **a test command passed** | KOLONİ could not read which tests ran (`coverage run -m pytest`) |
 | **✗ tests failed** | A run failed. This is always said, also when a later command that KOLONİ cannot read passed |
+| "tests: no verdict, it timed out" | The time limit ended the run before any test had failed |
 | "wrote 2, none kept" | Its work was let go afterwards |
 
 A file that only changed in the project itself while a CLI agent worked is not counted, since it may be your own save. A
@@ -256,8 +257,10 @@ There is no Undo for a whole answer. Taking work back is git's:
 
 - **Work an agent did** is one commit once it is in. Press **Undo** on [its line](workspace.md#once-it-is-in), or say "take
   that back": the Orchestrator reverts that commit with its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
-  Once the answer is over, the line says that the work was taken out, as after **Undo**.
-- **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
+  Once the answer is over, the line says that the work was taken out, as after **Undo**,
+  and its step on the map says **Undone since**.
+- **What is in no commit**: what the Orchestrator wrote itself and did not commit, work taken in but not committed, or work in
+  a folder with no git. Open the file in
   the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
   edited since.
 - **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its

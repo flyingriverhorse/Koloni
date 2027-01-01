@@ -178,7 +178,8 @@ While it waits, the bar and the chat say so. After five minutes the step fails, 
 
 ### One agent at a time { #one-at-a-time }
 
-One agent uses the computer, in all of KOLONİ. Another one waits, and its row says for whom: "waiting for Coder to finish
+One agent uses the computer, in all of KOLONİ. A sub-agent takes it from the agent that opened it, which goes on with
+something else meanwhile. Any other one waits, and its row says for whom: "waiting for Coder to finish
 with the computer". The computer is free when that agent's work ends, or after a minute with no step there. One that has
 waited ten minutes is told to go on with something else.
 
