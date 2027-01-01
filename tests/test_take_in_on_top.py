@@ -20,6 +20,7 @@ from app.agent.take_in_texts import (
     TOP_IN,
     TOP_MAY,
 )
+from app.db.models import now
 from tests.conftest import scaled
 from tests.test_chat_flow import text, until
 from tests.test_claim_scenarios import write
@@ -657,15 +658,16 @@ def git_step(id, **args):
 def commits_said(client, cid, folder, head):
     """KOLONİ's line under an answer that began at `head`, by what is recorded."""
     factory = client.app.state.runner._factory
-    return waiting.commits_not_yours(factory, cid, folder, head, set())
+    began = (now(), {"lines.txt", "new.txt"})
+    return waiting.commits_not_yours(factory, cid, folder, head, set(), began=began)
 
 
 @pytest.mark.parametrize(("autocrlf", "ends"), [("false", "lf"), ("true", "lf"), ("true", "crlf")])
 def test_what_was_put_in_is_the_chats_own_alone_and_with_its_edit_on_top(
     make_client, wait_run, project_dir, autocrlf, ends
 ):
-    # (live: "the commit 125134d also holds uncommitted changes KOLONİ has no record of the
-    # Orchestrator making" - of its own Coder's work, which KOLONİ had put there)
+    # (live: "the commit 125134d also holds uncommitted changes" - of its own Coder's work, which
+    # KOLONİ had put there)
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)
     git(project_dir, "config", "core.autocrlf", autocrlf)

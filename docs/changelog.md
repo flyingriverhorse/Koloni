@@ -81,6 +81,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back ([docs](use/source-control.md#your-own-unfinished-work)).
 - **Canvas**: a step whose work you threw away on its card says **Thrown away by you**. Before, it stayed ticked with no
   word of it.
 - **Agents**: in Native with Claude Code, a Tester or another role that only looks is told from the start that a trial
