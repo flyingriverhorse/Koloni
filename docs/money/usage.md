@@ -161,9 +161,13 @@ What a CLI run **Native** says of itself, as measured on 22 December 2026:
 
 - **Claude Code's "worth ≈ 0.0018 USD at list prices" is no bill.** On a subscription you pay your plan. The amount
   counts in no budget, no limit and no sum of prices.
+- **It is the answer's own part.** Where an answer goes on in Claude Code's session, the total Claude Code says may hold that
+  of an answer before it. KOLONİ takes that off. If Claude Code also compacted the conversation in that answer, or
+  sub-agents of its own worked, it can stay in, and the amount is then too high. Where the part cannot be told, none is shown.
+  Amounts from before version 0.2.5 stay as they were, and some of them are too high.
 - **Tokens** are all model calls of the answer added up, so they are far more than the context holds.
 - **The cost** shows under an answer's **details**, in the agent's window, and by model on the Usage page. "≥" means
-  some of the runs said none, or were cut short.
+  some of the runs said none, were cut short, or their own part could not be told.
 - **Run another way, a CLI says less.** As **One session per agent**, Claude Code says its tokens and its amount but not
   its context, and Copilot's tokens may stay "–". As **One run per model step**, Claude Code says its tokens alone.
 
