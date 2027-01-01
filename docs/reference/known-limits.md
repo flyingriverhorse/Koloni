@@ -106,6 +106,8 @@ judge, told where the links lead. Your own test command does not go. What is not
   it. For a push it asks for nothing: say it again.
 - **The project's test command** is not guessed. With none on the project map the Orchestrator finds out how to run the
   tests, and may be wrong. Write yours on the map.
+- **Python runs in UTF-8 mode here** (`PYTHONUTF8=1`), so a test an agent wrote may pass in KOLONİ and fail in your own
+  Windows terminal: have the code name its encoding (`open(path, encoding="utf-8")`), or set `PYTHONUTF8=1` there too.
 - **Commands get no input** while they run.
 
 ### A command that hangs { #a-command-that-hangs }
