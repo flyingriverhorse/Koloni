@@ -537,6 +537,117 @@ button.shared-row:hover,
   opacity: 0.12;
 }
 
+/* What the Orchestrator and the user drew (0.2.6), in the team's colour: no card of the work has it. */
+.drawn-text,
+.drawn-group {
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--tool-team) 45%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-note);
+}
+
+.drawn-text {
+  width: max-content;
+  min-width: 120px;
+  max-width: 560px;
+}
+
+.drawn-text > .markdown {
+  box-sizing: border-box;
+  padding: 10px 14px;
+  overflow: auto;
+}
+
+.drawn-group,
+.drawn-sized,
+.drawn-sized > .markdown,
+.drawn-sized > .drawn-edit {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+.drawn-group {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--tool-team) 5%, transparent);
+}
+
+.drawn-title {
+  overflow: hidden;
+  padding: 10px 14px;
+  color: var(--tool-team);
+  font-weight: var(--weight-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.react-flow__node.selected > :is(.drawn-text, .drawn-group) {
+  border-color: var(--accent);
+}
+
+.drawn-edit {
+  display: block;
+  box-sizing: border-box;
+  width: 360px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: none;
+}
+
+.react-flow__resize-control.drawn-corner.handle {
+  width: 10px;
+  height: 10px;
+  border-color: var(--surface);
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.drawn-tools > span,
+.drawn-bar,
+.drawn-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drawn-bar {
+  gap: 8px;
+}
+
+.drawn-bar [role='alert'] {
+  max-width: 320px;
+  color: var(--del);
+  font-size: var(--text-note);
+}
+
+:is(.drawn-bar, .drawn-tools) .ag-pill:not([aria-pressed='true']) {
+  background: var(--surface);
+}
+
+.drawn-bar .ag-pill:disabled {
+  color: var(--faint);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.react-flow__edge.drawn-arrow .react-flow__edge-path {
+  stroke: var(--tool-team);
+  stroke-width: 1.6;
+}
+
+.react-flow__edge.drawn-arrow:focus .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+
 /* Who said what on what is picked (W's box). */
 /* Who said what (the user's, 5 Nov): a short conversation - a title bar, then a bubble a message, the two sides left and
    right, the sender in its pair's colour (--pair, the line's), the words in the text colour; SAID_BOX big at most. */

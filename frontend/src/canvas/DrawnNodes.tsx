@@ -1,0 +1,167 @@
+import { ArrowUUpLeft, ArrowUUpRight, NotePencil } from '@phosphor-icons/react'
+import {
+  ControlButton,
+  Handle,
+  type Node,
+  type NodeProps,
+  NodeResizeControl,
+  NodeToolbar,
+  Panel,
+  Position,
+} from '@xyflow/react'
+import { useEffect, useRef } from 'react'
+import type { CanvasThing } from '../api/types'
+import { Markdown } from '../chat/Markdown'
+import type { Shown, useDrawn } from './useDrawn'
+
+export interface DrawnData extends Record<string, unknown> {
+  thing: CanvasThing
+  /** Its words are being written. */
+  open: boolean
+  /** As big as it was made: longer words scroll in it. */
+  sized: boolean
+  edit(): void
+  remove(): void
+  write(said: string): void
+  /** The words as they were. */
+  drop(): void
+}
+
+/** The words, written in place: kept when left or at Ctrl+Enter, dropped at Esc. */
+function Words({ data, label }: { data: DrawnData; label: string }) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  // (The canvas moves to it by itself: the browser's own scroll would push the whole canvas aside.)
+  useEffect(() => box.current?.focus({ preventScroll: true }), [])
+  const title = data.thing.title != null
+  return (
+    <textarea
+      ref={box}
+      className="drawn-edit nodrag nopan nowheel nokey"
+      aria-label={label}
+      placeholder={title ? undefined : 'Write a note. Markdown works: tables, lists, a mermaid diagram.'}
+      rows={title ? 1 : 6}
+      maxLength={title ? 200 : 8000}
+      defaultValue={data.thing.title ?? data.thing.text ?? ''}
+      onBlur={event => data.write(event.target.value)}
+      onKeyDown={event => {
+        event.stopPropagation()
+        const node = event.currentTarget.closest<HTMLElement>('.react-flow__node')
+        if (event.key === 'Escape') data.drop()
+        else if (event.key === 'Enter' && (title || event.ctrlKey || event.metaKey)) {
+          event.preventDefault()
+          data.write(event.currentTarget.value)
+        } else return
+        // (Back to the thing itself, for the next key.)
+        requestAnimationFrame(() => node?.focus({ preventScroll: true }))
+      }}
+    />
+  )
+}
+
+const SIDES = [Position.Left, Position.Right, Position.Top, Position.Bottom]
+
+/** What every drawn thing has: where arrows meet it, and, picked, its buttons and the corner that resizes it. */
+function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
+  return (
+    <>
+      {SIDES.flatMap(side => [
+        <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={side} className="found-handle" />,
+        <Handle key={`in-${side}`} id={`in-${side}`} type="target" position={side} className="found-handle" />,
+      ])}
+      <NodeToolbar isVisible={!!selected && !data.open} align="end" offset={6} className="drawn-tools">
+        {/* (Drawn apart from its node, yet a click in it would count as one on the node.) */}
+        <span role="presentation" onClick={event => event.stopPropagation()}>
+          <button type="button" className="ag-pill" onClick={data.edit}>
+            Edit
+          </button>
+          <button type="button" className="ag-pill" onClick={data.remove}>
+            Delete
+          </button>
+        </span>
+      </NodeToolbar>
+      {selected && !data.open && (
+        <NodeResizeControl minWidth={80} minHeight={80} maxWidth={4000} maxHeight={4000} className="drawn-corner" />
+      )}
+    </>
+  )
+}
+
+export function DrawnText({ data, selected }: NodeProps<Node<DrawnData>>) {
+  return (
+    <div className={`drawn-text${data.sized ? ' drawn-sized' : ''}`} onDoubleClick={data.edit}>
+      <Around data={data} selected={selected} />
+      {data.open ? (
+        <Words data={data} label="Note" />
+      ) : (
+        <div className={`markdown${data.sized ? ' nowheel' : ''}`}>
+          <Markdown written>{data.thing.text}</Markdown>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function DrawnGroup({ data, selected }: NodeProps<Node<DrawnData>>) {
+  return (
+    <div className="drawn-group" onDoubleClick={data.edit}>
+      <Around data={data} selected={selected} />
+      {data.open ? <Words data={data} label="Title" /> : <div className="drawn-title">{data.thing.title}</div>}
+    </div>
+  )
+}
+
+/** Among the canvas's own buttons, whether anything was drawn yet or not. */
+export const AddNote = ({ onAdd }: { onAdd: () => void }) => (
+  <ControlButton title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
+    <NotePencil />
+  </ControlButton>
+)
+
+const SHOWN: [Shown, string][] = [
+  ['both', 'Both'],
+  ['work', 'Work'],
+  ['drawings', 'Drawings'],
+]
+
+/** Undo, Redo and what is shown: on the Canvas once something was drawn there. */
+export function DrawnBar({ drawn, onShow }: { drawn: ReturnType<typeof useDrawn>; onShow: (shown: Shown) => void }) {
+  if (!drawn.used && !drawn.error) return null
+  return (
+    <Panel position="top-right" className="drawn-bar">
+      {drawn.error && <span role="alert">{drawn.error}</span>}
+      <button
+        type="button"
+        className="ag-pill"
+        aria-label="Undo"
+        title="Undo the last change on the Canvas, yours or the Orchestrator’s. No file changes."
+        disabled={!drawn.undo}
+        onClick={() => drawn.undo?.()}
+      >
+        <ArrowUUpLeft aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="ag-pill"
+        aria-label="Redo"
+        title="Redo"
+        disabled={!drawn.redo}
+        onClick={() => drawn.redo?.()}
+      >
+        <ArrowUUpRight aria-hidden />
+      </button>
+      <span role="group" aria-label="Show on the Canvas" className="drawn-switch">
+        {SHOWN.map(([shown, label]) => (
+          <button
+            key={shown}
+            type="button"
+            className="ag-pill"
+            aria-pressed={drawn.shown === shown}
+            onClick={() => onShow(shown)}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+    </Panel>
+  )
+}
