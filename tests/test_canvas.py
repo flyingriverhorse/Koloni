@@ -1,0 +1,213 @@
+"""What is drawn on a chat's Canvas (0.2.6): the one door both the Orchestrator and the user go
+through (`canvas.apply`), and Undo and Redo as rows of their own."""
+
+import copy
+import math
+
+import pytest
+from sqlalchemy import select
+
+from app import canvas
+from app.canvas import NotTaken, apply
+from app.db.canvas_models import CanvasRevision
+from app.db.models import Conversation
+from app.db.session import make_engine, make_session_factory, upgrade_db
+
+KEY = "sk-ant-api03-" + "q" * 40
+OFFERS = "| Carrier | Price |\n|---|---|\n| Ak | 62 |"
+
+
+def put(*things, **more):
+    return {"put": list(things), **more}
+
+
+@pytest.fixture
+def drawn():
+    """Two texts, one in a group, and an arrow between them: the model's."""
+    return apply(
+        {},
+        put(
+            {"id": "line", "from": "offers", "to": "choice"},  # (named before they come)
+            {"id": "ship", "title": "Shipping", "at": [100, 50]},
+            {"id": "offers", "text": OFFERS, "in": "ship", "at": [20, 60]},
+            {"id": "choice", "text": "Ak", "near": "offers"},
+        ),
+        "model",
+    )
+
+
+def test_what_both_sides_change_stays_and_says_whose_it_is(drawn):
+    assert drawn["offers"] == {
+        "text": OFFERS,
+        "in": "ship",
+        "at": [20, 60],
+        "by": "model",
+        "placed_by": "model",
+    }
+    # The user moves one and writes another; the model, which had read neither, changes a third
+    # field of the first: nothing of the user's is lost.
+    now = apply(drawn, put({"id": "offers", "at": [90.6, 70]}, {"id": "mine", "text": "x"}), "user")
+    now = apply(now, put({"id": "offers", "text": "| new |"}), "model")
+    assert now["offers"]["at"] == [91, 70] and now["offers"]["text"] == "| new |"
+    assert (now["offers"]["by"], now["offers"]["placed_by"]) == ("model", "user")
+    assert now["mine"] == {"text": "x", "by": "user"}
+    # The same field twice: the later one.
+    now = apply(now, put({"id": "mine", "text": "y"}), "model")
+    assert now["mine"] == {"text": "y", "by": "model"}
+    # What only moved is still whose it was.
+    assert apply(drawn, put({"id": "choice", "at": [1, 2]}), "user")["choice"]["by"] == "model"
+
+
+def test_who_did_it_is_never_what_the_change_says(drawn):
+    forged = {"id": "choice", "text": "b", "at": [1, 1], "by": "user", "placed_by": "user"}
+    assert apply(drawn, put(forged), "model")["choice"] == {
+        "text": "b",
+        "at": [1, 1],
+        "by": "model",
+        "placed_by": "model",
+    }
+
+
+def test_the_newest_word_on_a_place_holds(drawn):
+    now = apply(drawn, put({"id": "choice", "at": [5, 5]}), "user")
+    assert "near" not in now["choice"]
+    now = apply(now, put({"id": "choice", "near": "offers"}), "model")
+    assert "at" not in now["choice"] and now["choice"]["near"] == "offers"
+    now = apply(now, put({"id": "choice", "near": None, "in": "ship"}), "model")
+    assert now["choice"] == {"text": "Ak", "in": "ship", "by": "model", "placed_by": "model"}
+
+
+def test_a_place_kolonis_page_chose_is_kept_as_nobodys(drawn):
+    laid = {"choice": [300, 0], "offers": [9, 9], "line": [1, 1], "gone": [1, 1]}
+    now = apply(drawn, put({"id": "ship", "at": [0, 0]}, laid=laid), "user")
+    assert now["choice"]["at"] == [300, 0] and now["choice"]["placed_by"] == "model"
+    assert now["offers"]["at"] == [20, 60]  # (it had one)
+    assert now["line"] == drawn["line"] and "gone" not in now
+
+
+def test_what_goes_takes_its_arrows_and_a_group_leaves_its_things_where_they_stood(drawn):
+    assert list(apply(drawn, {"remove": ["offers", "line"]}, "model")) == ["ship", "choice"]
+    assert "near" not in apply(drawn, {"remove": ["offers"]}, "user")["choice"]
+    now = apply(drawn, {"remove": ["ship"]}, "user")
+    assert now["offers"]["at"] == [120, 110] and "in" not in now["offers"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "a b", "text": "x"},
+        {"id": "step:3", "text": "x"},
+        {"id": "x" * 41, "text": "x"},
+        {"text": "no id"},
+        "words",
+        {"id": "a"},
+        {"id": "a", "text": "  "},
+        {"id": "a", "text": 3},
+        {"id": "a", "text": "x" * 8_001},
+        {"id": "a", "text": "x", "title": "y"},
+        {"id": "offers", "title": "a group now"},
+        {"id": "offers", "text": None},
+        {"id": "a", "from": "offers"},
+        {"id": "a", "from": "offers", "to": "step:3"},
+        {"id": "a", "from": "offers", "to": "line"},
+        {"id": "a", "from": "offers", "to": "offers"},
+        {"id": "line", "at": [1, 1]},
+        {"id": "a", "text": "x", "near": "agent:Coder"},
+        {"id": "a", "text": "x", "near": "a"},
+        {"id": "a", "text": "x", "in": "offers"},
+        {"id": "a", "title": "x", "in": "ship"},
+        {"id": "a", "text": "x", "at": [1]},
+        {"id": "a", "text": "x", "at": [1, math.nan]},
+        {"id": "a", "text": "x", "at": [True, 1]},
+        {"id": "a", "text": "x", "at": [1, 10**9]},
+        {"id": "a", "text": "x", "size": [10, 10]},
+        {"id": "a", "text": "x", "html": "<b>"},
+    ],
+)
+def test_one_bad_thing_refuses_all_of_a_change(drawn, bad):
+    before = copy.deepcopy(drawn)
+    with pytest.raises(NotTaken):
+        apply(drawn, put({"id": "good", "text": "x"}, bad, remove=["choice"]), "model")
+    assert drawn == before
+
+
+@pytest.mark.parametrize("bad", [{"remove": ["nobody"]}, {"remove": "ship"}, {"remove": [["x"]]}])
+def test_what_is_not_there_cannot_go(drawn, bad):
+    with pytest.raises(NotTaken):
+        apply(drawn, bad, "user")
+
+
+def test_the_canvas_has_an_end():
+    many = [{"id": f"n{at}", "text": "x"} for at in range(200)]
+    now = apply({}, put(*many), "model")
+    with pytest.raises(NotTaken, match="200 things"):
+        apply(now, put({"id": "more", "text": "x"}), "user")
+    long = [{"id": f"n{at}", "text": "x" * 8_000} for at in range(63)]
+    with pytest.raises(NotTaken, match="500,000"):
+        apply({}, put(*long), "model")
+
+
+def test_a_secret_is_masked_and_a_table_keeps_its_lines():
+    table = (
+        f"| Key | Of |\n|---|---|\n| {KEY} | the shop |\n\n```mermaid\nflowchart LR\n  A --> B\n```"
+    )
+    now = apply({}, put({"id": "a", "text": table}, {"id": "b", "title": f"x\n{KEY}"}), "user")
+    assert KEY not in str(now) and now["a"]["text"] == table.replace(KEY, "***")
+    assert now["b"]["title"] == "x ***"
+
+
+# --- Undo and Redo ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def chat(tmp_path):
+    db = tmp_path / "x.db"
+    upgrade_db(db)
+    with make_session_factory(make_engine(db))() as session:
+        session.add(Conversation(id="c", title="c"))
+        session.commit()
+        yield session
+
+
+def note(session, words, by="user"):
+    return canvas.change(session, "c", put({"id": "n", "text": words}), by)
+
+
+def words(session):
+    return canvas.standing(session, "c").things.get("n", {}).get("text")
+
+
+def test_undo_and_redo_go_through_every_change_whoever_made_it(chat):
+    assert canvas.ways(chat, "c") == {"undo": None, "redo": None}
+    assert [note(chat, "one", "model"), note(chat, "two"), note(chat, "three")] == [1, 2, 3]
+    assert note(chat, "three") is None  # (nothing changed: no row)
+    seen = []
+    for way in ("undo", "undo", "redo", "redo"):
+        canvas.go(chat, "c", way, "user")
+        seen.append(words(chat))
+    assert seen == ["two", "one", "two", "three"]
+    with pytest.raises(NotTaken):
+        canvas.go(chat, "c", "redo", "user")
+    # Down to the empty Canvas, and no further.
+    for left in ("two", "one", None):
+        canvas.go(chat, "c", "undo", "user")
+        assert words(chat) == left
+    with pytest.raises(NotTaken):
+        canvas.go(chat, "c", "undo", "user")
+    canvas.go(chat, "c", "redo", "user")
+    assert words(chat) == "one"
+    assert chat.scalars(select(CanvasRevision.seq)).all() == [*range(1, 12)]  # (all on record)
+
+
+def test_a_change_after_an_undo_takes_the_place_of_what_was_undone(chat):
+    for one in ("one", "two", "three"):
+        note(chat, one)
+    canvas.go(chat, "c", "undo", "user")
+    note(chat, "else", "model")
+    assert canvas.ways(chat, "c")["redo"] is None
+    seen = []
+    for way in ("undo", "undo", "redo", "redo"):
+        canvas.go(chat, "c", way, "user")
+        seen.append(words(chat))
+    assert seen == ["two", "one", "two", "else"]  # ("three" never comes back)
+    assert canvas.ways(chat, "c")["redo"] is None

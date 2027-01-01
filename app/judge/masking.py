@@ -53,5 +53,11 @@ def masked(text: str, also: Iterable[str] = ()) -> str:
     as they are looked for), in the same pass as KOLONİ's own; one that overlaps a known one
     leaves nothing of either in sight. (`app.shell.commands` is imported only when this is called:
     `app.judge`, which `app.db` imports, calls this.)"""
-    seen, more = "".join(ch for ch in whole(text) if _shows(ch)), tuple(also)
-    return _hide(" ".join(_hide(seen, more).split()), more)
+    more = tuple(also)
+    return _hide(" ".join(masked_lines(text, more).split()), more)
+
+
+def masked_lines(text: str, also: tuple[str, ...] = ()) -> str:
+    """`masked` with its lines and spaces kept, for words whose lines mean something (a table).
+    shortcut: a secret with a space in it, written across a line break, is not seen here."""
+    return _hide("".join(ch for ch in whole(text) if _shows(ch)), also)
