@@ -81,6 +81,8 @@ const AnswerMarkdown = memo(Markdown)
 
 interface Props {
   held?: Waiting[]
+  /** Over the oldest turn shown: the way to those before it. */
+  earlier?: ReactNode
   state: ConvState
   replyTopic?: string
   onRemoveQueued: (runId: string) => void
@@ -602,7 +604,10 @@ function TriggerMessage({ message, run, onShow }: { message: Message; run?: Run;
   )
 }
 
-/** What starts a turn: the user's message or a trigger's. It stands above the turn's card, not in it. */
+/**
+ * What starts a turn: the user's message or a trigger's. It stands above the turn's card - but one sent while the turn
+ * works stands in it, where it was said, its answer under it.
+ */
 const OPENERS = new Set<Message['role']>(['user', 'trigger'])
 
 /**
@@ -652,7 +657,7 @@ function turnsOf(
     const group = groups[i]
     // (an answer no message opened - its agents' reports woke it: said where the message would stand)
     if (ordered[i - 1]?.run_id !== message.run_id && !OPENERS.has(message.role)) out.push(woke(message.run_id))
-    if (OPENERS.has(message.role)) out.push(group && drawGroup(group))
+    if (OPENERS.has(message.role) && !inside.length) out.push(group && drawGroup(group))
     else if (group) inside.push(group)
     if (ordered[i + 1]?.run_id === message.run_id) return
     out.push(...card(message.run_id, inside))
@@ -685,6 +690,7 @@ export function MessageList({
   onSetup,
   onModels,
   onSource,
+  earlier,
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
@@ -1256,6 +1262,7 @@ export function MessageList({
         setAway(!pinned.current)
       }}
     >
+      {earlier}
       {turnsOf(ordered, card, groups, runId => (goesOn.has(runId) ? null : wokeLine(runId, false)))}
       {away && (
         <button

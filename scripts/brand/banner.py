@@ -37,7 +37,7 @@ h1 { font-size: 148px; font-weight: 700; letter-spacing: -3px; line-height: 1 }
 p { font-size: 39px; line-height: 1.35; font-weight: 500; color: #d9dce1;
   margin-top: 26px }
 b { font-weight: 600; color: #ffb82e }
-</style><div><h1>KOLONİ</h1><p>Your coding agents, working together<br>
+</style><div><h1>KOLONİ</h1><p>Your agents, working together<br>
 <b>in one chat on your own machine.</b></p></div>"""
 
 FONTS = Path(__file__).resolve().parents[2] / "pages/assets/fonts"

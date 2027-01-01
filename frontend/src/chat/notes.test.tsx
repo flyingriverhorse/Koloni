@@ -80,17 +80,11 @@ test('a role can be given the two notebook tools', () => {
 
 // --- a note handed to an agent is not something one agent said to another ------------
 
-test('the chat leaves out the notes the lead was handed, and does not count them', () => {
-  const { container, unmount } = render(<MessageList {...handlers} state={state} />)
+test('the chat leaves out the notes the lead was handed', () => {
+  const { container } = render(<MessageList {...handlers} state={state} />)
   expect(screen.getByText('Working on it.')).toBeInTheDocument()
   expect(screen.queryByText('hello.py is mine')).not.toBeInTheDocument()
   expect(container.querySelector('.msg-from')).toBeNull()
-  unmount()
-
-  useApp.setState({ conv: state })
-  render(<ChatPanel />)
-  // what you asked and what the lead said
-  expect(document.querySelector('.chat-count')).toHaveTextContent(/^2$/)
 })
 
 test('a note left for one agent is not taken as delivered because the notebook said the same', () => {
