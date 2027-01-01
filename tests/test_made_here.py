@@ -262,6 +262,10 @@ def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, p
     assert NEW in asked and "came to be there while a command of an agent" in asked
 
 
+IN_CODE = (
+    '$code = @\'\nimport os, shutil, tempfile\nfor n in ("zz-look", "zz-old", "d.db"):\n'
+    "    shutil.rmtree(os.path.join(tempfile.gettempdir(), n))\n'@\npython -X utf8 -c $code"
+)
 CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env:TEMP\\$n\" }"
 
 
@@ -274,6 +278,14 @@ CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env
         ('python "$env:TEMP/zz-look/serve.py" 8881', made_here.TEMP_OURS),
         ('T="$TEMP/zz-look"; rm -rf "$T"', made_here.TEMP_RAN),
         ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", made_here.TEMP_RAN),
+        (
+            "foreach ($n in 'zz-look') { $p = Join-Path $env:TEMP $n; Remove-Item -Recurse $p }",
+            made_here.TEMP_RAN,
+        ),
+        ("$n = 'zz-look'; Remove-Item -Recurse (Join-Path $env:TEMP $n)", ""),
+        # (1 Jan 2027, live: refused as if it had been there before)
+        (IN_CODE, made_here.TEMP_RAN),
+        (IN_CODE.replace("tempfile.gettempdir()", "'drafts'"), ""),
         # (the project's own folder of that name, or another's: not that one)
         ("rm -rf zz-look tmp", ""),
         ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", ""),

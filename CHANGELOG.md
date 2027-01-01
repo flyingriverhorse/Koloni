@@ -96,6 +96,9 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Full auto**: the judge is shown a batch file with a space in its name too (`cmd /c ".\Open it.bat"`). An agent was refused a try of the very file you would double-click.
+- **Limits**: a command that makes the folder of the screenshots (`mkdir .koloni/browser/shots`) is no longer refused with all that stands on its line.
+- **Full auto**: an agent may delete the trial folders it made itself. KOLONİ now sees such a folder also where a loop or a Python script names it, and the judge writes its reason before its word: it used to refuse some deletes its own reason called harmless. Writing made-up records into your real data is now named to it as a harm.
 - **Full auto**: a checker may put made-up records into the trial server it started. The judge is shown where that server was started and with what, and is no longer told that code standing on the line could not be read. It had taken such a trial for your real records.
 - **Computer** (Windows): a path an agent writes into a save window is where the file goes. Before, the window showed it and saved under its own proposed name, in your Documents.
 - **Claude Code**: what Opus 5.5 and 5.6, Sonnet 5.5 and 5.6 and Fable 5 write between their steps is in the chat again: how the work goes, an answer to what you asked meanwhile, a question to you. Claude Code hands it on in another form since those models, and KOLONİ dropped it. The same goes for an Anthropic key.
@@ -243,6 +246,7 @@ How to write an entry (every release looks the same):
 
 ### Security
 
+- **Limits**: a delete that goes on over the end of its line (`rm -rf \`, then `ls .koloni/worktrees`) was read as two commands, the second a harmless look. It is one now: the agents' working copies, their browser's profile and KOLONİ's own code are not reached that way.
 - **Dependencies**: `js-yaml` 4.3.3, a tool used only to build the page's types; the version before it had a known hole.
 - **Full auto's judge**: a key KOLONİ knows that lies where a long command is cut is hidden whole; its first half was shown. And where a provider says the question is too large, a shorter one is asked. That was taken for "no room", and the command could run unjudged ([docs](docs/use/permissions-judge.md#when-it-is-asked)).
 - **Browser**: a page an agent only tries can no longer start a program on your screen by itself. A form that writes an e-mail opened your mail program as an agent tried the page. Now the agent is told the address the page would open, such as `mailto:`. Agents still open programs on purpose, your mail program too, with **Use this computer** ([docs](docs/tools/built-in.md#browser)).

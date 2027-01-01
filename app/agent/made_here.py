@@ -291,13 +291,18 @@ def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
         for name in _in_temp(line, top)[:MOST_FILES]
         if (first := _first_made(top / name)) and as_one_ran(session, cid, top, [first])
     ]
-    kind, told = ("made", TEMP_RAN) if said and deletes_files(line) else ("trial", TEMP_OURS)
+    gone = deletes_files(line) or re.search(r"\b(?:rmtree|unlink|rmSync|os\.remove)\(", line)
+    kind, told = ("made", TEMP_RAN) if said and gone else ("trial", TEMP_OURS)
     return [context_fact(kind, told, names=said)] if said else []
 
 
 def _in_temp(line: str, top: Path) -> list[str]:
     """The names a line writes right below the temporary folder `top`, by its variable or its path
-    - by a loop's variable too, each the loop goes over (`foreach($n in 'a','b')`)."""
+    - by a loop's variable too, each the loop goes over (`foreach($n in 'a','b')`); of code that
+    asks for that folder, each name in quotes that is there."""
+    if re.search(r"\bgettempdir\(\)|\btmpdir\(\)", line):
+        quoted = set(re.findall(rf"(?<=[\"'])(?>{_NAMED})(?=[\"'])", line))
+        return sorted(name for name in quoted if (top / name).exists())
     full = top.as_posix()
     spelled = {str(top), full, re.sub(r"^([A-Za-z]):", lambda drive: f"/{drive[1]}", full), "/tmp"}
     paths = "|".join(map(re.escape, spelled))
@@ -305,7 +310,7 @@ def _in_temp(line: str, top: Path) -> list[str]:
         return []  # (the line's own variable of that name: another folder)
     below = re.findall(
         rf"(?i)(?:\$\{{?(?:env:)?(?:te?mp|tmpdir)\}}?|%te?mp%|(?<![\w.])(?:{paths}))"
-        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?(?>{_NAMED}))(?![*?{{])",
+        rf"(?:[\"']?[\\/]+|\s+(?:[\"']|(?=\$)))(\$?\{{?(?>{_NAMED}))(?![*?{{])",
         line,
     )
     names = set[str]()

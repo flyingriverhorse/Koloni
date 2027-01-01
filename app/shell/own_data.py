@@ -640,11 +640,24 @@ _REPLACES = re.compile(
 )
 
 
+# A command that goes on over its line's end: `rm -rf \\`, a backtick, PowerShell's `rm a,`, `$d =`.
+# With its next line read as a command of its own, `ls <folder>` there was a look (1 Jan 2027).
+_ENDS_OPEN = re.compile(r"(?:[\\`^]|(?<=[,=+]))[ \t]*\r?\n")
+# ...and a text handed to what runs its words.
+_XARGS_FED = re.compile(r"(?i)(?<![\w.-])xargs(?![\w.-])[^\n]*<<")
+
+
+def _both_ways(line: str) -> tuple[str, ...]:
+    """A line as it stands, and with each command that goes on over a line's end on one
+    (`_ENDS_OPEN`): which sign does so is each shell's own, and which shell is not known."""
+    return tuple(dict.fromkeys((line, _ENDS_OPEN.sub(" ", line))))
+
+
 def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
     (`; rm $_`; not `$?`, a number)."""
-    return bool(re.search(r"\$(?!\?)", line)) or _piped_on(line)
+    return bool(re.search(r"\$(?!\?)", line) or _XARGS_FED.search(line)) or _piped_on(line)
 
 
 def _piped_on(line: str) -> bool:
@@ -712,6 +725,11 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
     Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
+    return any(_own_reached(one, root, runtime) for one in _both_ways(line))
+
+
+def _own_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
+    """`reaches_own`, of one way to read a line."""
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -1137,6 +1155,27 @@ def past_texts(line: str, powershell: bool) -> str:
     return _blanked(line, [(a, b) for a, b in spans if not named.search(line[a:b])])
 
 
+# The folder of its screenshots made, and nothing else: what an agent does before it puts a picture
+# there (1 Jan 2027, live). Not the folder let free: the profile is one `..` away from it.
+_MAKES_SHOTS = re.compile(
+    r"(?i)\s*(?:mkdir|md|(?:new-item|ni)(?:\s+-force)?\s+-(?:itemtype|type)\s+directory)"
+    r"(?:\s+-p|\s+-force)?(?:\s+-path)?\s+([\"']?)\.koloni[\\/]browser(?:[\\/]shots)?[\\/]?\1"
+    r"(?:\s+-force)?\s*(\|\s*out-null\s*)?"
+)
+
+
+# What may take that path up again: sh's `$_` with a path after it, PowerShell's `$Error`, a text
+# handed in (`xargs rm <<E`).
+_TAKES_MADE = re.compile(r"(?i)\$\{?(?:_\}?[\"']?[\\/]|error\b)|<<|@[\"']")
+
+
+def _makes_shots(line: str, piece: str) -> bool:
+    """Whether a piece of a line only makes that folder, its path handed to nothing:
+    thrown away, or `_alone`."""
+    made = _MAKES_SHOTS.fullmatch(piece)
+    return bool(made and not _TAKES_MADE.search(line) and (made[2] or _alone(line, piece)))
+
+
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
     part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
@@ -1144,9 +1183,18 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
     it (`_listed_alone`)."""
-    line = _done(line, root)
+    return any(_shut_reached(one, root, runtime) for one in _both_ways(_done(line, root)))
+
+
+def _shut_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
+    """`reaches_shut`, of one way to read a line."""
     line = "".join(
-        " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
+        " "
+        if _looks(one.split("|")[0])
+        and not _CD.match(one)
+        and _alone(line, one)
+        or _makes_shots(line, one)
+        else one
         for one in re.split(f"({_CHAIN.pattern})", line)
     )
     text = as_own(line, root)

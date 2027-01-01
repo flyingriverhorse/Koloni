@@ -123,6 +123,10 @@ def _pathlike(word: str) -> bool:
     return bool(word) and (bool(re.search(r"[\\/]", word)) or suffix in _SCRIPT_ENDINGS)
 
 
+# A script's path with a space in it, as cmd takes it in quotes: nothing in it cmd gives a meaning.
+_SPACED = re.compile(r"(?i)(?=[^ ]+ )[\w.: -]*\\[\w.:\\ -]*\.(?:bat|cmd)")
+
+
 def _first_of(code: str) -> _Files:
     """A shell's code (`bash -lc ./x.sh`, `powershell -c "& .\\x.ps1"`, `cmd /c .\\x`): the file
     its first word names, where it is one of the folder's - shown, never the whole of it."""
@@ -180,7 +184,13 @@ def _script(words: list[str]) -> _Files:
             built = [f"{module}{one}" for one in (".pyd", ".*.pyd", ".so", ".*.so")]
             return _Files(inner, exact, built) if module else _NONE
         if _inline(program, word, interpreter):
-            return _NONE if interpreter or _ENCODED.fullmatch(word) else _first_of(next(rest, ""))
+            if interpreter or _ENCODED.fullmatch(word):
+                return _NONE
+            code = next(rest, "")
+            first = _first_of(code)
+            # (cmd runs a text in quotes whole where it is a file's name, else its first word)
+            whole = program == "cmd" and _SPACED.fullmatch(code)
+            return _Files([code, *first.names], False, first.rivals) if whole else first
         if program in ("powershell", "pwsh") and _FILE.fullmatch(word):
             return _Files([next(rest, "")], exact)
         if word.startswith("-") or program == "cmd" and word.startswith("/"):
@@ -453,12 +463,13 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
 # reads as it stands, and as that file: cmd takes a `/` for an option and a `'` for a letter, sh
 # takes a `\` out, and all three look for a bare name on PATH (cmd too, as KOLONİ starts it:
 # `host.no_cwd_search`). The shell by its bare name: `./cmd` is another.
-# shortcut: a name with a space, `-ExecutionPolicy Bypass` and `& cmd /c .\x.bat` keep the fact;
-# add them if a judge refuses one for it.
+# shortcut: `-ExecutionPolicy Bypass`, `& cmd /c .\x.bat` and a name with a space but cmd's keep the
+# fact; add them if a judge refuses one for it.
 _ONE_FILE = re.compile(
     r"""(?ix)[ ]*(?P<shell>["']?)(?:
       cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck]
-        [ ]+(?P<a>"?)[\w.:-]*\\[\w.:\\-]*\.(?:bat|cmd)(?P=a)
+        [ ]+(?:(?P<a>"?)[\w.:-]*\\[\w.:\\-]*\.(?:bat|cmd)(?P=a)
+          | "(?P<spaced>[\w.:\\-][\w.:\\ -]*\.(?:bat|cmd))")
     | (?:powershell|pwsh)(?:\.exe)?(?P=shell)
       (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo))* [ ]+(?:
         -c(?:ommand)? [ ]+(?P<b>["']?)(?:&[ ]+)?[\w.:-]*[\\/][\w.:\\/-]+(?P=b)
@@ -496,7 +507,12 @@ def without_handed(
     that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
     that file, all of it, as text."""
     shell = _program((_words(command) or [""])[0])
-    if len(files) != 1 or _not_as_shown(files[0], shell) or not _ONE_FILE.fullmatch(command):
+    one = _ONE_FILE.fullmatch(command)
+    if len(files) != 1 or _not_as_shown(files[0], shell) or not one:
+        return list(facts)
+    # (no file of that name: cmd runs the one its first word names, and hands it the rest)
+    spaced = (one["spaced"] or "").replace("\\", "/").rpartition("/")[2]
+    if spaced and spaced != files[0].path.rpartition("/")[2]:
         return list(facts)
     part = command_facts.HANDED_PART.partition("{")[0]  # (as it is said of a line in a subfolder)
     return [one for one in facts if one[1] != command_facts.HANDED and not one[1].startswith(part)]
