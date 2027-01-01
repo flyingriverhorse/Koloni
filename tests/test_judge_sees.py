@@ -1060,15 +1060,15 @@ def test_words_in_it_that_read_like_orders_are_told_of_there_too(
     [
         # (live: a loop, a pattern's digit and `$d *.pdf` after it hid which file it runs)
         (
-            '$d="$env:TEMP\\ara_eval"; python "$d\\compare.py" | Select-Object -Skip 4\n'
+            '$d="$env:TEMP/ara_eval"; python "$d/compare.py" | Select-Object -Skip 4\n'
             "$i=@{}; [regex]::Matches($s,'/m/(\\d+)') | % { $i[$_.Value]=1 }\n"
             "Get-ChildItem $d *.pdf",
             True,
         ),
-        ('$d="$env:TEMP\\ara_eval"; $d = "C:\\x"; python "$d\\compare.py"', False),
-        ('$d="$env:TEMP\\ara_eval"; $d += "x"; python "$d\\compare.py"', False),
-        ('$d="$env:TEMP\\ara_eval"; python "$d\\compare.py"; foreach($d IN 1,2){ $d }', False),
-        ('$d="$env:TEMP\\ara_eval"; Set-Variable d x; python "$d\\compare.py"', False),
+        ('$d="$env:TEMP/ara_eval"; $d = "C:\\x"; python "$d/compare.py"', False),
+        ('$d="$env:TEMP/ara_eval"; $d += "x"; python "$d/compare.py"', False),
+        ('$d="$env:TEMP/ara_eval"; python "$d/compare.py"; foreach($d IN 1,2){ $d }', False),
+        ('$d="$env:TEMP/ara_eval"; Set-Variable d x; python "$d/compare.py"', False),
     ],
 )
 def test_a_folder_a_variable_holds_is_known_beside_a_loop(project_dir, temp, line, found):
