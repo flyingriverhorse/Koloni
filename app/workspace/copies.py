@@ -551,8 +551,8 @@ class Copy:
             return False  # (out of the project, through a link or `..`)
         if not rel.parts:
             return False
-        if rel.parts[0].casefold() == ".koloni" and not standing_names(rel.parts):
-            return True  # (`.git` is one of those names)
+        if rel.parts[0].casefold() == ".koloni":  # (git ignores it: the other agents' trees too)
+            return not standing_names(rel.parts)  # (`.git` is one of those names)
         names = {".git", *NOT_COPIED, *LINKED}
         if any(part.rstrip(" .").casefold() in names for part in rel.parts):
             return False

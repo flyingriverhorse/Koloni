@@ -366,6 +366,45 @@ def test_a_native_sub_agents_file_tools_read_outside_the_project_but_not_the_pro
     assert (change["path"], change["status"]) == (str(Path(note).resolve()), "applied")
 
 
+def test_a_native_sub_agent_reads_what_git_ignores_in_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+):
+    """Of one file its copy left out (1 Jan 2027, live: a Tester was refused the list it had to
+    check); a file the copy has, a secret, a search, a write, a folder and another
+    agent's tree there stay closed."""
+    (project_dir / ".gitignore").write_text("members.txt\n.env\nout/\n.koloni/\n", encoding="utf-8")
+    (project_dir / "members.txt").write_text("Ann\n", encoding="utf-8")
+    (project_dir / ".env").write_text("A=1\n", encoding="utf-8")
+    (other := project_dir / ".koloni" / "worktrees" / "a" / "x" / "tree").mkdir(parents=True)
+    (other / "w.py").write_text("x = 1\n", encoding="utf-8")
+    (project_dir / "out").mkdir()
+    (project_dir / "out" / "list.txt").write_text("Ann\n", encoding="utf-8")
+    at = project_dir.as_posix()
+    client, provider, _ = claude_app(
+        [
+            {"tool": "Read", "input": {"file_path": f"{at}/members.txt"}},
+            {"tool": "Read", "input": {"file_path": f"{at}/out/list.txt"}},
+            {"tool": "Read", "input": {"file_path": f"{at}/hello.py"}},
+            {"tool": "Read", "input": {"file_path": f"{at}/out"}},
+            {"tool": "Read", "input": {"file_path": f"{at}/.koloni/worktrees/a/x/tree/w.py"}},
+            {"tool": "Read", "input": {"file_path": f"{at}/.env"}},
+            {"tool": "Grep", "input": {"pattern": "Ann", "path": f"{at}/members.txt"}},
+            {"tool": "Write", "input": {"file_path": f"{at}/members.txt", "content": "x"}},
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    assert hooked(claude_app) == [None, None] + ["deny"] * 6, reasons(claude_app)
+    assert (project_dir / "members.txt").read_text(encoding="utf-8") == "Ann\n"
+
+
 def test_a_folder_that_holds_the_project_is_kept_from_a_copy_as_the_project_is(tmp_path):
     copy = SimpleNamespace(project=tmp_path / "all" / "proj", root=tmp_path / "copy")
     kept = {

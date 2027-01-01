@@ -293,8 +293,6 @@ from app.told.sub_agents import (
     ASKED_OUTSIDE,
     GIT_BEGAN,
     GIT_IGNORED_OUT,
-    GIT_IGNORED_READ,
-    GIT_IGNORED_UNREACHED,
     GIT_IN_WORKTREE,
     GIT_JUDGED,
     GIT_UNREAD,
@@ -302,6 +300,7 @@ from app.told.sub_agents import (
     MCP_IN_A_COPY,
     NO_GIT,
     PART_OUT,
+    left_out_words,
     linked_words,
 )
 from app.told.sub_agents import ASK_NOT_REPORT as ASK_NOT_REPORT
@@ -1746,7 +1745,7 @@ class AgentRunner(
         names = ", ".join(copy.left[:MOST_LEFT]) + (
             f" and {len(copy.left) - MOST_LEFT} more" if len(copy.left) > MOST_LEFT else ""
         )
-        reach = GIT_IGNORED_READ.format(project=copy.project) if reads else GIT_IGNORED_UNREACHED
+        reach = left_out_words(copy.project, reads, ctx.own_check)
         if copy.part:
             return PART_OUT.format(
                 part=copy.part,

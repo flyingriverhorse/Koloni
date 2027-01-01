@@ -96,6 +96,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Native**: a sub-agent of Claude Code may read a file git ignores in your project, as one in Session could. Its own
+  copy has no such file, so a checker was refused the very list it had to check. One file at a time: a search, a change
+  and a secret there stay closed, and so do the other agents' working copies, which a project that has `.koloni/` in
+  its `.gitignore` had left open to a sub-agent's read in Session.
 - **Full auto: an agent may clear away its own trial copy.** A copy it had made of your database to try something on was
   refused as a file that was there before, and stayed in your folder: the delete named it with a `*`, and PowerShell's
   `Copy-Item` keeps the old file's time. KOLONİ now reads which files such a name fits, and tells the judge of a copy

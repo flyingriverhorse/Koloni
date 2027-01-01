@@ -67,7 +67,8 @@ be given a port.
 The server an agent starts in its worktree stays on while that agent works, so that it can open the page and try it. It stops
 when the agent's work ends. One agent has at most three at once.
 
-A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
+A worktree holds nothing git ignores, so a `.env` or a local config is not there. An agent may read such a file in your project by its
+full path, but not a secret. The Orchestrator can have such files copied in
 as it opens the agent:
 
 - **A file named like a secret, or one that shows a key** goes to Full auto's judge when it can look. It checks whether

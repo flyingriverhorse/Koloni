@@ -163,7 +163,20 @@ GIT_IGNORED_READ = (
     "Read them in the project by their full paths, under {project}, with "
     "read_file, list_dir or search."
 )
+# ...and to a CLI on its own check, whose own Read opens one there (1 Jan 2027, live: a Tester was
+# refused the list it had to check, which was not in its copy; `_kept_from_a_copy`).
+GIT_IGNORED_ITS_READ = (
+    "Read one you need in the project by its full path, under {project}: a file, not a search."
+)
 GIT_IGNORED_UNREACHED = "You cannot reach them from here."
+
+
+def left_out_words(project: object, reads: object, own_check: bool) -> str:
+    """How an agent reaches what its copy left out: with KOLONİ's read tools (`reads`), with its
+    CLI's own, or not."""
+    its = GIT_IGNORED_ITS_READ if own_check else GIT_IGNORED_UNREACHED
+    return (GIT_IGNORED_READ if reads else its).format(project=project)
+
 
 # A copy of one part (`Copy.part`): the project's other folders, by their names
 # (`Copy.left`), read as the files git ignores are; and a path of theirs named in the copy.
