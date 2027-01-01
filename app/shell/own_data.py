@@ -642,14 +642,15 @@ _REPLACES = re.compile(
 
 # A command that goes on over its line's end: `rm -rf \\`, a backtick, PowerShell's `rm a,`, `$d =`.
 # With its next line read as a command of its own, `ls <folder>` there was a look (1 Jan 2027).
-_ENDS_OPEN = re.compile(r"(?:[\\`]|(?<=[,=+]))[ \t]*\r?\n")
+_ENDS_OPEN = re.compile(r"(?:[\\`^]|(?<=[,=+]))[ \t]*\r?\n")
 # ...and a text handed to what runs its words.
 _XARGS_FED = re.compile(r"(?i)(?<![\w.-])xargs(?![\w.-])[^\n]*<<")
 
 
-def _joined(line: str) -> str:
-    """A line with each command that goes on over a line's end on one (`_ENDS_OPEN`)."""
-    return _ENDS_OPEN.sub(" ", line)
+def _both_ways(line: str) -> tuple[str, ...]:
+    """A line as it stands, and with each command that goes on over a line's end on one
+    (`_ENDS_OPEN`): which sign does so is each shell's own, and which shell is not known."""
+    return tuple(dict.fromkeys((line, _ENDS_OPEN.sub(" ", line))))
 
 
 def _hands_on(line: str) -> bool:
@@ -724,7 +725,11 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
     Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
-    line = _joined(line)
+    return any(_own_reached(one, root, runtime) for one in _both_ways(line))
+
+
+def _own_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
+    """`reaches_own`, of one way to read a line."""
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -1165,7 +1170,7 @@ _TAKES_MADE = re.compile(r"(?i)\$\{?(?:_\}?[\"']?[\\/]|error\b)|<<|@[\"']")
 
 
 def _makes_shots(line: str, piece: str) -> bool:
-    """Whether a piece of a line (`_joined`) only makes that folder, its path handed to nothing:
+    """Whether a piece of a line only makes that folder, its path handed to nothing:
     thrown away, or `_alone`."""
     made = _MAKES_SHOTS.fullmatch(piece)
     return bool(made and not _TAKES_MADE.search(line) and (made[2] or _alone(line, piece)))
@@ -1178,7 +1183,11 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
     it (`_listed_alone`)."""
-    line = _joined(_done(line, root))
+    return any(_shut_reached(one, root, runtime) for one in _both_ways(_done(line, root)))
+
+
+def _shut_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
+    """`reaches_shut`, of one way to read a line."""
     line = "".join(
         " "
         if _looks(one.split("|")[0])

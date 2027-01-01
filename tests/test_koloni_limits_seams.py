@@ -448,8 +448,12 @@ def test_only_making_the_screenshots_folder_is_let_by(tmp_path, line, shut):
         ("Remove-Item -Recurse `\nls {at}", True),
         ("rm -r a,\nls {at}", True),
         ("xargs rm -r <<E\nls {at}\nE", True),
+        ("rd /s /q ^\ndir {at}", True),
+        # (the sign goes on in some shells alone: in another the delete is a command of its own)
+        ("ls src\\\nrm -r {at}", True),
+        ("echo done,\nrm -rf {at}", True),
+        ("git log --format=\nrm -rf {at}", True),
         ("python a.py\nls {at}", False),
-        ("ls \\\n{at}", False),
         ("try { a } catch {}\nls {at}", False),
         ("cat > n.txt <<'E'\nhello\nE\nls {at}", False),
     ],
