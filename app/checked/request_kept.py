@@ -59,7 +59,7 @@ def made_on_disk(session: Session, run_id: str, named: Collection[str]) -> list[
         select(ShownFile.path, Agent.run_id)
         .join(Agent, ShownFile.agent_id == Agent.id)
         .where(ShownFile.conversation_id == run.conversation_id, ShownFile.copy_owner.is_(None))
-        .order_by(ShownFile.created_at, ShownFile.id)
+        .order_by(ShownFile.created_at, literal_column("shown_files.rowid"))
     ).all()
     own = {path for path, by in shown if by == run_id}
     began = run.created_at.replace(tzinfo=UTC).timestamp()
