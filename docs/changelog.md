@@ -88,6 +88,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: where finished work waits on its card for you alone, the Orchestrator is now told why, and to say it in its answer. Before, its answer only said that the work waits for your approval, and the reason stood on the card alone.
 - **Agents**: finished work no longer stops on its card because of a harmless `.gitattributes`. Where the file only says how lines end or which files are not text (`text`, `eol`, `binary`), the Orchestrator can take the work in itself; any other word in it, such as `filter=` or `merge=`, still waits for your click. And where a card does wait for you, the Orchestrator is told to ask you to write to it once the work is in, as your click alone starts nothing ([docs](use/permissions-reference.md)).
 - **Agents**: work that is finished is not looked at again for what hardly ever happens. The Orchestrator had been told two things on when somebody looks again after a mend; now it is one: it tries the mend itself, and another look is only for a security hole it cannot try, or for a mend as big as new work ([docs](agents/roles.md#the-roles)).
 - **Chat**: where a report comes after the Orchestrator's answer, the new answer no longer quotes KOLONİ's own note as if you had written it, and it is told to keep to your language.

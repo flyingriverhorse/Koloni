@@ -141,9 +141,11 @@ MAY = (
 )
 # Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
 # its branch): take_in never puts it in. (1 Jan 2027, live: "the checks start once it is in the
-# project" - the user clicked, and nothing did.)
+# project" - the user clicked, and nothing did. {why}: the card's reason - the answer only said that
+# it waits for their approval.)
 WAITS_FOR_USER = (
-    "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer. "
+    "It waits for the user on its card, for this reason: {why}. take_in cannot put it in this "
+    "turn. Say so in your answer, with the reason in plain words. "
     "Their click wakes nobody: where work is left after it, ask them to write to you once it is in."
 )
 # Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github

@@ -325,7 +325,7 @@ def test_an_instruction_file_beside_another_hold_stays_the_users_click(
     lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
     client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
     model = model_of(client)
-    assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
+    assert f"for this reason: {other}: " in result_of(model, "s"), result_of(model, "s")
     answer = result_of(model, "t")
     assert answer.startswith(f"{WAITS_HEAD}{other}: ") and take_in_texts.CLICK_ONLY in answer
     assert not (project_dir / "AGENTS.md").exists() and not (project_dir / other).exists()
@@ -379,7 +379,8 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
     model = model_of(client)
     assert take_in_texts.STEERS_FACT.split("{files}")[0] not in result_of(model, "s")
     if path.endswith(".gitattributes"):  # (the merge's `special`: the facts say what take_in will)
-        assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
+        why = f"{path}: the branch changes how git reads the project (.gitattributes, .gitmodules)"
+        assert f"for this reason: {why}" in result_of(model, "s"), result_of(model, "s")
     assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
     assert not (project_dir / path).exists() and merges(snap) == ["kept"]
 
@@ -821,7 +822,11 @@ def test_the_clause_is_one_and_the_users_alone_wins():
         take_in_texts.HELD_THEIRS.format(n=1, files=""),
         take_in_texts.SECRET_THEIRS,
     ):
-        assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
+        told = waiting.clause_of([], None, why, {})
+        assert told == take_in_texts.WAITS_FOR_USER.format(why=why)
+    # (its reason as on its card; git's own words on one line, masked)
+    told = waiting.clause_of([], None, "git refused:\nAPI_KEY=sk-made-up-0123456789abcdef.", {})
+    assert "for this reason: git refused: API_KEY=" in told and "0123456789abcdef" not in told
 
 
 def test_a_secret_card_stays_the_users_at_every_take_in(
