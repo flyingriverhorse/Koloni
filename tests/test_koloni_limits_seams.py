@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.shell import command_facts
+from app.shell import command_facts, own_data
 from app.shell.command_facts import (
     KOLONI_DATA,
     KOLONI_REACH,
@@ -394,3 +394,31 @@ def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert float(done.stdout) < scaled(4), (shape, done.stdout)
+
+
+@pytest.mark.parametrize(
+    ("line", "shut"),
+    [
+        # (1 Jan 2027, live: an agent's own picture of a page, its whole line refused)
+        (r"$d = 'x'; mkdir .koloni\browser\shots -Force | Out-Null; python a.py $d", False),
+        ("mkdir -p .koloni/browser/shots && python a.py", False),
+        (
+            r"if (Test-Path $e) { & $e; mkdir .koloni\browser\shots -Force | Out-Null; python a.py }",
+            False,
+        ),
+        ("mkdir .koloni/browser/shots | Out-Null; cp -r $_/../profile-a x", True),
+        ("mkdir -p .koloni/browser/profile-a", True),
+        ("mkdir -p .koloni/browser/shots/../profile-a", True),
+        ("mkdir -p .koloni/browser/shots && cp -r $_/../profile-a x", True),
+        ("mkdir .koloni/browser/shots | % { rm -r $_.Parent }", True),
+        # (the folder is no foothold: the profile and the working copies are one `..` away)
+        ("cp a.png .koloni/browser/shots/", True),
+        ("tar -C .koloni/browser/shots -cf x.tar ../profile-a", True),
+        ("d=.koloni/browser/shots; cp -r $d/../profile-a x", True),
+        ('cp -r "$(dirname .koloni/browser/shots)/profile-a" x', True),
+        ("cd .koloni; ln -s ../profile-a browser/shots/p", True),
+        ("mkdir -p .koloni/browser/shots; cd .koloni; ln -s ../profile-a browser/shots/p", True),
+    ],
+)
+def test_only_making_the_screenshots_folder_is_let_by(tmp_path, line, shut):
+    assert own_data.reaches_shut(line, tmp_path) is shut

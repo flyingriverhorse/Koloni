@@ -1137,6 +1137,22 @@ def past_texts(line: str, powershell: bool) -> str:
     return _blanked(line, [(a, b) for a, b in spans if not named.search(line[a:b])])
 
 
+# The folder of its screenshots made, and nothing else: what an agent does before it puts a picture
+# there (1 Jan 2027, live). Not the folder let free: the profile is one `..` away from it.
+_MAKES_SHOTS = re.compile(
+    r"(?i)\s*(?:mkdir|md)(?:\s+-p|\s+-force)?\s+([\"']?)\.koloni[\\/]browser[\\/]shots[\\/]?\1"
+    r"(?:\s+-force)?\s*(\|\s*out-null\s*)?"
+)
+
+
+def _makes_shots(line: str, piece: str) -> bool:
+    """Whether a piece of a line only makes that folder, its path handed to nothing: thrown away, or
+    `_alone` (sh's `$_` after it would be it)."""
+    made = _MAKES_SHOTS.fullmatch(piece)
+    thrown = made and made[2] and not re.search(r"\$\{?_\}?[\"']?[\\/]", line)
+    return bool(thrown or made and _alone(line, piece))
+
+
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
     part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
@@ -1146,7 +1162,12 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     it (`_listed_alone`)."""
     line = _done(line, root)
     line = "".join(
-        " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
+        " "
+        if _looks(one.split("|")[0])
+        and not _CD.match(one)
+        and _alone(line, one)
+        or _makes_shots(line, one)
+        else one
         for one in re.split(f"({_CHAIN.pattern})", line)
     )
     text = as_own(line, root)

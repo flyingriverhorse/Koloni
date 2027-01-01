@@ -81,6 +81,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Limits**: a command that makes the folder of the screenshots (`mkdir .koloni/browser/shots`) is no longer refused with all that stands on its line.
+- **Full auto**: an agent may delete the trial folders it made itself. KOLONİ now sees such a folder also where a loop or a Python script names it, and the judge writes its reason before its word: it used to refuse some deletes its own reason called harmless. Writing made-up records into your real data is now named to it as a harm.
 - **Full auto**: a checker may put made-up records into the trial server it started. The judge is shown where that server was started and with what, and is no longer told that code standing on the line could not be read. It had taken such a trial for your real records.
 - **Computer** (Windows): a path an agent writes into a save window is where the file goes. Before, the window showed it and saved under its own proposed name, in your Documents.
 - **Claude Code**: what Opus 5.5 and 5.6, Sonnet 5.5 and 5.6 and Fable 5 write between their steps is in the chat again: how the work goes, an answer to what you asked meanwhile, a question to you. Claude Code hands it on in another form since those models, and KOLONİ dropped it. The same goes for an Anthropic key.
