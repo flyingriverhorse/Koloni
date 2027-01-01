@@ -125,8 +125,8 @@ type Notice = {
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a sub-agent's question nobody
 // answered, or that it was told to ask in its reply, both said mid-turn (`lead_questions.NO_ANSWER_LINE`,
-// `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
-// making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
+// `IN_REPLY_LINE`), that a commit holds changes that were there before the answer, or a merge went over uncommitted
+// ones (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
 // sent after (`push_ask.NOT_PUSHED`), a force push that dropped commits of the remote's branch (`push_ask.DROPPED_LINE`,
 // `DROPPED_REACHED`) - and every line of a Best way (`best_way`: started, a round's
 // facts, another round or its end, or that it did not begin) and what it is compared by, which the user may change

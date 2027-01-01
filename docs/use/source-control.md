@@ -399,16 +399,14 @@ agents. The file in your folder is not touched, and `git diff` shows what stays.
   is its own, stages a patch of its lines (the judge looks at that), or asks you.
 
 A plain `stage` takes whole files. Where a file it stages holds changes KOLONİ has no record of the Orchestrator making, it is told so. If
-such work of yours went into its commit, KOLONİ says it above the answer, with how to take the commit back:
+work of yours that was there before the answer began went into its commit, KOLONİ says it above the answer, with how to take the commit
+back:
 
-> The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js and that KOLONİ has no record of the
-> Orchestrator making - if they were yours and not ready, git reset --soft 3f2a91c…~1 takes this commit and any after it back,
-> with no change lost.
+> The commit 3f2a91c… (Add lastWord) also holds changes that were in lib/text.js before this answer began. If they were yours and
+> not ready, git reset --soft 3f2a91c…~1 takes this commit and any after it back, with no change lost.
 
-A file in a build folder (`dist`, `build`, `target` and the like) that a command of this chat wrote or deleted counts as the chat's.
-One you had changed before the answer began, or saved while no command ran, is still told, and so is anything a command changed
-elsewhere that KOLONİ has no record of. One you deleted in a build folder may not be told, where a command of the chat worked in that
-folder after you.
+What you save while the answer runs is not said there: KOLONİ cannot tell it from what a command of the agents wrote. The commit
+itself shows it, under **Changes**.
 
 ??? note "When its own lines cannot be told apart"
 

@@ -566,7 +566,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _changed_before(self: "AgentRunner", cid: str, root: Path) -> None:
         """Keep which files hold someone else's uncommitted change as an answer of the chat begins
         (`waiting.Began`): all that are changed, but those a command of its earlier answers built
-        (`waiting.built`) - one answer may build, the next commit it. Not known where git does not
+        (`waiting.built`) or that were written as one ran (`waiting.made_in_answers`) - one answer
+        may make a file, the next commit it. Not known where git does not
         say; the first answer since KOLONİ started, or in another folder, begins anew.
         shortcut: one row a chat, in memory till KOLONİ stops; drop the oldest if that is felt."""
         was, earlier = self._others_dirty.pop(cid, (root, None))
@@ -576,6 +577,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return
         paths = [path for one in found for path in (one["path"], one.get("was")) if path]
         ours = waiting.built(self._factory, cid, root, paths, began)
+        ours |= waiting.made_in_answers(self._factory, cid, root, paths, began)
         dirty = {waiting.path_key(path) for path in paths if path not in ours}
         self._others_dirty[cid] = root, (began[0] if began else at, dirty)
 

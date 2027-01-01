@@ -514,6 +514,39 @@ def built(factory, cid: str | None, root: Path, paths: Iterable[str], began: Beg
     return {path for path in asked if any(a <= _written(root, path) <= b for a, b in ran)}
 
 
+def made_in_answers(factory, cid: str, root: Path, paths: Iterable[str], began: Began) -> set[str]:
+    """Of `paths`, changed as an answer of the chat begins, those last written since `began` while
+    an earlier one ran, or a command of its agents between two: the chat's own, left uncommitted.
+    Not one that held someone else's change before that, whoever wrote it last."""
+    if began is None:
+        return set()
+    since, dirty = began
+    with factory() as session:
+        times = select(Run.started_at, Run.ended_at).where(
+            Run.conversation_id == cid, Run.started_at.is_not(None), Run.ended_at >= since
+        )
+        commands = (
+            select(Command.started_at, Command.ended_at)
+            .join(Run, Run.id == Command.run_id)
+            .where(
+                Run.conversation_id == cid,
+                Command.started_at >= since,
+                Command.ended_at.is_not(None),
+                Command.keep_running.is_(False),
+            )
+        )
+        ran = [
+            ((started - CLOCKS).timestamp(), (ended + CLOCKS).timestamp())
+            for asked in (times, commands)
+            for started, ended in session.execute(asked)
+        ]
+    return {
+        path
+        for path in paths
+        if path_key(path) not in dirty and any(a <= _written(root, path) <= b for a, b in ran)
+    }
+
+
 def _written(root: Path, path: str) -> float:
     """When `path` was last written or made, or the nearest folder left of a deleted one - 0.0 where
     its whole build folder is gone: the folder over it changes with any other file. (Made too: one
@@ -521,7 +554,7 @@ def _written(root: Path, path: str) -> float:
     at = root / path
     while at != root and not os.path.lexists(at):
         at = at.parent
-    if not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
+    if at != root / path and not UNREAD_FOLDERS & {*path_key(str(at.relative_to(root))).split("/")}:
         return 0.0
     try:
         seen = at.lstat()
@@ -681,8 +714,12 @@ def commits_not_yours(
     committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
-    the files as it said them), `COMMIT_UNSEEN`. What a command of the chat's built is its own
-    (`built`), where it is on disk as committed. None where none.
+    the files as it said them), `COMMIT_UNSEEN`. None where none.
+    Only a file that held someone else's change as the answer began (`began`; not known: none). Any
+    other was changed in it, often by a command no record names - a PDF it printed, a program it
+    built, a script's edit -, and was said to be the user's 21 times of 21 in our trials.
+    shortcut: what the user saves while the answer runs and it then commits is not said; look at
+    the files before and after each command if that is missed.
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
@@ -722,19 +759,14 @@ def commits_not_yours(
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
         }
-        others = [
-            path
-            for path, (now, one) in by.items()
-            if one != "yours" and copies.digest(root / path) in now
-        ]
-        for path in built(factory, cid, root, others, began):
-            by[path] = (by[path][0], "yours")
+        before = {path for path in by if path_key(path) in (began[1] if began else ())}
         # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
-        beside = any(one != "theirs" for _now, one in by.values())
+        beside = any(one != "theirs" or path not in before for path, (_now, one) in by.items())
         files = [
             path
             for path, (now, one) in by.items()
-            if (one == "mixed" or (beside and one == "theirs"))
+            if path in before
+            and (one == "mixed" or (beside and one == "theirs"))
             and (
                 copies.digest(root / path) in now
                 or sha[:12] in told

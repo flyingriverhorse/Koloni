@@ -25,6 +25,7 @@ from app.agent.take_in_texts import (
     STAGED_OWN_FIRST,
     TAKE_BACK_FIRST,
 )
+from app.db.models import now
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text, until
 from tests.test_claim_scenarios import ORIGIN
@@ -123,6 +124,11 @@ def koloni(client, cid):
     """KOLONİ's own lines in the chat."""
     lines = client.get(f"/api/conversations/{cid}").json()["messages"]
     return [one["content"] for one in lines if one["role"] == "koloni"]
+
+
+def before(*paths):
+    """`waiting.Began`: someone else's changes were in `paths` as the answer began."""
+    return now(), {waiting.path_key(path) for path in paths}
 
 
 # --- G109: the git tool's stage and commit of what is not wholly its own, and KOLONİ's line ------
@@ -363,7 +369,8 @@ def test_a_commit_subject_with_a_line_separator_forges_no_reflog_entry(repo, mon
     subprocess.run(["git", "commit", "-qa", "-F", "-"], cwd=repo, input=forged.encode(), check=True)
     log = git._reflog(repo / ".git" / "logs" / "HEAD")
     assert all(sha != head for sha, _says in log[-2:]), log
-    said = waiting.commits_not_yours(None, "c", repo, head, set())
+    began = before("b.txt", "c.txt")
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), began=began)
     assert said is not None and said.count("The commit ") == 2, said
 
 
@@ -684,7 +691,7 @@ def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, 
         run(folder, "commit", "-q", "--amend", "-m", "First again")
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
     monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
-    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    said = waiting.commits_not_yours(None, "c", folder, None, set(), began=before("a.txt"))
     assert said is not None and said.endswith(TAKE_BACK_FIRST), said
     assert "~1" not in said
 
@@ -708,9 +715,9 @@ def test_on_a_detached_head_a_first_commit_is_offered_no_way_back(tmp_path, monk
     sha = run(folder, "rev-parse", "HEAD")
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
     monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
-    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    said = waiting.commits_not_yours(None, "c", folder, None, set(), began=before("a.txt"))
     words = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="First", files="a.txt")
-    assert said == words.split(" - if they were yours")[0] + ".", said
+    assert said == words.split(" If they were yours")[0], said
     unseen = COMMIT_UNSEEN.format(sha=sha[:12], subject="First", files="a.txt")
     alone = waiting.taken_back(unseen, sha, True, detached=True)
     assert alone == unseen.split(" If they were yours")[0], alone
@@ -739,7 +746,8 @@ def test_the_users_file_swept_into_a_commit_beside_its_own_is_said(repo, monkeyp
     run(repo, "commit", "-qam", "Add lead line")
     sha = run(repo, "rev-parse", "HEAD")
     told = {sha[:12]} if by == "tool" else set()
-    said = waiting.commits_not_yours(None, "c", repo, head, set(), told)
+    began = before("users.txt")
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), told, began=began)
     assert said == COMMIT_NOT_YOURS.format(sha=sha[:12], subject="Add lead line", files="users.txt")
 
 
@@ -750,7 +758,8 @@ def test_a_commit_of_files_the_chat_never_wrote_alone_is_said_nothing(repo, monk
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
     run(repo, "commit", "-qam", "Commit my changes")
     told = {run(repo, "rev-parse", "HEAD")[:12]} if by == "tool" else set()
-    assert waiting.commits_not_yours(None, "c", repo, head, set(), told) is None
+    began = before("users.txt")
+    assert waiting.commits_not_yours(None, "c", repo, head, set(), told, began=began) is None
 
 
 def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_goes(
@@ -873,9 +882,8 @@ def test_what_a_command_built_is_the_chats_and_the_users_edits_beside_it_are_sti
     told = {one: tool_result(model.calls_of["Lead"][-1], one) for one in ("b1", "g1", "g2")}
     sha = run(repo, "rev-parse", "HEAD")
     assert set(run(repo, "show", "--name-only", "--format=", "HEAD").split()) == {*ALL}, told
-    line = COMMIT_NOT_YOURS.format(
-        sha=sha[:12], subject="Build", files=waiting.paths_said(sorted(theirs))
-    )
+    # (under the answer, only what was there as it began: who saved the others is not known)
+    line = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="Build", files="dist/early.css")
     assert until(lambda: line in koloni(client, cid)), (koloni(client, cid), told)
     # (what the git tool says as it stages and commits is asked in the same place)
     for one in ("g1", "g2"):
@@ -907,8 +915,6 @@ def test_a_commit_of_what_the_chat_built_beside_its_own_edit_says_nothing(
     runner = client.app.state.runner
     looked = (runner._factory, cid, repo, head, set(), (), None)
     assert waiting.commits_not_yours(*looked, runner._git_began(cid)) is None
-    # (with no start known, the same commit is told, as it was before)
-    assert "index-new.js" in (waiting.commits_not_yours(*looked, None) or "")
 
 
 @pytest.mark.parametrize("shape", ["copy", "server", "going", "other_chat", "before"])
@@ -992,6 +998,49 @@ def test_what_one_answer_built_the_next_may_commit_and_what_the_user_saved_betwe
         patch.setattr("app.agent.lead_tools_mixin.git.changes", lambda _root: None)
         runner._changed_before(cid, repo)
     assert runner._git_began(cid) is None
+
+
+def test_a_file_a_script_made_is_the_chats_to_commit_then_or_an_answer_later(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (1 January 2027: 21 lines of 21 in our trials were of files nobody but the chat's own commands
+    # had touched - a PDF, an .exe, an edit by a script)
+    swept(repo)
+    run(repo, "checkout", "-q", "--", "users.txt")  # (no change of the user's yet)
+
+    def made(name, then):
+        async def by_a_script(_on_delta):  # (no record names it)
+            aged(repo, name, b"%PDF")
+            return then
+
+        return by_a_script
+
+    def commits(message):
+        async def its_command(_on_delta):
+            run(repo, "add", "-A")
+            run(repo, "commit", "-qm", message)
+            return text("done")
+
+        return its_command
+
+    lead = [
+        made("a.pdf", step(edit("one", "ONE", "e1", path="own.txt"))),
+        commits("Page and its PDF"),
+        made("b.pdf", text("made")),
+        commits("The second PDF"),
+    ]
+    client, _model, cid = chat(make_client, wait_run, repo, lead, "go")
+    for said in ("another", "commit"):
+        if said == "commit":  # (between the two answers: the user's own)
+            aged(repo, "users.txt", b"u\nTODO(me)\n")
+        sent = client.post(f"/api/conversations/{cid}/messages", json={"content": said})
+        wait_run(client, cid, sent.json()["run"]["id"])
+    sha = run(repo, "rev-parse", "HEAD")
+    line = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="The second PDF", files="users.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [line]
 
 
 @pytest.mark.parametrize("at", ["dist", "web/dist"])

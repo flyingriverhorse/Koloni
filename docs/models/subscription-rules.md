@@ -8,7 +8,7 @@ advice: read the terms yourself, and decide.
 
 | Vendor | Its page | What it says |
 |---|---|---|
-| Anthropic (Claude Code) | [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) | An end user may sign in to the unmodified Claude Code program with their own Claude subscription. Developers may not offer a Claude.ai sign-in in their own apps, route requests through plan credentials on behalf of their users, or collect, store or pass on credentials. Developers whose products use Claude, those with the Agent SDK too, should use an API key. |
+| Anthropic (Claude Code) | [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) | An end user may sign in to the unmodified Claude Code program with their own Claude subscription. Developers may not offer a Claude.ai sign-in in their own apps, route requests through plan credentials on behalf of their users, or collect, store or pass on credentials. Developers whose products use Claude, those with the Agent SDK too, should use an API key. Its [sign-in page](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account) says an API key is the preferred way for third-party tools, open-source ones too, and that it may charge such use to usage credits in place of the plan's limits. |
 | OpenAI (Codex) | [Authentication](https://developers.openai.com/codex/auth) | The page could not be read in full. For apps, the official way is "Sign in with ChatGPT" ([preview](https://developers.openai.com/siwc)). No text was found that allows or forbids another program using Codex's own ChatGPT sign-in. |
 | GitHub (Copilot CLI) | [Use Copilot CLI](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli) | It documents running the CLI from scripts and with `-p`. It says nothing against another tool running it. Requests count as premium requests ([Copilot requests](https://docs.github.com/en/copilot/concepts/billing/copilot-requests)). Copilot's own terms were not read. |
 | Google (Antigravity, `agy`) | [Terms](https://antigravity.google/terms), section 6 | "Using third party software, tools, or services to access the Service (e.g. using OpenClaw with Antigravity OAuth) is a breach of this Agreement." It warns that Antigravity and Gemini CLI accounts can be suspended. |
@@ -23,9 +23,10 @@ advice: read the terms yourself, and decide.
 !!! note "Claude Code: what its page leaves open"
 
     The same page lets a product run Claude Code under conditions: the program unmodified, each person signed in as
-    themselves, and its maker under Anthropic's Commercial Terms. It does not speak of a free program that you run on your
-    own computer and that starts the Claude Code you installed. KOLONİ starts that program only, without the Agent SDK. If you
-    want the way the page names for developers, use an
+    themselves, and its maker under Anthropic's Commercial Terms. Neither page speaks of a free program that you run on your
+    own computer and that starts the Claude Code you installed. KOLONİ starts that program only, by its documented `claude -p`,
+    which [counts against your plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+    when you are signed in with it. Anthropic may see that otherwise, charge it otherwise or change its rules. If you want the way the page names for developers, use an
     [Anthropic API key](providers.md).
 
 For Codex, no rule either way was found.
