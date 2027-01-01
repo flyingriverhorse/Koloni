@@ -27,7 +27,9 @@ for (const theme of ['light', 'dark'] as const)
 
     // The `/` menu offers it, with Settings' number; the message goes as typed, the wish with it.
     await messageBox(page).fill('/be')
-    await expect(chat.getByRole('option', { name: /^\/best/ })).toContainText('at most 3 - Settings › Limits and money')
+    await expect(chat.getByRole('option', { name: /^\/best/ })).toContainText(
+      'at most 3 ways, 4 rounds - Settings › Limits and money',
+    )
     const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith(`/conversations/${cid}/messages`))
     await messageBox(page).fill(words)
     await messageBox(page).press('Enter')

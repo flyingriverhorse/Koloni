@@ -116,12 +116,12 @@ function bestWay(on: SlashOn, closed: string | null): SlashCommand {
   const { off, most, rounds } = on.best
   const what =
     on.planFirst === 'plan'
-      ? 'Have several plans written side by side, one of them proposed to you'
-      : `Have the best way found: several side by side, compared with your project as it is, then another round where it is worth one${rounds ? `, up to ${rounds} rounds` : ''}`
+      ? 'Several plans side by side, one proposed. For taste or several good ways: slower, costs more'
+      : 'Several agents do the job side by side and the best is kept. For taste, or where several ways could be good: it takes longer and uses more of your plan'
   // (Settings not read yet: no number said rather than a wrong one)
   const runs = most
-    ? `(each way is an agent run; at most ${most} - Settings › Limits and money)`
-    : '(each way is an agent run; Settings › Limits and money says how many at most)'
+    ? `(at most ${most}${on.planFirst === 'plan' || !rounds ? '' : ` ways, ${rounds} rounds`} - Settings › Limits and money)`
+    : '(Settings › Limits and money says how many at most)'
   return { name: 'best', what: `${what} ${runs}`, off: closed ?? off, fill: '/best ' }
 }
 

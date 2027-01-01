@@ -54,11 +54,11 @@ test('/best is offered with Settings’ numbers and fills the box; with Plan fir
   const box = screen.getByRole('textbox', { name: 'Message' })
   await userEvent.type(box, '/be')
   expect(hint('best')).toHaveTextContent(
-    'Have the best way found: several side by side, compared with your project as it is, then another round where it is worth one, up to 5 rounds (each way is an agent run; at most 4 - Settings › Limits and money)',
+    'Several agents do the job side by side and the best is kept. For taste, or where several ways could be good: it takes longer and uses more of your plan (at most 4 ways, 5 rounds - Settings › Limits and money)',
   )
   rerender(<Composer {...props} onSend={vi.fn()} planFirst="plan" />)
   expect(hint('best')).toHaveTextContent(
-    'Have several plans written side by side, one of them proposed to you (each way',
+    'Several plans side by side, one proposed. For taste or several good ways: slower, costs more (at most 4 - Settings',
   )
   await userEvent.type(box, '{Enter}')
   expect(box).toHaveValue('/best ')

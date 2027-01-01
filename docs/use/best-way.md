@@ -11,6 +11,11 @@ that does the whole task on a git branch of its own. Your project as it is now i
 
 Or say it in the chat: "try this three ways and take the best". See [Say it in words](#in-words).
 
+**When it is worth it:** for a design, a text, or any job where several ways could each be good. It takes longer and uses several times
+the quota. For a job with one right answer a plain message mostly gives the same result for less. In two trials of ours, one run each,
+an Excel export took 4.5 minutes with a plain message and 13 with `/best`, and a search made faster 8 and 42. The Best way's code
+was a good deal shorter in the second.
+
 ## Use it
 
 1. **Write `/best`** and the task in the message box. A number after the command is how many ways.
