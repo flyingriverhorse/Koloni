@@ -246,7 +246,8 @@ def test_a_write_that_never_asked_takes_no_other_writes_word(repo, answer):  # n
 @needs_git
 def test_a_file_its_command_changed_is_staged_the_way_the_answer_says(repo, answer):  # noqa: F811
     held(repo, HEAD)
-    by_command = {"run": "python fix.py", "touches": {"words.py": ONE}}
+    # (it writes a second into its run: KOLONİ notes a start late under load, past `waiting.CLOCKS`)
+    by_command = {"run": "python fix.py", "hold": 1, "touches": {"words.py": ONE}}
     (refused, staged, committed), origins = answer("codex", [by_command], OWN, WHOLE, COMMIT)
     assert WATCHED in refused and "stage the file without own" in refused, refused
     assert "git apply" not in refused and "keeps `.git` closed" in refused, refused
