@@ -60,10 +60,28 @@ of its own. It merges what it judges ready; say "I'll look first" and
 
 ## Quick start
 
-Needs [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), Python 3.12–3.14, Node.js 24
-and one model from the [table below](#models).
+Needs [Git](https://git-scm.com/) and one model from the [table below](#models). The two lines bring the rest.
 
 **Windows** (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+& "$HOME/.local/bin/uv" tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+```
+
+**macOS and Linux**:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+~/.local/bin/uv tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+```
+
+Then open a new terminal and type `koloni`.
+
+<details>
+<summary><b>From the source folder, to change KOLONİ's code</b></summary>
+
+Also needs [uv](https://docs.astral.sh/uv/), Python 3.12–3.14 and Node.js 24. Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/flyingriverhorse/Koloni.git
@@ -76,8 +94,7 @@ npm --prefix frontend run build
 .venv/Scripts/python.exe -m app.main
 ```
 
-<details>
-<summary><b>macOS and Linux</b></summary>
+macOS and Linux:
 
 ```bash
 git clone https://github.com/flyingriverhorse/Koloni.git
