@@ -100,7 +100,7 @@ export interface GoalData {
   points: PlanPoint[]
   /** Every step is done: a point not met was not shown. */
   over: boolean
-  /** Work of one of its steps was undone since. */
+  /** Work of one of its steps was undone since, or thrown away by the user. */
   undone: boolean
   /** KOLONİ measured something of the job's ways. */
   measured: boolean
@@ -627,14 +627,16 @@ function ticked(of: Reading, step: Step, last: Agent[], result: string | null, b
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
   const came = lost ? endedAs(of, last.at(-1)!) : result
   const how = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
-  const said = lastCard(of, last)?.commit?.undone ? `${how}. Undone since` : how
+  const gone = takenBack(of, last)
+  const said = gone ? `${how}. ${gone}` : how
   return { look: 'done', line: back ? `${said}, ${againOf(of, step, back).toLowerCase()}` : said, lost }
 }
 
-/** The last card of their work. */
-function lastCard({ state }: Reading, last: Agent[]) {
+/** What became of their work after all, by its last card: nothing of it is in the project. */
+function takenBack({ state }: Reading, last: Agent[]) {
   const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
-  return state.merges.findLast(one => ids.has(one.agent_id))
+  const card = state.merges.findLast(one => ids.has(one.agent_id))
+  return card?.status === 'rejected' ? 'Thrown away by you' : card?.commit?.undone && 'Undone since'
 }
 
 const NOT_SAID = 'Not said to be done'
@@ -888,7 +890,7 @@ function withMap(graph: Graph, of: Reading): Graph {
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
   const measured = [...of.ways.values()].some(way => stood(way.tried, 'now').length)
-  const undone = [...of.on.values()].some(agents => lastCard(of, agents)?.commit?.undone)
+  const undone = [...of.on.values()].some(agents => !!takenBack(of, agents))
   const data: GoalData = { points, over: isOver(of, boxes), undone, measured, found: foundFor(of.state, of.runs) }
   const goal: GraphNode[] = points.length ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data }] : []
   const inCrew = boxInCrew(of, placed)

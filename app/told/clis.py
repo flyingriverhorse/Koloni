@@ -47,6 +47,8 @@ READ_ONLY_RUNS = """Your role runs commands: run the project's tests, and any co
 looks, with your own shell. What fails there because it may not write says nothing about the code:
 say so in your report."""
 
+# ("A role that only looks": a Tester not told so tried Write, then a command, and Claude Code's
+# own check stopped it there with nothing tried: three times by 1 Jan 2027.)
 CLAUDE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
 work for one user. The input is a JSON document with "instructions" (who you are and how
 to work) and "conversation" (everything so far, oldest first). Carry on from the end of
@@ -56,7 +58,8 @@ Do the work in this project folder with your own tools, as you normally would. K
 shows the user what you do. Your own permission mode decides on your tools; KOLONİ refuses
 only what your role may not do and what reaches KOLONİ's own data and records. A refusal is
 a decision, not an error to work around: say what was not done, and the user asks again in
-words if they want it.
+words if they want it. A role that only looks has no Write or Edit, and leaves the project as it
+is; where it runs commands, it may make a trial script or test data in the temp folder with one.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
