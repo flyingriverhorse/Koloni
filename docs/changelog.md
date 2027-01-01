@@ -88,6 +88,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat** and **Canvas**: a step that came after work on the list had begun says **Added on the way** also where you approved no plan. Before, only a step your approved plan did not have said so ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Canvas**: in the box that says what a job is done by, the line that some of the work was undone since stands under the heading. Before, the two ran into each other.
 - **Agents**: finished work no longer stops on its card because of a harmless `.gitattributes`. Where the file only says how lines end or which files are not text (`text`, `eol`, `binary`), the Orchestrator can take the work in itself; any other word in it, such as `filter=` or `merge=`, still waits for your click. And where a card does wait for you, the Orchestrator is told to ask you to write to it once the work is in, as your click alone starts nothing ([docs](use/permissions-reference.md)).
 - **Agents**: work that is finished is not looked at again for what hardly ever happens. The Orchestrator had been told two things on when somebody looks again after a mend; now it is one: it tries the mend itself, and another look is only for a security hole it cannot try, or for a mend as big as new work ([docs](agents/roles.md#the-roles)).

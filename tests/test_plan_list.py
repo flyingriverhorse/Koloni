@@ -149,9 +149,9 @@ def test_a_step_keeps_its_number_and_what_a_later_call_leaves_unsaid():
     assert steps == [
         row(1, "completed"),  # (done, and not sent: it stays)
         {**row(2, after=[1], who="Coder", why="asked for"), "step": "part 2."},
-        {"id": 4, "step": "More", "status": "pending"},
+        {"id": 4, "step": "More", "status": "pending", "added": True},
         row(3, "completed", after=[]),  # (why it was taken up again is over with it)
-        {"id": 5, "step": "Twice", "status": "pending"},
+        {"id": 5, "step": "Twice", "status": "pending", "added": True},
     ]
 
 
@@ -193,6 +193,26 @@ def test_an_approved_step_is_never_lost():
         [row(1), row(2, "left_out")], before[:2], {1: "Part 1", 2: "Part 2"}
     )
     assert (two, told) == (row(2, "left_out"), plan_list.NO_WHY.format(ids="2"))
+
+
+def test_with_no_plan_a_step_that_came_once_work_had_begun_is_added():
+    def added(given, before):
+        steps, _told = plan_list.brought_up(given, before, {})
+        return [one["id"] for one in steps if one.get("added")]
+
+    begun = [row(1, "completed"), row(2, "inProgress"), row(3)]
+    more = [*begun, row(4)]
+    assert added(more, begun) == [4]
+    assert added(more[1:], begun) == [4]  # (the done one not sent: it stays)
+    steps, _told = plan_list.brought_up(more, begun, {})
+    assert added(more, steps) == [4]  # (it says so on, whatever else becomes of the list)
+    assert added([*more[:2], row(4), row(5)], steps) == [4]
+    # The first list, and one sent anew before any work: its own steps.
+    assert added(more, []) == added(more, [row(1), row(2), row(3)]) == []
+    # Another list; one a step is gone from, which the new one may be in other words; one that had no numbers.
+    other = [{"id": n, "step": f"Other {n}", "status": "pending"} for n in range(1, 6)]
+    assert added(other, steps) == added([*begun[:2], row(4)], begun) == []
+    assert added(more, [{k: v for k, v in one.items() if k != "id"} for one in begun]) == []
 
 
 def states(steps):
@@ -353,7 +373,7 @@ def test_other_work_under_a_done_steps_number_is_a_new_step():
     steps, told = plan_list.brought_up(new, before, {})
     assert steps == [
         *before[:2],
-        row(4, "inProgress", step="Mend the login"),
+        row(4, "inProgress", step="Mend the login", added=True),
         row(3, step=words[2], after=[4]),
     ]
     assert told == plan_list.NUMBERS.format(ids="“Mend the login” is 4, “Run the tests” is 3")
@@ -1129,7 +1149,7 @@ def test_codexs_own_plan_keeps_the_numbers_of_the_list_it_goes_on_with(chat, kin
         "steps": [
             {"id": 2, "step": "Look", "status": "completed"},
             {"after": [2], "id": 4, "step": "Do it", "status": "inProgress"},
-            {"id": 5, "step": "Tell", "status": "pending"},
+            {"id": 5, "step": "Tell", "status": "pending", "added": True},
         ]
     }
 

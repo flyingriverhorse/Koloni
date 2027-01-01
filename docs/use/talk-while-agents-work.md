@@ -23,7 +23,7 @@ With no answer running there is only **Send**, also while agents work on in the 
 While agents of an earlier answer still work, your message goes into that work, whichever way you send it. It gets an answer
 of its own, but the same [list of steps](chat-and-canvas.md#the-steps-of-a-job) and the same map on the canvas go on:
 
-- What you add becomes a step of it. In a plan you approved it says "Added on the way".
+- What you add becomes a step of it, most often marked "Added on the way" ([when](chat-and-canvas.md#the-steps-of-a-job)).
 - What you drop stays in the list, struck through: "Left out", with why. The Orchestrator is told to stop the agent at work on it.
 - With [Plan first](plan-first.md) on, work you approved gets no new plan and asks for no second approval.
 - It counts toward the same [token limit](#what-a-wake-costs) as that work.
