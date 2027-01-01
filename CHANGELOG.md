@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+
+- **Canvas**: the Orchestrator draws what is clearer seen than told: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](docs/use/chat-and-canvas.md#drawings)).
+
 ## [0.2.5] - 2027-01-02
 
 ### Added

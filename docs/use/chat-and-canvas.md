@@ -468,6 +468,31 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - A chat from before 0.2.1 shows its teams and recipes as plain agents
       ([upgrade notes](../reference/upgrade-notes.md#021)).
 
+### Drawings and notes of your own { #drawings }
+
+"Put the three offers side by side and draw the way of the order": where something is clearer drawn than told, the
+Orchestrator puts it on the Canvas, and the chat says only what it comes to. You can put things there too. Every
+Orchestrator can do it, in Session and Native, also in a chat with no folder and while you plan.
+
+There are three things: a **text** (Markdown as in the chat, so tables, lists and mermaid diagrams too), a **group** with a title
+around several, and an **arrow** between two. They stand right of the work, in an area of their own, and stay for the whole chat,
+whichever request is drawn.
+
+- **Add a note**, among the canvas's buttons, opens an empty note. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
+  drop it. An empty one is not kept.
+- **Change one**: double-click it, or click it and press **Edit**. **Delete** takes it off, and the arrows at it with it. Drag it
+  anywhere; drop it on a group to put it in. Its lower right corner makes it larger or smaller.
+- **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
+  opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
+- **Both**, **Work** and **Drawings**, at the top right once something was drawn, choose what you see. In a long request the
+  view stays at the newest work, so a new drawing may be out of sight: press **Drawings**.
+- **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
+  change no file and no work.
+
+When you and the Orchestrator change things at once, both changes stay. On the same thing the later one counts, but words you
+are writing are never taken from you. The Orchestrator can read the Canvas, and is told which things are yours and which you
+moved. What looks like a secret is hidden before it is kept. A Canvas holds 200 things, a text 8,000 characters.
+
 ### An agent's window { #an-agents-window }
 
 From the top: what it was asked and its report, each in short, with **Show all** for the whole of it as in
