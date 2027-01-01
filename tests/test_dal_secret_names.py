@@ -237,7 +237,7 @@ def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
     held.wait_partial()
     tree, _branch = tree_of(client)
     (Path(tree) / ".env").write_text(f"KEY={SECRET}\n")
-    (Path(tree) / ".gitattributes").write_text("*.log binary\n")
+    (Path(tree) / ".gitattributes").write_text("*.log filter=x\n")
     git(tree, "add", "-A")
     git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
     held.release()

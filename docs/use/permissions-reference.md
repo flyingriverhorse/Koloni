@@ -280,7 +280,8 @@ judges it ready, in that answer or a later one.
 - **A file named like a secret**: the first `take_in` tells the Orchestrator the names and takes nothing in; the next
   one does.
 - **Only your click**: a clash with your own change, a file holding a secret KOLONİ knows, a file the card held back, a
-  file under `.github/hooks/`, `.gitattributes`, any other steering file (`.claude/`, `.git/`, …), an instruction file
+  file under `.github/hooks/`, a `.gitattributes` that says more than how lines end or which files are not text
+  (`text`, `eol`, `binary`), any other steering file (`.claude/`, `.git/`, …), an instruction file
   beside one of these, and work whose card was kept on disk ([Taking work in](workspace.md#taking-work-in)).
 - **A pull request or a discard**: a pull request goes on [the push question](permissions-judge.md#two-keys-for-a-push).
   A discard keeps the branch in git and removes only the worktree folder, never one that holds files git does not have.

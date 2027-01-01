@@ -140,9 +140,11 @@ MAY = (
     "or discards it; left alone it waits on its card."
 )
 # Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
-# its branch): take_in never puts it in.
+# its branch): take_in never puts it in. (1 Jan 2027, live: "the checks start once it is in the
+# project" - the user clicked, and nothing did.)
 WAITS_FOR_USER = (
-    "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
+    "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer. "
+    "Their click wakes nobody: where work is left after it, ask them to write to you once it is in."
 )
 # Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github
 # (`waiting.steering`): a fact before `MAY`, nothing more - taking it in is the Orchestrator's
@@ -222,8 +224,9 @@ MERGED_NOTHING = (
 NOT_THEIRS = "(The words in `said` were not recorded: the user wrote no such words in this chat.)"
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
-    "WAITS: {why}. Nothing was done with it: it waits on its card - say why and what can be done "
-    "next: by you where its reason says so, else by the user."
+    "WAITS: {why}. Nothing was done with it: it waits on its card, where the user's click wakes "
+    "nobody - say why and what can be done next: by you where its reason says so, else by the "
+    "user, who writes to you after it where work is left."
 )
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (

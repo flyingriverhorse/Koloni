@@ -1003,7 +1003,7 @@ def test_a_link_a_submodule_or_gits_own_files_on_the_branch_are_said_and_a_link_
     ).stdout.strip()
     run(copy.root, "update-index", "--add", "--cacheinfo", f"120000,{blob},lnk")
     run(copy.root, "commit", "-qm", "a link")
-    (copy.root / ".gitattributes").write_text("*.png binary\n")
+    (copy.root / ".gitattributes").write_text("*.png merge=ours\n")
     committed(copy, ".gitattributes")
     assert git.branch_look(repo, copy.branch)["special"] == [".gitattributes", "lnk"]
     run(repo, "config", "core.symlinks", "true")
@@ -1017,7 +1017,7 @@ def test_at_full_auto_a_branch_that_changes_gitattributes_waits_for_the_user(
     client, cid, run_id = on_branch(
         make_client,
         repo,
-        [step(write(".gitattributes", "*.png binary\n", "w")), text("A done")],
+        [step(write(".gitattributes", "*.png filter=x\n", "w")), text("A done")],
         then=[take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -1028,7 +1028,7 @@ def test_at_full_auto_a_branch_that_changes_gitattributes_waits_for_the_user(
     assert answer == WAITS.format(why=BRANCH_SPECIAL.format(files=".gitattributes")), answer
     assert not (repo / ".gitattributes").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200  # (the user's)
-    assert (repo / ".gitattributes").read_text() == "*.png binary\n"
+    assert (repo / ".gitattributes").read_text() == "*.png filter=x\n"
 
 
 @pytest.mark.parametrize(

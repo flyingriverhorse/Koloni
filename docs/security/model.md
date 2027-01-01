@@ -178,8 +178,8 @@ What this does not catch:
   request run with hooks off.
 
 The Orchestrator can take in an agent's work on instruction files and files under `.github/` on its own judgement.
-The card marks them **steers agents**. `.github/hooks/` and `.gitattributes` still wait for your click. For a file named
-like a secret, KOLONİ tells the Orchestrator its name before it can take the work in.
+The card marks them **steers agents**. `.github/hooks/` still waits for your click, and so does a
+`.gitattributes` that says more than how lines end or which files are not text. For a file named like a secret, KOLONİ tells the Orchestrator its name before it can take the work in.
 
 ## Secrets
 
