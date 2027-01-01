@@ -49,8 +49,8 @@ decided for you" beside its tabs; click it to go there.
 - **OK** says you have seen it. **Change** takes your own words.
 - If you say otherwise in the chat, the Orchestrator notes the new decision, and the old row reads "replaced by a later
   decision".
-- Work the Orchestrator took into the project is a row too, with its commit. To take it out again, ask the Orchestrator
-  ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
+- Work the Orchestrator took into the project is a row too, with its commit. To take it out again, press **Undo** on its line
+  in the chat or ask the Orchestrator ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
 What was decided in the chats with no folder is listed on **Work** while one of them is open; such a chat does not say how
 many. More: [Decisions](../use/decisions.md).

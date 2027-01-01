@@ -53,14 +53,13 @@ so, by looking, not by guessing, and would it trouble those who use this. It may
 where it saw that itself. What it cannot settle is mended only where the harm would be serious, and else named as not settled.
 
 It is told to have mended what is so and would trouble them, small things too where a line or two does it, each by the smallest
-change. There is no limit on the rounds:
+change:
 
 - It waits until all who look have reported, then has that mended in one go: a few small things itself, more by who
   wrote it. It need not wait where one thing blocks all the rest.
-- After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
-  nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
-  What was mended after a Security reviewer it tries itself: that role looks again only at a hole that let someone in, or
-  read, change or run what is not theirs, and that the Orchestrator cannot try.
+- What was mended it tries itself, by the very steps that showed the fault, and that is enough. Somebody looks again only where
+  the mending is as big as new work, or at a security hole that let someone in, or read, change or run what is not theirs, and
+  that the Orchestrator cannot try.
 - Whoever looks is told to write down only what it tried or read itself and what those who use the work would really meet, or code or
   options nobody asked for. What may be serious but was not tried is written down as untried. What takes several unlikely things
   at once, taste and ideas are left out: small work has few findings. A sum, a date or saved work that comes out wrong without a

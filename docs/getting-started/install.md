@@ -158,6 +158,8 @@ KOLONİ uses port 8790. To use another one, for example for a second KOLONİ nex
     KOLONI_PORT=8800 .venv/bin/python -m app.main
     ```
 
+Installed [in two lines](#in-two-lines): `$env:KOLONI_PORT = 8800; koloni` on Windows, `KOLONI_PORT=8800 koloni` elsewhere.
+
 Give each KOLONİ its own `KOLONI_RUNTIME_ROOT` too: two of them must not share a database.
 
 Other settings from the shell, such as not opening the browser, are in

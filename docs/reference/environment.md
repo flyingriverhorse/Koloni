@@ -15,6 +15,9 @@ shell before you start it.
     KOLONI_PORT=8800 .venv/bin/python -m app.main
     ```
 
+[Installed in two lines](../getting-started/install.md#in-two-lines): `$env:KOLONI_PORT = 8800; koloni` on Windows,
+`KOLONI_PORT=8800 koloni` elsewhere.
+
 ## Where and how KOLONİ runs
 
 | Variable | Default | What it does |

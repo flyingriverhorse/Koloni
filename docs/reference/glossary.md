@@ -234,7 +234,7 @@ KOLONİ's own words, as they appear on screen.
 : Bringing an agent's finished work into your project: its branch merged as one commit, or a kept card's files. The
   Orchestrator does it when it judges the work ready, unless you said that you want to look first; KOLONİ takes nothing
   in by itself. A file holding a secret KOLONİ knows, a clash with your own change and most files that steer agents wait
-  for your click. To take it back out, say so in the chat. See [Sub-agents](../use/permissions.md#sub-agents).
+  for your click. To take it back out, press **Undo** on its line in the chat, or say so. See [Sub-agents](../use/permissions.md#sub-agents).
 
 **Talk**
 : The button beside the message box with which you talk to the Orchestrator and its answers are read to you. See
