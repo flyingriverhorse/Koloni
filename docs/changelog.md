@@ -27,6 +27,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Open a folder**: folders whose name starts with a dot come after all the others. Before, about forty of them stood on top in your home folder.
 - **Canvas**: where not all that was looked for holds in the **Best way** that was taken in, the "3/4" on its box says, as you point at it and in the panel, that the Orchestrator judged it as it chose and that what was mended since is not counted.
 - **Best way**: `/best` in the menu says when it is worth it, for taste or where several ways could be good, and that it takes longer and costs more. The guide says the same, with two trials of ours ([docs](use/best-way.md)).
 - **Models**: a CLI you set no number for now runs 4 agents at once, not 3: the Orchestrator and three beside it. Before, a third helper waited in line for as long as the Orchestrator was writing. Put 3 into **At most this many agents at once** to have it as it was ([docs](models/providers.md#the-provider-window)).

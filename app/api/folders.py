@@ -129,7 +129,8 @@ def browse(body: FolderBrowseIn):
                     continue
     except OSError as exc:
         raise HTTPException(422, f"{raw[:200]} cannot be read: {exc.strerror or exc}") from None
-    found.sort(key=lambda one: one[0].casefold())
+    # (Those with a dot first in their name last: in a home folder they stood over all the others.)
+    found.sort(key=lambda one: (one[0].startswith("."), one[0].casefold()))
     parts = [*reversed(folder.parents), folder]
     return {
         "path": str(folder),

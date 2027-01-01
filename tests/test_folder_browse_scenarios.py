@@ -31,7 +31,7 @@ def browse(client, path=None, headers=OWN):
 
 def test_browsing_lists_folders_only_with_what_each_one_is(client, tmp_path):
     root = tmp_path / "places"
-    for name in ("alpha", "beta", ".hidden"):
+    for name in ("alpha", "beta", ".hidden", ".also"):
         (root / name).mkdir(parents=True)
     (root / "alpha" / ".koloni").mkdir()
     (root / "beta" / ".git").mkdir()
@@ -41,7 +41,8 @@ def test_browsing_lists_folders_only_with_what_each_one_is(client, tmp_path):
     found = answer.json()
     assert Path(found["path"]) == root.resolve() and found["more"] is False
     entries = {entry["name"]: entry for entry in found["entries"]}
-    assert set(entries) == {"alpha", "beta", ".hidden"}  # no file's name
+    # No file's name; those with a dot after the others.
+    assert list(entries) == ["alpha", "beta", ".also", ".hidden"]
     assert (entries["alpha"]["koloni"], entries["alpha"]["git"]) == (True, False)
     assert (entries["beta"]["koloni"], entries["beta"]["git"]) == (False, True)
     assert entries[".hidden"]["hidden"] and not entries["alpha"]["hidden"]
