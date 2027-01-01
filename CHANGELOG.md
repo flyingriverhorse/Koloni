@@ -38,6 +38,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Guide**: [Subscription rules](docs/models/subscription-rules.md) says what Anthropic's page on Claude Code says now (read on 1 January 2027), and what it leaves open for a program like KOLONİ.
 - **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](docs/getting-started/quick-start.md#2-add-a-model)).
 - **Models**: on a fresh install, KOLONİ makes the first CLI that is ready the one new chats run on, once, and names its model with **Change** beside it. An existing installation keeps its default, also with every chat deleted ([docs](docs/getting-started/quick-start.md#2-add-a-model)).
 - **Models**: on a new installation the Orchestrator is a strong model by itself: with no model picked, a chat runs on the first **Strongest** model of the provider's list, and with an empty list on the CLI's own default. The agents it opens go on as before, on cheaper ones, and so does a source of **Memory** with no model under **Learn with** (**KOLONİ's choice**). A chat of an existing installation and a **Default model** you set are not changed ([docs](docs/models/providers.md#which-model-a-chat-uses)).
@@ -239,6 +240,7 @@ How to write an entry (every release looks the same):
 
 ### Security
 
+- **Dependencies**: `js-yaml` 4.3.3, a tool used only to build the page's types; the version before it had a known hole.
 - **Full auto's judge**: a key KOLONİ knows that lies where a long command is cut is hidden whole; its first half was shown. And where a provider says the question is too large, a shorter one is asked. That was taken for "no room", and the command could run unjudged ([docs](docs/use/permissions-judge.md#when-it-is-asked)).
 - **Browser**: a page an agent only tries can no longer start a program on your screen by itself. A form that writes an e-mail opened your mail program as an agent tried the page. Now the agent is told the address the page would open, such as `mailto:`. Agents still open programs on purpose, your mail program too, with **Use this computer** ([docs](docs/tools/built-in.md#browser)).
 - **Tools**: on Windows, when an agent opens a program by its bare name, such as `cmd`, KOLONİ starts the one Windows has on its search path. Before, a file of that name in your project, such as a `cmd.bat` an agent wrote, was started in its place.
