@@ -96,6 +96,8 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
+  that reaches KOLONİ's own folder.
 - **Native**: a sub-agent of Claude Code may read a file git ignores in your project, as one in Session could. Its own
   copy has no such file, so a checker was refused the very list it had to check. One file at a time: a search, a change
   and a secret there stay closed, and so do the other agents' working copies, which a project that has `.koloni/` in
