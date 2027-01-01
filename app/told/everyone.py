@@ -346,6 +346,8 @@ LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
     "the user asked for. Touch no other window of theirs, and close it after. "
 )
 
+# The program kept: told only to delete its tries, the Orchestrator deleted the digit reader's code
+# with the temp folder, and its answer did not say so (/best, 1 Jan 2027).
 # The first sentence: luna wrote a letter to print as .md, and made a deck in the user's online
 # ChatGPT workspace with Codex's own connector instead of in the project (29 Dec 2026).
 LOOK_AT_IT = (
@@ -361,7 +363,10 @@ LOOK_AT_IT = (
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
     "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
-    "look at. Delete what your tries left outside the project, a copy of the user's records first."
+    "look at. The program that worked the result out (a trained model, a forecast, a schedule) is "
+    "part of it, also where only the result was asked for: keep it in the project, and name it and "
+    "its method in your answer. Of what your tries left outside the project, delete a copy of the "
+    "user's records; the rest may stay."
 )
 
 
