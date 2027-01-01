@@ -366,7 +366,8 @@ def _shorter(
     line is not shown either: `CUT` alone says so); None where neither is."""
     most, less = risk_judge.MOST_COMMAND_CHARS, list(facts)
     # (a line a limit holds is read whole, or not run: `_limit_read`)
-    if len(command) > risk_judge.SHORT_CHARS and not any(kind == "text" for kind, _said in facts):
+    held = any(kind in command_facts.HELD for kind, _said in facts)
+    if len(command) > risk_judge.SHORT_CHARS and not held:
         most = risk_judge.SHORT_CHARS
         cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
         told = command_facts.too_long(command)
@@ -404,6 +405,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         cwd: str | None,
         urls: Sequence[str] = (),
         root: Path | None = None,
+        past: Sequence[str] = (),
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
@@ -412,11 +414,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         no judge is told (`takes_root`, `takes_whole`: at Full access, and a CLI on its own check)
         -, as its record
         (`not_run`); None for none. Never the judge's to lift.
-        `root`: where it works (the project, or its copy). Off the event loop."""
+        `root`: where it works (the project, or its copy). `past`: the limits not asked for.
+        Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
-        why = await asyncio.to_thread(
-            command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
-        )
+        own = (runtime, self.settings.port, past)
+        why = await asyncio.to_thread(command_facts.limit_at, command, cwd, off, urls, root, *own)
         if not why and (ctx.own_check or self._full_access(ctx)):
             held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
             why = command_facts.KOLONI_DATA if held else ""
@@ -429,7 +431,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         held = not_run(why, NOT_RUN + command_facts.way_out(why, command))
         if homes.cli_home():  # (agy's: is it held only as its home is not the user's?)
             with homes.users_home():
-                if await self._limited(ctx, command, cwd, urls, root) is None:
+                if await self._limited(ctx, command, cwd, urls, root, past) is None:
                     held["told"] += f" {homes.not_the_users()}"
         return held
 
@@ -516,7 +518,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     runtime,
                 )
             facts = list(dict.fromkeys([*found, *unread, *context]))
-            facts.sort(key=lambda one: one[0] != "text")  # (first: the block is cut at its end)
+            if any(kind == "stops" for kind, _sentence in context):
+                facts = [one for one in facts if one[0] != "kills"]  # (it says what is not known)
+            # (first: the block is cut at its end)
+            facts.sort(key=lambda one: one[0] not in command_facts.HELD)
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
                 ctx, command, cwd, root, known, facts, bool(facts), program, tool
@@ -542,7 +547,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         or, where only a text or a pattern in it is why the limit saw a reach of KOLONİ's own in
         `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
         (`ask`), told what the limit saw and the shell that runs it (`shell`; "":
-        KOLONİ's own). The limit stands where no judge read all of the line."""
+        KOLONİ's own). So is a stop that is not surely KOLONİ's (`command_facts.surely_stops`). The
+        limit stands where no judge read all of the line."""
         line, cwd, root = place
         if (
             held["why"] not in command_facts.IN_TEXTS
@@ -553,27 +559,42 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return held
         shell = shell or shell_name()
         past = await asyncio.to_thread(own_data.past_texts, line, "PowerShell" in shell)
-        if past == line or await self._limited(ctx, past, cwd, root=root) is not None:
-            return held
-        # (another limit may stand in a text too, behind the one that was found first)
-        off, own = set(self._off()), (self.settings.runtime_root, self.settings.port)
-        reads = partial(command_facts.limit_at, past=command_facts.IN_TEXTS)
-        if await asyncio.to_thread(reads, line, cwd, off, (), root, *own):
-            return held
-        saw = command_facts.IN_TEXT.format(why=held["why"], shell=shell)
-        judged = await ask([("text", saw), *context])
+        off, port = set(self._off()), self.settings.port
+        if past != line and await self._limited(ctx, past, cwd, root=root) is None:
+            # (another limit may stand in a text too, behind the one that was found first)
+            reads = partial(command_facts.limit_at, past=command_facts.IN_TEXTS)
+            if await asyncio.to_thread(
+                reads, line, cwd, off, (), root, self.settings.runtime_root, port
+            ):
+                return held
+            saw = ("text", command_facts.IN_TEXT.format(why=held["why"], shell=shell))
+        else:
+            one = command_facts.STOPS_KOLONI
+            if (
+                held["why"] != one
+                or await asyncio.to_thread(command_facts.surely_stops, line, cwd, root, port)
+                or await self._limited(ctx, line, cwd, root=root, past=(one,)) is not None
+            ):
+                return held
+            saw = command_facts.may_stop(port)
+        judged = await ask([saw, *context])
         read = judged and (judged["verdict"] == "refuse" or judged.get("looked"))
         return judged if judged and read else held
 
-    def _unlooked(self: "AgentRunner", ctx: Ctx, record: dict, why: str, say: bool = True) -> dict:
+    def _unlooked(
+        self: "AgentRunner", ctx: Ctx, record: dict, why: str, asked: bool = True
+    ) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
         record "unasked" saying so (`UNLOOKED`; `unjudged`: `why` alone, for the lines that count
         such commands, `no_room.unlooked_why`) - never kept for the turn -, and said in the chat:
         the answer's one line of such commands, each reason once (`_unasked_said`; R1 of the s3a
         fix round - a late, unreadable or failed answer, KOLONİ's own look failing, as no room;
-        `say` False: said already as `NOT_ASKED_LINE`)."""
-        if say and not self._held_unlooked(ctx, record):
-            self._unasked_said(ctx.cid, ctx.run_id, why)
+        `asked` False: no judge could be, said as `NOT_ASKED_LINE`)."""
+        if not self._held_unlooked(ctx, record):
+            if asked:
+                self._unasked_said(ctx.cid, ctx.run_id, why)
+            else:
+                self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 
@@ -887,7 +908,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
             (unread if unread is not None else []).append(fact)
             return False, path, None, "", False
-        if not _agents(self._factory, ctx.cid, root, path):
+        # (`_told`: one a command just wrote is on record only later - 31 Dec 2026, live: a Tester
+        # was refused its own helper, "contents are not shown", after the user had said yes)
+        if not (_agents(self._factory, ctx.cid, root, path) or _told(self._factory, ctx, path)):
             return plain, path, None, digest, exact
         # (a line that runs an agent's program is judged, its program shown)
         return False, path, shown, digest, exact
@@ -940,8 +963,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         measures: bool,
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
-        its digest. Only one an agent wrote, one git has in the project, or one of the temporary
-        folder's as this agent wrote it in the turn (`_told`): the text of any other (a fetched
+        its digest. Only one an agent wrote (on record, or its text in a call of the chat's:
+        `_told`), or one git has in the project: the text of any other (a fetched
         `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
         (`measures`), which it runs itself: any is shown there, with the fact where the branch did
         not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
@@ -951,10 +974,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         commit = made_here.began(copy, root) or "HEAD"
         for _part, path, may_change in _line_files(root, command, cwd):
             outside = not path.is_relative_to(root.resolve())
-            by_agent = (
-                _told(self._factory, ctx, path)
-                if outside
-                else _agents(self._factory, ctx.cid, root, path)
+            by_agent = (not outside and _agents(self._factory, ctx.cid, root, path)) or _told(
+                self._factory, ctx, path
             )
             if not (by_agent or measures or _git_has(root, commit, path)):
                 continue
@@ -996,7 +1017,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         read = stage if stage.startswith("git commit ") else command
         below, harm, reads = await asyncio.to_thread(_first_look, read, cwd, root, known, unread)
         # (a "fine" on one a limit holds is kept no more than a harm's: `_limit_read`)
-        harm = harm or any(kind == "text" for kind, _said in facts)
+        harm = harm or any(kind in command_facts.HELD for kind, _said in facts)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1024,11 +1045,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
             in_copy = root.resolve() != Path(project.root_path).resolve()
         made: dict[str, str] = {}
         own_copy: list[tuple[str, str]] = []
-        if harm and known:
+        if known:
             look = partial(self._made, ctx, root, command, cwd or ".", in_copy)
             made, said = await asyncio.to_thread(_looked, "held", unread, ({}, []), look)
             facts = [*facts, *said]
-            if made or not said:  # (`SINCE_BRANCH` says it is its copy)
+            if harm and (made or not said):  # (`SINCE_BRANCH` says it is its copy)
                 look = partial(made_here.in_own, self._copy_of(ctx), root, read, cwd or ".")
                 own_copy = await asyncio.to_thread(_looked, "git", unread, [], look)
         plain, path, program, digest, exact = await asyncio.to_thread(
@@ -1349,8 +1370,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if why == NO_MODEL and listed:
                 return None
             if why:
-                self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
-                return self._unlooked(ctx, record, why, say=False)
+                return self._unlooked(ctx, record, why, asked=False)
         # (a harm's "fine" holds for what it named as it was BEFORE the judge was asked - the gate
         # holds it there; one pinned after the answer let a link made while it read run: K3)
         if harm and held is None:

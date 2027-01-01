@@ -1075,6 +1075,19 @@ def test_an_agents_file_that_may_be_the_one_run_is_told_of(judging, wait_run, pr
     assert f"{risk_judge.PROGRAM_HEAD}\n(none)" in prompt and "7731" not in prompt
 
 
+@pytest.mark.parametrize("line", ["python now/x.py serve", "git status; python now/x.py serve"])
+def test_a_script_a_command_just_wrote_is_shown(judging, wait_run, project_dir, line):
+    """Its write is on no record yet (31 Dec 2026, live: refused, "contents are not shown")."""
+    (project_dir / "now").mkdir()
+    made = cmd("@'\nprint(7733)\n'@ | Set-Content now/x.py", id="m1")
+    runs = [Script([], writes={"now/x.py": "print(7733)\n"}), Script([])]
+    fine = [said("fine", "x")] * 4
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, [made, cmd(line)], fine, runs)
+    heads = (risk_judge.PROGRAM_HEAD, risk_judge.FILES_HEAD)
+    after = [part.split("\n\n", 1)[0] for h in heads for part in asked_of(judge)[-1].split(h)[1:]]
+    assert any("print(7733)" in one for one in after), asked_of(judge)[-1]
+
+
 # --- a shell handed one file's name, and nothing else --------------------------------------------
 
 WIN = pytest.mark.skipif(sys.platform != "win32", reason="`\\` is a folder's sign on Windows alone")

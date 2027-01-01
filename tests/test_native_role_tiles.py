@@ -270,7 +270,9 @@ def test_spawn_agent_holds_such_a_role_as_any_other_named_by_the_user_or_not(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id, WAIT)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    opened = [(one["role_name"], one["provider_name"]) for one in snap["agents"][1:]]
+    # (The Lead stands there twice where the Checker's report woke it before the look: macOS CI.)
+    held = [(one["role_name"], one["provider_name"]) for one in snap["agents"]]
+    opened = [one for one in held if one[0] != "Lead"]
     assert opened == ([("Checker", "Claude")] if opens_it else [])
     if not opens_it:
         assert "is not open to agents" in snap["tool_calls"][0]["result"]

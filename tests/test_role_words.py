@@ -169,8 +169,8 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
 
 def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_open():
     assert (
-        "what shows on the screen, be it a page or two, once it is in the project, used by a "
-        in (REVIEW_YOURS)
+        "anything new that shows on the screen or on paper, be it one box or one list, once it is in "
+        "the project, used by a " in (REVIEW_YOURS)
     )
     assert "A small edit needs neither" in REVIEW_YOURS
     assert "says it did not check, is still open" in BRIEF_PROMPT

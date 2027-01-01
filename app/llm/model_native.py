@@ -29,6 +29,7 @@ from app.checked.ledger import TESTS
 from app.llm import claude_skills, codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
+from app.llm.claude_words import phase_of, words_of
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -3559,14 +3560,13 @@ def _assistant(
     for block in _dict(event.get("message")).get("content") or []:
         if not isinstance(block, dict):
             continue
-        if block.get("type") == "text" and block.get("text"):
+        if words := words_of(block, event):
             if inner:
                 if parent in subs:
-                    subs[parent]["words"] = str(block["text"])
+                    subs[parent]["words"] = words
                 continue
-            told.append(
-                {"type": "item.completed", "item": {"type": "agent_message", "text": block["text"]}}
-            )
+            said = {"type": "agent_message", "text": words, "phase": phase_of(block)}
+            told.append({"type": "item.completed", "item": said})
         elif block.get("type") == "tool_use" and block.get("id"):
             if block.get("name") == ClaudeCliClient.OWN_TOOL and not inner:
                 continue  # its report, handed back: read off its result

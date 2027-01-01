@@ -11,6 +11,7 @@ import os
 import time
 import uuid
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import findings_marked, open_folder, plan_document, plan_list, waiting
+from app.agent import findings_marked, open_folder, plan_document, plan_list, tell_user, waiting
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -107,6 +108,7 @@ from app.toolbox.tools_at_work import (
     STOP_AGENT_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
+    TELL_USER_SCHEMA,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WATCH_CI_SCHEMA,
@@ -272,6 +274,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                 schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
+        schemas.append(TELL_USER_SCHEMA)
         schemas += [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA]
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
@@ -296,6 +299,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             "try_ways": self._try_ways,
             "ask_advisor": self._ask_advisor,
             "watch_ci": self._watch_ci,
+            "tell_user": partial(tell_user.tell, self),
         }
         if name in alone:
             return await alone[name](ctx, args)

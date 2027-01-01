@@ -47,14 +47,23 @@ TALK_PROMPT = (
 # has ASK_NOT_REPORT). Deciding comes first: a model takes the first way it reads, and this is no
 # call to ask more. The card only once all of the work waits: till then the question is written and
 # the rest goes on, as in a Claude Code session (the owner, 31 Dec 2026) - their answer is a
-# message. On the card its minutes run (`AWAY_LEFT`).
+# message. On the card its minutes run (`AWAY_LEFT`). "The moment you see it", "tried and saved":
+# without them Opus wrote no question in 6 jobs of 6, asked by card minutes after it was plain, and
+# once left its last try and commit behind the five minutes.
 ASKED_IN_WORDS = (
     "Decide yourself what can easily be undone and say so. Where only part of the work hangs on a "
-    "decision of the user's, write them the question and go on with the rest; once nothing can go "
-    "on without the answer, at once or at the end, ask with ask_user. Until they answer, do "
+    "decision of the user's, write them the question with tell_user the moment you see it, before "
+    "you go on with the rest. Ask with ask_user once nothing else is left to do without the "
+    "answer: at once, or after the rest is finished, tried and saved. Until they answer, do "
     "nothing that hangs on it, and never tell another agent they approved or chose what they did "
     "not say."
 )
+
+
+def asked_in_words(tells: bool) -> str:
+    """`ASKED_IN_WORDS`; `tells`: whether it has tell_user."""
+    return ASKED_IN_WORDS if tells else ASKED_IN_WORDS.replace(" with tell_user", "")
+
 
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
 # main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).
@@ -423,6 +432,11 @@ REVIEW_TESTS_WHERE = (
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
+# "Not to be run again": 56 of a Tester's 177 s of commands went to the 29 tests its Orchestrator
+# had just seen pass (31 Dec 2026).
+# "One box or one list": with "a page or two" here no Tester was opened for a search box (it missed
+# "Mehmet Ali" for "mehmet") nor for a printed list (sums broken over two lines); where one was, it
+# found both (one run each, 31 Dec 2026).
 # The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
 # jobs, and none of that day's seven found anything that blocks. Told only when to ask for one, Opus
 # had it look at all four mends of a small script, two of them small (169 s of 516, Session).
@@ -434,10 +448,12 @@ REVIEW_YOURS = (
     "a hole that let someone in, or read, change or run what is not theirs, and only where you "
     "cannot try that. An offline page or a script on one's own files with none of that needs none. "
     "Have any other big change read by a Reviewer, and "
-    "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
+    "anything new that shows on the screen or on paper, be it one box or one list, once it is in "
+    "the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
-    "each only what was asked for, in the user's words, who will use it for what, and what is "
-    "known and stays. What to look for they know; each thing you name to them comes back as a "
+    "each only what was asked for, in the user's words, who will use it for what, what is "
+    "known and stays, and which tests passed, not to be run again on the same code. What to look "
+    "for they know; each thing you name to them comes back as a "
     "finding. A small edit needs neither; "
     "where both are worth it, open them in one reply. Small work they look at with medium effort, "
     "opened as soon as it first runs: do your own trying while they look, not before. "

@@ -36,14 +36,15 @@ log = logging.getLogger("app.agent")
 # What is run apart from its CLI's call: a question - kept while it waits for the user - and a read.
 # Never a write: a late yes must not act for a turn that is over.
 HELD = LET_GO
-# What an agent may still call while a question of its own waits for the user: it only reads.
+# What an agent may still call while a question of its own waits for the user: it only reads, and
+# answers what they say meanwhile.
 # Anything else - a write, a note for its agents, a command, a check, a role, an agent, a request
 # of a model, another question - is refused, a tool added later too.
 WHILE_ASKED = frozenset(
     {
         *("list_dir", "read_file", "search", "recall", "recall_output", "use_skill"),
         *("read_notes", "read_status", "read_backlog"),
-        "agents_at_work",
+        *("agents_at_work", "tell_user"),
     }
 )
 # ...and of a CLI's own tools (its leave is asked of `_approve`).

@@ -149,3 +149,26 @@ test('an answer written in the step that kept a sentence stays the answer: only 
   await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
   expect(writeText).toHaveBeenCalledWith('It greets twice.\n\nI noted that.')
 })
+
+test('an answer given while the work went on stays in sight, under its quote, once the turn is over', () => {
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={convState({
+        runs: [run('r', 'completed')],
+        agents: [agent('r', 'completed')],
+        messages: [
+          userMessage('r', 'Build it'),
+          assistantMessage('m1', 'r', 'I look first.'),
+          assistantMessage('told1', 'r', '> where is it kept\n\nIn one file.'),
+          assistantMessage('m2', 'r', 'Now the tests.'),
+          assistantMessage('m3', 'r', 'It is done, and here is how to open it.'),
+        ],
+      })}
+    />,
+  )
+  const fold = screen.getByText(/^Completed 2 steps/).closest('details')!
+  expect(fold).not.toHaveTextContent('In one file.')
+  expect(screen.getByText('In one file.')).toBeVisible()
+  expect(container.querySelector('.msg-assistant blockquote')).toHaveTextContent('where is it kept')
+})

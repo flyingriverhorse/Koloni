@@ -42,7 +42,7 @@ No command, web request, MCP call or file step waits for you on a card. Three ha
 3. **KOLONİ's code** holds a few things whatever a model or you say.
 
 **What code refuses** ([the full list](../use/permissions.md#what-never-runs)): a line that reaches KOLONİ's own data or
-its own address, changes KOLONİ's own code or its own folders in `.koloni/`, shuts the computer down, may stop KOLONİ
+its own address, changes KOLONİ's own code or its own folders in `.koloni/`, shuts the computer down, stops KOLONİ
 itself, reaches the internet while web access is off, or would send the planted test key out. These limits read the words
 of a line. What a line builds as it runs can pass them; [Known limits](../reference/known-limits.md#commands) says how.
 

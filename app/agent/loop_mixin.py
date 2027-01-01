@@ -22,7 +22,7 @@ from app.agent import answers_out, asks_open, lead_questions, secret_cards
 from app.agent.cards import _goes_on, _in_its_chat
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
-from app.agent.questions_mixin import USER_TOLD
+from app.agent.questions_mixin import ANSWER_NOW, USER_TOLD
 from app.agent.summary import _size, compact_at
 from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED, KoloniWord, MarkedNote
 from app.checked.proof import LISTED_CALL
@@ -804,7 +804,8 @@ class LoopMixin:
         self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
         self._drop_heard(ctx.run_id, ids)
         return [
-            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(ctx, one)}"
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{ANSWER_NOW}"
+            f"{self._how_said(ctx, one)}"
             for one in ids
             if one in said
         ]

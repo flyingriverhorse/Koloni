@@ -379,6 +379,23 @@ ASK_ADVISOR_SCHEMA = _fn(
     ["summary", "question"],
 )
 
+# Its words to the user while it works (`app.agent.tell_user`).
+TELL_USER_SCHEMA = _fn(
+    "tell_user",
+    "Write to the user while you work on: an answer to what they said, or a question. They read it "
+    "at once, word for word; what you write between your steps may reach them shortened. It is not "
+    "your final answer.",
+    {
+        "words": {
+            "type": "string",
+            "description": "What they read, in Markdown: one message for all they said since you "
+            "last wrote, each answer under a quote (`> `) of the words of theirs it is to: a "
+            "few of them, copied as they typed them.",
+        },
+    },
+    ["words"],
+)
+
 # A decision the Orchestrator noted for the user (`LeadToolsMixin._note_decision`).
 NOTE_DECISION_SCHEMA = _fn(
     "note_decision",
@@ -745,6 +762,7 @@ LEAD_TOOLS = frozenset(
         "close_role",
         "ask_advisor",
         "note_decision",
+        "tell_user",
         "git",
         "suggest_preference",
         "note_model",

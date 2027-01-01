@@ -118,6 +118,50 @@ async def step(model, history, *answers, tools=TOOL_SCHEMAS, hears=True, most=64
     return bodies[0], result, thought
 
 
+@pytest.mark.parametrize(
+    ("base", "model", "asked"),
+    [
+        ("https://api.anthropic.com", "claude-opus-5-6", "updates"),
+        ("https://api.anthropic.com", "claude-opus-5", "summarized"),  # (it takes no such word)
+        ("https://gateway.test", "claude-opus-5-6", "summarized"),
+    ],
+)
+async def test_what_it_writes_between_its_tools_is_its_word(base, model, asked):
+    sent, said = [], []
+    told = streamed(
+        {"type": "thinking", "thinking": "", "signature": "a"},
+        {
+            "type": "thinking",
+            "thinking": "The counts are right; the page is next.",
+            "signature": "b",
+        },
+        {"type": "text", "text": "Done."},
+    )
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx2.Response(200, json={"id": "m", "max_tokens": 64_000})
+        sent.append((json.loads(request.content)["thinking"]["display"], request.headers))
+        return httpx2.Response(200, content=told)
+
+    client = AnthropicClient(base, KEY, model, transport=httpx2.MockTransport(handler))
+
+    async def on_delta(text):
+        said.append(text)
+
+    async def on_thinking(_text):
+        pass
+
+    result = await client.stream_step(
+        model, [{"role": "user", "content": "x"}], TOOL_SCHEMAS, on_delta, on_thinking
+    )
+    ((display, headers),) = sent
+    assert display == asked and ("anthropic-beta" in headers) == (asked == "updates")
+    word = "The counts are right; the page is next.\n\n" if asked == "updates" else ""
+    assert "".join(said) == result.content == word + "Done."
+    assert [b["type"] for b in result.blocks["content"]] == ["thinking", "thinking", "text"]
+
+
 def plain(body):
     """What a request sent, without its cache marks (they move from step to step; a text
     marked is sent as its block)."""

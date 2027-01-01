@@ -692,7 +692,8 @@ class ApprovalsMixin:
         seen = copy.root if copy is not None else root
         judged = await self._limited(ctx, command, at, urls, seen)
         if judged is not None and not web_off:
-            # (held for a text in it alone: KOLONİ's judge reads that one, then its own check)
+            # (held for a text in it alone or a stop KOLONİ cannot read: its judge reads that,
+            # then its own check)
             ask = partial(self._risk_judged, ctx, command, at, seen, exempt=False)
             ask = partial(ask, known=at is not None)
             shell = own_shell(getattr(ctx.model, "command", ""), tool)

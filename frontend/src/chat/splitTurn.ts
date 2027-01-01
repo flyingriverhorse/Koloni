@@ -17,6 +17,7 @@ export const KEEPS = new Set([
   'note_model',
   'suggest_preference',
   'mark_findings',
+  'tell_user',
 ])
 
 const onlyKeeps = (message: Message, calls: ToolCall[]) =>

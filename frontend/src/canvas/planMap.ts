@@ -100,6 +100,8 @@ export interface GoalData {
   points: PlanPoint[]
   /** Every step is done: a point not met was not shown. */
   over: boolean
+  /** Work of one of its steps was undone since. */
+  undone: boolean
   /** KOLONİ measured something of the job's ways. */
   measured: boolean
   /** What was found on the way and what became of it, once the answer is over. */
@@ -624,8 +626,15 @@ const endedAs = (of: Reading, agent: Agent) => activityOf(agent, runOf(of, agent
 function ticked(of: Reading, step: Step, last: Agent[], result: string | null, back: number): Stand {
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
   const came = lost ? endedAs(of, last.at(-1)!) : result
-  const said = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
+  const how = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
+  const said = lastCard(of, last)?.commit?.undone ? `${how}. Undone since` : how
   return { look: 'done', line: back ? `${said}, ${againOf(of, step, back).toLowerCase()}` : said, lost }
+}
+
+/** The last card of their work. */
+function lastCard({ state }: Reading, last: Agent[]) {
+  const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
+  return state.merges.findLast(one => ids.has(one.agent_id))
 }
 
 const NOT_SAID = 'Not said to be done'
@@ -879,7 +888,8 @@ function withMap(graph: Graph, of: Reading): Graph {
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
   const measured = [...of.ways.values()].some(way => stood(way.tried, 'now').length)
-  const data: GoalData = { points, over: isOver(of, boxes), measured, found: foundFor(of.state, of.runs) }
+  const undone = [...of.on.values()].some(agents => lastCard(of, agents)?.commit?.undone)
+  const data: GoalData = { points, over: isOver(of, boxes), undone, measured, found: foundFor(of.state, of.runs) }
   const goal: GraphNode[] = points.length ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data }] : []
   const inCrew = boxInCrew(of, placed)
   const loose = nested(

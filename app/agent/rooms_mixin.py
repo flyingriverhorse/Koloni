@@ -44,7 +44,7 @@ WAITS = "..."
 KEEPS = frozenset(
     {
         *("post_note", "remember", "note_decision", "note_model", "suggest_preference"),
-        "mark_findings",
+        *("mark_findings", "tell_user"),
     }
 )
 # The tools one of which it takes to read a guide where it is (`_knowledge_told`).

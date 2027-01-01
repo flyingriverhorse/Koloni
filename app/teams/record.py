@@ -10,7 +10,7 @@ from statistics import median
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.checked.proof import LISTED_CALL
+from app.checked.proof import LISTED_CALL, TOLD_USER
 from app.db.models import Agent, FileChange, Merge, Message, Role, ToolCall
 from app.llm.claude_skills import PLUGIN
 from app.llm.providers import is_on, list_providers
@@ -149,6 +149,7 @@ def rows(
             .where(
                 Message.agent_id.in_(ids),
                 Message.role == "assistant",
+                ~Message.id.startswith(TOLD_USER),  # (its tell_user call is of a step counted)
                 Message.id.not_in(  # (KOLONİ's own list of a plan's steps is none)
                     select(ToolCall.message_id).where(
                         ToolCall.provider_call_id.startswith(LISTED_CALL)

@@ -208,8 +208,8 @@ def test_nor_does_one_too_long_to_show_whole_go_on_a_fine(judging, wait_run, pro
         (WRITES, [text("I think it is fine")] * 4, "deny", "PowerShell"),
         (WRITES, None, "deny", "PowerShell"),
         ("pkill python; " + WRITES, [], "deny", "PowerShell"),
-        # (its Bash is bash on Windows too: there a here-string is none)
-        (WRITES, [], "deny", "Bash"),
+        # (its Bash is bash on Windows too: there a here-string is none, and it may be a stop)
+        (WRITES, [said("risky", "It acts.")], "deny", "Bash"),
     ],
     ids=["fine", "risky", "unreadable", "no judge", "it acts beside the text", "bash"],
 )
@@ -231,7 +231,6 @@ def test_a_clis_own_command_is_read_so_too(
     assert hooked(claude_app) == [ends], row
     assert bool(judge.calls) == bool(answers)
     if judge.calls:
-        assert (
-            command_facts.IN_TEXT.format(why=STOPS, shell="PowerShell")
-            in judge.calls[0][0]["content"]
-        )
+        in_text = command_facts.IN_TEXT.format(why=STOPS, shell="PowerShell")
+        may = command_facts.may_stop(client.app.state.runner.settings.port)[1]
+        assert (in_text if tool == "PowerShell" else may) in judge.calls[0][0]["content"]

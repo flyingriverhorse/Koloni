@@ -75,6 +75,13 @@ TEMP_RAN = (
     "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
     "command of an agent of this chat ran: {names}"
 )
+# ...and of a line that only works there (31 Dec 2026, live: a Tester was refused the server its
+# Orchestrator had put there for it, "a database the user did not ask to be touched", and the user
+# got a card for it).
+TEMP_OURS = (
+    "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
+    "command of an agent of this chat ran (what such a command fetched there, too): {names}"
+)
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
 IN_OWN = (
@@ -105,6 +112,7 @@ _PLAINLY = re.compile(
     re.I,
 )
 _ENDS = re.compile(r"[;\r\n]|&&|\|\|")  # (a bare \r ends a line too, to PowerShell)
+MOST_TEMP_LINE = 16_000  # (`temp_ran`'s: read in a quarter of a second at worst)
 MOST_LINE = 2000  # (characters: a longer line is not read, it would hold the app up)
 
 
@@ -272,10 +280,10 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
 
 
 def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
-    """The fact `TEMP_RAN` of a line that deletes: each thing it spells right below the temporary
-    folder (`_in_temp`) that came to be, with all it holds, as `as_one_ran` says; [] for none, and
-    where the line climbs (`..`). Blocking."""
-    if len(line) > MOST_LINE or re.search(r"\.\.[\\/]|[\\/]\.\.", line) or not deletes_files(line):
+    """The fact `TEMP_RAN` of a line that deletes, `TEMP_OURS` of any other: each thing it spells
+    right below the temporary folder (`_in_temp`) that came to be, with all it holds, as
+    `as_one_ran` says; [] for none, and where the line climbs (`..`). Blocking."""
+    if len(line) > MOST_TEMP_LINE or re.search(r"\.\.[\\/]|[\\/]\.\.", line):
         return []
     top = Path(tempfile.gettempdir())
     said = [
@@ -283,7 +291,8 @@ def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
         for name in _in_temp(line, top)[:MOST_FILES]
         if (first := _first_made(top / name)) and as_one_ran(session, cid, top, [first])
     ]
-    return [context_fact("made", TEMP_RAN, names=said)] if said else []
+    kind, told = ("made", TEMP_RAN) if said and deletes_files(line) else ("trial", TEMP_OURS)
+    return [context_fact(kind, told, names=said)] if said else []
 
 
 def _in_temp(line: str, top: Path) -> list[str]:
@@ -292,9 +301,11 @@ def _in_temp(line: str, top: Path) -> list[str]:
     full = top.as_posix()
     spelled = {str(top), full, re.sub(r"^([A-Za-z]):", lambda drive: f"/{drive[1]}", full), "/tmp"}
     paths = "|".join(map(re.escape, spelled))
+    if re.search(r"(?im)(?:^|[;&|\s]|\$|env:)(?:te?mp|tmpdir)\s*=", line):
+        return []  # (the line's own variable of that name: another folder)
     below = re.findall(
         rf"(?i)(?:\$\{{?(?:env:)?(?:te?mp|tmpdir)\}}?|%te?mp%|(?<![\w.])(?:{paths}))"
-        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?{_NAMED})",
+        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?(?>{_NAMED}))(?![*?{{])",
         line,
     )
     names = set[str]()

@@ -268,18 +268,21 @@ CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env
 @pytest.mark.parametrize(
     ("line", "told"),
     [
-        (CLEARED, True),
-        (CLEARED.replace("$env:TEMP", "drafts"), False),
-        ("ls $env:TEMP/zz-look", False),
-        ('T="$TEMP/zz-look"; rm -rf "$T"', True),
-        ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", True),
+        (CLEARED, made_here.TEMP_RAN),
+        (CLEARED.replace("$env:TEMP", "drafts"), ""),
+        # (31 Dec 2026, live: a Tester was refused the server put there for it)
+        ('python "$env:TEMP/zz-look/serve.py" 8881', made_here.TEMP_OURS),
+        ('T="$TEMP/zz-look"; rm -rf "$T"', made_here.TEMP_RAN),
+        ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", made_here.TEMP_RAN),
         # (the project's own folder of that name, or another's: not that one)
-        ("rm -rf zz-look tmp", False),
-        ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", False),
-        ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", False),
+        ("rm -rf zz-look tmp", ""),
+        ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", ""),
+        ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", ""),
+        ('$tmp = "C:/Users/u/Documents"; Remove-Item -Recurse "$tmp/zz-look"', ""),
+        ("rm -rf $TEMP/zz-look*", ""),
     ],
 )
-def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_deletes(
+def test_a_folder_a_command_made_in_the_temporary_one_is_told_of(
     judging,  # noqa: F811
     wait_run,
     project_dir,
@@ -295,8 +298,9 @@ def test_a_folder_a_command_made_in_the_temporary_one_is_told_of_where_a_line_de
     time.sleep(0.1)
     new = {f"{temp}/zz-look/a.txt": "x"}
     asked = ran_then_gone(judging, wait_run, project_dir, new, line)
-    assert (json.dumps([str(temp / "zz-look")]) in asked) == told
-    assert (made_here.TEMP_RAN[:40] in asked) == told
+    names = json.dumps([str(temp / "zz-look")])
+    for fact in (made_here.TEMP_RAN, made_here.TEMP_OURS):
+        assert (fact.format(names=names) in asked) == (fact == told)
 
 
 def test_what_a_folder_there_holds_counts_too(tmp_path):

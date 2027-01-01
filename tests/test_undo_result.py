@@ -5,11 +5,13 @@ says why."""
 
 import pytest
 
+from app.agent import AgentRunner
 from app.agent.on_top import OTHER_BRANCH
 from app.git import control
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
+from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import snap_of
 from tests.test_take_in_scenarios import LINES, git, lines, needs_git
@@ -22,7 +24,21 @@ GONE = [step(call("run_command", {"command": "git rm -q lines.txt"}, "d")), text
 
 
 @pytest.fixture
-def taken_in(make_client, wait_run, project_dir):
+def looked_after(monkeypatch):
+    """The answers whose last look at the project's git is over: it comes after their end, and a
+    revert made before it is over is taken for the answer's."""
+    real, over = AgentRunner._git_after, []
+
+    async def after(self, run_id, cid, root):
+        await real(self, run_id, cid, root)
+        over.append(run_id)
+
+    monkeypatch.setattr(AgentRunner, "_git_after", after)
+    return over
+
+
+@pytest.fixture
+def taken_in(make_client, wait_run, project_dir, looked_after):
     """A chat whose Coder's work the Orchestrator took in; how to press Undo, and its commit."""
 
     def begun(coder=CODER):
@@ -30,7 +46,9 @@ def taken_in(make_client, wait_run, project_dir):
         client, _pid, cid, run_id = branched(make_client, project_dir, lead, coder)
         wait_run(client, cid, run_id, timeout=LONG)
         model_of(client).by_agent["Lead"] += [take("merge"), text("in")]
-        snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+        run_id = said_later(client, cid, "take it in")
+        wait_run(client, cid, run_id, timeout=LONG)
+        snap = until(client, cid, lambda _now: run_id in looked_after)
         merge = card(snap)
         assert (merge["commit"] or {}).get("state") == "committed", result_of(model_of(client), "t")
         undo = f"/api/merges/{merge['id']}/undo"
@@ -132,3 +150,52 @@ def test_own_uncommitted_change_in_that_file_or_a_clash_changes_nothing(taken_in
     (project_dir / "lines.txt").write_bytes(held.replace(b"TWO-agent", b"TWO-mine"))
     git(project_dir, "commit", "-q", "-am", "the same line since")
     refused(control.NOT_CLEAN)
+
+
+@pytest.mark.parametrize("way", ["git tool", "shell"])
+def test_the_orchestrators_own_revert_marks_the_card_as_undo_does(
+    taken_in, project_dir, monkeypatch, way
+):
+    client, cid, sha, undo = taken_in()
+    looked, runner = [], client.app.state.runner
+    monkeypatch.setattr(runner, "others_looked_at", lambda *of: looked.append(of[0]))
+    gate, model = Gate(), model_of(client)
+    if way == "git tool":
+        model.by_agent["Lead"].append(step(call("git", {"action": "revert", "sha": sha[:12]}, "g")))
+    model.by_agent["Lead"].append(gate.step(text("taken out")))
+    said_later(client, cid, "take that back")
+    gate.wait_partial()
+    if way == "shell":
+        git(project_dir, "revert", "--no-edit", sha)
+    assert f"This reverts commit {sha}" in git(project_dir, "log", "-1", "--format=%b")
+    gate.release()
+    merge = card(until(client, cid, lambda now: card(now)["commit"].get("undone")))
+    assert merge["status"] == "applied" and merge["commit"]["sha"] == sha
+    until(client, cid, lambda _now: looked == [merge["id"]])
+    said = [str(one["content"]) for one in snap_of(client, cid)["messages"]]
+    assert any("Nothing of this answer is in the project now" in one for one in said), said
+    assert undo().status_code == 409
+
+
+def test_a_revert_of_another_commit_or_on_another_branch_leaves_the_card(
+    taken_in, project_dir, looked_after
+):
+    client, cid, sha, _undo = taken_in()
+
+    def answer(*does):
+        gate = Gate()
+        model_of(client).by_agent["Lead"].append(gate.step(text("done")))
+        run_id = said_later(client, cid, "go on")
+        gate.wait_partial()
+        for one in does:
+            git(project_dir, *one)
+        gate.release()
+        until(client, cid, lambda _now: run_id in looked_after)
+        assert "undone" not in card(snap_of(client, cid))["commit"]
+
+    empty = ("commit", "-q", "--allow-empty", "-m")
+    another = ("add", "check.py"), ("commit", "-q", "-m", "another")
+    answer(*another, ("revert", "--no-edit", "HEAD"))
+    answer((*empty, f"after {sha}, which stays"))
+    answer(("switch", "-q", "-c", "other"), ("revert", "--no-edit", sha))
+    answer(("switch", "-q", "main"))

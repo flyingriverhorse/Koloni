@@ -8,6 +8,7 @@ import re
 
 import httpx2
 
+from app.llm.claude_words import words_of
 from app.llm.model_cli import _cache_tokens, _input_tokens
 from app.llm.model_client import (
     EFFORTS,
@@ -74,6 +75,16 @@ THINKS = {
     "claude-opus-4-5": "budget",
 }
 MIN_BUDGET = 1024  # the least the API takes
+# These write to the user between their tool calls in a `thinking` block (`claude_words`). Asked
+# for "updates", they show that and keep their reasoning: a beta, so asked of Anthropic itself
+# only. shortcut: a gateway is asked as before and such words are lost there; ask it too once
+# one is known to take the beta.
+TELLS = (
+    "claude-fable-5",
+    *("claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6"),
+)
+UPDATES = {"anthropic-beta": "thinking-display-updates-2026-08-18"}
+ANTHROPIC = "https://api.anthropic.com"
 THOUGHT = ("thinking", "redacted_thinking")
 # On an answer sent back as it was (`StepResult.blocks`), until `_replayed` takes it off: the
 # digest of what was sent before it when it was written.
@@ -512,11 +523,10 @@ class AnthropicClient:
         if effort:
             payload["output_config"] = {"effort": effort}
         thinks = family if on_thinking and (think or family == "on") else None
+        tells = bool(thinks) and self._base == ANTHROPIC and model_id.startswith(TELLS)
         if thinks in ("on", "adaptive", "summarised"):
-            payload["thinking"] = {
-                "type": "adaptive",
-                **({} if thinks == "summarised" else {"display": "summarized"}),
-            }
+            shown = {"display": "updates" if tells else "summarized"}
+            payload["thinking"] = {"type": "adaptive", **({} if thinks == "summarised" else shown)}
         elif thinks == "budget" and payload["max_tokens"] // 2 >= MIN_BUDGET:
             # shortcut: half of what the step may write, whatever its level; set it by the
             # level if a budget is seen to be too much or too little. An answer of its open
@@ -529,6 +539,7 @@ class AnthropicClient:
         if shape:
             payload["tools"] = shape
         content: list[str] = []
+        apart = False  # (text after such words is a paragraph of its own)
         # Every block as it comes, by its index: what is sent back (`StepResult.blocks`).
         raw: dict[int, dict] = {}
         calls: dict[int, dict] = {}
@@ -542,7 +553,12 @@ class AnthropicClient:
         try:
             async with (
                 self._client(None) as http,
-                http.stream("POST", f"{self._base}/v1/messages", json=payload) as response,
+                http.stream(
+                    "POST",
+                    f"{self._base}/v1/messages",
+                    json=payload,
+                    headers=UPDATES if tells else None,
+                ) as response,
             ):
                 if self.on_limits:  # (a 429's too; keeping them never breaks the step)
                     with contextlib.suppress(Exception):
@@ -601,14 +617,23 @@ class AnthropicClient:
                                 "name": block.get("name") or "",
                                 "arguments": "",
                             }
+                    elif kind == "content_block_stop" and tells:
+                        told = raw.get(event.get("index", 0), {})
+                        if told.get("type") == "thinking" and (
+                            words := words_of(told, {"message": {"model": model_id}})
+                        ):
+                            content.append(("\n\n" if content else "") + words)
+                            await on_delta(content[-1])
+                            apart = True
                     elif kind == "content_block_delta":
                         delta = event.get("delta") or {}
                         # (A delta of no block that began is kept nowhere.)
                         into = raw.get(event.get("index", 0), {})
                         if delta.get("type") == "text_delta" and delta.get("text"):
-                            content.append(delta["text"])
+                            content.append(("\n\n" if apart else "") + delta["text"])
                             into["text"] = into.get("text", "") + delta["text"]
-                            await on_delta(delta["text"])
+                            await on_delta(content[-1])
+                            apart = False
                         elif delta.get("type") == "thinking_delta":
                             into["thinking"] = into.get("thinking", "") + (
                                 delta.get("thinking") or ""

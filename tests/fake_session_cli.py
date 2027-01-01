@@ -5,6 +5,7 @@ CLIs it starts the one MCP server it is given (KOLONİ's bridge), asks it for it
 tools, and then follows the script, printing the same stream events:
 
     {"say": "text"}                     an assistant text block
+    {"note": "text", "model": "id"}     one between tool calls, as Opus 5.5 and later send it
     {"call": "read_file", "args": {}}   announce a tool call, make it over MCP, print the result
                                         ("args_file": a path: its arguments read from there then)
     {"parallel": [{"call": ..}, ..]}    make several calls at once, then read the answers
@@ -225,6 +226,10 @@ for number, action in enumerate(script):
                 "message": {"id": message_id, "content": [{"type": "text", "text": action["say"]}]},
             }
         )
+    elif "note" in action:
+        block = {"type": "thinking", "thinking": action["note"], "signature": "s"}
+        message = {"id": message_id, "model": action["model"], "content": [block]}
+        emit({"type": "assistant", "message": message})
     elif "call" in action:
         call_id = f"toolu_{number}"
         # (what the test wrote while it ran, an id KOLONİ gave, say: whole - by os.replace)

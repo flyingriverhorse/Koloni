@@ -21,8 +21,9 @@ With no answer running there is only **Send**, also while agents work on in the 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
-change to an agent, or do it itself. If it waits for an agent whose result it needs now, it reads your message once that
-agent is back.
+change to an agent, or do it itself. It is told to answer you before its next step, all you asked
+in one message, each answer under a quote of your words, so that you see which is which. If it waits for an
+agent whose result it needs now, it reads your message once that agent is back.
 
 If you press **Stop**, or the answer fails, before the Orchestrator read your message, the message goes on in an answer
 of its own. It is not lost. One already written into a CLI is [a case of its own](#what-came-of-a-word-sent-into-a-clis-turn).
@@ -289,6 +290,7 @@ data, with secrets masked.
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
+| **tell_user** | Writes to you while it works on, word for word: one answer to all you asked meanwhile, or a question |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |
 | **note_model** | Writes what you say of a model into its note on the Models page, with **Undo** ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |

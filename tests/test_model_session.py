@@ -472,6 +472,22 @@ async def test_text_blocks_of_one_message_are_kept_apart(cli):
     assert "".join(said) == "Let me look.\n\nIt prints hi."
 
 
+@pytest.mark.parametrize(
+    ("model", "note", "shown"),
+    [
+        ("claude-opus-5-6", "The counts are right; the page is next.  ", True),
+        ("claude-opus-5-6", "", False),  # (its reasoning)
+        ("claude-opus-5-6", "This part of the response was interrupted before it finished.", False),
+        ("claude-opus-4-6", "The user wants the counts, so I should", False),  # (reasoning, shown)
+    ],
+)
+async def test_what_it_writes_between_its_tools_is_its_word(cli, model, note, shown):
+    make, _ = cli
+    script = [{"note": note, "model": model}, {"say": "Done."}]
+    _, said, _ = await run(make(ClaudeSessionClient, script))
+    assert "".join(said) == (f"{note.strip()}\n\nDone." if shown else "Done.")
+
+
 async def test_a_tool_that_was_not_offered_is_not_run_under_any_name(cli):
     make, record = cli
     called = []

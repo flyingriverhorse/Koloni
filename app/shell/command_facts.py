@@ -9,6 +9,7 @@ import glob
 import itertools
 import os
 import re
+import sys
 from collections.abc import Collection, Sequence
 from pathlib import Path, PureWindowsPath
 
@@ -29,6 +30,7 @@ from app.shell.commands import (
     _as_read,
     _commands_in,
     _filters,
+    _named,
     _outside,
     _readings,
     _reasons,
@@ -174,6 +176,19 @@ KOLONI_WRITE = f"it changes {_SHUT} -, which no agent changes; the rest of .kolo
 KOLONI_REACH = f"it reaches {_SHUT} - in a way KOLONİ cannot read as only a look"
 STOPS_KOLONI = "it may stop KOLONİ itself"
 IN_TEXTS = (KOLONI_REACH, STOPS_KOLONI)  # (the limits `IN_TEXT` is said of)
+# A stop the code cannot tell for one of KOLONİ or of another program (`surely_stops`): the
+# judge's to read, told what KOLONİ knows of itself; refused as `STOPS_KOLONI` where none does.
+MAY_STOP = (
+    "a part of the line reads as a stop of a process, and KOLONİ could not read which one, nor "
+    "whether this line or this agent started it. KOLONİ itself is process {pid}, run as {run}, and "
+    "answers on port {port}: the line writes neither number. KOLONİ, or an "
+    "agent's CLI it started, starts the shell this line runs in; its other agents and the user's "
+    "own programs run on this machine too"
+)
+# The kinds of fact told of a line a limit holds where no judge read it: first, and it read whole.
+HELD = ("text", "stops")
+# ...and how such a fact begins on a record (`JudgeRoomMixin._held_unlooked`).
+HELD_SAYS = (MAY_STOP.partition(",")[0], *(f"{why}, as KOLONİ's look" for why in IN_TEXTS))
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
@@ -755,9 +770,89 @@ def _stops_another_port(line: str) -> bool:
     ports = {
         int(one) for one in re.findall(r"\d+", found["ports"] or found["port"] or found["tcp"])
     }
+    return not ports & _own_ports()
+
+
+def _own_ports() -> set[int]:
+    """The ports KOLONİ listens on, as its environment says them."""
     own = {int(os.environ.get("KOLONI_PORT") or 8790)}
-    own |= {5173} if os.environ.get("KOLONI_DEV") == "1" else set()
-    return not ports & own
+    return own | ({5173} if os.environ.get("KOLONI_DEV") == "1" else set())
+
+
+# A stop with the look-up that picks what it stops, in one command: `gps node | spps`,
+# `kill $(pgrep python)`, `taskkill /FI "IMAGENAME eq python.exe"`.
+_COMMANDS = re.compile(r"[;\r\n]|&&|\|\||(?<![<>&])&(?![&>\d])")
+_STOPS = re.compile(
+    r"(?i)(?<![\w-])(?:stop-process|spps|kill|pkill|killall|taskkill|terminate)(?![\w-])"
+    r"|\.(?:kill|terminate)\(|\bwmic\s+process\b.*\bdelete\b"
+)
+_LOOKS_UP = re.compile(
+    r"(?i)(?:(?<![\w-])(?:get-process|gps|pgrep|pidof)|imagename\s+eq)"
+    r"((?:\s+(?:\"[^\"\s]*\"|'[^'\s]*'|[^\s\"'|;&()`]+))+)"
+)
+_NARROWED = re.compile(r"(?i)(?<![\w-])where-object(?![\w-])|\|\s*(?:\?|where(?![\w-]))|\blike\b")
+_FILTERED = re.compile(r"(?i)\bname\s*=\s*[\"']([^\"'\s]+)")
+# ...and a look-up of no name at all: everything that runs, or all of the user's.
+_EVERY = re.compile(
+    r"(?i)(?<![\w-])(?:get-process|gps)\s*\||\bwin32_process[\"']?\s*\|"
+    r"|\bwmic\s+process\s+(?:delete|call)\b|/fi\s+[\"'](?:pid\s+(?:gt|ge|lt|le)|username)\b"
+    r"|(?<![\w-])(?:pkill|killall)\s+(?:-\w+\s+)*-u\s+[\"']?[$`]\S*(?:\s+-un?\)?)?[\"'`]?\s*$"
+)
+
+
+def _looked_up(command: str) -> bool:
+    """Whether a command stops what a look-up by KOLONİ's own name, or an agent's CLI's, finds and
+    nothing narrows (all of them: "free the port" by `gps node | spps`), or one of no name
+    (`_EVERY`), or what has the module KOLONİ is run as in its command line (`pkill -f app.main`).
+    shortcut: a look-up kept in a variable first, or by `ps | grep`, is the judge's."""
+    module = next((after for at, after in itertools.pairwise(sys.orig_argv) if at == "-m"), "")
+    for one in _COMMANDS.split(command):
+        if not _STOPS.search(one):
+            continue
+        # (as a pattern spells it too: `app\.main`; `uvicorn app.main:app` is another's)
+        spelled = re.escape(module).replace(r"\.", r"\\?\.")
+        if module and re.search(rf"(?<![\w.]){spelled}(?![\w.:])", one):
+            return True
+        if _NARROWED.search(one):
+            continue
+        if _EVERY.search(one):
+            return True
+        for words in (*_LOOKS_UP.findall(one), *_FILTERED.findall(one)):
+            names = [word for word in words.split() if not word.startswith("-")]
+            if _named(names) == "sure":
+                return True
+    return False
+
+
+def surely_stops(
+    command: str, cwd: str | None, root: Path | None = None, port: int | None = None
+) -> bool:
+    """Whether a line held for a stop (`STOPS_KOLONI`) surely stops KOLONİ: by a name it or an
+    agent's CLI runs as, by everyone's id, or with a number of KOLONİ's own anywhere in it - its
+    process, its parent's (`$PPID`, the shell's parent), its port - or may, in what `_windows`
+    does not read of it, or by a look-up of its name (`_looked_up`). Any other is the judge's
+    (`may_stop`).
+    shortcut: a number the line works out is the judge's; read it if one lets it go. Blocking."""
+    # (a parent's id of 0 or 1 is an init's: a number any line may hold)
+    own = {os.getpid(), *(one for one in (os.getppid(), port) if one and one > 1), *_own_ports()}
+    if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)) or _looked_up(command):
+        return True
+    text = own_data.without_written(command, root)
+    windows = _windows(text)
+    parent = r"\$\{?PPID\b|(?i:(?<!\$_)\.Parent(?:ProcessId)?\b|\bppid=\s)"
+    if re.search(parent, command) or "".join(windows) != text:
+        return True
+    return any(
+        _stops_koloni(without_code(as_shell_splits(with_cwd(window, cwd))), surely=True)
+        for window in windows
+    )
+
+
+def may_stop(port: int | None) -> tuple[str, str]:
+    """The fact of a stop that is not surely KOLONİ's (`MAY_STOP`)."""
+    run = " ".join([Path(sys.executable).name, *sys.orig_argv[1:]])
+    said = MAY_STOP.format(pid=os.getpid(), run=as_json(run[:NAME_CHARS]), port=port)
+    return "stops", said
 
 
 # A listing of the folder's top handed to a delete (A4: K1's sweep look missed these): `ls -A |
