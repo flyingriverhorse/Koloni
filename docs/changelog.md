@@ -91,6 +91,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Canvas**: where the Orchestrator mends itself what an agent found, the line from that agent's step to its box is there also once that step is ticked, as long as the agent's mark says that it is being mended. Before, the mark turned amber and no line was drawn ([docs](use/chat-and-canvas.md)).
 - **Models**: with no model listed, the page names the CLIs on this computer that work without one. Before, it said "No model yet".
 - **Agents**: on a phone, "commands" in a role's panel no longer breaks in the middle of the word.
 - **Chat** and **Canvas**: a step that came after work on the list had begun says **Added on the way** also where you approved no plan. Before, only a step your approved plan did not have said so ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).

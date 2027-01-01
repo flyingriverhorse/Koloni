@@ -17,14 +17,13 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type FoundRow, type Look, countedIn, foundFor, looksOf, looksSaid } from '../agents/foundLooks'
+import { type FoundRow, type Look, countedIn, foundFor, isAnswered, looksOf, looksSaid } from '../agents/foundLooks'
 import {
   type Finding,
   type FoundLook,
   foundShort,
   foundState,
   isLeft,
-  isMended,
   mustChange,
   outcomes,
   plural,
@@ -252,36 +251,24 @@ function reading(state: ConvState, list: StepList): Reading {
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
- *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in is ticked - or, found in
- *  none, every step -, its finder back. The rest is `over`; what the Orchestrator changed once that was ticked was for
- *  something else, unless it says that it mended one. */
+ *  them, whatever is ticked. Those the Orchestrator mends itself: till it said of each that must
+ *  change what became of it, or the request is over, as the finder's own mark (`onOf`): a tick does not end it. The rest is
+ *  `over`. */
 function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
   if (!steps.length && TERMINAL.has(state.runs.findLast(run => list.runIds.includes(run.id))!.status)) over.add(0)
   const stepWith = (id: string) => [...on].find(([, all]) => all.some(one => one.id === id))
-  const looks = (id: string) => state.agents.some(one => one.id === id && AT_WORK.has(one.status))
   const isLive = ({ from, to, active, at, own }: HandOn) => {
-    const foundIn = stepWith(from)?.[0]
-    if (own) return looks(from) || (foundIn === undefined ? over.size < steps.length : !over.has(foundIn))
+    if (own)
+      return !isAnswered(
+        state,
+        state.agents.find(one => one.id === from)!,
+      )
     const [n, agents] = stepWith(to) ?? [0, []]
     const role = agents.find(one => one.id === to)?.role_name
     return active || (!over.has(n) && !agents.some(one => one.role_name === role && one.created_at > at))
   }
-  const tickedBefore = ({ from, at }: HandOn) => {
-    const foundIn = stepWith(from)?.[0]
-    const its = steps.filter(step => foundIn === undefined || step.n === foundIn)
-    return (
-      its.length > 0 &&
-      its.every(step => {
-        const then = historyOf({ list }, step).findLast(was => (was.at ?? '') <= at)
-        return then?.status === 'completed' || then?.status === 'left_out'
-      })
-    )
-  }
-  return handOns(state).flatMap(one => {
-    if (one.over || isLive(one)) return one
-    return one.own && !one.which.some(isMended) && tickedBefore(one) ? [] : { ...one, active: false, over: true }
-  })
+  return handOns(state).map(one => (one.over || isLive(one) ? one : { ...one, active: false, over: true }))
 }
 
 /** What went from one box to another, as one: what is on its way now, or else how all of it stands, each round of it for the
