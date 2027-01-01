@@ -84,6 +84,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Work**: when an agent makes a great many files at once, such as a library it needs for the job, the files it made for
   you are still on record. Before, the library took all the places, and the chat's last line named only files that were
   already gone.
+- **Chat**: the last line under an answer names the Word, Excel and PDF files and the pictures it made in the project.
+  Before, it could say "Nothing of this answer is in the project now" beside the letter you had asked for.
 - **Work**: on a phone, a report with a long line of code is no longer cut off at both sides.
 - **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
   that reaches KOLONİ's own folder.

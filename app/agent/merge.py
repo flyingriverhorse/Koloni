@@ -1385,6 +1385,8 @@ def landed(session, run_id: str) -> str | None:
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()
     drawn = _drawn_in_project(session, run_id)
+    named = {c.path for c in changes} | {one["path"] for merge in merges for one in merge.files}
+    drawn += request_kept.made_on_disk(session, run_id, {*named, *drawn})
     if not changes and not merges and not drawn:
         return None
     # (the Orchestrator's own scratch files: taken back, they are no news - the user's Undo is)
@@ -1408,7 +1410,8 @@ def landed(session, run_id: str) -> str | None:
     went = _with_branches(session, went, changes, merges)
     unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
     recorded = {change.path for change in changes if change.status == "applied"}
-    went |= {path: None for path in drawn if path not in recorded}
+    # (first: what the user asked for, before the script that made it)
+    went = {path: None for path in drawn if path not in recorded} | went
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
