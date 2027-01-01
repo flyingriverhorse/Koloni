@@ -93,7 +93,7 @@ what you filled in:
 | Field | What it does |
 |---|---|
 | **Default model** | The model used when nothing else names one. |
-| **At most this many agents at once** | How many agents may run here at the same time. It starts at 3 for a CLI and 8 for a service. For a llama.cpp server it is the server's own number of slots. |
+| **At most this many agents at once** | How many agents may run here at the same time. It starts at 3 for a CLI and 8 for a service. While you set no number for a CLI, the Orchestrator's answer to you does not wait for a place. For a llama.cpp server it is the server's own number of slots. |
 | **Agents may use this provider** | Whether agents may pick it by themselves ([Agents may use](tiers.md#agents-may-use)). |
 | **Your word on all its models together** | A short note that the Orchestrator reads when it chooses, up to 300 characters. |
 | **How it runs** (a CLI) | Whose tools the CLI works with: [Session or Native](setup-cli.md#how-it-runs). |
@@ -168,8 +168,8 @@ sign in again, or change the plan or the command.
 
 ??? note "What a model can say, and where the context window comes from"
 
-    - "Cannot be used: not installed" or "not signed in": see the [Setup box](setup-cli.md#the-setup-box).
-    - "Not known if usable: the provider does not list its models; it is checked when first used": the CLI is too old to
+    - "Cannot be used now: not installed" or "not signed in": see the [Setup box](setup-cli.md#the-setup-box).
+    - "Not checked yet: the provider does not list its models; it is checked when first used": the CLI is too old to
       answer, or answered something else. It is asked again after five minutes.
     - **Context window** of a Codex model is Codex's own figure ("272,000 tokens, from Codex itself; Codex uses 95 % of
       it"). Where Codex names none, and for the other CLIs, it is the catalogue's figure for the provider's API: the CLI

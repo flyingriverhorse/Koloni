@@ -53,7 +53,7 @@ started itself. Both are given in an answer to your own message.
 | Tool | What it does |
 |---|---|
 | **Search the web** | A few results with their addresses |
-| **Web requests** | Calls an address and reads its answer. Judged: one that sends data |
+| **Web requests** | Calls an address and reads its answer. The site is told that `KOLONI` asks, unless the request gives its own `User-Agent`. Judged: one that sends data |
 | **Read pages** | Reads one page for a question ([how](#reading-a-page)) |
 
 ### Browser { #browser }
@@ -210,7 +210,7 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       left. Copilot and agy do so with **Run commands** off.
     - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind. Claude Code
       finds files by name with one tool that belongs to **List folders** and **Search** both: it goes when both are off.
-    - **Search the web**, **Web requests** or **Read pages** off: Codex is also told to leave its connected apps off. That it does so
+    - **Search the web** off: Codex is started without its own search. That it obeys
       is not measured.
     - The web and **Open sub-agents** go in the same way where only a role's own tile is empty ([Tiles on a Native
       CLI](../agents/roles.md#tiles-on-a-native-cli)).
@@ -249,7 +249,7 @@ is what that model made of the page, marked as data from the web, not the page's
 2. It runs on the provider's first **Fast** model you left on, else its default, else the first model you left on. A
    provider with none reads nothing.
 3. Where no CLI can read it, or the address holds what looks like a secret (`key=`, `token=`), KOLONİ fetches the page
-   itself and says so.
+   itself and says so. When one gives up after more than 45 seconds, no other CLI is asked: KOLONİ fetches the page.
 
 A CLI's answer counts only if it read that very address. The moment it does something else, it is stopped. An address on
 this machine or in your network is refused.

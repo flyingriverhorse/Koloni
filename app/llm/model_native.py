@@ -31,7 +31,7 @@ from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.claude_words import phase_of, words_of
 from app.llm.codex_logins import CODEX_LOGINS
-from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
+from app.llm.context_fill import _filled, ask_fill, claude_since, last_fill, list_cost, list_made
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.kept_sessions import (
@@ -1195,18 +1195,13 @@ class CodexNativeClient(CliStepClient):
                 return replace(await conversed(given), session=None)
             if isinstance(self, ClaudeNativeClient):  # over its control protocol
 
-                def with_session(result: SessionResult) -> SessionResult:
-                    kept = under and result.session and SESSION_ID.fullmatch(result.session["id"])
-                    return replace(
-                        result,
-                        session={
-                            **result.session,
-                            "under": under,
-                            **({"home": str(self.home)} if self.home else {}),
-                        }
-                        if kept and result.session
-                        else None,
-                    )
+                def with_session(result: SessionResult, spent: dict | None = None) -> SessionResult:
+                    result = claude_since(result, spent)
+                    left = result.session or {}
+                    if not (under and SESSION_ID.fullmatch(str(left.get("id")))):
+                        return replace(result, session=None)
+                    home = {"home": str(self.home)} if self.home else {}
+                    return replace(result, session={**left, "under": under, **home})
 
                 off = self._plugins_off
                 if new:
@@ -1227,7 +1222,8 @@ class CodexNativeClient(CliStepClient):
                                 self._asked_by(env, call_tool),
                                 on_live,
                                 report_schema,
-                            )
+                            ),
+                            (session or {}).get("spent") or {},
                         )
                     except (OwnStop, ModelUnavailable) as exc:
                         # It could not go on in that session (gone, another sign-in): anew, once.
@@ -2739,10 +2735,9 @@ class ClaudeNativeClient(CodexNativeClient):
         asked_again = False  # its report was asked for once more
         settled = False  # what it handed back was said
         session_id: str | None = None  # its session, as it says it (kept nowhere else)
-        # What it last said it cost: a resumed session's turn says its own alone (22 Dec 2026).
-        # shortcut: that a second result of one run (a late steer's, a background sub-agent's)
-        # holds the first's is not measured: never added up here.
-        cost: float | None = None
+        # What it last said its session cost, a later result of a run holding the earlier ones' (31
+        # Dec 2026: never added up here), and the tokens written by then: `SessionResult.list_made`.
+        cost, wrote = None, (None, None)
 
         def end_now() -> None:
             if job:
@@ -2888,7 +2883,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 measured, \
                 handed, \
                 session_id, \
-                cost
+                cost, \
+                wrote
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -2983,7 +2979,6 @@ class ClaudeNativeClient(CodexNativeClient):
                                 usage = usage if asked_again else None
                                 return
                             elif kind == "turn.completed":
-                                cost = event["list_cost"] or cost
                                 # Each result's usage is per turn, measured on 2.1.311 (27 Oct).
                                 told = _dict(event.get("usage"))
                                 told = {
@@ -2992,6 +2987,9 @@ class ClaudeNativeClient(CodexNativeClient):
                                     else _sum(earlier.get(key), told.get(key))
                                     for key in told
                                 }
+                                if event["list_cost"] is not None:  # (one result's, all three)
+                                    cost = event["list_cost"]
+                                    wrote = event["list_made"], told.get("output_tokens")
                                 if event.get("structured") is not None:  # (the last kept)
                                     handed = event["structured"]
                                 spent = {"type": "turn_over", "usage": told}  # (till it ends)
@@ -3203,6 +3201,7 @@ class ClaudeNativeClient(CodexNativeClient):
             count_of(usage.get("cache_creation_input_tokens")),
             {"id": session_id} if session_id else None,
             list_cost=None if self.server else cost,  # (a local model has no list price)
+            list_made=wrote,
         )
 
     async def _control_reply(
@@ -3636,6 +3635,7 @@ def _turn_result(
             "follows": follows,
             "structured": event.get("structured_output"),
             "list_cost": list_cost(event),
+            "list_made": list_made(event),
         }
     ]
 

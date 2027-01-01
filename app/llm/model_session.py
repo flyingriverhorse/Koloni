@@ -25,7 +25,7 @@ from pathlib import Path
 
 from app.llm import mcp_bridge
 from app.llm.claude_words import phase_of, words_of
-from app.llm.context_fill import list_cost
+from app.llm.context_fill import claude_since, list_cost, list_made
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
     Acted,
@@ -118,14 +118,16 @@ class SessionResult:
     cache_read: int | None = None
     cache_write: int | None = None
     # The session its run left, to be resumed ({"id", "under", "home"}: Claude Code's, `run_native`,
-    # as a session with its "folder" too; Copilot's and Codex's with their "spent"); None: none.
+    # as a session with its "folder" too; each but agy's with its "spent"); None: none.
     session: dict | None = None
     # What Copilot says it spent in its own units: AI credits in billionths (totalNanoAiu) and
     # premium requests, its older one; None where it said nothing.
     nano_aiu: int | None = None
     premium_requests: float | None = None
-    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`).
+    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`), and the
+    # output tokens its session's models had written by then, and this run of them (`claude_since`).
     list_cost: float | None = None
+    list_made: tuple[int | None, int | None] = (None, None)
     # Why Copilot's auto picked `model`, as it said it (`session.auto_mode_resolved`); None: no
     # pick was said.
     picked_why: str | None = None
@@ -927,7 +929,14 @@ class CliSessionClient(KeepsSessions, CliStepClient):
         # (A local model has no list price, whatever its CLI fills in.)
         cost = None if self.server else list_cost(result)
         return SessionResult(
-            sent, made, reported, *cache, session=left, picked_why=picked_why, list_cost=cost
+            sent,
+            made,
+            reported,
+            *cache,
+            session=left,
+            picked_why=picked_why,
+            list_cost=cost,
+            list_made=(list_made(result), made),
         )
 
 
@@ -948,6 +957,16 @@ class ClaudeSessionClient(CliSessionClient):
         # (`_homes`: `server-homes`, beside it)
         beside = None if self.server else self._homes
         return beside.with_name("cli-homes") / CLAUDE_SESSIONS if beside else None
+
+    def _keep(
+        self, result: SessionResult, under: str, folder: Path, spent: dict | None
+    ) -> SessionResult:
+        """As `CliSessionClient._keep`, with its turn's own cost (`claude_since`)."""
+        counted = claude_since(result, spent)
+        kept = super()._keep(counted, under, folder, spent)
+        if kept.session is None:
+            return kept
+        return replace(kept, session={**(counted.session or {}), **kept.session})
 
     def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
         """As natively: its session written to its sign-in folder, and gone on in by its id."""
