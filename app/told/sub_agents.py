@@ -9,7 +9,8 @@ DONE_PROMPT = "When you are done, say briefly what you did and what you did not 
 
 SUB_AGENT_PROMPT = (
     "Your name here is {name}. Your task comes from the {parent} (your opener). When you are "
-    "done, reply with a short report of what you found or did; it is returned to them."
+    "done, reply with a short report of what you found or did: your last message is the report "
+    "itself, and is returned to them."
 )
 
 # Told to a sub-agent with its task (after SUB_AGENT_PROMPT): the same headings the compaction

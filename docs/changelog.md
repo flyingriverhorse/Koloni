@@ -88,6 +88,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: each sub-agent is told that its last message is its report. A few had ended on "I'm writing up the report now", and their report never came.
 - **Workspace**: the drafts of a page an agent makes for you to choose from, in `.koloni/drafts/`, no longer stand as new files in git. A project's `.koloni/.gitignore` gets the line the next time KOLONİ makes its browser's or its pictures' folder there ([docs](reference/formats.md#the-folders-koloni)).
 - **Agents' browser**: an agent can open a page of your project at a part of it, such as `programme.html#saturday`. Before, KOLONİ said that it is not a file of the project.
 - **Agents**: where finished work waits on its card for you alone, the Orchestrator is now told why, and to say it in its answer. Before, its answer only said that the work waits for your approval, and the reason stood on the card alone.
