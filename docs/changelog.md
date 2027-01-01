@@ -81,6 +81,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Work**: when an agent makes a great many files at once, such as a library it needs for the job, the files it made for
+  you are still on record. Before, the library took all the places, and the chat's last line named only files that were
+  already gone.
+- **Work**: on a phone, a report with a long line of code is no longer cut off at both sides.
 - **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
   that reaches KOLONİ's own folder.
 - **Judge**: a script of more than 4,000 characters that ends a program it started itself goes to the judge, as a short
