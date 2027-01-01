@@ -12,7 +12,6 @@ import pytest
 
 from app.llm import model_cli
 from app.llm.model_cli import (
-    PATCH_NOTE,
     STEP_SCHEMA,
     ClaudeCliClient,
     CodexCliClient,
@@ -21,6 +20,7 @@ from app.llm.model_cli import (
     parse_step,
 )
 from app.llm.model_client import ModelUnavailable, OwnStop
+from app.told.clis import PATCH_NOTE
 from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio

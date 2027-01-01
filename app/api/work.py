@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import exists, func, literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.agent.words import AGENT_TERMINAL
+from app.agent.words import AGENT_TERMINAL, OPENERS
 from app.api.deps import get_session
 from app.db.models import (
     Agent,
@@ -81,7 +81,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
             "status": agent.status,
             "model_id": agent.model_id,
             "started_at": agent.started_at,
-            "stoppable": agent.depth == 0 or call is not None and call.name == "spawn_agent",
+            "stoppable": agent.depth == 0 or call is not None and call.name in OPENERS,
         }
         for agent, cid, title, call, asked in found
         if agent.depth or agent.run_id not in led

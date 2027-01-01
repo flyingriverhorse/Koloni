@@ -112,6 +112,8 @@ def test_each_kind_has_its_own_default_and_a_llama_server_its_slots(monkeypatch)
     monkeypatch.setattr(model_client, "SLOTS", {})
     monkeypatch.setattr(providers, "SLOTS", model_client.SLOTS)
     assert most_at_once(_provider("claude_cli")) == 3
+    assert most_at_once(_provider("claude_cli"), lead=True) is None
+    assert most_at_once(_provider("claude_cli", most=2), lead=True) == 2
     assert most_at_once(_provider("codex_cli", most=1)) == 1  # the user's number
     assert most_at_once(_provider("anthropic")) == 8
     local = _provider("openai_compat", "http://127.0.0.1:8080/v1/")
@@ -325,7 +327,7 @@ def _runs(path):
     return path.read_text(encoding="utf-8").split() if path.exists() else []
 
 
-def test_one_more_run_of_the_cli_reads_the_reports_after_its_turn(
+def test_a_run_more_of_the_cli_reads_each_report_after_its_turn(
     session_app,
     wait_run,
     project_dir,
@@ -340,7 +342,7 @@ def test_one_more_run_of_the_cli_reads_the_reports_after_its_turn(
             {"say": "Both are at work."},
         ],
         default_steps={"Coder": [a.step(text("A done"))], "Tester": [b.step(text("B done"))]},
-        later_script=[{"say": "Both done."}],
+        later_script=[{"say": "Read."}],
         later_when="B done",
         runs=str(runs),
     )
@@ -351,11 +353,12 @@ def test_one_more_run_of_the_cli_reads_the_reports_after_its_turn(
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()
     b.wait_partial()
-    b.release()  # one back before the other: still one run more, after both
-    until(client, cid, lambda s: statuses(s)["Tester"] == "completed")
+    b.release()  # (one back before the other: read while the other works on)
+    until(client, cid, lambda s: "Read." in [m["content"] for m in s["messages"]], LONG)
+    assert statuses(client.get(f"/api/conversations/{cid}").json())["Coder"] == "running"
     a.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert _runs(runs) == ["script", "later"]
+    assert _runs(runs) == ["script", "later", "later"]
 
 
 def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_finish(

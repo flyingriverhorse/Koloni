@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
@@ -259,7 +259,7 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Pu
   for (const line of lines) line.querySelector('.hint')?.remove()
   expect(lines.map(line => line.textContent!.trim())).toEqual([
     'main and Coder both changed lines.txt, and git cannot put the two together.',
-    'Ask the Orchestrator to send Coder on: its next card goes in.',
+    'Ask the Orchestrator to have Coder settle it: its next card goes in.',
     'Your folder has changes that are not committed: notes.txt',
     'Commit them, then press Put it in.',
   ])
@@ -307,9 +307,18 @@ test('the card of a way that was not chosen says so first, and that it can be th
     "Another way was taken in: Coder 2's. This one was not chosen, so you can throw it away.",
   )
   expect(screen.getByRole('note', { name: 'It cannot go in yet' })).toHaveTextContent(
-    'If you want it too, ask the Orchestrator to send Coder on: its next card goes in.',
+    'If you want it too, ask the Orchestrator to have Coder settle it: its next card goes in.',
   )
   expect(pressed()).toEqual(['Look at it', 'Put it in', 'Throw it away'])
+  // (One of another round can have its name: whose it was says nothing then.)
+  act(() =>
+    useApp.setState(({ conv }) => ({
+      conv: { ...conv!, agents: conv!.agents.map(one => (one.id === 'coder2' ? { ...one, name: 'Coder' } : one)) },
+    })),
+  )
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent(
+    'Another way was taken in. This one was not chosen, so you can throw it away.',
+  )
   // (Cut short too: only one button stands out.)
   show([{ ...waiting, branch: { ...branch, cut_short: 'by_user' } }, other])
   expect(standsOut()).toEqual(['Throw it away'])
@@ -335,7 +344,7 @@ test('the card of a way that was not chosen says so first, and that it can be th
     expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
     expect(standsOut()).toEqual(['Put it in'])
     expect(screen.getByRole('note', { name: 'It cannot go in yet' })).toHaveTextContent(
-      'Ask the Orchestrator to send Coder on',
+      'Ask the Orchestrator to have Coder settle it',
     )
   }
   useApp.setState({ conv: null })
@@ -732,7 +741,7 @@ test('0.2.1: a discard or a pull request of the Orchestrator says which, and whe
   expect(hasCard(discarded)).toBe(true)
   render(<MergeCard merge={discarded} name="Coder" onDecide={vi.fn()} />)
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    'Discarded by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
+    'Thrown away by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
   )
   cleanup()
   const commit = { state: 'pull_request' as const, message: 'm', sha: 'abc', url: 'https://x/pull/7' }

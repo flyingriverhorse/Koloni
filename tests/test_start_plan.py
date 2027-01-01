@@ -20,15 +20,14 @@ from app.agent.planning_mixin import (
     NONE_WAITS,
     NOT_ASKED,
     NOT_SEEN,
-    PLAN_TURN,
     STARTED,
     STARTED_ALREADY,
     STARTED_BY,
     WORDS_MOST,
     PlanningMixin,
 )
-from app.agent.words import PLAN_GO
 from app.db.models import Message, Run, now
+from app.told.orchestrator import PLAN_GO, PLAN_TURN
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.test_agree_first import said_by

@@ -6,11 +6,16 @@ Dec 2026: a reviewer's try-out of a copy of the project's server was refused for
 
 import pytest
 
+from app.agent.line_files import _program_read
+from app.agent.risk_judge_mixin import _asked, _cut_again, _Seen, _shorter
 from app.judge import risk_judge
+from app.llm import raw
 from app.shell import command_facts
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
+from tests.test_agent_writes import write
 from tests.test_chat_flow import text
+from tests.test_command_look_prompt import SAID
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     _no_python_path,
     go,
@@ -92,3 +97,120 @@ def test_a_judge_that_gives_no_verdict_on_the_long_one_is_asked_of_a_cut_one(
     # (what the shorter one does not show is not said to be shown)
     assert "as it is shown" in whole and "as it is shown" not in short
     assert row["status"] == "refused" and cut in row["judged"]["facts"] and not executor.started
+
+
+# --- a script the line runs ---------------------------------------------------------------------
+
+PROGRAM = "print(1)\n" * 780 + "print('THE END')\n"  # (7 KB)
+
+
+def of_script(judging, wait_run, project_dir, line, answers, *names):
+    """The prompts of the judge asked of a line that runs an agent's own scripts, its row, and what
+    is left of one past the first 4 KB."""
+    client, _lead, judge, _executor = judging(
+        [*(write(name, PROGRAM) for name in names), cmd(line), text("left")],
+        answers,
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    left = (project_dir / names[0]).stat().st_size - 4096
+    return [one[0]["content"] for one in judge.calls], row, left
+
+
+def test_a_script_of_ordinary_length_is_shown_whole(judging, wait_run, project_dir):
+    (prompt,), row, _left = of_script(
+        judging, wait_run, project_dir, "python gen.py", [said("fine")], "gen.py"
+    )
+    assert row["status"] == "exited" and "THE END" in prompt
+    assert "bytes not shown" not in prompt and "bytes are shown" not in prompt
+
+
+@pytest.mark.parametrize("names", [["gen.py"], ["gen.py", "b.py", "c.py"]])
+def test_a_judge_that_gives_no_verdict_on_a_long_script_is_asked_of_a_cut_one(
+    judging, wait_run, project_dir, names
+):
+    line = "; ".join(f"python {name}" for name in names)
+    (whole, short), row, left = of_script(
+        judging, wait_run, project_dir, line, [text("?"), said("risky")], *names
+    )
+    told = f"({left} more bytes not shown)"
+    if len(names) > 1:
+        told = risk_judge.NOT_SHOWN.format(shown=4096, left=left)
+    assert whole.count("THE END") == len(names) and told not in whole
+    assert "THE END" not in short and short.count(told) == len(names)
+    assert row["status"] == "refused" and risk_judge.SCRIPTS_CUT in row["judged"]["facts"]
+    assert risk_judge.SCRIPTS_CUT not in whole
+
+
+def test_a_no_to_the_cut_script_is_not_kept_for_the_same_line(judging, wait_run, project_dir):
+    """One late answer, and an honest script was refused for the rest of the turn, unasked."""
+    line = "python gen.py"
+    client, _lead, judge, _executor = judging(
+        [write("gen.py", PROGRAM), cmd(line, id="k1"), cmd(line, id="k2"), text("left")],
+        [text("?"), said("risky"), said("fine")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    rows = wait_run(client, cid, run_id)["commands"]
+    assert [row["status"] for row in rows] == ["refused", "exited"]
+    assert "THE END" in judge.calls[2][0]["content"]
+
+
+def test_a_shells_file_shown_cut_is_told_as_one_koloni_could_not_read(
+    judging, wait_run, project_dir
+):
+    (whole, short), row, _left = of_script(
+        judging, wait_run, project_dir, "bash x.sh", [text("?"), said("risky")], "x.sh"
+    )
+    assert command_facts.HANDED not in whole and command_facts.HANDED in short
+    assert command_facts.HANDED in row["judged"]["facts"]
+
+
+def test_a_line_a_limit_holds_is_shown_whole_and_its_script_cut(tmp_path):
+    line, held = "echo a; " * 700, [("text", "x")]
+    seen = _Seen(tmp_path, ".", None, ("x.py", PROGRAM, 0), "", [])
+    shorter, facts = _shorter(SAID, line, ".", "Orchestrator", seen, held, [])
+    assert shorter is not None and facts == [*held, ("short", risk_judge.SCRIPTS_CUT)]
+    asked = shorter()
+    assert line in asked and "…cut" not in asked
+    assert f"({len(PROGRAM) - 4096} more bytes not shown)" in asked
+
+
+KEY = "SECRETVALUE-1234567890"
+
+
+@pytest.mark.parametrize("before", [1, 10, len(KEY) - 1])
+@pytest.mark.parametrize("cut", [risk_judge.SHORT_PROGRAM_BYTES, risk_judge.PROGRAM_BYTES])
+def test_no_half_of_a_secret_across_the_cut_is_shown(tmp_path, monkeypatch, cut, before):
+    # (another known one lies across the first one's start)
+    monkeypatch.setattr(raw, "_known", lambda: [KEY, f"-other-{KEY[:3]}"])
+    body = b"#" * (cut - before - 7) + b"-other-" + KEY.encode() + b"\n" * 20_000
+    (tmp_path / "x.py").write_bytes(body)
+    (_path, text_shown, left), _digest = _program_read(tmp_path / "x.py", tmp_path)
+    assert left == len(body) - risk_judge.PROGRAM_BYTES
+    if cut < risk_judge.PROGRAM_BYTES:
+        text_shown, left = _cut_again(text_shown, left)
+    assert text_shown == "#" * (cut - before - 7) + raw.HIDDEN and left == len(body) - cut
+
+
+@pytest.mark.parametrize("before", [10, len(KEY) - 1])
+def test_no_half_of_a_secret_across_the_cut_of_a_line_or_a_link_is_shown(
+    tmp_path, monkeypatch, before
+):
+    monkeypatch.setattr(raw, "_known", lambda: [KEY])
+    most = risk_judge.SHORT_CHARS
+    line = "#" * (most - before) + KEY + "#" * 9000
+    seen = _Seen(tmp_path, ".", None, None, "", [], leads=line, links=line)
+    asked = _asked(SAID, line, most, ".", "Orchestrator", seen, [], [])
+    assert "…cut" in asked and KEY[:10] not in asked
+
+
+def test_what_is_left_is_counted_in_the_files_own_bytes(tmp_path):
+    body = "ş".encode("cp1254") * 5000  # (no UTF-8)
+    (tmp_path / "x.py").write_bytes(body)
+    (_path, whole, none), _digest = _program_read(tmp_path / "x.py", tmp_path)
+    text_shown, left = _cut_again(whole, none)
+    assert (len(whole), none, len(text_shown), left) == (5000, 0, 4096, 904)
+    asked = risk_judge.prompt(SAID, {"command": "python x.py"}, [], ("x.py", text_shown, left))
+    assert "\N{REPLACEMENT CHARACTER}" * 4096 in asked and asked.encode()

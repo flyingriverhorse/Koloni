@@ -62,8 +62,8 @@ class Refused(Exception):
 
 
 HELD_COPIES = (
-    "a working copy holds changes that never reached the project: take them in "
-    "or discard them first"
+    "a working copy holds changes that never reached the project: put them in "
+    "or throw them away first"
 )
 
 

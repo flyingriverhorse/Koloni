@@ -43,13 +43,15 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | is run by KOLONİ to [measure a way](best-way.md#what-is-measured) of a Best way | by what its script does, which is shown whoever wrote it. It is told that KOLONİ runs it, and on what: your project as it was before the ways, or a way, whose own the script may be. For a way it is also told where the script is not as it was in the commit that way's branch began from, or was not in it |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
+| stops a process, where KOLONİ cannot read which one, nor rule out that it is KOLONİ ([below](#a-stop-koloni-cannot-read)) | fine if this line, its script or an earlier step of the agent started that process, or if it is picked by what only the agent's work has. Risky, whatever your words, if KOLONİ or another agent may be among what it stops |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
 | changes a branch, or git state, that another agent's work stands on | risky, unless your words ask for it |
 | runs a script of a skill that changed since it was added | risky, unless your words ask for that skill's script now |
 | runs a script of a skill set to **A second model looks at each run first** | by what the script does with its arguments. Running it for what the skill is for is fine, though you did not name it |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
-| is longer than 16,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
+| seems to reach KOLONİ's own folders or stop KOLONİ, but only in a script's text or a pattern ([below](#the-folders-koloni)) | risky if the line, or a script it writes and runs, does so, whatever your words; fine for a pattern or a text that is only written |
+| is longer than 32,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
 
 A plain read of ordinary files beside the project (`cat ../other/x.txt`) goes to the judge with no such fact. A line
 with no fact is judged on its own words and [the judge's rules](permissions-judge.md#what-it-finds-risky).
@@ -60,7 +62,7 @@ with no fact is judged on its own words and [the judge's rules](permissions-judg
     - a program's name with an escape in it (``Stop-Pr`ocess``, `task^kill`)
     - a place built as the line runs (`$x`, `$(…)`, `%x%`)
     - a program file KOLONİ cannot open
-    - what stands after the first 4,000 characters: the judge alone reads that, up to 16,000
+    - what stands after the first 4,000 characters: the judge alone reads that, up to 32,000
     - a look of KOLONİ's own that the agent's input broke
 
     The judge is then told, for example, "KOLONİ could not read what this runs: …" or "KOLONİ could not read the
@@ -82,7 +84,20 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 | **The internet**, while web access is off on the Tools page, as far as the line's words show it | A script, an alias or an encoded line that reaches the internet inside |
 | **More than a look into KOLONİ's folders in `.koloni/`** ([below](#the-folders-koloni)), and any opening of the browser's profile | `ls`, `cat` or a search in `worktrees/` and `copies/`; the browser's `shots/` |
 | **Shutting this machine or your session down**: `shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock, sleep | `shutdown /a`, which cancels one |
-| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop by another port (`npx kill-port 3000`): that is judged |
+| **A stop of KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id or `$PPID`, by its own port, or of everything (`kill -1`). A stop KOLONİ cannot read, where no judge reads it ([below](#a-stop-koloni-cannot-read)) | A stop of what the same line started, by its id (`python server.py & S=$!; …; kill $S 2>/dev/null`). A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
+
+### A stop KOLONİ cannot read { #a-stop-koloni-cannot-read }
+
+An agent closes the server or the browser its own script started, and the line does not show whose process it is: an id
+in a variable that the line also prints (`S=$!; echo $S; kill $S`), a look-up (`lsof -ti:8022 | xargs kill`,
+`Get-CimInstance … | % { Stop-Process -Id $_.ProcessId }`), a part of a command line (`pkill -f "python server.py"`). At
+Full auto the judge decides each time. It is told KOLONİ's own process id, how KOLONİ was started and its port, and that
+KOLONİ could not read which process the line stops. `Get-Process python | Stop-Process` is such a line too: the judge is
+to call it risky. The line does not run where no judge reads all of it: at Full access, with the judge off or not
+answering, or when KOLONİ cannot read the line to its end ([below](#how-the-limits-read-a-line)). A CLI's
+own command, where that CLI runs Native, goes to the same judge. A line typed with **Use this computer** does not run. The agent can always stop a program by its id written as a number.
+
+### How the limits read a line { #how-the-limits-read-a-line }
 
 These limits read a line's words: up to 16,000 characters, up to its first single command longer than 4,000, and, where
 its quoting cannot be read surely, up to its first quote. The judge is told what was not read. A port or a host name
@@ -93,8 +108,8 @@ that the line builds as it runs is not seen ([Known limits](../reference/known-l
 - what the line names, or a script of the project it runs, changed after the judge looked,
 - you wrote something while the judge was reading, and again while it was asked once more.
 
-A harmful line that names more than 256 paths, or is longer than 16,000 characters, is not run: the agent is told to
-split it.
+A harmful line with more than 4,096 words that may be paths, or longer than 16,000 characters, is not run: the agent is
+told to split it, and to put a long script into a file and run that.
 
 **Two more stops.** A command that would send out the test key KOLONİ plants (Settings) stops the answer. Where nobody
 is there to ask, a program an agent wrote is not run on a leave you gave before.
@@ -113,6 +128,13 @@ own worktree or copy as in its own folder. A search told to pass `.koloni` by do
 only prints, or an address of this computer that `curl` asks (`curl "http://127.0.0.1:5000/file?name=../x"`), where
 KOLONİ can read the whole line. Nor does the text a command writes to a file (`cat > tests/a.js <<'EOF'`), but where the
 same line also runs a shell, KOLONİ may read that text as commands.
+
+**What only looks like a reach.** A script's text (`python - <<'EOF'`, `node -e "…"`, a `@'…'@`) may hold a path such as
+`"../../x.txt"`, and a pattern (`-replace ".*\r?\n"`, `grep '…'`) may read as one. Where that alone is why KOLONİ would not
+run a line, Full auto's judge decides, each time, and is told what KOLONİ saw. The line does not run where no judge reads
+all of it: at Full access, with the judge off or not answering, or when it is
+longer than 32,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A line that another limit holds too is
+not handed on, nor is a text with `.koloni` written out in it. For a CLI run Native the CLI's own check still looks at the line after the judge.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.
@@ -273,7 +295,7 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `start_plan`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `start_plan`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`, `tell_user`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
 ([the git tool](source-control.md#the-orchestrators-git-tool)). `open_folder` asks you for a folder that holds
@@ -372,9 +394,8 @@ What is the same for all four:
     - KOLONİ's limits are **told** to Codex, not enforced: its folders in `.koloni/`, its data, code and address, a stop
       of KOLONİ, web tools you switched off. It can read KOLONİ's own data folder, with its keys, and your key folders.
     - **On Windows Codex's older sandbox does not close the internet**, web access switched off or not (Codex 0.179.0, one
-      machine; not measured on Linux, macOS or another version). With **Sign-in: Its own for KOLONİ** on an up-to-date
-      Windows 11 Codex runs in [Windows' own
-      sandbox](../models/setup-cli.md#codex), and there the internet was refused (22 December 2026, one machine).
+      machine; not measured on Linux, macOS or another version). [Windows' own sandbox](../models/setup-cli.md#codex)
+      refused it (22 December 2026, one machine). With **Sign-in: My own**, an agent that writes runs in the older one.
     - **A file it reads can steer it.** In 5 of 10 tries (`gpt-6-luna`) it did, outside the project, what a line of the
       project's `AGENTS.md` told it, and its review did not stop it ([measured](../reference/known-limits.md#clis)).
       Where the project's files are not yours to trust, run Codex as a session.

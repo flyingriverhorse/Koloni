@@ -37,6 +37,27 @@ def _never(word: str, nevers: tuple[str, ...]) -> bool:
     )
 
 
+# The options of `git ls-files` an agent's own look takes: which files, and how they are listed.
+LISTS = frozenset(
+    {"--others", "--exclude-standard", "--cached", "--modified", "--deleted", "-z"}
+    | {"--eol", "--stage", "-s"}
+)
+# A git a script starts by a whole list of its words, a call's first argument on one line
+# (`run(["git", "show", "a1b2:x.py"], ...)`): no shell reads them again. None is one of a sum of
+# lists, one kept under a name, or one over several lines (a `'git'` alone on one is read already).
+_LISTED = re.compile(
+    r"""\([ \t]*\[[ \t]*(['"])git\1"""
+    r"""((?:[ \t]*,[ \t]*(?:'[^'"\\\n]*'|"[^'"\\\n]*"))+)[ \t]*,?[ \t]*\](?=[ \t]*[,)])"""
+)
+
+
+def listed(line: str) -> list[list[str]]:
+    """The words of each git a script on the line starts so, where it only looks (`LOOKS`): what
+    folder the script starts it in is not read, so no other is one."""
+    found = [["git", *re.findall(r"['\"]([^'\"]*)['\"]", one[2])] for one in _LISTED.finditer(line)]
+    return [words for words in found if words[1] in LOOKS]
+
+
 # F645 (live: `git diff --word-diff=plain -- docs/guide.md` in a Coder's own branch was the shared
 # git card): the options of `git diff`, `log` and `show` that only change how the diff or the
 # history is SHOWN, or which commits - none takes a path, a program or a file (`commands._own_git`,

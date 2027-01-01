@@ -19,6 +19,8 @@ PROOF_CALL = "koloni_proof_"
 # model is told of it in its instructions, never as a call of its own.
 LISTED_CALL = "koloni_listed_"
 UNSAID_CALLS = (PROOF_CALL, LISTED_CALL)
+# How the id of a tell_user message begins (no hex digit first): the model has it in its call.
+TOLD_USER = "told"
 
 # By the file's name, casefolded (a name wins over an extension).
 KIND_BY_NAME: dict[str, str] = {

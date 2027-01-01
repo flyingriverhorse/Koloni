@@ -10,9 +10,8 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import best_way
-from app.agent.words import PLAN_GO
 from app.db.models import Conversation, Message, Role, Run
-from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
+from app.told.orchestrator import AGREE_PROMPT, PLAN_GO, WAYS_PROMPT
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import PLAN, said_by
 from tests.test_best_way import (
@@ -27,7 +26,8 @@ from tests.test_best_way import (
     spawns,
 )
 from tests.test_best_way import chat as in_git
-from tests.test_best_way_kept import keeps, short
+from tests.test_best_way_kept import SAID as KEPT
+from tests.test_best_way_kept import keeps
 from tests.test_chat_flow import text
 from tests.test_learned import memory
 from tests.test_outlive_scenarios import until_true
@@ -133,10 +133,9 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     assert after[:2] == [ended, "Best way started by the Orchestrator."], lines
     # The answer the first report woke is told of the round, as its own turns are.
     assert "the ways are at work" in str(model.calls_of["Lead"][5]), lines
-    # What was kept has KOLONİ's own record of the ways under it.
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
-    assert short(note["ways"]) == [(1, "Coder"), (1, "Coder 2")]
+    assert note["text"] == KEPT
     # The round it started and opened none of is said so, and is over.
     until_true(lambda: said(client, cid)[-1] == best_way.NOT_OPENED)
     until_true(lambda: not best_way._wishes(client.app.state.runner))

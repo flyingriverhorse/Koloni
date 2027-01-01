@@ -7,9 +7,10 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import best_way
-from app.agent.living_mixin import PLAN_REFUSED, WAKE_LEFT, WAKE_PLANNED
+from app.agent.living_mixin import WAKE_LEFT, WAKE_PLANNED
 from app.db.models import Message, Run
 from app.llm.model_client import StepResult
+from app.told.orchestrator import PLAN_REFUSED
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import CARD, PLAN, said_by
 from tests.test_background_spawn import bg

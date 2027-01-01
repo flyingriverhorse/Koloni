@@ -48,7 +48,7 @@ import {
   isWait,
   keepInside,
   layoutGraph,
-  leftmost,
+  nearest,
   withPut,
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
@@ -88,7 +88,7 @@ import {
   keepWork,
   newestEnd,
 } from './viewport'
-import { answersOf, currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
+import { answersOf, currentTurn, frontTurn, oneTurn, rowsInFront, turnOf, turnRows } from './turns'
 
 // A line round its right between two cards one over the other, or with talk on it; an agent's line to its card (K-shared-bagli).
 // (`round`: into a later row, with no arrow, as any line of the work.)
@@ -288,7 +288,7 @@ const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean)
     : e.findings !== undefined
       ? e.past
         ? 'var(--border-strong)'
-        : 'var(--warn)'
+        : 'var(--accent)'
       : (talkHue ??
         (talking
           ? 'var(--tool-team)'
@@ -443,7 +443,7 @@ export function CanvasView({
   const conversationId = state?.conversation.id
   const rows = useMemo(() => (state ? turnRows(state) : []), [state])
   // (An answer a report woke is picked as the turn it is drawn in.)
-  const current = currentTurn(rows, state && turnId ? turnOf(state, turnId) : frontTurn(rows))
+  const current = currentTurn(rows, state && (turnId ? turnOf(state, turnId) : frontTurn(rowsInFront(state, rows))))
   // The topic of the message drawn: of the user's own, it is renamed from Recent.
   const topicId = state?.runs.find(run => run.id === current)?.topic_id
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null
@@ -590,14 +590,15 @@ export function CanvasView({
     drawn.current = graph
     if (down) recount()
   }, [graph, down, recount])
-  // The leftmost line that goes past the rows: part of the turn as its boxes are.
-  const lines = useRef(0)
+  // How far left of the boxes, and over them, the lines go that run past the rows: part of the turn as its boxes are.
+  const lines = useRef({ x: 0, y: 0 })
   // How far a map's lines run right of its boxes, and under them; and, the work going right, findings round a column.
   const far = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
     const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
-    lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
+    const near = nearest(graph.nodes, laid)
+    lines.current = { x: Math.min(0, ...left, near.x), y: near.y }
     const found = graph.edges.filter(e => !down && e.findings !== undefined && laid.positions[e.source])
     const right = found.map(e => laid.positions[e.source].x + NODE_W + ARC_HOOK * 2)
     far.current = map ? farthest(graph.nodes, laid) : { x: Math.max(0, ...right), y: 0 }
@@ -608,9 +609,9 @@ export function CanvasView({
     if (nodes.length === 0 || nodes.some(node => !node.measured?.width)) return null
     const bounds = flow.current?.getNodesBounds(nodes)
     if (!bounds) return null
-    const x = Math.min(bounds.x, lines.current)
+    const [x, y] = [Math.min(bounds.x, lines.current.x), Math.min(bounds.y, lines.current.y)]
     const width = Math.max(bounds.x + bounds.width, far.current.x) - x
-    return { x, y: bounds.y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - bounds.y }
+    return { x, y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - y }
   }, [])
 
   /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the
@@ -1045,7 +1046,10 @@ export function CanvasView({
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if (laid.trunks[e.id]) return roundLine(e, { ...data, findings: e.findings, map, points: laid.trunks[e.id] })
+    if (laid.trunks[e.id]) {
+      const forks = map && graph.edges.some(one => one !== e && one.findings !== undefined && one.source === e.source)
+      return roundLine(e, { ...data, findings: e.findings, map, forks, points: laid.trunks[e.id] })
+    }
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.findings !== undefined) {
@@ -1145,7 +1149,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
-            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said }),
+            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said, look: e.look, whys: e.whys }),
           },
         }),
         animated: e.active,
@@ -1161,7 +1165,8 @@ export function CanvasView({
             markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: colour },
           }),
         style: {
-          // Findings handed on from the agent that found them: a dashed line in the warn colour. A file handed to an
+          // Findings handed on from the agent that found them: a dashed line in the accent, as all that
+          // is under way. A file handed to an
           // agent (slice 85b): dashed, in the accent. Talk on a line of its own: in the talk colour of the canvas's
           // legend, dotted.
           stroke: colour,

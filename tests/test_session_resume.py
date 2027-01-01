@@ -22,7 +22,6 @@ from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
     COPILOT_SESSIONS,
-    RESUMED,
     forget_session,
     resumable,
     sweep_session_folders,
@@ -39,6 +38,7 @@ from app.llm.model_native import (
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.llm.providers import ask_once
 from app.main import create_app
+from app.told.clis import RESUMED
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

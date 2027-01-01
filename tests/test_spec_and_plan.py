@@ -6,8 +6,8 @@ from datetime import date
 
 import pytest
 
-from app.agent.words import SPEC_AND_PLAN
-from app.llm.kept_sessions import RESUMED
+from app.told.clis import RESUMED
+from app.told.orchestrator import SPEC_AND_PLAN
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_plain_chat_scenarios import plain, say

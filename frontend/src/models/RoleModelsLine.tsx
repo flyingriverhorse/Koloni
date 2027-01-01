@@ -20,17 +20,17 @@ const ownOf = (row: RoleModel) => (row.model_id ? modelName(row.model_id) : `${r
 
 /** Why a role would not run where it does now; none for one on the chat's model where the pick is not the saved one
  *  (what would stop it on a pick not saved is not known before it is saved). */
-function whyNot(row: RoleModel, picked: string): string | null {
-  return row.follows_chat && (row.model_id ?? '') !== picked ? null : row.cannot_run
+function whyNot(row: RoleModel, follows: string): string | null {
+  return row.follows_chat && (row.model_id ?? '') !== follows ? null : row.cannot_run
 }
 
 /** The agents by the model each runs on, the chat's pick first (`follows_chat`: it follows the pick as it changes). */
-function grouped(agents: RoleModel[], picked: string): Group[] {
-  const chat = picked ? modelName(picked) : 'the chat’s model'
+function grouped(agents: RoleModel[], follows: string): Group[] {
+  const chat = follows ? modelName(follows) : 'the chat’s model'
   const byLabel = new Map<string, Group>([[chat, { label: chat, roles: [], why: null }]])
   const alone: Group[] = []
   for (const row of agents) {
-    const why = whyNot(row, picked)
+    const why = whyNot(row, follows)
     if (why) {
       alone.push({ label: `${titleOf(row.role)} can’t run`, roles: [], why })
       continue
@@ -75,10 +75,13 @@ function foldWords(groups: Group[], all: boolean): string | null {
  */
 export function RoleModelsLine({
   picked,
+  follows = picked,
   onRoleModels,
 }: {
   /** The model picked in the panel now, saved or not. */
   picked: string
+  /** What an agent on the chat's model runs on: that one, but where none is named the Orchestrator's may be a stronger one. */
+  follows?: string
   onRoleModels?: () => Promise<RoleModel[]>
 }) {
   const [rows, setRows] = useState<RoleModel[] | null>(null)
@@ -89,8 +92,9 @@ export function RoleModelsLine({
   }, [])
   const lead = rows?.find(row => row.role === 'Lead')
   const agents = (rows ?? []).filter(row => row !== lead)
-  const together = agents.length > 0 && agents.every(row => row.follows_chat && !whyNot(row, picked))
-  const groups = together ? [] : grouped(agents, picked)
+  const together =
+    follows === picked && agents.length > 0 && agents.every(row => row.follows_chat && !whyNot(row, follows))
+  const groups = together ? [] : grouped(agents, follows)
   const fold = foldWords(groups, all)
   return (
     <div className="muted cmd-approval-note role-models-line">

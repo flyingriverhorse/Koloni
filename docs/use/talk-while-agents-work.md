@@ -21,8 +21,9 @@ With no answer running there is only **Send**, also while agents work on in the 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
-change to an agent, or do it itself. If it waits for an agent whose result it needs now, it reads your message once that
-agent is back.
+change to an agent, or do it itself. It is told to answer you before its next step, all you asked
+in one message, each answer under a quote of your words, so that you see which is which. If it waits for an
+agent whose result it needs now, it reads your message once that agent is back.
 
 If you press **Stop**, or the answer fails, before the Orchestrator read your message, the message goes on in an answer
 of its own. It is not lost. One already written into a CLI is [a case of its own](#what-came-of-a-word-sent-into-a-clis-turn).
@@ -47,7 +48,10 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 
 ### A question waits for you
 
-When the Orchestrator asks you something, its question card waits, and the work waits with it. The agent that asked only
+Where only part of the work hangs on your answer, the Orchestrator writes its question in the chat and goes on with the rest.
+Answer it with **Send now**, as any message. What hangs on it, goes out or cannot be undone is to wait for you.
+
+Once nothing can go on without your answer, the question is a card, and the work waits with it. The agent that asked only
 reads until you answer.
 
 **You can answer in the message box**: what you type and send with **Send now** answers the question. The Orchestrator
@@ -108,6 +112,13 @@ plan you approved.
   says "1 agent at work", with the agent's **Stop** and **Message**.
 - **The Orchestrator waits only when it needs the result** to finish its answer: "which tests fail? have the Tester run
   them".
+- **Agents it sends back to work go side by side.** With a CLI as the Orchestrator, two messages in one reply (two
+  Coders, each with something to mend) start both agents at once. The Orchestrator does not wait for either: it reads your
+  word meanwhile, and each reply comes to it as a report does, while the others work on. A check sent off beside a mend
+  reads the files as they were before it, so the Orchestrator is told to send it once the mend is in. In a folder where [git
+  can hold no branch](workspace.md#no-git-branch-here), CLIs run **Native** that write files still take turns.
+- **What a CLI Orchestrator writes to an agent still at work is not lost.** The agent reads it at its next step. If its
+  work ends first, it goes on with the message then, and the Orchestrator hears its reply.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.
@@ -279,6 +290,7 @@ data, with secrets masked.
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
+| **tell_user** | Writes to you while it works on, word for word: one answer to all you asked meanwhile, or a question |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |
 | **note_model** | Writes what you say of a model into its note on the Models page, with **Undo** ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |

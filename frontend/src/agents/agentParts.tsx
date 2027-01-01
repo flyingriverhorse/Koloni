@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Agent, FileChange, Handed, Merge, Provider, Question } from '../api/types'
-import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { apart, Said, Told } from '../chat/Said'
 import { jobOf } from '../chat/short'
@@ -320,8 +319,8 @@ export function HowItRuns({ state, agent }: { state: ConvState; agent: Agent }) 
 }
 
 /**
- * Its report: its findings each with the role it went to and what became of it, as the chat says it, then its first sentences, the whole
- * with Show all - and what KOLONİ added to it for its reader, as Talk shows it. While it works, what it is on now.
+ * Its report: how what it found stands, each with the role it is for and what became of it, as the chat says it, then its
+ * first sentences, the whole with Show all - and what KOLONİ added to it for its reader, as Talk shows it. While it works, what it is on now.
  */
 export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
   const unchanged = agent.changed_nothing && <NoChange />
@@ -332,7 +331,6 @@ export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
         <NoReport state={state} agent={agent} />
       </>
     )
-  const found = findingsLine(agent.findings)
   const words = (agent.findings?.length ? withoutFindings(agent.report) : agent.report).trim()
   // (`report` is its words alone; what KOLONİ added is on the message its last one went out as.)
   const sent = state.channelMessages.findLast(m => m.from_agent_id === agent.id && m.koloni_added)
@@ -341,7 +339,6 @@ export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
   return (
     <div className="agent-report">
       {unchanged}
-      {found && <p className="mono agent-found">{found.line}</p>}
       <Found state={state} agent={agent} />
       <Told
         words={words}
@@ -465,7 +462,7 @@ export function AgentChanges({
       <CopyNote state={state} agent={agent} />
       <AgentFiles state={state} agent={agent} />
       {unapplied.map(m => (
-        <NotApplied key={m.id} merge={m} name={titleOf(agent.name || agent.role_name)} />
+        <NotApplied key={m.id} merge={m} name={titleOf(agent.name || agent.role_name)} way={!!agent.try_round} />
       ))}
       {changes.length === 0 && unapplied.length === 0 && <p className="muted">No changes by this agent.</p>}
       {/* shortcut: a file changed twice has two lines, each with its own diff; make it one line per file if that reads as noise. */}

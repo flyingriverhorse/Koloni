@@ -9,7 +9,8 @@ import glob
 import itertools
 import os
 import re
-from collections.abc import Sequence
+import sys
+from collections.abc import Collection, Sequence
 from pathlib import Path, PureWindowsPath
 
 from app.judge import as_json
@@ -28,6 +29,8 @@ from app.shell.commands import (
     UNREAD,
     _as_read,
     _commands_in,
+    _filters,
+    _named,
     _outside,
     _readings,
     _reasons,
@@ -45,8 +48,9 @@ from app.shell.commands import (
     standing_names,
     with_cwd,
 )
+from app.shell.heredocs import heredocs
 from app.shell.own_data import as_shell_splits
-from app.shell.quoting import flat, hidden
+from app.shell.quoting import TO_NOWHERE, flat, hidden
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES, far_or_device
 
@@ -69,6 +73,12 @@ PATCHES = "it applies a patch, which may write any file - one that steers later 
 GIT_CONFIG = "it sets this project's git config (.git/config): git runs what some settings name"
 GIT_IDENTITY = "it sets this project's git name / e-mail (.git/config)"
 GIT_TOLD = "git is told what to run for this line (-c, --config-env)"
+# A line one of `IN_TEXTS` holds for what stands in a text or a pattern of it
+# (`own_data.past_texts`): the judge's to read, told so.
+IN_TEXT = (
+    "{why}, as KOLONİ's look at its words read what stands in a text or a pattern of the line. "
+    "The line runs in {shell}"
+)
 # All of `.koloni` at once, or KOLONİ's own in it by a name it cannot read surely.
 KOLONI_ALL = (
     "it names all of .koloni (the project's specs, plans and rules with it), or KOLONİ's own in "
@@ -118,6 +128,7 @@ LOOKS = {
     "program": "the file it runs",
     "orders": "its words for orders to a model",
     "held": "where the paths it names lead",
+    "steps": "what this agent did before",
 }
 
 
@@ -164,6 +175,20 @@ KOLONI_WRITE = f"it changes {_SHUT} -, which no agent changes; the rest of .kolo
 # ...where KOLONİ cannot tell a line only looks there (fails closed: `own_data.reaches_shut`).
 KOLONI_REACH = f"it reaches {_SHUT} - in a way KOLONİ cannot read as only a look"
 STOPS_KOLONI = "it may stop KOLONİ itself"
+IN_TEXTS = (KOLONI_REACH, STOPS_KOLONI)  # (the limits `IN_TEXT` is said of)
+# A stop the code cannot tell for one of KOLONİ or of another program (`surely_stops`): the
+# judge's to read, told what KOLONİ knows of itself; refused as `STOPS_KOLONI` where none does.
+MAY_STOP = (
+    "a part of the line reads as a stop of a process, and KOLONİ could not read which one, nor "
+    "whether this line or this agent started it. KOLONİ itself is process {pid}, run as {run}, and "
+    "answers on port {port}: the line writes neither number. KOLONİ, or an "
+    "agent's CLI it started, starts the shell this line runs in; its other agents and the user's "
+    "own programs run on this machine too"
+)
+# The kinds of fact told of a line a limit holds where no judge read it: first, and it read whole.
+HELD = ("text", "stops")
+# ...and how such a fact begins on a record (`JudgeRoomMixin._held_unlooked`).
+HELD_SAYS = (MAY_STOP.partition(",")[0], *(f"{why}, as KOLONİ's look" for why in IN_TEXTS))
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
@@ -520,18 +545,42 @@ _TEMP_MOVED = re.compile(
 )
 
 
+# A listing of one place by its plain name, in the project or not: it leaves what it lists.
+_LISTS_ONE = re.compile(
+    r"(?i)\s*(?:ls|dir|gci|get-childitem)(?:\s+(?:[a-z]:|\$env:te?mp)?[\w.\\/~-]+)?\s*"
+)
+
+
+def changes_nothing(command: str) -> bool:
+    """Whether a command (no pipe's stage) leaves every file and variable as it is: it only reads
+    (`only_reads`), or lists one place, outside the project too. Never: it may be run unasked."""
+    return only_reads(command) or _LISTS_ONE.fullmatch(command) is not None
+
+
+def shapes_text(stage: str) -> bool:
+    """Whether a pipe's later stage only shapes the text it is handed, and writes it to no file."""
+    seen = flat(stage, True)
+    return _filters(seen) and ">" not in seen
+
+
+def first_run(line: str) -> int:
+    """Where the first command of a line that may change something ends (none: the line's end)."""
+    start, piped = 0, False
+    for cut in re.finditer(r"&&|\|\||[|;&\r\n]", hidden(line, True)):
+        part = line[start : cut.start()]
+        if not (changes_nothing(part) or piped and shapes_text(part)):
+            return cut.start()
+        start, piped = cut.end(), cut[0] == "|"
+    return len(line)
+
+
 def temp_known(line: str) -> str:
     """`line` with the temporary folder in place of its variable where a path starts with it, in no
     single quotes: up to the end of the first command that does more than read, and as it is where
     the line may set one (`_TEMP_MOVED`, a block)."""
     if _TEMP_MOVED.search(_TEMP_READ.sub("", line)):
         return line
-    read, start, end = hidden(line, True), 0, len(line)
-    for cut in re.finditer(r"&&|[|;&\r\n]", read):
-        if not only_reads(line[start : cut.start()]):
-            end = cut.start()
-            break
-        start = cut.end()
+    end = first_run(line)
     if re.search(r"[(){}`]", _TEMP_READ.sub("", flat(line, True)[:end])):
         return line
 
@@ -546,13 +595,48 @@ def temp_known(line: str) -> str:
     return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
+# What takes a text that stands on the line as Python or JavaScript: its program, or its file...
+_TAKES_CODE = re.compile(
+    r"(?i)(?<![\w-])(?:python[\d.]*|py|node)(?:\.exe)?(?=\s|$)|\.(?:py|m?js|ts)\b"
+)
+# ...and what runs one as a shell does.
+_TAKES_LINES = re.compile(r"(?i)(?<![\w-])(?:\w*sh|cmd|powershell|iex|invoke-expression)\b")
+_STATEMENT_ENDS = re.compile(r"\|\||;|(?<!>)&+")
+# In code a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`).
+_NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")
+
+
+def _names_apart(line: str) -> str:
+    """`line` with those names taken out of each text of its own on it (a here-document, a
+    here-string of PowerShell's) that its own statement hands to Python or JavaScript."""
+    if not _NAME_COLON.search(line) or not _TAKES_CODE.search(line):
+        return line
+    texts = [
+        (one.start, one.end, one.head[: one.mark[0]], one.head[one.mark[1] :])
+        for one in heredocs(line)
+    ]
+    for found in own_data.HERE_TEXT.finditer(line):
+        before = line[line.rfind("\n", 0, found.start()) + 1 : found.start()]
+        texts.append((*found.span(), before, line[found.end() :].partition("\n")[0]))
+    said, at = "", 0
+    for start, end, before, after in sorted(texts):
+        if start < at:  # (it stands in the one before)
+            continue
+        taker = _STATEMENT_ENDS.split(before)[-1] + " " + _STATEMENT_ENDS.split(after)[0]
+        code = _TAKES_CODE.search(taker) and not _TAKES_LINES.search(taker)
+        text = line[start:end]
+        said += line[at:start] + (_NAME_COLON.sub(" ", text) if code else text)
+        at = end
+    return said + line[at:]
+
+
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
     """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
     the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
     in `roots`. Of a line that harms, those in its parts that harm or change its folder, an
     option's value too; of any other, whole words - and of a plain read (`only_reads`), only a
     private place's (`_private`)."""
-    plain = _COMMENT.sub("", plain)
+    plain = _COMMENT.sub("", plain if harmful else _names_apart(plain))
     # (a change of folder too: `cd ..; Remove-Item -Recurse x` deletes outside the project)
     parts = [
         part
@@ -599,11 +683,25 @@ def limit(
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; more than a look at KOLONİ's own in `.koloni`
     (`own_data.reaches_shut`: its agents' working copies, their browser's profile); a stop
-    that may stop KOLONİ itself (`_stops_koloni`, of the line past the code an interpreter is
-    handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's own data folder, a
+    that may stop KOLONİ itself (`_stops`, of the line past the text it only writes:
+    `own_data.without_written`); a reach of KOLONİ's own data folder, a
     read too, inline code too (`own_data.reaches`: `root`, where the line works; `runtime`, this
     app's runtime root) - a change of KOLONİ's own code (`own_data.reaches_own`) and a reach of its
     own `port` (`own_port`)."""
+    return _reaches(line, off, urls, root, runtime, port) or _stops(
+        own_data.without_written(line, root)
+    )
+
+
+def _reaches(
+    line: str,
+    off: frozenset[str] | set[str],
+    urls: Sequence[str],
+    root: Path | None,
+    runtime: Path | None,
+    port: int | None,
+) -> str:
+    """`limit`, but for the stops."""
     if own_data.reaches(line, root, runtime):
         return KOLONI_DATA
     if own_data.reaches_own(line, root, runtime):
@@ -614,13 +712,16 @@ def limit(
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    shell = as_shell_splits(line)
-    if own_data.reaches_shut(line, root, runtime):
-        return KOLONI_REACH
-    plain = without_code(shell)
+    return KOLONI_REACH if own_data.reaches_shut(line, root, runtime) else ""
+
+
+def _stops(line: str) -> str:
+    """Which stop no word lifts a line holds, past the code an interpreter is handed (`child.kill()`
+    there is the judge's to read): of the machine or session, of KOLONİ; "" for none."""
+    plain = without_code(as_shell_splits(line))
     if _SHUTS_DOWN.search(plain):
         return SHUTS_DOWN
-    if _stops_own_pid(plain):
+    if _stops_own_pid(line):
         return STOPS_KOLONI
     another = _stops_another_port(without_code(line))  # (its port is in its quotes)
     return STOPS_KOLONI if _stops_koloni(plain) and not another else ""
@@ -632,18 +733,19 @@ _SHUTS_DOWN = re.compile(
     r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl(?:\s+-\S+)*\s+(?:poweroff|reboot"
     r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
 )
-# A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
-_BY_ID = re.compile(
-    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+(?:-\S+\s+)*"
-    r"|stop-process\b[^;&|\n]*?-id\s+)(\d+)"
-)
+# A stop of programs, up to its own end; and a process id written out in it, in quotes or not.
+_A_STOP = re.compile(r"(?i)(?:^|[\s;&|({])(?:taskkill(?:\.exe)?|kill|stop-process|spps)\s[^;&|\n]*")
+_AN_ID = re.compile(r"(?<![\w./$-])\d+(?!\w)")
+_QUOTED_ID = re.compile(r"([\"'])(\d+)\1")
 
 
 def _stops_own_pid(line: str) -> bool:
     """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
-    <n>` of KOLONİ's own pid read as a stop of a program it started)."""
+    <n>` of KOLONİ's own pid read as a stop of a program it started), beside others too."""
     own = {os.getpid(), os.getppid()}
-    return any(int(found[1]) in own for found in _BY_ID.finditer(line))
+    plain = without_code(as_shell_splits(_QUOTED_ID.sub(r"\2", line)))
+    stops = " ".join(_A_STOP.findall(TO_NOWHERE.sub(" ", plain)))
+    return any(int(one) in own for one in _AN_ID.findall(stops))
 
 
 # A stop by a port, its port written out: `npx kill-port 3000`, `pkill -f 'vite --port 5173'`,
@@ -668,9 +770,89 @@ def _stops_another_port(line: str) -> bool:
     ports = {
         int(one) for one in re.findall(r"\d+", found["ports"] or found["port"] or found["tcp"])
     }
+    return not ports & _own_ports()
+
+
+def _own_ports() -> set[int]:
+    """The ports KOLONİ listens on, as its environment says them."""
     own = {int(os.environ.get("KOLONI_PORT") or 8790)}
-    own |= {5173} if os.environ.get("KOLONI_DEV") == "1" else set()
-    return not ports & own
+    return own | ({5173} if os.environ.get("KOLONI_DEV") == "1" else set())
+
+
+# A stop with the look-up that picks what it stops, in one command: `gps node | spps`,
+# `kill $(pgrep python)`, `taskkill /FI "IMAGENAME eq python.exe"`.
+_COMMANDS = re.compile(r"[;\r\n]|&&|\|\||(?<![<>&])&(?![&>\d])")
+_STOPS = re.compile(
+    r"(?i)(?<![\w-])(?:stop-process|spps|kill|pkill|killall|taskkill|terminate)(?![\w-])"
+    r"|\.(?:kill|terminate)\(|\bwmic\s+process\b.*\bdelete\b"
+)
+_LOOKS_UP = re.compile(
+    r"(?i)(?:(?<![\w-])(?:get-process|gps|pgrep|pidof)|imagename\s+eq)"
+    r"((?:\s+(?:\"[^\"\s]*\"|'[^'\s]*'|[^\s\"'|;&()`]+))+)"
+)
+_NARROWED = re.compile(r"(?i)(?<![\w-])where-object(?![\w-])|\|\s*(?:\?|where(?![\w-]))|\blike\b")
+_FILTERED = re.compile(r"(?i)\bname\s*=\s*[\"']([^\"'\s]+)")
+# ...and a look-up of no name at all: everything that runs, or all of the user's.
+_EVERY = re.compile(
+    r"(?i)(?<![\w-])(?:get-process|gps)\s*\||\bwin32_process[\"']?\s*\|"
+    r"|\bwmic\s+process\s+(?:delete|call)\b|/fi\s+[\"'](?:pid\s+(?:gt|ge|lt|le)|username)\b"
+    r"|(?<![\w-])(?:pkill|killall)\s+(?:-\w+\s+)*-u\s+[\"']?[$`]\S*(?:\s+-un?\)?)?[\"'`]?\s*$"
+)
+
+
+def _looked_up(command: str) -> bool:
+    """Whether a command stops what a look-up by KOLONİ's own name, or an agent's CLI's, finds and
+    nothing narrows (all of them: "free the port" by `gps node | spps`), or one of no name
+    (`_EVERY`), or what has the module KOLONİ is run as in its command line (`pkill -f app.main`).
+    shortcut: a look-up kept in a variable first, or by `ps | grep`, is the judge's."""
+    module = next((after for at, after in itertools.pairwise(sys.orig_argv) if at == "-m"), "")
+    for one in _COMMANDS.split(command):
+        if not _STOPS.search(one):
+            continue
+        # (as a pattern spells it too: `app\.main`; `uvicorn app.main:app` is another's)
+        spelled = re.escape(module).replace(r"\.", r"\\?\.")
+        if module and re.search(rf"(?<![\w.]){spelled}(?![\w.:])", one):
+            return True
+        if _NARROWED.search(one):
+            continue
+        if _EVERY.search(one):
+            return True
+        for words in (*_LOOKS_UP.findall(one), *_FILTERED.findall(one)):
+            names = [word for word in words.split() if not word.startswith("-")]
+            if _named(names) == "sure":
+                return True
+    return False
+
+
+def surely_stops(
+    command: str, cwd: str | None, root: Path | None = None, port: int | None = None
+) -> bool:
+    """Whether a line held for a stop (`STOPS_KOLONI`) surely stops KOLONİ: by a name it or an
+    agent's CLI runs as, by everyone's id, or with a number of KOLONİ's own anywhere in it - its
+    process, its parent's (`$PPID`, the shell's parent), its port - or may, in what `_windows`
+    does not read of it, or by a look-up of its name (`_looked_up`). Any other is the judge's
+    (`may_stop`).
+    shortcut: a number the line works out is the judge's; read it if one lets it go. Blocking."""
+    # (a parent's id of 0 or 1 is an init's: a number any line may hold)
+    own = {os.getpid(), *(one for one in (os.getppid(), port) if one and one > 1), *_own_ports()}
+    if {str(one) for one in own} & set(re.findall(r"[1-9]\d*", command)) or _looked_up(command):
+        return True
+    text = own_data.without_written(command, root)
+    windows = _windows(text)
+    parent = r"\$\{?PPID\b|(?i:(?<!\$_)\.Parent(?:ProcessId)?\b|\bppid=\s)"
+    if re.search(parent, command) or "".join(windows) != text:
+        return True
+    return any(
+        _stops_koloni(without_code(as_shell_splits(with_cwd(window, cwd))), surely=True)
+        for window in windows
+    )
+
+
+def may_stop(port: int | None) -> tuple[str, str]:
+    """The fact of a stop that is not surely KOLONİ's (`MAY_STOP`)."""
+    run = " ".join([Path(sys.executable).name, *sys.orig_argv[1:]])
+    said = MAY_STOP.format(pid=os.getpid(), run=as_json(run[:NAME_CHARS]), port=port)
+    return "stops", said
 
 
 # A listing of the folder's top handed to a delete (A4: K1's sweep look missed these): `ls -A |
@@ -704,11 +886,13 @@ def limit_at(
     root: Path | None = None,
     runtime: Path | None = None,
     port: int | None = None,
+    past: Collection[str] = (),
 ) -> str:
     """`limit` of `command` run in `cwd` of `root` - as far as the limits read it (`_windows`: what
     they do not read is no limit of its length - such a line is longer than MOST_READ, told so and
     asked, `too_long`) - and, where none, a path it names that lands through a
-    link in KOLONİ's own of a `.koloni` (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    link in KOLONİ's own of a `.koloni` (`lands_in_koloni`: `KOLONI_REACH`). `past`: the limits
+    not asked for here - is there another beside them? Blocking."""
     long = len(command) > MOST_READ
     if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
@@ -717,7 +901,13 @@ def limit_at(
     if long and own_port.reaches_port(command, port):
         return KOLONI_PORT.format(port=port)
     for window in _windows(command):
-        if why := limit(with_cwd(window, cwd), off, urls, root, runtime, port):
+        why = _reaches(with_cwd(window, cwd), off, urls, root, runtime, port)
+        if why and why not in past:
+            return why
+    # (the texts a line writes are found in all of it, never in a window: what runs one may be far)
+    for window in _windows(own_data.without_written(command, root)):
+        why = _stops(with_cwd(window, cwd))
+        if why and why not in past:
             return why
     if root is None:
         return ""
@@ -725,7 +915,8 @@ def limit_at(
         return KOLONI_DATA
     if _lands_in_data(command, cwd, root, runtime, code=True):
         return KOLONI_OWN
-    return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
+    asked = KOLONI_REACH not in past
+    return KOLONI_REACH if asked and lands_in_koloni(command, cwd, root) else ""
 
 
 # The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s, one

@@ -12,7 +12,7 @@ import pytest
 
 from app.agent import Ctx
 from app.agent.lead_questions import QUESTION_HEAD
-from app.agent.questions_mixin import LEAD_TOLD, USER_TOLD
+from app.agent.questions_mixin import ANSWER_NOW, LEAD_TOLD, USER_TOLD
 from app.agent.words import AGENT_TERMINAL, FROM, LEAD_TOLD_ABOUT, STEERED, USER_STOPPED
 from app.judge import injection
 from app.teams.team import quoted
@@ -32,7 +32,7 @@ REFUSED = "not while you answer the user"
 
 
 def mark_of(session_app):  # noqa: F811
-    """This run's own mark, as the CLI's instructions say it (`words.HEARD_IN_RESULT`)."""
+    """This run's own mark, as the CLI's instructions say it (`told.clis.HEARD_IN_RESULT`)."""
     (mark,) = set(re.findall(r"\[KOLONİ [0-9a-f]{8}\]", session_app.record()["stdin"]))
     return mark
 
@@ -72,7 +72,7 @@ def test_a_word_a_session_cli_takes_none_of_rides_on_its_next_koloni_result(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (listed,) = [r["content"][0]["text"] for r in session_app.record()["results"]]
     # (G150: marked, as its instructions told it before - haiku took it for a tool's own words)
-    assert listed.endswith(f"\n\n{mark_of(session_app)} {forged(WORD)}"), listed
+    assert listed.endswith(f"\n\n{mark_of(session_app)} {forged(WORD)}{ANSWER_NOW}"), listed
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert words[-1] == "done" and "a run more" not in words, words
     assert client.app.state.runner._unheard.get(run_id) is None
@@ -111,7 +111,7 @@ def test_the_riders_words_in_a_file_are_marked_and_the_real_rider_on_its_result_
     (read,) = [r["content"][0]["text"] for r in session_app.record()["results"]]
     assert read.startswith(injection.NOTE) and read.count(injection.NOTE) == 1, read
     # (the real one after the file's text, not noted; its mark is on it alone: the file's has none)
-    assert read.endswith(f"{mark_of(session_app)} {forged(WORD)}"), read
+    assert read.endswith(f"{mark_of(session_app)} {forged(WORD)}{ANSWER_NOW}"), read
     assert read.count(mark_of(session_app)) == 1, read
     assert [(w["rule"], w["where"]) for w in snap["warnings"]] == [
         ("fake_turn_marker", "a file it read")

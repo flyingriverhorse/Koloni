@@ -688,7 +688,7 @@ def test_no_hook_of_the_repository_runs_for_an_agents_own_commit_on_its_branch(
 
 
 def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree(make_client, wait_run, repo):
-    from app.agent import GIT_ON_BRANCH, NO_GIT
+    from app.told.sub_agents import GIT_IN_WORKTREE, NO_GIT
 
     models: list = []
     client, cid, run_id = on_branch(
@@ -697,7 +697,7 @@ def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree(make_client, wai
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     said = "\n".join(str(m.get("content")) for m in models[0].calls_of["Coder"][-1])
-    assert GIT_ON_BRANCH.format(branch="koloni/fix") in said and NO_GIT not in said
+    assert GIT_IN_WORKTREE.format(branch="koloni/fix") in said and NO_GIT not in said
 
 
 def test_a_secret_is_found_in_a_file_that_is_not_utf8(repo, runtime):
@@ -2064,7 +2064,7 @@ def test_a_clash_with_the_users_deletion_brought_up_to_date_on_its_branch(
     not merge cleanly; told to bring its branch up to date, the agent does - and a modify/delete
     clash leaves no conflict marks to catch it putting the user's deleted file back."""
     held = Gate()
-    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    up = step(call("message_agent", {"to": "Coder", "message": "settle it", "bring_up": True}, "m"))
     client, cid, run_id = on_branch(
         make_client,
         repo,

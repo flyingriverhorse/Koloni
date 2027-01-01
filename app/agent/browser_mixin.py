@@ -638,9 +638,13 @@ class BrowserMixin:
             "view.shown",
             {"id": call_id, "path": rel, "agent_id": ctx.agent_id, "note": None},
         )
+        # (A sub-agent's `show` may be of its own copy, where this picture is not.)
+        front = (
+            " - show brings it to the front" if ctx.depth == 0 and "show" not in self._off() else ""
+        )
         said = (
             f"marks (for browser_click's mark): {listed}\n" if marks else ""
-        ) + f"screenshot saved: {rel} (the user sees it beside the chat); "
+        ) + f"screenshot saved: {rel} (for the user on a tab beside the chat{front}); "
         said += f"taken at {one.px}x{browser.HEIGHT}, {one.theme} theme; "
         said += WIDE if wide else ""
         if asked is not None and not own:

@@ -9,12 +9,12 @@ const STOPPABLE: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'w
 
 /**
  * D3 (0.1.11): whether the user may stop this agent alone - one at work below the Orchestrator that an agent opened with
- * spawn_agent. The server holds the same rule (`stop_agent`).
+ * spawn_agent, or went on with by message_agent (one of an earlier answer). The server holds the same rule (`stop_agent`).
  */
 export function canStop(state: ConvState | null, agent: Agent | undefined): boolean {
   if (!state || !agent?.parent_agent_id || !STOPPABLE.has(agent.status)) return false
   const call = state.toolCalls.find(one => one.id === agent.tool_call_id)
-  return call?.name === 'spawn_agent'
+  return call?.name === 'spawn_agent' || call?.name === 'message_agent'
 }
 
 /** Its window opened at its Tell box (or the Orchestrator's, for a CLI that hears nothing while it works). */

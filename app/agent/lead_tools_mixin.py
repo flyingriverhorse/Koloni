@@ -11,6 +11,7 @@ import os
 import time
 import uuid
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import findings_marked, open_folder, plan_document, plan_list
+from app.agent import findings_marked, open_folder, plan_document, plan_list, tell_user, waiting
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -27,16 +28,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.learn_mixin import LearnMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import (
-    AGENT_TERMINAL,
-    ONBOARDING_PROMPT,
-    PLAN_KEPT,
-    PLAN_LISTED,
-    PLAN_STEPS,
-    SPEC_AND_PLAN,
-    TALKS_PROMPT,
-    approved_text,
-)
+from app.agent.words import AGENT_TERMINAL, PLAN_KEPT, approved_text
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
@@ -59,14 +51,28 @@ from app.memory import preference_words
 from app.shapes.serialize import channel_message_out, message_out
 from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
+from app.told.asked import ADVICE
+from app.told.everyone import NOT_LEARNED
+from app.told.orchestrator import (
+    AGREE_PROMPT,
+    ONBOARDING_PROMPT,
+    PLAN_LISTED,
+    PLAN_STEPS,
+    ROLE_OPEN_HERE,
+    SPEC_AND_PLAN,
+    STANDING_NOTED,
+    STEPS_SO_FAR,
+    TALKS_PROMPT,
+    WAYS_PROMPT,
+)
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     AGENTS_AT_WORK_SCHEMA,
-    AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
+    BRING_UP_PROPERTY,
     CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
@@ -79,7 +85,6 @@ from app.toolbox.tools_at_work import (
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
-    NOT_LEARNED,
     NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -96,20 +101,17 @@ from app.toolbox.tools_at_work import (
     READS_AS_ORDERS,
     REPLACES,
     ROLE_CLOSED_HERE,
-    ROLE_OPEN_HERE,
     STANDING_MOST,
-    STANDING_NOTED,
     STANDING_SCOPE,
     START_PLAN_SCHEMA,
     STEP_PROPERTY,
-    STEPS_SO_FAR,
     STOP_AGENT_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
+    TELL_USER_SCHEMA,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WATCH_CI_SCHEMA,
-    WAYS_PROMPT,
 )
 
 if TYPE_CHECKING:
@@ -260,6 +262,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
+            if one["name"] == "message_agent":
+                one["parameters"]["properties"]["bring_up"] = BRING_UP_PROPERTY
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         schemas += [OPEN_FOLDER_SCHEMA] if open_folder.offered(self, ctx) else []
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
@@ -270,6 +274,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                 schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
+        schemas.append(TELL_USER_SCHEMA)
         schemas += [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA]
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
@@ -294,6 +299,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             "try_ways": self._try_ways,
             "ask_advisor": self._ask_advisor,
             "watch_ci": self._watch_ci,
+            "tell_user": partial(tell_user.tell, self),
         }
         if name in alone:
             return await alone[name](ctx, args)
@@ -548,12 +554,34 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                     time.monotonic() - began,
                 )
         if (seen := self._git_at[ctx.run_id]) is None:
+            self._others_dirty.pop(ctx.cid, None)  # (nor what is changed in it: not known now)
             return
         if not ctx.depth:  # (`_pr_offered`)
             with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
                 self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
         seen["nameless"] = await asyncio.to_thread(git.nameless, Path(ctx.root))  # (`git_prompt`)
+        await asyncio.to_thread(self._changed_before, ctx.cid, Path(ctx.root))
+
+    def _changed_before(self: "AgentRunner", cid: str, root: Path) -> None:
+        """Keep which files hold someone else's uncommitted change as an answer of the chat begins
+        (`waiting.Began`): all that are changed, but those a command of its earlier answers built
+        (`waiting.built`) - one answer may build, the next commit it. Not known where git does not
+        say; the first answer since KOLONİ started, or in another folder, begins anew.
+        shortcut: one row a chat, in memory till KOLONİ stops; drop the oldest if that is felt."""
+        was, earlier = self._others_dirty.pop(cid, (root, None))
+        began = earlier if was == root else None
+        at, found = now(), git.changes(root)
+        if found is None:
+            return
+        paths = [path for one in found for path in (one["path"], one.get("was")) if path]
+        ours = waiting.built(self._factory, cid, root, paths, began)
+        dirty = {waiting.path_key(path) for path in paths if path not in ours}
+        self._others_dirty[cid] = root, (began[0] if began else at, dirty)
+
+    def _git_began(self: "AgentRunner", cid: str) -> waiting.Began:
+        """What `_changed_before` keeps of the chat; None: not known."""
+        return self._others_dirty.get(cid, (None, None))[1]
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not
@@ -712,7 +740,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                         asking.model,
                         asking.model_name or "",
                         [
-                            {"role": "system", "content": advisor.ADVICE},
+                            {"role": "system", "content": ADVICE},
                             {"role": "user", "content": sent},
                         ],
                     )

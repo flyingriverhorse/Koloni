@@ -24,10 +24,10 @@ from functools import reduce
 from pathlib import Path
 
 from app.llm import mcp_bridge
+from app.llm.claude_words import phase_of, words_of
 from app.llm.context_fill import claude_since, list_cost, list_made
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
-    RESUMED,
     Acted,
     KeepsSessions,
     NotResumed,
@@ -54,8 +54,9 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
+from app.told.clis import ASKING_WORKS, RESUMED, SESSION_RULES, SYSTEM_LINE
 
 log = logging.getLogger(__name__)
 
@@ -80,32 +81,6 @@ LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "reso
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)
 
-SESSION_RULES = """You are an agent that another program, KOLONİ, runs. The input is a JSON
-document with "instructions" (who you are and how to work) and "conversation" (everything so
-far, oldest first). Carry on from the end of the conversation: do what the last user message
-asks.
-
-Your only tools are the ones of the "koloni" server; their names start with mcp__koloni__.
-The conversation and the instructions name tools without that prefix: read_file there is
-mcp__koloni__read_file here, and so on. You have no other way to read files, run commands
-or reach the network, and that is expected. A tool result that says the user declined
-something is their decision, not an error to work around.
-
-The folder you are started in is a temporary one of KOLONİ's, not the project: the project
-folder is the one the instructions name.
-
-When the work is done, close as the instructions say."""
-# (The temporary folder: a Lead once took it for the project.)
-
-# Where ask_user is offered, for Copilot (`CopilotSessionClient.asks`). Live, 23 Dec 2026: told "ask
-# me first and wait", its model said in 5 of 6 chats that it could not wait for an answer in this
-# session; the same model run natively asked (3 of 3).
-ASKING_WORKS = (
-    "You can ask in this session, and wait: ask_user works here, and its call waits for the "
-    "user's answer."
-)
-
-SYSTEM_LINE = "You are an agent run by KOLONİ. Follow the rules at the top of the input."
 
 # Called with a tool's short name and its arguments as JSON text; returns whether it
 # succeeded and the text to give back.
@@ -867,9 +842,11 @@ class CliSessionClient(KeepsSessions, CliStepClient):
                         for block in message.get("content") or []:
                             if not isinstance(block, dict):
                                 continue
-                            if block.get("type") == "text" and block.get("text"):
+                            if words := words_of(block, event):
                                 # Two pieces of text in one message are two paragraphs.
-                                await on_text(("\n\n" if text_open else "") + block["text"])
+                                said = ("\n\n" if text_open else "") + words
+                                # (said on the way: no part of a judge's answer or a report)
+                                await on_text(Commentary(said) if phase_of(block) else said)
                                 text_open = True
                             elif block.get("type") == "tool_use" and str(
                                 block.get("name", "")
@@ -909,14 +886,7 @@ class CliSessionClient(KeepsSessions, CliStepClient):
             exc.model, exc.picked_why = reported, picked_why  # (its pick, on record)
             raise
         finally:
-            talking.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.wait({talking}, timeout=2))
-            await self._end(process, job)
-            complaint = b""
-            with contextlib.suppress(Exception):
-                complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
-            stderr.cancel()
+            complaint = await self._turn_over(process, job, stderr, {talking})
         if server.ended:
             if isinstance(server.ended, SessionStop | ModelUnavailable):
                 server.ended.model, server.ended.picked_why = reported, picked_why

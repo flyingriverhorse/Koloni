@@ -11,7 +11,8 @@ from app import memory as kept
 from app.db.models import Command, Memory, Project, now
 from app.judge import injection
 from app.memory import learned
-from app.toolbox.tools_at_work import REMEMBER_PROMPT
+from app.told.everyone import REMEMBER_PROMPT
+from app.told.memory import LEARNED_HEAD
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, setup, write
 from tests.test_copy_runner import merges
@@ -65,6 +66,8 @@ def test_a_sentence_is_kept_by_itself_said_in_the_chat_and_given_to_the_next(
     )
     # every agent that holds the tool is told when to use it, in what it is told of how to work
     assert REMEMBER_PROMPT in model.calls[0][0]["content"]
+    # K360: a Tester kept one refusal as "Judge refuses … any command writing files", for all after it
+    assert "what KOLONİ or your own tools refused or cannot do: that is no fact" in REMEMBER_PROMPT
     ((status, said),) = result(snap, "remember")
     assert status == "succeeded" and "Undo" in said
     (note,) = memory(client, pid)["journal"]
@@ -75,7 +78,7 @@ def test_a_sentence_is_kept_by_itself_said_in_the_chat_and_given_to_the_next(
     cid, run_id = begin(client, project_dir, mode="full_auto", content="write a haiku")
     snap = wait_run(client, cid, run_id)
     system = model.calls[-1][0]["content"]
-    assert learned.HEAD in system and json.dumps(PORT) in system and note["id"][:8] in system
+    assert LEARNED_HEAD in system and json.dumps(PORT) in system and note["id"][:8] in system
     assert "Ran pytest twice" not in system  # what stands behind it is opened, not given
     assert snap["agents"][0]["facts_given"] == [note["id"]]
 
@@ -350,7 +353,7 @@ def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answer
         f"Learned: {json.dumps(PORT)}"
     ]
     seen = native_app.record()["stdin"]
-    assert REMEMBER_PROMPT in seen and learned.HEAD not in seen
+    assert REMEMBER_PROMPT in seen and LEARNED_HEAD not in seen
     native_app.rescript([{"say": "Nothing more."}])
     # the same chat goes on in its own session; another one starts anew
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"}).json()
@@ -359,8 +362,8 @@ def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answer
     cid, run_id = start(client, project_dir, provider, content="write a haiku")
     wait_run(client, cid, run_id, 30.0)
     new = native_app.record()["stdin"]
-    assert learned.HEAD in new and PORT in new and REMEMBER_PROMPT in new
-    assert learned.HEAD in same and PORT in same
+    assert LEARNED_HEAD in new and PORT in new and REMEMBER_PROMPT in new
+    assert LEARNED_HEAD in same and PORT in same
 
 
 def flood(mem, count):  # noqa: F811

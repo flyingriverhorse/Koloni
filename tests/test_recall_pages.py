@@ -9,6 +9,7 @@ import pytest
 from app import memory as kept
 from app.db.models import Agent, Flag, ToolCall
 from app.memory import knowledge, knows
+from app.told.memory import PAGES, RECALLS
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_code_map import KEPT, LIB, _project, _scan
@@ -42,7 +43,7 @@ def test_recall_gives_any_agent_the_pages_and_the_code_of_a_repository(
     add(client, project_dir)
     add(client, project_dir, LIB)
     told, (price, callers), _snap = told_and_found(client, model, wait_run, project_dir)
-    assert knows.PAGES + knows.RECALLS in told
+    assert PAGES + RECALLS in told
     assert price.startswith(kept.NOTHING) and knows.LOOKED in price
     assert f"Prices · {told_of(project_dir)}/pages/0001.md:2\nA page: 7 lira." in price
     assert "`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6" in callers
@@ -62,8 +63,8 @@ def test_an_agent_is_told_of_recall_only_where_it_has_it(make_client, wait_run, 
     cid, run_id = begin(client, project_dir, mode="full_auto", content="have it priced")
     wait_run(client, cid, run_id)
     reader, asker = (model.calls_of[name][0][0]["content"] for name in names)
-    assert knows.PAGES in reader and "recall" not in reader.split(knows.PAGES)[1]
-    assert knows.PAGES + knows.RECALLS in asker
+    assert PAGES in reader and "recall" not in reader.split(PAGES)[1]
+    assert PAGES + RECALLS in asker
 
 
 def test_orders_in_a_learned_page_warn_the_user(make_client, wait_run, project_dir):

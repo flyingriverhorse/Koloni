@@ -13,7 +13,7 @@ import time
 import pytest
 
 from app.db.models import Message, Run
-from app.toolbox.tools_at_work import STEPS_SO_FAR
+from app.told.orchestrator import STEPS_SO_FAR
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text

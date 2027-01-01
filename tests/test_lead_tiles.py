@@ -6,9 +6,9 @@ model makes gets no tool its maker's role lacks. Besides: what a CLI's own comma
 
 import pytest
 
-from app.agent.context_mixin import NO_WRITES_PROMPT
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
+from app.told.everyone import NO_WRITES_PROMPT
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text

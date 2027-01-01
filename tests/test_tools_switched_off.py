@@ -4,27 +4,20 @@ the same kind as with the role's tile unticked - nor told to use it."""
 
 import pytest
 
-from app.agent.context_mixin import (
+from app.agent.planning_mixin import SWITCHED_OFF
+from app.agent.talk_mixin import TICK
+from app.computer import base as computer
+from app.db.models import Flag
+from app.llm.model_native import CLAUDE_SHELLS, CLAUDE_WRITES
+from app.teams.roles import ALL_TOOLS, COMPUTER, GOES_WITH, SWITCHABLE, tools_off
+from app.told.everyone import (
     ASK_PROMPT,
     HAND_ON_PROMPT,
     MESSAGE_PROMPT,
     NO_WRITES_PROMPT,
     SYSTEM_PROMPT,
 )
-from app.agent.planning_mixin import SWITCHED_OFF
-from app.agent.talk_mixin import TICK
-from app.computer import base as computer
-from app.db.models import Flag
-from app.llm.model_native import CLAUDE_SHELLS, CLAUDE_WRITES
-from app.teams.roles import (
-    ALL_TOOLS,
-    COMPUTER,
-    GOES_WITH,
-    OFF_ASKING,
-    OFF_TOLD,
-    SWITCHABLE,
-    tools_off,
-)
+from app.told.roles import OFF_ASKING, OFF_TOLD
 from tests.kept_helpers import OWN
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_attachment_agents import send, step
@@ -261,6 +254,23 @@ def test_agy_native_is_refused_its_own(agy_app, wait_run, project_dir):  # noqa:
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
     done = [call["name"] for call in snap["tool_calls"] if call["status"] != "denied"]
     assert not {"write_file", "edit_file", "run_command"} & {*done}, snap["tool_calls"]
+
+
+def test_with_the_computers_tools_alone_off_a_tester_is_told_that_nothing_else_is(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """K351 (live, 30 Dec 2026): it wrote "browser tools are switched off in the Tools page"."""
+    monkeypatch.setattr(computer, "supported", lambda: True)
+    client, model, _pid, cid = began(
+        make_client, project_dir, [spawn("Tester"), text("tried it"), text("done")]
+    )
+    switch(client, "computer")
+    wait_run(client, cid, send(client, cid, "go"))
+    told = model.calls[1][0]["content"].rpartition("for every agent in every project: ")[2]
+    off, _, rest = told.partition(". ")
+    assert off.split(", ") == list(COMPUTER)
+    assert rest.startswith("No other tool of yours is off: use them for the work, but never get")
+    assert "browser_open" in names(model.tool_args[1])
 
 
 @pytest.mark.parametrize("role", ["Coder", "Reviewer"])

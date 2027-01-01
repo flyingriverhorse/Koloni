@@ -36,7 +36,7 @@ from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
-from tests.turn_helpers import HeldClock, fire, only_temp
+from tests.turn_helpers import HeldClock, cage_of, fire, only_temp
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 
@@ -170,7 +170,7 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     assert argv[-1] == "app-server" and "exec" not in argv
     # its own sandbox and review decide, in a thread kept for the topic's next answer
     thread = seen["thread"]
-    assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
+    assert (thread["approvalPolicy"], cage_of(thread), thread["ephemeral"]) == (
         "on-request",
         "workspace-write",
         False,
@@ -251,7 +251,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "read_notes",
         "remember",
         *("recall", "stop_agent", "agents_at_work", "update_plan", "mark_findings", "agree_first"),
-        *("try_ways", "ask_advisor", "note_decision", "suggest_preference"),
+        *("try_ways", "ask_advisor", "note_decision", "tell_user", "suggest_preference"),
         *("note_model", "learn_source", "take_in"),
         *("recall_output", "start_server", "start_command", "command_output", "stop_command"),
     ]
@@ -786,16 +786,15 @@ def test_native_codex_messages_a_sub_agent(native_app, wait_run, project_dir):
             {"say": "All done."},
         ],
         default_steps=[text("Looks fine."), text("There are none.")],
+        later_script=[{"say": "Read."}],  # (its reply comes later, as a report does)
+        later_when="There are none.",
     )
     local = client.get("/api/providers").json()[0]
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": local["id"]})
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [reported(r["content"][0]["text"]) for r in native_app.record()["results"]] == [
-        "Reviewer finished.\n\nLooks fine.",
-        "Reviewer replied:\n\nThere are none.",
-    ]
+    assert sum("replied:\n\nThere are none." in m["content"] for m in snap["messages"]) == 1
     assert [(t["name"], t["origin"]) for t in snap["tool_calls"]] == [
         ("spawn_agent", "koloni"),
         ("message_agent", "koloni"),

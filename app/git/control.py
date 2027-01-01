@@ -944,7 +944,7 @@ def may_revert(project: Path, sha: str, merges: bool = False) -> str:
     git, folder = core.repository(project)
     if under_way := core._under_way(folder):
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
-    if core.identity(project) is None:
+    if core.identity(project) is None and not core.nameless(project):  # (KOLONİ's there: `revert`)
         raise core.Refused(core.NO_IDENTITY)
     code, out, _said = (
         core._in(project, git, "rev-parse", "--verify", "-q", f"{sha}^{{commit}}")
@@ -1007,15 +1007,16 @@ def filters_on_revert(project: Path, sha: str, every: bool = False) -> list[str]
 
 def revert(project: Path, sha: str, no_hooks: Path, merges: bool = False) -> str:
     """`git revert --no-edit` of the commit `sha` names, where `may_revert` lets it (looked at
-    here, as it is done): one new commit that takes its changes out, as the user - none of the
-    repository's hooks (git's hooks folder an empty one, in `no_hooks`, a folder of KOLONİ's), no
-    signing, no merge driver (as KOLONİ's own merges); its filters run, as the user's commit's do
-    (asked about first: `GitToolMixin._filters_asked`; the user's own click asks for it). `merges`:
-    a merge commit too, back to its first parent (`-m 1`). The new commit's id. Where it does not
-    apply cleanly, the revert it started - and only that one: nothing was under way before it, and
+    here, as it is done): one new commit that takes its changes out, as the user - KOLONİ's
+    where it is `nameless`, as the commit it takes out was -, none of the repository's hooks
+    (git's hooks folder an empty one, in `no_hooks`, a folder of KOLONİ's), no signing, no merge
+    driver (as KOLONİ's own merges); its filters run, as the user's commit's do (asked about
+    first: `GitToolMixin._filters_asked`; the user's own click asks for it). `merges`: a merge
+    commit too, back to its first parent (`-m 1`). The new commit's id. Where it does not apply
+    cleanly, the revert it started - and only that one: nothing was under way before it, and
     git's REVERT_HEAD names this commit - is taken back (`git revert --abort`; nothing of the
-    user's was in those files, by `may_revert`) and Refused (`NOT_CLEAN`); where git refused before
-    starting one, Refused in its words."""
+    user's was in those files, by `may_revert`) and Refused (`NOT_CLEAN`); where git refused
+    before starting one, Refused in its words."""
     full = core.may_revert(project, sha, merges)
     # (git takes -m of a commit with one parent too)
     how = ("revert", "--no-edit", *(("-m", "1") if merges else ()), full)
@@ -1038,6 +1039,7 @@ def revert(project: Path, sha: str, no_hooks: Path, merges: bool = False) -> str
         )
         # (LC_ALL: what it says is read)
         more = {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", **core.UNASKED_ENV, **off}
+        more |= core.KOLONI_ID if core.nameless(project) else {}
         code, out, said = core._in(project, git, *own, *how, seconds=seconds, **more)
         if code == 0:
             return core._in(project, git, "rev-parse", "HEAD")[1].decode("ascii", "replace").strip()

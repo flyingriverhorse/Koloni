@@ -17,17 +17,14 @@ const KIND_WORD: Record<string, string> = {
 /**
  * A job's notes, oldest first: what was decided, the files touched, the results, the questions left, the notes left for
  * the whole turn - each with when and who wrote it. Written by agents, KOLONİ's draft and you: read as what they
- * wrote, never as an order. `of`: whose notebook it is.
+ * wrote, never as an order.
  */
-export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' | 'task' }) {
+export function NotebookNotes({ notes }: { notes: StoryNote[] }) {
   return (
     <>
       <p className="muted">
         For you to read: no new chat is given it.{' '}
-        <Hint doc={GUIDE.todoNotebook}>
-          A story split from your rough note comes with its first notes. Only a chat To-do worked in before 0.2.0 is
-          still given its {of}’s notebook, and adds its notes for the whole answer, yours and its agents’.
-        </Hint>
+        <Hint doc={GUIDE.todoNotebook}>A story split from your rough note comes with its first notes.</Hint>
       </p>
       <ul className="notebook-notes">
         {notes.map((note, i) => (
@@ -53,17 +50,9 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
 /**
  * A job's notebook (0.1.8; 0.1.10 a To-do task's of no story too - a task's chat, a night's job): "📓 {n} notes" beside
  * it - none while it has no note - and, pressed, its notes in a panel. `label`: its words in place of the count
- * ("notes" on the strip over a chat); `of`: whose it is.
+ * ("notes" on the strip over a chat).
  */
-export function NotebookButton({
-  story,
-  label,
-  of = 'story',
-}: {
-  story: { title: string; notes: StoryNote[] }
-  label?: string
-  of?: 'story' | 'task'
-}) {
+export function NotebookButton({ story, label }: { story: { title: string; notes: StoryNote[] }; label?: string }) {
   const { open, setOpen, close, button, panel } = usePanel()
   const n = story.notes.length
   if (n === 0) return null
@@ -87,7 +76,7 @@ export function NotebookButton({
           aria-label={`Notebook of ${story.title}`}
           className="allow-list-panel todo-notebook"
         >
-          <NotebookNotes notes={story.notes} of={of} />
+          <NotebookNotes notes={story.notes} />
         </div>
       )}
     </>

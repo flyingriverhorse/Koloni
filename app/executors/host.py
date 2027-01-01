@@ -184,7 +184,11 @@ class ProcessCommand:
 
     async def wait(self) -> int:
         """The exit code, once the process has ended."""
-        return await self._process.wait()
+        # (Not asyncio's own wait(): on 3.12 it is over only once the output closes too, and a
+        # program the command left behind may hold that open. `returncode` is set at the exit.)
+        while self._process.returncode is None:
+            await asyncio.sleep(0.05)
+        return self._process.returncode
 
     async def kill(self) -> None:
         """End the process and everything it started, even if the shell already exited - but

@@ -86,7 +86,7 @@ as it opens the agent:
   `.venv`) and caches never go in.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
-  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
+  when the work is put in or thrown away, so save it elsewhere first if you want it, a trained model say. The card says it too:
   "Coder also made models/ - it does not go into your folder, and is deleted when you press Put it in or Throw it away." The
   worktree's folder, to copy it from, is under **Details**. If the agent made nothing else, the card has only **Throw it
   away** and says where the worktree is. An agent that only checks, such
@@ -152,7 +152,7 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
     - writes in the linked `node_modules`, `.venv` or `venv`, or installs into them (in a chat you watch);
     - stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and
       stops it (`lsof -ti:8000 | xargs kill`, `fuser -k`). By its id (`taskkill /PID`, `kill 1234`), or one the line
-      itself started (`kill $!`), is fine. A stop that may stop KOLONİ itself never runs
+      itself started (`kill $!`), is fine. A stop of KOLONİ itself never runs
       ([What never runs](permissions.md#what-never-runs)).
 
     Your project's own `.venv` Python by its full path is fine where it starts the command or a part of its first line,
@@ -162,7 +162,12 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 ### Two agents and one file
 
 Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
-the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.
+the merge. Where git cannot put the two together, the Orchestrator sends the second one's agent on to settle it: KOLONİ
+merges your branch into the agent's then, and only then. A question to that agent merges nothing.
+
+An agent with no tool that writes files (a Reviewer, a Tester, a Researcher) waits for nobody: several look at the project at
+the same time. If a file changes there while a CLI run **Native** looks, and no CLI says it wrote it, KOLONİ may record
+the change as not known whose.
 
 Agents that share one place take turns: an agent and the agents it opens, and agents that work in the project itself. The
 first to change a file holds it until its work is over. Another that wants it waits ("waits for Coder · notes.txt" on its
@@ -229,7 +234,7 @@ Each button acts only on what the card showed. Where the branch moved since, not
 shown again as it is now, and your next click decides.
 
 **The Orchestrator has the same ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
-you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
+you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, so you can ask for the work back, and its pull request
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 
@@ -237,17 +242,18 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
 when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
-looks again when another agent's work goes into the project, which may now be in its way. What the card leaves out, where
-the branch is and what the buttons do with it, is behind its ⓘ.
+looks again when another agent's work goes into the project, which may now be in its way, or is taken
+back out with **Undo**. What the card leaves out, where the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
 |---|---|
-| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
+| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to have the agent settle it. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
-| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to have the agent settle it. |
 | The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
-| The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
+| The agent is at work again | Wait for its next card. |
+| The branch still holds git's conflict marks | Ask the Orchestrator to have the agent take them out. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
 ### Put in uncommitted { #put-in-uncommitted }
@@ -414,6 +420,7 @@ stopped before it was done. **Look at it** stands out there, not **Put it in**; 
 
 - **Told to go on**, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
   is done, and the line under the earlier answer says so: "Coder went on with this work in a later answer."
+  Where you only asked it something and it changed nothing, its card is back as it was.
 - **Stopped before it wrote anything**, it leaves no card and no branch.
 - **Stop while a branch is being merged** waits for git to finish. The merge is on its card.
 
@@ -541,6 +548,7 @@ agents changed: your own edits are not listed. The same is shown when git does n
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
 read a file it waits in its tab, with a mark. So it does when you go to the Canvas yourself while an answer is being written.
+A picture an agent took only to look at itself, such as a screenshot of a page it tests, always waits in its tab.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when
@@ -574,9 +582,10 @@ you trust it. Office opens a file made on this computer without Protected View, 
 
     Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
     card. Both refuse KOLONİ's own keys and data, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
-    in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
+    in `.koloni/` (the agents' working copies, their browser's files), a file with a second name on the disk (a hard link), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
-    is shown over the file, or beside the button.
+    is shown over the file, or beside the button. A picture the agents' browser took is the exception in `.koloni/`: you can
+    show and open it. For the rest of those folders the two are not offered.
 
 ### A page's scripts { #page-scripts }
 

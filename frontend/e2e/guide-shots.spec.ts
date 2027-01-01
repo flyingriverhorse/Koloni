@@ -197,26 +197,41 @@ async function video(browser: Browser, name: string, flow: (page: Page, poster: 
 }
 
 // (First of all: no folder is open yet and nothing is written.)
-test('First steps: Local does not answer, Claude Code is offered', async ({ page, request }) => {
-  type Provider = { id: string; name: string; base_url: string }
+test('First steps: Claude Code is ready, a folder is next', async ({ page, request }) => {
+  type Provider = { id: string; name: string }
   const local = ((await (await request.get('/api/providers')).json()) as Provider[]).find(one => one.name === 'Local')!
-  const serve = async (base_url: string) =>
-    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { base_url } })).ok()).toBe(true)
-  const claude = await request.post('/api/providers', {
+  const added = await request.post('/api/providers', {
     headers: OWN,
     data: { name: 'Claude Code', kind: 'claude_cli' },
   })
-  expect(claude.ok()).toBe(true)
-  await serve('http://127.0.0.1:9/v1') // (nothing listens there)
+  expect(added.ok()).toBe(true)
+  const claude = (await added.json()) as Provider
+  const makeDefault = async (id: string) =>
+    expect((await request.post(`/api/providers/${id}/default`, { headers: OWN })).ok()).toBe(true)
+  await makeDefault(claude.id)
+  const plan = readFileSync(CLAUDE_PLAN, 'utf8')
   try {
+    // (Its own list, as measured: the model it runs by itself, and one more.)
+    const models = [{ value: 'default', resolvedModel: 'claude-opus-5-5' }, { value: 'haiku' }]
+    writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), models }))
     await page.addInitScript(() => localStorage.removeItem('koloni-first-steps'))
+    // (Where a new folder would be made is this computer's own.)
+    await page.route(
+      url => url.pathname === '/api/first-steps',
+      async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), make_in: 'C:\\Users\\me\\Documents' } })
+      },
+    )
     await page.goto(LINK)
     const steps = page.getByRole('region', { name: 'First steps' })
-    await expect(steps.getByRole('button', { name: 'Use Claude Code for new chats' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByRole('button', { name: 'Make me an empty one' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByText('claude-opus-5-5')).toBeVisible({ timeout: 20_000 })
     await cropped(page, 'first-steps', [steps], 8)
   } finally {
-    await serve(local.base_url)
-    await request.delete(`/api/providers/${(await claude.json()).id}`, { headers: OWN })
+    writeFileSync(CLAUDE_PLAN, plan)
+    await makeDefault(local.id)
+    await request.delete(`/api/providers/${claude.id}`, { headers: OWN })
   }
 })
 
@@ -1157,11 +1172,10 @@ test('the ways of one round, with KOLONİ’s facts', async ({ page }) => {
     await box.press('Enter')
     await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
     await nameChat(page, id, 'Make the search faster')
-    await expect(mergeCards(page)).toHaveCount(2)
+    await expect(mergeCards(page)).toHaveCount(0)
     await settled(page)
     const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
-    // (One card at a time stands over the message box, "1 of 2".)
     await cropped(page, 'best-way-chat', [chatOf(page)], 0)
   } finally {
     await own.drop()

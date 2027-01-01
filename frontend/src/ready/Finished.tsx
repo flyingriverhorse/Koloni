@@ -17,7 +17,7 @@ const WHERE: Record<NonNullable<WorkDone['where']>, [word: string, stands: Stand
   pull_request: ['pull request', 'done'],
   branch: ['on its branch', 'queued'],
   copy: ['in its copy', 'queued'],
-  discarded: ['discarded', 'queued'],
+  discarded: ['thrown away', 'queued'],
 }
 
 /** Whether a finished piece of work still stands on its branch or in its copy. */

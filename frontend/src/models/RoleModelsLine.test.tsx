@@ -45,6 +45,24 @@ const row = (role: string, source: RoleModel['source'], model_id: string | null,
     ...more,
   }) as RoleModel
 
+test('with no model named on a new install, who runs on the chat’s model is said on its own, not on the Orchestrator’s', async () => {
+  const models: Provider['models'] = [
+    { name: 'gpt-6.2-sol', note: null, tier: 'balanced', agents: true },
+    { name: 'gpt-6.2-astra', note: null, tier: 'strongest', agents: true },
+  ]
+  await opened([row('Lead', 'default', 'gpt-6.2-astra'), row('Coder', 'default', 'gpt-6.2-sol')], {
+    providers: [{ ...codex, models, strong_lead: true }],
+    providerId: null,
+    modelId: null,
+  })
+  expect(await screen.findByText('gpt-6.2-sol: Coder')).toBeInTheDocument()
+  expect(screen.queryByText(/Agents run on this model too/)).toBeNull()
+  // One named: they follow it.
+  await userEvent.selectOptions(screen.getByLabelText('Provider'), 'cx')
+  await userEvent.type(screen.getByLabelText('Model name'), 'gpt-6-luna')
+  expect(screen.getByText(/Agents run on this model too/)).toBeInTheDocument()
+})
+
 const LINE =
   'This model runs the Orchestrator and leads the work: a strong one is worth it. Agents run on their roles’ models:'
 

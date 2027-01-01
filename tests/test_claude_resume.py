@@ -10,10 +10,7 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent, Message, Question, ToolCall, now
-from app.llm.kept_sessions import (
-    RESUMED,
-    forget_session,
-)
+from app.llm.kept_sessions import forget_session
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import (
     ClaudeNativeClient,
@@ -23,6 +20,7 @@ from app.llm.model_native import (
 )
 from app.main import create_app
 from app.shell.commands import names_secret
+from app.told.clis import RESUMED
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record

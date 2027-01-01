@@ -19,7 +19,8 @@ from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
-from app.toolbox.tools_at_work import NOT_LEARNED
+from app.told.asked import GUIDE_ASKED
+from app.told.everyone import NOT_LEARNED
 from app.workspace import NETWORK
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -36,7 +37,7 @@ from tests.test_wake_scenarios import settled, until, woken_one, woken_runs
 from tests.test_web import FRAME, FRAME_END
 
 GUIDE = "## What it offers\n- it charges cards · docs/pay.md · official"
-ASKS_GUIDE = knowledge.GUIDE_ASKED.split("{topic}")[0]
+ASKS_GUIDE = GUIDE_ASKED.split("{topic}")[0]
 
 
 def teaches(model, *answers):

@@ -51,7 +51,8 @@ Then run it again.
 
 **"{Provider} isn't answering at {address}."**
 : The model server does not answer. Start it (one on this computer: Models → the provider → **Server**), or press **Pick
-  another model**. **Details** lists each provider that is down; **✕** hides the bar until something else goes wrong.
+  another model**. A message that failed for this has **Set up an AI model**, which leads to the first
+  steps. **Details** lists each provider that is down; **✕** hides the bar until something else goes wrong.
 
 **"{Role} can't run: {why}"**
 : The role's model is not one its provider may run, or the provider cannot be opened here. Pick another model for the role
@@ -84,11 +85,8 @@ Then run it again.
   tools**.
 
 **"Codex could not be started: it has no sandbox here to write and run commands in. …"**
-: On Windows, a Codex run **Native** with **Sign-in: Its own for KOLONİ**. Do one of these: update Windows 11; or copy the
-  command out of the message into a PowerShell opened as administrator, once
-  (`$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user`), which sets up Codex's older sandbox;
-  or set **How it runs** to **One session per agent, with KOLONİ's tools**, which needs none. See
-  [Codex](models/setup-cli.md#codex).
+: On Windows, a Codex run **Native** with **Sign-in: Its own for KOLONİ**. Update Windows 11, or set **How it
+  runs** to **One session per agent, with KOLONİ's tools**, which needs no sandbox. See [Codex](models/setup-cli.md#codex).
 
 **`python` in a native Codex on Windows says "The file cannot be accessed by the system"**
 : Python is not installed, or only Windows' placeholder for it is found. Use the project's `.venv`, or install Python.
@@ -183,14 +181,15 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
       [What never runs](use/permissions.md#what-never-runs). Do it yourself if you mean it.
     - **"Not run: what it names changed after KOLONİ's judge looked"**, or "the user wrote while KOLONİ's judge was reading":
       the agent was told to run it again if it still needs it.
-    - **"it names more than 256 paths, or is longer than 16,000 characters: …"**: the agent was told to split it.
+    - **"it has more than 4,096 words that may be paths, or is longer than 16,000 characters: …"**: the agent was
+      told to split it, and to put a long script into a file and run that.
 
     A CLI run **Native** goes by [its own check](models/setup-cli.md#how-it-runs), and its row says "Not run: refused by …" with that check's name.
 
 ## Taking work in
 
 **"main and {agent} both changed {files}, and git cannot put the two together."**
-: The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: it puts the files together
+: The branch and your project changed the same lines. Ask the Orchestrator to have the agent settle it: it puts the files together
   on its branch, and its next card goes in. Or merge it yourself with git, or press **Throw it away**.
 
 **"Your folder has changes that are not committed: {files}"**

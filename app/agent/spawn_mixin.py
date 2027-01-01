@@ -91,6 +91,7 @@ from app.teams.team import (
 )
 from app.teams.team import find as find_entry
 from app.todo import topics
+from app.told.sub_agents import FINDINGS_ANSWERED, FINDINGS_HANDED
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, job_name
 from app.workspace import project_map
 
@@ -163,13 +164,6 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
     return text
 
 
-# Above and under the findings a new agent is handed (`findings_from`), under its task.
-FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
-FINDINGS_ANSWERED = (
-    "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
-    "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
-    "of taste, what goes beyond what was asked for, or the user's to decide is left as it is."
-)
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
     "started: {name}, working; its result will come to you as a message from {name} - with a "
@@ -318,6 +312,7 @@ def _past_limit(
         conversation,
         tools=tools,
         tier=its if its in tier_range(role) and not role.models else None,
+        sub=True,
     )
     if would.source not in ("tier", "role") or would.refused or over_limit(session, would.provider):
         return None
@@ -666,6 +661,7 @@ class SpawnMixin(OpenHereMixin):
                 conversation,
                 tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
                 tier=None if shut or named_model else tier,
+                sub=True,
             )
             provider, model_name = would.provider, would.model_id
             if named_model and role is not None:
@@ -1011,7 +1007,8 @@ class SpawnMixin(OpenHereMixin):
         )
         self._on_step(ctx, child, args, opened=True)
         ran: list[bool] = []
-        self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
+        asked = replace(child, bring_up=args.get("bring_up") is True)
+        self._goes_on_branch(asked, earlier.agent_id)  # (on its branch, or a new one)
         try:
             if let := self._may_bring.get(earlier.agent_id):
                 if child.agent_id in self._copies:
@@ -1466,7 +1463,7 @@ class SpawnMixin(OpenHereMixin):
         if first is None and role.provider_id and tier is None:
             first = session.get(Provider, role.provider_id)  # (its own model: a pick off it)
         if first is None:  # (also a list whose first provider is gone: the ladder's first)
-            would = would_run(session, role, conversation, tools=tools, tier=tier)
+            would = would_run(session, role, conversation, tools=tools, tier=tier, sub=True)
             found = would.tried(would.tier, blocked_too=True) if would.tier else []
             first = session.get(Provider, found[0][0].provider_id) if found else would.provider
         return self._paid_switch(role, first, provider)

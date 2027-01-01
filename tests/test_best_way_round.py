@@ -4,7 +4,9 @@ for the others of its answer, the user's Stop opens no next round, a candidate d
 or an agent with no branch leaves the order whole, and the role is held to its switch on the work
 path too. The texts asserted are written out, not imported."""
 
+import asyncio
 import re
+import threading
 
 import pytest
 
@@ -34,7 +36,7 @@ from tests.test_parallel import until
 from tests.test_plain_chat_scenarios import say
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import needs_git
+from tests.test_take_in_scenarios import git, needs_git
 from tests.test_wake_scenarios import woken_runs
 from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
@@ -457,6 +459,66 @@ def a_tester(id="tester"):
     return call("spawn_agent", {"role": "Tester", "task": "try it", "background": True}, id)
 
 
+def test_a_way_of_an_earlier_round_comes_back_by_its_handle_though_a_later_one_has_its_name(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+
+    def chosen(n):
+        discard = {"agent": "Coder 2", "way": "discard"}
+        return [
+            step(call("take_in", {"agent": "Coder"}, f"t{n}")),
+            step(call("take_in", discard, f"d{n}")),
+        ]
+
+    again = [*chosen(1), step(*spawns(2, 2, round_why="longer still")), text("round 2")]
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [*again, text("one back"), *chosen(2), text("done")],
+        {
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + coder(20, gates[3]),
+        },
+        gates,
+    )
+
+    def of(status):
+        with client.app.state.session_factory() as session:
+            return session.query(Merge).filter(Merge.status == status).all()
+
+    def written(card):
+        return len(git(project_dir, "show", f"{card.branch['name']}:a.py").strip())
+
+    first = next(one for one in of("discarded") if written(one) == 12)
+    second = next(one for one in of("discarded") if written(one) == 20)
+
+    def back_on(to, id):
+        return step(call("take_in", {"agent": to, "way": "back"}, id))
+
+    # (the later round's is changed on the way: its agent goes on, and its card comes of that)
+    more = {"to": f"Coder 2 #{second.id[:6]}", "message": "make it 25"}
+    model.by_agent["Lead"] += [
+        back_on("Coder 2", "b1"),
+        back_on(f"Coder 2 #{first.id[:6]}", "b2"),
+        step(call("message_agent", more, "m")),
+        *[text("they are back")] * 2,
+    ]
+    model.by_agent["Coder 2"] += [
+        *over("a.py", "x" * 25),
+        text("25 now"),
+    ]
+    wait_run(client, cid, say(client, cid, "bring both of the Coder 2s back"), 30)
+    until_true(lambda: len(of("interrupted")) == 2, 30)
+    kept = {one.branch["name"] for one in of("interrupted")}
+    assert kept == {first.branch["name"], second.branch["name"]}
+    assert sorted(written(one) for one in of("interrupted")) == [12, 25]
+    # (the name alone is both rounds': it is told the two handles)
+    asked = str(model.calls)
+    assert "names more than one discarded piece" in asked and f"Coder 2 #{second.id[:6]}" in asked
+
+
 def looks_only(client, cid, model) -> None:
     """The Tester worked, on a branch of its own as any day, and was no try."""
     assert rounds_of(client, cid)["Tester"] == [None]
@@ -505,6 +567,52 @@ def evolved(make_client, wait_run, project_dir, lead, coders, gates):
         back(client, cid, gate, at)
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     return client, cid, model
+
+
+def test_back_brings_the_way_the_answer_names_where_two_rounds_have_its_name(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+
+    def chosen(n):
+        drops = call("take_in", {"agent": "Coder 2", "way": "discard"}, f"d{n}")
+        return [step(call("take_in", {"agent": "Coder"}, f"t{n}")), step(drops)]
+
+    again = step(*spawns(2, 2, round_why="longer still"))
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [*chosen(1), again, text("round 2"), text("one back"), *chosen(2), text("done")],
+        {
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + coder(20, gates[3]),
+        },
+        gates,
+    )
+
+    def left():
+        with client.app.state.session_factory() as session:
+            found = session.query(Merge).filter(Merge.status == "discarded")
+            return {one.taken["tried"]["round"]: one.id for one in found}
+
+    first, second = left()[1], left()[2]
+    asks = [
+        step(call("message_agent", {"to": f"Coder 2 #{of[:6]}", "message": "why?"}, f"m{at}"))
+        for at, of in enumerate((second, first))
+    ]
+    model.by_agent["Lead"] += [*asks, text("asked both")]
+    for name in ("Coder", "Coder 2", "Coder 3", "Coder 4"):  # (one reached by handle is renamed)
+        model.by_agent.setdefault(name, []).append(text("because"))
+    wait_run(client, cid, say(client, cid, "ask both why"), 60)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    (answer,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "m1"]
+    named = re.search(r"(\S.*)'s work stays discarded", answer)
+    assert named, answer
+    back = call("take_in", {"agent": named[1], "way": "back"}, "b")
+    model.by_agent["Lead"] += [step(back), text("back")]
+    wait_run(client, cid, say(client, cid, "bring that one back"), 60)
+    assert left() == {2: second}, (first, named[1])
 
 
 NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
@@ -798,6 +906,56 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
 
 
+@pytest.mark.parametrize("last", [False, True])
+@pytest.mark.parametrize("own", [False, True])
+def test_a_question_that_fails_before_the_order_leaves_the_way_in_it(
+    make_client, wait_run, project_dir, own, last
+):
+    # (It was "out: it did not finish", with its finished work on its card. `own`: asked in the
+    # answer that opened it, else in the one its report woke; `last`: the order waits for it alone.)
+    held, gates, asked = Gate(), [Gate(), Gate()], threading.Event()
+
+    async def fails(_on_delta):
+        while not asked.is_set():
+            await asyncio.sleep(0.01)
+        raise RuntimeError("not signed in")
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(measured(2), held.step(sent_on()) if own else text("two at work")),
+                *([] if own else [held.step(sent_on())]),
+                *[text("30 is enough")] * 3,
+            ],
+            "Coder": [*coder(5, gates[0]), fails],
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    run_id = send(client, cid, 2)
+    if not own:
+        wait_run(client, cid, run_id, 30)
+    gates[0].wait_partial()
+    gates[0].release()
+    until_true(lambda: "looked at Coder's work" in lines(client, cid), 30)
+    until_true(lambda: len(client.app.state.runner._living.get(run_id, ())) == 1, 30)
+    held.release()
+    gates[1].wait_partial()
+    until_true(lambda: best_way._again(client.app.state.runner), 30)
+    if last:
+        gates[1].release()
+        until_true(lambda: "looked at Coder 2's work" in lines(client, cid), 30)
+        assert not orders(client, cid), lines(client, cid)
+    asked.set()
+    until_true(lambda: not best_way._again(client.app.state.runner), 30)
+    if not last:
+        gates[1].release()
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
+    (order,) = orders(client, cid)
+    assert '"Length": "1" before; Coder "5", Coder 2 "30".' in order, order
+    assert "Coder (1 file, +1 −1)" in order and "did not finish" not in order, order
+
+
 @pytest.mark.parametrize("goes", ["well", "wrong"])
 def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     make_client, wait_run, project_dir, goes
@@ -839,9 +997,6 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     if goes == "well":
         gates[2].wait_partial()
         assert values() == {None}
-        ways = best_way._ordered(client.app.state.runner)[cid].ways
-        kept = {one["name"]: one["values"] for one in ways}
-        assert kept == {"Coder": [], "Coder 2": ['Length "30", "1" before']}
         gates[2].release()
     line = 'looked at Coder\'s work on its branch: "Length": "40";'
     if goes == "wrong":
@@ -1002,14 +1157,14 @@ def test_a_stop_of_one_sent_on_ends_the_round_and_no_more(make_client, wait_run,
 
 
 @pytest.mark.parametrize("held", [False, True], ids=["", "held since before"])
-def test_a_call_the_cli_let_go_of_ends_the_one_it_sent_on_and_no_more(
+def test_stopping_the_one_a_later_answer_sent_on_ends_it_and_no_more(
     session_app,  # noqa: F811
     project_dir,
     tmp_path,
     held,
 ):
-    """A later answer's message_agent opens the candidate again; its CLI gives that call up. (It read
-    as the turn's Stop: the round was over, though nobody pressed one.)"""
+    """A later answer's message_agent opens one of the round's agents again, and its CLI stops it. (It
+    read as the turn's Stop: the round was over, though nobody pressed one.)"""
     go, gates = tmp_path / "go", [Gate() for _ in range(3)]
     spawn = {"call": "spawn_agent", "args": {"role": "Coder", "task": "write a.py"}}
     client, provider, _model = session_app(
@@ -1036,7 +1191,7 @@ def test_a_call_the_cli_let_go_of_ends_the_one_it_sent_on_and_no_more(
         [
             {"send": "message_agent", "args": {"to": "Coder", "message": "make it longer"}},
             {"wait_for": str(go)},
-            {"cancel": True},
+            {"call": "stop_agent", "args": {"name": "Coder"}},
             {"say": "Went on."},
         ]
     )

@@ -1,9 +1,22 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
-import type { FileChange, Message, Run } from '../api/types'
+import type { Agent, FileChange, Message, Run } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
 import { type AgentData, deriveGraph } from './deriveGraph'
 import { filesOf } from './stepRecord'
-import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnRows, type TurnRow, when, workOf, workText } from './turns'
+import {
+  currentTurn,
+  frontTurn,
+  oneTurn,
+  openWays,
+  rowsInFront,
+  startsNewTurn,
+  turnRows,
+  type TurnRow,
+  when,
+  workOf,
+  workText,
+} from './turns'
 
 test('timestamps show the local day only after midnight, even within one batch', () => {
   const at = new Date(2026, 9, 5, 23, 59)
@@ -242,6 +255,58 @@ test('slice 107: in front, while nothing is picked - what waits for you, else wh
   expect(frontTurn([row('w', { agents: 1 }), row('r', { ended: 'working' }), row('q', { ended: 'queued' })])).toBe('r')
   // what waits for you comes first: a plan to approve, say, though a later message is at work
   expect(frontTurn([row('p', { waits: true }), row('r', { ended: 'working' })])).toBe('p')
+})
+
+/** /best at :00, its first answer over at :01; a message at :02 while its two ways are at work, till :05. `chose`: how the
+ *  answer that chooses stands, `later`: the messages after. */
+const written = (ways: Agent['status'], chose?: Run['status'], ...later: number[]) => {
+  const at = (minute: number) => `2026-10-05T10:0${minute}:00Z`
+  const ended = (status: string, minute: number) => (status === 'running' ? null : at(minute))
+  const ask = (id: string, minute: number) => ({ ...userMessage(id, id), created_at: at(minute) })
+  const way = (id: string) =>
+    agent('best', ways, { id, depth: 1, try_round: 1, started_at: at(1), ended_at: ended(ways, 5) })
+  return convState({
+    runs: [
+      run('best', 'completed', { created_at: at(0), ended_at: at(1) }),
+      run('readme', 'completed', { created_at: at(2), ended_at: at(3) }),
+      ...(chose ? [run('woken', chose, { woken: true, woken_by: 'best', ended_at: ended(chose, 7) })] : []),
+      ...later.map(minute => run(`m${minute}`, 'running', { created_at: at(minute) })),
+    ],
+    messages: [ask('best', 0), ask('readme', 2), ...later.map(minute => ask(`m${minute}`, minute))],
+    agents: [agent('best', 'completed'), way('one'), way('two'), agent('readme', 'completed')],
+    fileChanges: [fileChange('f', 'readme')],
+  })
+}
+const inFront = (state: ConvState) => frontTurn(rowsInFront(state, turnRows(state)))
+
+test('the canvas stays on an open Best way: what is written meanwhile does not take it, the next message after it does', () => {
+  expect(inFront(written('running'))).toBe('best')
+  // (the ways are done: the Orchestrator chooses, or opens another round)
+  expect(inFront(written('completed', 'running'))).toBe('best')
+  expect(inFront(written('running', undefined, 4))).toBe('best')
+  // over: it stays where the outcome is read, till the user writes again
+  expect(inFront(written('completed', 'completed'))).toBe('best')
+  expect(inFront(written('completed', 'completed', 8))).toBe('m8')
+  // no Best way: the message at work, or the last with work, as ever
+  const none = written('running')
+  none.agents = none.agents.map(one => ({ ...one, try_round: null }))
+  expect(inFront(none)).toBe('readme')
+  expect(openWays(none, none.runs[1].created_at)).toBeNull()
+})
+
+test('once a Best way is over, what was written meanwhile comes in front where it is at work or waits for you', () => {
+  const meanwhile = (over: Partial<Run>, chose: Run['status'] = 'completed') => {
+    const state = written('completed', chose)
+    return { ...state, runs: state.runs.map(one => (one.id === 'readme' ? { ...one, ended_at: null, ...over } : one)) }
+  }
+  expect(inFront(meanwhile({ status: 'running' }))).toBe('readme')
+  expect(inFront(meanwhile({ status: 'waiting_approval' }))).toBe('readme')
+  // (the Best way is still open: it stays)
+  expect(inFront(meanwhile({ status: 'running' }, 'running'))).toBe('best')
+  // its answer is over, an agent of it works on
+  const works = written('completed', 'completed')
+  works.agents = [...works.agents, agent('readme', 'running', { id: 'kid', depth: 1 })]
+  expect(inFront(works)).toBe('readme')
 })
 
 test('slice 107: a plan to approve waits for you; one decided does not', () => {

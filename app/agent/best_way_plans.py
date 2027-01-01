@@ -14,17 +14,12 @@ approval as any plan's does (`_take_plan`)."""
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from app.told.best_way import WAY_PLANS
+
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-# What a plan's agent is told before its first step.
-TOLD = (
-    "KOLONİ: several agents work on this job, each its own way, and Plan first is on: write a plan"
-    " only. Read and search the project as much as you need, but change nothing - you have no tool"
-    " that writes or runs. Answer with your plan: the steps in order, the files that will change, "
-    "and the risks. The Orchestrator reads each plan and proposes one to the user."
-)
 CLI_CANNOT = (
     "{provider} cannot be held to reading while it writes a plan: its own tools neither ask KOLONİ"
     " first nor start read-only. Open this one on another provider with spawn_agent's provider - a"
@@ -113,7 +108,7 @@ def _unheld(runner: "AgentRunner", child: "Ctx", provider) -> bool:
 def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
     """A sub-agent as it starts in a turn of plans' agents: no MCP server of KOLONİ's, the plan
     turn's tools alone (`PLAN_TOOLS`) and the web's that read (`WEB_READS`), where its role has
-    them, told it writes a plan (`TOLD`) - on a CLI that works with tools of its own, held to
+    them, told it writes a plan (`WAY_PLANS`) - on a CLI that works with tools of its own, held to
     reading as a read-only role is (`_unheld`). Or why it cannot start: a CLI KOLONİ cannot hold
     so - said with where to open it instead (`CLI_CANNOT`). Any other turn: as it is.
     Such a CLI's own tools are not asked through `refuses` but by `_approve`, as for any role that
@@ -132,7 +127,7 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
         return child, CLI_CANNOT.format(provider=child.provider or "its CLI")
     child = runner._ctxs[child.agent_id] = replace(child, tools=tools, mcp=())
     runner._set_agent(child.cid, child.agent_id, mcp=[])
-    runner._nudge(child, TOLD)
+    runner._nudge(child, WAY_PLANS)
     return child, None
 
 

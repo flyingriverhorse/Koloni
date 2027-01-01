@@ -59,7 +59,8 @@ class JudgeRoomMixin:
                 continue
             got, why, room = await self._judge_twice(ctx, asking, mode, asked, shorter)
             if "refused" in room:
-                self._refusals.noted(provider_id, room["refused"], datetime.now(UTC))
+                if "too_large" not in room:  # (a smaller question may fit it)
+                    self._refusals.noted(provider_id, room["refused"], datetime.now(UTC))
                 refused.append(asking.provider or "")
                 continue
             self._refusals.answered(provider_id)
@@ -83,11 +84,14 @@ class JudgeRoomMixin:
         provider's refusal for want of room, asked once more: `shorter`, made only then,
         where one is given (a request too long for its window fails), else and after a wait the
         same request (the wait its provider named, `retry_in`: a moment's throttle is no want of
-        room): its verdict (a first one stands, "risky" too: nothing is asked after it), why the
+        room; of its size: `shorter` at once, refused only where that gets no verdict or there
+        is none): its verdict (a first one stands, "risky" too: nothing is asked after it), why the
         first try gave none, and what its provider said of its room (`_judge_once`)."""
         room: dict = {}
         got, why = await self._risk_asks(ctx, asking, mode, asked, room)
-        if got is not None or "refused" in room:
+        if large := bool(shorter and "too_large" in room):
+            room.clear()
+        elif got is not None or "refused" in room:
             return got, why, room
         if (wait := room.pop("retry_in", None)) is not None:
             # (no NaN, no less than none, no more than the most: what a provider said is data)
@@ -96,6 +100,8 @@ class JudgeRoomMixin:
         elif shorter:
             asked, room["shorter"] = shorter(), True
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
+        if large and got is None and "refused" not in room:
+            room.update(refused=None, too_large=True)
         return got, why, room
 
     def _as_off(self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict) -> dict:
@@ -113,8 +119,11 @@ class JudgeRoomMixin:
 
     def _held_unlooked(self: "AgentRunner", ctx: Ctx, record: dict) -> bool:
         """Whether a line the judge could not look at is not run after all, so is not said as one
-        that ran: KOLONİ's measure on a way on its CLI's own check (`_run_in_copy`)."""
-        return ctx.own_check and command_facts.MEASURE in record.get("facts", ())
+        that ran: KOLONİ's measure on a way on its CLI's own check (`_run_in_copy`), and a line a
+        code limit holds where no judge read it (`_limit_read`)."""
+        facts = record.get("facts", ())
+        held = any(one.startswith(command_facts.HELD_SAYS) for one in facts)
+        return held or ctx.own_check and command_facts.MEASURE in facts
 
     def _unasked_said(
         self: "AgentRunner", cid: str, run_id: str, why: str, coming: bool = True

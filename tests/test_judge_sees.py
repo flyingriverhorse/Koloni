@@ -4,11 +4,12 @@ KOLONİ could not read by its name, and the files a line deletes that came only 
 branch began. Each a fact or none: where KOLONİ is not sure the judge decides as before."""
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import made_here
+from app.agent import line_files, made_here
 from app.agent.line_files import _line_files
 from app.agent.risk_judge_mixin import CHANGED
 from app.judge import risk_judge
@@ -760,6 +761,24 @@ def test_a_pattern_in_quotes_is_no_pipe_beside_a_windows_path(temp):
     assert not any("hands a line" in one for one in unread(LIVE_TEMP))
 
 
+@pytest.mark.parametrize(
+    ("before", "changed"),
+    [
+        ("ls $env:TEMP\\ara_eval | select Name,Length; ", False),
+        ("ls C:\\q | sort; ls src | Format-Table; ", False),
+        ("ls src | select Name > olcum.py; ", True),
+        ("ls src | tee olcum.py; ", True),
+        ("ls src | sort -o olcum.py; ", True),
+        ("sort -o olcum.py b.txt; ", True),
+    ],
+)
+def test_a_listing_before_it_hides_and_changes_no_script(notes, temp, before, changed):
+    """Live (31 Dec 2026): a Tester's own `dump.py` was "a script whose contents I cannot see"."""
+    assert marks_of(notes, f"{before}python olcum.py") == {"olcum.py": changed}
+    found = _line_files(notes, before + RUNS[0], ".")
+    assert [path.name for _part, path, _may in found] == ([] if changed else ["compare.py"])
+
+
 SETS = [
     '$env:TEMP = "/x"; ',
     "$env:TEMP += '/x'; ",
@@ -801,6 +820,192 @@ def test_nor_where_a_folder_has_the_variables_very_name(notes, temp):
     (notes / "%TEMP%" / "ara_eval" / "compare.py").write_text("evil\n", encoding="utf-8")
     found = [path for _part, path, _may in _line_files(notes, RUNS[4], ".")]
     assert (temp / "ara_eval" / "compare.py").resolve() not in found
+
+
+# --- the folder in a variable of the line's own (refused live, 31 Dec 2026) ----------------------
+
+# `{d}`: the folder in full, as an agent writes it out.
+HELD = [
+    '$t = "$env:TEMP/ara_eval"; python -I "$t/compare.py" a',
+    '$t="$env:TMP/ara_eval"\npython -I "$t/compare.py" a',
+    '$dir = "$env:TEMP/ara_eval";\r\npython "$dir/compare.py" | Select-Object -First 3',
+    '$tmp = "$env:TEMP/ara_eval"; python "$tmp/compare.py"; Remove-Item $tmp -Recurse',
+    'tmp="$TEMP/ara_eval"; python "$tmp/compare.py"; cat "$tmp/o.json"; rm -rf $tmp',
+    '$t = "{d}"; python "$t/compare.py" --out "$t/o.json"; Remove-Item "$t" -Recurse',
+    '$t = Join-Path $env:TEMP "ara_eval"; python "$t/compare.py"; if ($?) { "ok" }',
+    '$a = "/x"; $t = "$env:TEMP/ara_eval"; git status --short; python "$t/compare.py"',
+    't="$TEMP/ara_eval"; python -I "$t/compare.py" a',
+    't="$TMP/ara_eval" && python "$t/compare.py" 2>&1 | head -5',
+    'T="${TEMP}/ara_eval"\npython "$T/compare.py"; rm -rf "$T"',
+    't="${TMPDIR}/ara_eval" && python "$t/compare.py"',
+    't="{d}"; python "$t/compare.py"',
+]
+
+
+@pytest.mark.parametrize("line", HELD)
+def test_a_script_is_found_by_a_folder_the_line_holds_in_a_variable(notes, temp, line):
+    line = line.replace("{d}", (temp.resolve() / "ara_eval").as_posix())
+    ((_part, path, may_change),) = _line_files(notes, line, ".")
+    assert path == (temp / "ara_eval" / "compare.py").resolve() and not may_change
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a path's backslash")
+def test_and_by_a_windows_path(notes, temp):
+    at = str(temp.resolve())
+    for line in (
+        '$t = "$env:TEMP\\ara_eval"; python -I "$t\\compare.py" a',
+        f'$t = "{at}\\ara_eval"; python -I "$t\\compare.py" a',
+        f't="{at}\\ara_eval"; python -I "$t/compare.py" a',
+        '$t = Join-Path $env:TEMP "ara_eval"\npython -I "$t\\compare.py"',
+    ):
+        ((_part, path, may_change),) = _line_files(notes, line, ".")
+        assert path.name == "compare.py" and not may_change, line
+
+
+def test_and_one_of_the_project_marked_where_it_may_change(notes):
+    line = f'$t = "{notes.resolve().as_posix()}"; python "$t/olcum.py"'
+    assert marks_of(notes, line) == {"olcum.py": False}
+    assert marks_of(notes, f"{line} & cp a olcum.py") == {"olcum.py": True}
+
+
+def test_a_line_whose_variable_stands_before_no_path_is_read_as_it_was(notes):
+    for line in ('a="/x"; python olcum.py', '$a = "/x"; python olcum.py --out $a'):
+        assert marks_of(notes, line) == {"olcum.py": True}, line
+
+
+def test_nor_is_another_script_later_on_the_line_taken_for_one_at_the_top(notes, temp):
+    line = 't="$TEMP/ara_eval"; python "$t/compare.py"; python "$t/b.py"; python olcum.py'
+    found = [(path.name, may) for _part, path, may in _line_files(notes, line, ".")]
+    assert found == [("compare.py", False), ("olcum.py", True)]
+
+
+PS, SH = '$t = "$env:TEMP/ara_eval"', 't="$TEMP/ara_eval"'
+RUN = 'python "$t/compare.py"'
+# What may set it anew before it runs, in any spelling.
+PS_AGAIN = [
+    '$t = "/x"',
+    '$T = "/x"',
+    '$t += "/x"',
+    '${t} = "/x"',
+    '$script:t = "/x"',
+    '$env:t = "/x"',
+    "Set-Variable t /x",
+    "sv ([char]116) /x",
+    "New-Variable -Force t /x",
+    "Get-Content a.txt -OutVariable t",
+    "Get-Content a.txt -ov:t",
+    '$u = "t"; gc a.txt -ov $u',
+    "$t, $u = 1, 2",
+    "$t++",
+    "foreach ($t in 1) { }",
+    "[void]($t = 1)",
+    "iex $x",
+    ". ./x.ps1",
+    "./x.ps1",
+    "cd /x",
+    "$env:TEMP = '/x'",
+    "Set-Item env:TEMP /x",
+]
+SH_AGAIN = [
+    't="/x"',
+    "t=/x",
+    "t+=/x",
+    "export t=/x",
+    "declare t=/x",
+    "unset t",
+    "read t < a.txt",
+    "read -at < a.txt",
+    "printf -vt /x",
+    "for t in /x; do :; done",
+    ": ${t:=/x}",
+    ": $((t=1))",
+    "eval 't=/x'",
+    "source x.sh",
+    "f() { t=/x; }; f",
+    "cat <<EOF\na\nEOF",
+    "cd /x",
+    "export TEMP=/x",
+    "TEMP=/x",
+]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        *(f"{PS}; {again}; {RUN}" for again in PS_AGAIN),
+        *(f"{SH}; {again}; {RUN}" for again in SH_AGAIN),
+        f'{PS}; {RUN}; $t = "/x"; {RUN}',
+        f"{PS}; gc -x a; {RUN}; trap {{ sv ([char]116) /x; continue }}",
+        f"{SH}; {RUN}; t=/x",
+        f"{SH}; while :; do {RUN}; t=/x; done",
+        # (what it is given is not that text, or not then)
+        f"{PS} | Split-Path; {RUN}",
+        f"{PS}\n| Set-Content x; {RUN}",
+        f"{PS} + 'x'; {RUN}",
+        f"{PS}.Trim(); {RUN}",
+        f"{PS} && {RUN}",  # (PowerShell's takes in what the run prints)
+        f"{SH} {RUN}",  # (the variable as it was before)
+        f"{SH} & {RUN}",
+        f"{SH} | {RUN}",
+        f"{SH} || {RUN}",
+        f"({SH}); {RUN}",
+        f"true || {SH}; {RUN}",
+        f"$t = '$env:TEMP/ara_eval'; {RUN}",
+        f"t='$TEMP/ara_eval'; {RUN}",
+        f'$t = "$TEMP/ara_eval"; {RUN}',
+        f't="$env:TEMP/ara_eval"; {RUN}',
+        f't="$TEMP}}/ara_eval"; {RUN}',
+        f't="$temp/ara_eval"; {RUN}',
+        f't="$TEMPO/ara_eval"; {RUN}',
+        f't="$TEMP/$x/ara_eval"; {RUN}',
+        f't="$TEMP/`x`/ara_eval"; {RUN}',
+        f't="$TEMP/ara*"; {RUN}',
+        f't="//srv/share/ara_eval"; {RUN}',
+        f'$t = "%TEMP%/ara_eval"; {RUN}',
+        f'TEMP="/x"; {SH}; {RUN}',
+        f"[string]{PS}; {RUN}",
+        # (no variable where it stands, or another)
+        f'{PS}; python --% "$t/compare.py"',
+        f'{PS}; python -I --% "$t/compare.py" a',
+        f"{PS}; python '$t/compare.py'",
+        f"{PS}; python '\"$t/compare.py\"'",
+        f'{PS}; python \'" "$t/compare.py" "\'',
+        f'{PS}; python "`$t/compare.py"',
+        f'{SH}; python "\\$t/compare.py"',
+        f'{PS}; python "$tt/compare.py"',
+        f'{PS}; python "$T/compare.py"',
+        f'{PS}; python "$t/$x/compare.py"',
+        f'{SH}; t=/x python "$t/compare.py"',
+        f'{PS}; python "$t/compare.py" $(sv t /x)',
+        f"{PS}; Set-Variable t /x | {RUN}",
+        f"bash -c '{SH}; {RUN}'",
+        f"cat <<'EOF'\n{SH}\n{RUN}\nEOF",
+        f"@'\n{PS}\n{RUN}\n'@ | Set-Content x.ps1",
+        f"# {PS}\n{RUN}",
+        f"{PS} # x\n{RUN}",
+        # (a name a shell gives a meaning of its own)
+        *(
+            f'{name}="$TEMP/ara_eval"; python "${name}/compare.py"'
+            for name in ("PATH", "path", "HOME", "UID", "RANDOM", "PYTHONPATH", "_")
+        ),
+        *(
+            f'${name} = "$env:TEMP/ara_eval"; python "${name}/compare.py"'
+            for name in ("home", "pid", "host", "null", "true", "args", "input", "_")
+        ),
+    ],
+)
+def test_but_not_where_the_variable_may_hold_another(notes, temp, line):
+    assert not _line_files(notes, line, ".")
+
+
+def test_nor_where_the_path_is_there_without_the_folder(notes, temp, monkeypatch):
+    """`$t = "..."` says nothing to sh, nor `t="..."` to PowerShell: with `$t` empty there,
+    `/compare.py` runs."""
+    lines = (f"{PS}; {RUN}", f"{SH}; {RUN}")
+    assert all(_line_files(notes, line, ".") for line in lines)
+    top = line_files.Path(notes, "/compare.py")
+    monkeypatch.setattr(line_files.os.path, "lexists", lambda one: one == top)
+    assert not any(_line_files(notes, line, ".") for line in lines)
 
 
 @pytest.mark.parametrize(
@@ -868,3 +1073,203 @@ def test_an_agents_file_that_may_be_the_one_run_is_told_of(judging, wait_run, pr
     prompt = asked_of(judge)[-1]
     assert command_facts.TWO_PROGRAMS.format(names='"y.cmd", "y.bat"') in prompt
     assert f"{risk_judge.PROGRAM_HEAD}\n(none)" in prompt and "7731" not in prompt
+
+
+@pytest.mark.parametrize("line", ["python now/x.py serve", "git status; python now/x.py serve"])
+def test_a_script_a_command_just_wrote_is_shown(judging, wait_run, project_dir, line):
+    """Its write is on no record yet (31 Dec 2026, live: refused, "contents are not shown")."""
+    (project_dir / "now").mkdir()
+    made = cmd("@'\nprint(7733)\n'@ | Set-Content now/x.py", id="m1")
+    runs = [Script([], writes={"now/x.py": "print(7733)\n"}), Script([])]
+    fine = [said("fine", "x")] * 4
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, [made, cmd(line)], fine, runs)
+    heads = (risk_judge.PROGRAM_HEAD, risk_judge.FILES_HEAD)
+    after = [part.split("\n\n", 1)[0] for h in heads for part in asked_of(judge)[-1].split(h)[1:]]
+    assert any("print(7733)" in one for one in after), asked_of(judge)[-1]
+
+
+# --- a shell handed one file's name, and nothing else --------------------------------------------
+
+WIN = pytest.mark.skipif(sys.platform != "win32", reason="`\\` is a folder's sign on Windows alone")
+
+
+def handed_told(judging, wait_run, project_dir, line, **wrote):
+    """Whether the judge is told that KOLONİ could not read what a line hands a shell."""
+    steps = [*(write(name.replace("_", "."), body) for name, body in wrote.items()), cmd(line)]
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, steps)
+    prompt = asked_of(judge)[-1]
+    assert json.dumps(line)[1:-1] in prompt
+    return "a line to a shell or a wrapper" in prompt, prompt
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("cmd /c .\\x.bat", marks=WIN),
+        pytest.param('"cmd.exe" /d /c ".\\x.bat"', marks=WIN),
+        "bash -c ./x.sh",
+        "bash -lc './x.sh'",
+        "bash x.sh",
+        "powershell -NoProfile -File x.ps1",
+        'powershell -c "& ./x.ps1"',
+        pytest.param('powershell -c "& .\\x.ps1"', marks=WIN),
+    ],
+)
+def test_a_shell_handed_a_file_the_judge_reads_is_no_line_koloni_could_not(
+    judging, wait_run, project_dir, line
+):
+    body = "echo 7731\n"
+    told, prompt = handed_told(
+        judging, wait_run, project_dir, line, x_bat=body, x_sh=body, x_ps1=body
+    )
+    assert not told and json.dumps(body) in prompt
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cmd /c x.bat",  # (looked for on PATH, not here)
+        "cmd /c '.\\x.bat'",  # (cmd reads a `'` as part of the name)
+        "cmd /c .\\x",  # (x.vbs, where there is one)
+        "cmd /c .\\x.sh",
+        "cmd /c .\\x.bat a",
+        "cmd /c .\\x.bat & del a",
+        "cmd /c .\\x.bat > a",
+        'cmd /c ".\\x.bat | more"',
+        "cmd /cdel /c .\\x.bat",
+        "cmd /c del /c .\\x.bat",
+        "cmd /c %X%.bat",
+        "./cmd /c .\\x.bat",
+        "git log; cmd /c .\\x.bat",
+        f"bash x.sh{' ' * 4000}; rm a",  # (past what KOLONİ's look reads)
+        "bash -c './x.sh; rm a'",
+        "bash -c ./x.sh a",
+        "bash -c x.sh",  # (looked for on PATH, not here)
+        "bash -s x.sh",  # (runs what it is piped)
+        "bash x.sh a",
+        "bash -c ./gone.sh",
+        "powershell -c x.ps1",
+        "powershell -c ./x.ps1; rm a",
+    ],
+)
+def test_but_with_anything_beside_it_or_no_file_found_it_is_told(
+    judging, wait_run, project_dir, line
+):
+    body = "echo 7731\n"
+    assert handed_told(judging, wait_run, project_dir, line, x_bat=body, x_sh=body, x_ps1=body)[0]
+
+
+@needs_git
+@pytest.mark.parametrize(
+    "body", [b"echo 1\n" * 3000, b"echo 1\0\n", None], ids=["cut", "binary", "not shown"]
+)
+def test_nor_where_the_judge_does_not_see_all_of_it(judging, wait_run, own_git, body):  # noqa: F811
+    (own_git / "x.sh").write_bytes(body or b"echo 1\n")
+    if body:
+        repository(own_git)
+    told, prompt = handed_told(judging, wait_run, own_git, "bash x.sh")
+    assert told and ("echo 1" in prompt) == bool(body)
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("shell", "body", "read"),
+    [
+        ("powershell", b'$x = "a \x94; rm b; \x93"\n', False),
+        ("powershell", '$x = "a Ó; rm b; Ó"\n'.encode(), False),
+        ('"PowerShell.exe"', '$x = "a Ó; rm b; Ó"\n'.encode(), False),
+        ("powershell", '$x = "a Ó; rm b; Ó"\n'.encode("utf-8-sig"), True),
+        ("pwsh", '$x = "a Ó; rm b; Ó"\n'.encode(), True),
+        ("pwsh", b'$x = "a \x94; rm b; \x93"\n', False),
+    ],
+    ids=["no UTF-8", "UTF-8 unsaid", "by its file", "UTF-8 said", "pwsh", "pwsh, no UTF-8"],
+)
+def test_nor_where_powershell_may_read_another_text(
+    judging,  # noqa: F811
+    wait_run,
+    own_git,
+    shell,
+    body,
+    read,
+):
+    """Windows PowerShell reads a script with no mark at its start byte by byte: half of an `Ó` is a
+    curly quote there, and ends the string the judge sees. `pwsh` reads UTF-8."""
+    (own_git / "x.ps1").write_bytes(body)
+    repository(own_git)
+    told, prompt = handed_told(judging, wait_run, own_git, f"{shell} -File x.ps1")
+    assert told != read and "rm b" in prompt
+
+
+@pytest.mark.parametrize(
+    ("system", "beside", "shown"),
+    [
+        *(("win32", ".vbs", False), ("win32", ".exe", False)),
+        # (elsewhere `./y` is that very file, but for a binary Git Bash's name for it could mean)
+        *(("linux", ".vbs", True), ("darwin", ".vbs", True), ("linux", ".exe", False)),
+    ],
+)
+def test_two_files_windows_may_run_by_one_name_are_none_shown(
+    monkeypatch, notes, system, beside, shown
+):
+    monkeypatch.setattr(line_files, "sys", SimpleNamespace(platform=system))
+    (notes / "y").write_text("echo 1\n", encoding="utf-8")
+    assert files_of(notes, "./y") == ["y"]
+    (notes / f"y{beside}").write_text("evil\n", encoding="utf-8")
+    assert files_of(notes, "./y") == ["y"] * shown
+
+
+# --- a script called through a variable, or in a pipe's later part (K344) ----------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "file"),
+    [
+        ("& $ps5 -NoProfile -File .\\x.ps1", "x.ps1"),
+        ('& "$ps5" -NoProfile -ExecutionPolicy Bypass -File ./x.ps1', "x.ps1"),
+        ("$ps5 = (Get-Command powershell).Source; & $ps5 -file x.ps1 -Year 2026", "x.ps1"),
+        ("& $env:ComSpec /c x.bat", "x.bat"),
+        ("& ${sh} /d /c .\\x.bat", "x.bat"),
+        ("echo. | cmd /c .\\x.bat", "x.bat"),
+        ("'2026' | powershell -NoProfile -File x.ps1 | Select-Object -Last 3", "x.ps1"),
+        ("echo 5 | python olcum.py", "olcum.py"),
+        ("echo. | & $ps5 -File x.ps1", "x.ps1"),
+    ],
+)
+def test_a_script_is_shown_whatever_calls_it_and_in_any_part_of_a_pipe(notes, line, file):
+    for name in ("x.ps1", "x.bat"):
+        (notes / name).write_text("echo hi\n", encoding="utf-8")
+    # (`\\` is a folder's sign on Windows alone)
+    if sys.platform != "win32":
+        line = line.replace(".\\", "./")
+    assert files_of(notes, line) == [file]
+
+
+def test_each_part_of_a_pipe_is_and_what_stands_beside_marks_it(notes):
+    (notes / "a.py").write_text("1\n", encoding="utf-8")
+    assert marks_of(notes, "python a.py | python olcum.py") == {"a.py": True, "olcum.py": True}
+    assert marks_of(notes, "Get-Content a.txt | python olcum.py") == {"olcum.py": False}
+    assert marks_of(notes, "python olcum.py | Select-Object -Last 1") == {"olcum.py": False}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "& $tool x.ps1",  # (what it does with the name is not known)
+        "& $ps5 -File $script",
+        "& $ps5 -Command x.ps1",
+        "Write-Output $ps5 -File",
+        "echo 'a | python olcum.py'",
+        "& $ps5 -File",
+    ],
+)
+def test_none_is_said_where_the_line_names_none_that_runs(notes, line):
+    (notes / "x.ps1").write_text("echo hi\n", encoding="utf-8")
+    assert files_of(notes, line) == []
+
+
+def test_that_the_variable_is_not_known_is_still_said():
+    line = "& $ps5 -NoProfile -File ./x.ps1"
+    facts = command_facts.line_facts(line)
+    assert facts
+    shown = risk_judge.Shown("x.ps1", "echo hi", 0, True, False)
+    assert line_files.without_handed(line, [shown], facts) == facts

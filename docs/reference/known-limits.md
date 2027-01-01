@@ -20,9 +20,11 @@ ordinary. It is a net, not a wall:
   [what never runs](../use/permissions.md#what-never-runs).
 - **Text can sway it.** Text aimed at the judge in a command, a program or an agent's earlier action may work. It never
   sees what a tool gave back (a file, a page, an output) but for a script of the project a command runs, and an agent can copy such text into what it writes.
-- **It sees only a part.** It reads the first 16,000 characters of a command (the first 4,000 where it
-  gave no answer on more), the first 4 KB of a script (one an
-  agent wrote, or one git has), and the agent's last 8 actions, 300 characters of each. It does not see what a program imports, a tool the agent changed
+- **It sees only a part.** It reads the first 32,000 characters of a command (the first 4,000 where it
+  gave no answer on more), the first 16 KB of a script (4 KB where it gave no answer on more; one an
+  agent wrote, or one git has), and the agent's last 8 actions, with up to 4 of the 300 before
+  them that name a file or folder of the command's, 300 characters of each. A name with no slash in the command
+  (`rm -rf trial`), or that a step names only through a variable, is not looked for. It does not see what a program imports, a tool the agent changed
   without writing it, or a file made by a command (`cp x.txt x.py`, `tar`, `git clone`, a download).
 - **Tests and builds run an agent's code with no judge.** `pytest`, `cargo build` and the like load a `conftest.py`, a test
   file, a plugin or a `build.rs` an agent wrote.
@@ -57,6 +59,9 @@ where the judge cannot look, it runs:
   that calls it.
 - **Code handed on** through `find -exec sh -c`, `script -c` or a git alias, a shutdown or a stop of KOLONİ hidden there,
   and a stop written unusually (`Stop-Process <id>` without `-Id`).
+- **A stop KOLONİ cannot read** (`Get-Process python | Stop-Process`, `kill $(cat x.pid)`) goes to the judge at Full
+  auto, told what KOLONİ runs as. If the judge wrongly calls it fine, KOLONİ and its agents may be stopped. Unlike the
+  others here it does not run where no judge reads it.
 - **Long lines**: past 16,000 characters, past a single command longer than 4,000, or past a first quote KOLONİ cannot
   read surely. The judge is told that the line was not read whole.
 - **`.koloni` itself**: `rm -rf *`, `git clean -fdx` and `rm -rf .koloni` delete your rules, specs and plans, and the
@@ -75,7 +80,7 @@ judge, told where the links lead. Your own test command does not go. What is not
 - a link that git does not track: one made by hand, by an unpacked archive, by a package's install script, or in a
   repository an agent cloned into the project;
 - a link pointed elsewhere at the very moment the command starts;
-- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 256,
+- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 4,096,
   and what a glob (`*/data.txt`) reaches.
 
 ??? note "More on links"
@@ -214,7 +219,23 @@ remote but by a push.
 - **At Full auto KOLONİ is asked nothing before Codex acts.** It reads secret files and KOLONİ's own data where its sandbox
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
-  own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.
+  own sandbox refused the internet. On **My own**, an agent that writes stays in the sandbox you set up; where
+  `localhost` is open to it there, so is the internet. Linux and macOS are not measured.
+- **A server on this computer** (`localhost`) is open to Codex's commands on Windows only, and not in every setup
+  ([which](../models/setup-cli.md#codex)).
+- **They reach every program on this computer that listens on `localhost`**, such as a database or a page of yours with
+  no password. KOLONİ's agent browser is one: a command could steer it through its debugging port, as Claude Code's
+  commands already can.
+- **KOLONİ's page answers a few things without its key**: the page itself, this guide, whether it is running, and the
+  files of a view or a project preview to whoever knows its address. All else needs the key,
+  but two doors with a secret of their own: the page's one-time opening code, and Claude Code's status line.
+- **Windows' own sandbox reads what you can read**, files that only your account may open too, such as keys in `~/.ssh`.
+  KOLONİ shuts its own data to it. The copy of the page's key that your browser keeps is not shut, nor the data of
+  another copy of KOLONİ on this computer.
+- **In the older sandbox, on My own**, KOLONİ's own data is shut too where `localhost` is open. Where it is not, Codex
+  can read that data as before.
+- **A command that reaches for an address that is not open to it** is ended at once in Windows' own sandbox, with no
+  output. Codex says "Network access to "example.com" was blocked: domain is not on the allowlist…" (exit -1).
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`

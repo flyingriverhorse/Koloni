@@ -75,7 +75,6 @@ ORDERS_LINES = 200
 ORDERS_FILES = 25
 LOOKED = " (KOLONİ looked at the first {lines} added lines of each {files})"
 NOT_FINISHED = "it did not finish"  # (why a way is out: `gate`)
-CHANGED_NOTHING = "it changed nothing"  # (`best_way._ways`)
 OUT = "{name} is out: {why}"
 # A name KOLONİ will not say as given, said by its place instead (`shown_name`).
 STAND_IN_NAME = "way {n}"

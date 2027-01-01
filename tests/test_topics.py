@@ -365,6 +365,38 @@ def test_of_two_earlier_agents_with_one_name_the_newer_is_meant(make_client, wai
         assert [e.agent_id for e in topics.continuable(session, later)] == [fresh["id"]]
 
 
+def test_an_older_namesake_is_named_with_its_handle_and_reached_by_it(
+    make_client, wait_run, project_dir
+):
+    client, model, pid, cid, first, old = two_turns_then(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(call("spawn_agent", {"role": "Coder", "task": "NEW-TASK other work"}, "s2")),
+            text("made again"),
+        ],
+    )
+    snap, second = turn(client, wait_run, cid, SECOND)
+    fresh = next(a for a in agents_of(snap, second["id"]) if a["name"] == "Coder")
+    handle = f"Coder #{old['id'][:6]}"
+    model.by_agent["Lead"] += [
+        GO_ON,
+        step(call("message_agent", {"to": handle, "message": "and you"}, "m2")),
+        text("done"),
+    ]
+    # (this turn has a Coder by then: the first one goes on under the next free name)
+    model.by_agent["Coder 2"] = [text("the first one's words")]
+    snap, third = turn(client, wait_run, cid, THIRD)
+    plain, by_handle = calls_of(snap, third["id"], "message_agent")
+    said = f"This is the Coder of turn 2; an older one is {handle}. "
+    assert plain[0] == "succeeded" and plain[1].startswith(said), plain
+    assert by_handle[0] == "succeeded" and "the first one's words" in by_handle[1], by_handle
+    assert "an older one" not in by_handle[1]
+    went_on = {a["name"]: a["continues_id"] for a in agents_of(snap, third["id"])}
+    assert (went_on["Coder"], went_on["Coder 2"]) == (fresh["id"], old["id"])
+
+
 # --- no way into another topic, conversation or project ----------------------------------------
 
 
@@ -623,12 +655,15 @@ def size_of(request):
 def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
-    from app.agent import ASK_NOT_REPORT, TRUST_RECORD
-    from app.agent.context_mixin import NO_CHANGE_TOLD
-    from app.agent.words import OWN_TESTS, looked_at
     from app.executors.host import SHELL_WRITES
-    from app.teams.handoff import REPORT_PROMPT
-    from app.toolbox.tools_at_work import REMEMBER_PROMPT
+    from app.told.everyone import (
+        NO_CHANGE_TOLD,
+        REMEMBER_PROMPT,
+        SHELL_REFUSED,
+        TRUST_RECORD,
+        looked_at,
+    )
+    from app.told.sub_agents import ASK_NOT_REPORT, OWN_TESTS, REPORT_PROMPT
 
     # (tight on purpose: the newest link just fits; grown with the prompts, B-109 - B-182's line and B-192's,
     # and twice B-321's 77 characters on a refusal, B-324's shell line, K-devir-1's report
@@ -649,6 +684,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
+        + 2 * len(SHELL_REFUSED)
         + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(told) + 2)
         + len(REMEMBER_PROMPT)
         # (0.2.3: the filler grew two phrases, and each link names the Orchestrator, no longer the
@@ -678,10 +714,19 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # here: the chain then fit whole, so the filler grew two phrases, and the budget with them:
         # 700 to 1300 pass)
         + 1000
+        # (0.2.5: who opens agents is told to judge each finding, and to mend in one go, some 650
+        # characters more: 800 to 1000 pass)
+        + 900
+        # (0.2.5: OWN_TESTS lost 180 characters, counted twice above, and a sentence on the pictures
+        # came after it)
+        + 240
+        # (0.2.5: the words on findings got shorter: the chain then fit whole, so the filler grew two
+        # phrases, and the budget with them: 200 to 400 pass)
+        + 300
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.
-    filler = " lorem ipsum dolor sit amet" * 28
+    filler = " lorem ipsum dolor sit amet" * 30
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),
@@ -834,7 +879,7 @@ def test_nothing_of_an_earlier_topic_reaches_the_lead_of_a_new_one(
     assert "Earlier topics" not in going_on
     turn(client, wait_run, cid, THIRD, new_topic=True)
     (fresh,) = sent_to(model, THIRD)
-    from app.agent.words import REVIEW_YOURS
+    from app.told.orchestrator import REVIEW_YOURS
 
     # (what every Orchestrator is told of a Reviewer it opens names read_file: no earlier call)
     told = json.loads(fresh)

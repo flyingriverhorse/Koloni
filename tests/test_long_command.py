@@ -15,15 +15,11 @@ from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks
 from app.db.models import Command, Event, Message, ToolCall
 from app.judge import injection
-from app.llm.model_native import (
-    CLAUDE_RULES,
-    NATIVE_RULES,
-    CodexNativeClient,
-    CopilotNativeClient,
-)
+from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.shapes.serialize import message_out
 from app.shell import command_runner
 from app.shell.commands import OutputMask
+from app.told.clis import CLAUDE_RULES, NATIVE_RULES
 from tests.keyed import OWN
 from tests.test_native_agent import native_app, start, wait_run  # noqa: F401  (fixtures)
 from tests.test_outlive_scenarios import until_true

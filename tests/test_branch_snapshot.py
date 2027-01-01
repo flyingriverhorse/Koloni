@@ -15,8 +15,8 @@ from app.agent import (
     FROM_HEAD,
     PR_SNAPSHOT,
 )
-from app.agent.ctx import GIT_BEGAN
 from app.agent.take_in_texts import BEGAN_FACT, FROM_HEAD_FACT
+from app.told.sub_agents import GIT_BEGAN
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate

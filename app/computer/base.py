@@ -60,8 +60,9 @@ class Target:
     # The process that shows the window and those above it, nearest first: (id, when it started).
     line: list[tuple[int, int]] = field(default_factory=list)
     # A terminal's that is handed the consoles of programs it did not start: the process each
-    # console it shows was made for, as in `line`.
-    consoles: list[tuple[int, int]] = field(default_factory=list)
+    # console it shows says for its own, as in `line`, and whether that is the program in it, not
+    # the helper that serves the console.
+    consoles: list[tuple[int, int, bool]] = field(default_factory=list)
     shell: bool = False  # what is typed into it runs as a command (a terminal, a Run box)
     system: bool = False  # the system's own prompt for a password or an administrator's yes
     hosts_koloni: bool = False  # the terminal (an editor's too) KOLONİ itself runs in

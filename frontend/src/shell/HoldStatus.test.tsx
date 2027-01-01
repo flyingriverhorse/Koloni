@@ -16,7 +16,7 @@ const bar = (onOpen: (id: string) => void = () => {}) => (
     every={60_000}
     place={null}
     onOpen={onOpen}
-    projects={[]}
+    onChats={() => {}}
     projectId={null}
   />
 )

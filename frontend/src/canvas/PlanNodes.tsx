@@ -1,17 +1,21 @@
 import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
+import { FoundList } from '../agents/FoundList'
+import { FoundMark } from '../agents/FoundMark'
+import { FEW, outcomes, tight } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { type Holds, saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Worker } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
+import type { Gone } from './wentOn'
 
 /** How a step stands, to who cannot see its frame. */
 const LOOKS: Record<StepLook, string> = {
   wait: 'waits',
-  begun: 'not ticked',
+  begun: 'begun',
   run: 'at work',
   asks: 'waits for you',
   done: 'done',
@@ -38,12 +42,29 @@ export function hangsFrom(team: Worker[], at: number): number {
   return beside < 0 || team[beside].under < team[at].under ? 10 : (at - beside) * CREW - 22
 }
 
+/** How many letters of what was found an agent's box has room for (canvas.css `.step-found`). */
+const ROOM = 40
+
+/** What is cut off, and why some of what was found was left. */
+const titled = (words: string, whys?: string) => (whys ? `${words}\n${whys}` : words)
+
 const wayClass = ({ way }: Worker) => (way ? ` way${way.taken ? ' way-taken' : way.left ? ' way-left' : ''}` : '')
 
 const HoldsOf = ({ short, whole, misses }: Holds) => (
   <span className="way-holds" title={`${whole}.${misses.length ? ` Not: ${misses.join('; ')}` : ''}`}>
     {short}
     <span className="visually-hidden"> hold</span>
+  </span>
+)
+
+/** What was found, in one line of its box: without how many it was, where that has no room. */
+const fitted = (line: string) => (tight(line, ROOM).length > ROOM ? outcomes(line) : tight(line, ROOM))
+
+/** What it does now or came to: what it found, with its mark. */
+const Line = ({ line, found, looks, whys }: Worker) => (
+  <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ? `${line}\n${looks}` : line, whys)}>
+    {found && <FoundMark look={found} />}
+    {found ? fitted(line) : line}
   </span>
 )
 
@@ -83,9 +104,7 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
           {way.what}
         </span>
       )}
-      <span className="step-said" title={agent.line}>
-        {agent.line}
-      </span>
+      <Line {...agent} />
       {way?.taken && (
         <span className="step-said way-why" title={saidOf(way)}>
           {saidOf(way)}
@@ -124,24 +143,35 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
             </g>
           ))}
       </svg>
-      {lines.map(({ from, to, found, past, said: some, out }) => {
-        const said = past ?? some ?? `${found} finding${found === 1 ? '' : 's'}`
-        const words = `${said.slice(`${found} `.length)} back to ${team[rowOf(to)].name}`
+      {lines.map(({ from, to, found, past, said, whys, out }) => {
+        const words = `${past ?? said}, back to ${team[rowOf(to)].name}`
         return (
           <span
             key={`${from}>${to}`}
             className={`step-back-count${past ? ' edge-arc-past' : ''}`}
             style={{ top: out }}
-            title={`${found} ${words}`}
+            title={titled(words, whys)}
           >
-            {found}
-            <span className="visually-hidden"> {words}</span>
+            <span aria-hidden>{found}</span>
+            <span className="visually-hidden">{words}</span>
           </span>
         )
       })}
     </>
   )
 }
+
+/** One that was on the step and works on another now: what it did here stays. */
+const GoneRow = ({ one }: { one: Gone }) => (
+  <span className="step-try" title={titled(`${one.line || 'No word of it'}. Went on with step ${one.to}`, one.whys)}>
+    <Robot size={12} aria-hidden />
+    <span className="step-gone-name">{one.name}</span>
+    <span className="step-gone">
+      {one.found && <FoundMark look={one.found} />}
+      {one.short || one.line || `went on with step ${one.to}`}
+    </span>
+  </span>
+)
 
 function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
   const icon: ReactNode =
@@ -157,7 +187,7 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, team, back, said, line, lost, more } = data
+  const { n, name, look, team, back, said, line, lost, more, gone } = data
   return (
     <>
       <Doors />
@@ -180,6 +210,9 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
           </span>
         )}
         {more > 0 && <span className="step-said">and {more} more</span>}
+        {gone.map(one => (
+          <GoneRow key={one.id} one={one} />
+        ))}
       </button>
       {team.length > 0 && (
         <div className="step-crew">
@@ -194,11 +227,14 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
 }
 
 /** When all of it is done, as the Orchestrator said it, and what it says showed each. */
-export function GoalNode({ data: { points, over, measured } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
+export function GoalNode({
+  data: { points, over, undone, measured, found },
+}: NodeProps<Node<GoalData & Record<string, unknown>>>) {
   return (
     <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
       <Doors />
       <b>{over ? 'Done: what you asked for, and how it is known' : 'It is done when'}</b>
+      {over && undone && <small>Some of this work was undone since.</small>}
       <ul>
         {points.map(({ point, met, shown_by: shown }, i) => (
           <li key={i} className={met ? 'plan-met' : over ? 'plan-unmet' : undefined}>
@@ -211,6 +247,7 @@ export function GoalNode({ data: { points, over, measured } }: NodeProps<Node<Go
           </li>
         ))}
       </ul>
+      <FoundList rows={found} most={FEW} />
       <small>In the Orchestrator’s words{measured ? '' : ': KOLONİ did not measure it'}.</small>
     </div>
   )

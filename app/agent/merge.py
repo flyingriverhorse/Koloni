@@ -543,6 +543,17 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     return None, recorded, part
 
 
+def work_of(session, agent_id: str) -> str:
+    """The agent whose work one goes on with: itself, where it has a card; else the last before it
+    that has one - one that changed nothing left none, and its work where it was (`_still_left`)."""
+    one = session.get(Agent, agent_id)
+    while one is not None:
+        if session.scalar(select(Merge.id).where(Merge.agent_id == one.id).limit(1)):
+            return one.id
+        one = session.get(Agent, one.continues_id) if one.continues_id else None
+    return agent_id
+
+
 def waiting_branch(merge: Merge) -> dict | None:
     """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
     copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
@@ -855,6 +866,30 @@ def _on_ref(session) -> tuple[list[str], list[str]]:
             ids.append(merge.id)
             line.extend(_line_on_record(session, merge.agent_id))
     return ids, line
+
+
+def merged_branches(session, where) -> dict[str, str | None]:
+    """The branches KOLONİ merged into the project, by take_in or a click, each with its commit, of
+    the conversations `where` says. Whenever it was: an agent sent on in a later answer still names
+    a branch that came in, and was deleted, in an earlier one. A name used again is as its newest
+    work ended. Not one sent as a pull request, nor one put in with no commit: those are not
+    merged, whatever way an old card stored."""
+    newest = {
+        branch["name"]: (status, commit or {})
+        for branch, status, commit in session.execute(
+            select(Merge.branch, Merge.status, Merge.commit)
+            .join(Run, Run.id == Merge.run_id)
+            .join(Conversation, Conversation.id == Run.conversation_id)
+            .where(where)
+            .order_by(Merge.created_at)
+        )
+        if (branch or {}).get("name")
+    }
+    return {
+        name: commit.get("sha")
+        for name, (status, commit) in newest.items()
+        if status == "applied" and commit.get("state") not in ("pull_request", "put_in")
+    }
 
 
 def _line_on_record(session, owner: str) -> list[str]:
@@ -1337,7 +1372,7 @@ def _went_on_said(session, merges: list[Merge]) -> list[str]:
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
     on Work, or nowhere - from its file changes and merges. None for a turn that changed
-    no file anywhere.
+    no file anywhere, or only files under `.koloni/` and took them back.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
     the project is on no record - said as commands that ran in it, or a file it put back as none."""
     records = session.scalars(
@@ -1352,6 +1387,13 @@ def landed(session, run_id: str) -> str | None:
     drawn = _drawn_in_project(session, run_id)
     if not changes and not merges and not drawn:
         return None
+    # (the Orchestrator's own scratch files: taken back, they are no news - the user's Undo is)
+    scratch = {
+        c.path
+        for c in changes
+        if c.path.replace("\\", "/").removeprefix("./").casefold().startswith(".koloni/")
+    } - {c.path for c in changes if c.status == "reverted"}
+    only_scratch = not merges and not drawn and all(c.path in scratch for c in changes)
     # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
     changes, beside = apart(changes)
     back = {
@@ -1400,7 +1442,10 @@ def landed(session, run_id: str) -> str | None:
         return " ".join(said)
     was_in = {change.path for change in changes if change.status == "reverted"} | recorded | back
     if gone := sorted(was_in - set(went)):  # (taken in, then changed back: none of it stands)
-        return f"Nothing of this answer is in the project now: {_named(gone)} changed back."
-    if _ran_in_project(session, run_id):
-        return "No file change on record reached the project, but commands ran in it."
-    return "Nothing reached the project."
+        if real := [path for path in gone if path not in scratch]:
+            return f"Nothing of this answer is in the project now: {_named(real)} changed back."
+        if only_scratch:
+            return None
+    ran = _ran_in_project(session, run_id)
+    ran_said = "No file change on record reached the project, but commands ran in it."
+    return ran_said if ran else "Nothing reached the project."

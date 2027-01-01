@@ -299,6 +299,62 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     assert landed(snap) == ["Nothing of this answer is in the project now: hello.py changed back."]
 
 
+@pytest.mark.parametrize(
+    ("touched", "command", "expected"),
+    [
+        (
+            ["hello.py", ".koloni/k1/c.py"],
+            False,
+            ["Nothing of this answer is in the project now: hello.py changed back."],
+        ),
+        ([".KOLONI/k1/c.py"], False, []),
+        ([".koloni/k1/c.py"], True, []),
+    ],
+)
+def test_the_orchestrators_own_files_under_koloni_taken_back_are_not_named(
+    make_client, wait_run, project_dir, touched, command, expected
+):
+    from tests.fakes import Script, ScriptedExecutor
+
+    steps = []
+    for i, path in enumerate(touched):
+        file = project_dir / path
+        if not file.exists():
+            file.parent.mkdir(parents=True)
+            file.write_text("print('hi')\n", newline="\n")
+        steps += [
+            step(call("read_file", {"path": path}, f"r{i}")),
+            step(write(path, "print('yo')\n", id=f"a{i}")),
+            step(write(path, "print('hi')\n", id=f"b{i}")),
+        ]
+    if command:
+        steps.append(step(call("run_command", {"command": "python make.py"}, "rc")))
+    client, _model = make_client(
+        {"Lead": [*steps, text("all done")]},
+        executor=ScriptedExecutor([Script(["made\n"])]),
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["file_changes"]] == ["applied"] * (2 * len(touched))
+    assert landed(snap) == expected
+
+
+def test_an_undone_file_under_koloni_is_still_said_under_its_answer(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {"Lead": [step(write(".koloni/k1/c.py", "c = 1\n")), text("written")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["In the project: .koloni/k1/c.py (+1 −0)."]
+    ((change),) = snap["file_changes"]
+    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
+    assert landed(client.get(f"/api/conversations/{cid}").json()) == [
+        "Nothing of this answer is in the project now: .koloni/k1/c.py changed back."
+    ]
+
+
 def test_what_went_in_is_read_from_first_record_to_last_and_named_three_with_one_total():
     from app.agent.merge import _in_the_project, _went_in
     from app.db.models import FileChange

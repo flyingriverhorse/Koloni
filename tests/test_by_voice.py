@@ -6,9 +6,9 @@ from datetime import datetime
 
 from app.agent import push_words
 from app.agent.lead_questions import answers_at
-from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE, MAY_GO_ON
 from app.judge import push_ask
 from app.judge.push_ask import Said
+from app.told.orchestrator import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE, MAY_GO_ON
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)

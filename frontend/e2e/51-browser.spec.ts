@@ -38,8 +38,11 @@ test('the agent opens a page of the project in its browser; its screenshot is un
   const served = await page.request.get(src)
   expect(served.ok()).toBe(true)
   expect(served.headers()['content-type']).toBe('image/png')
-  // And beside the chat: the Workspace window opened by itself at the newest screenshot (the live view).
+  // And beside the chat on a tab of its own, marked, not in front by itself (K346); a click shows it.
   const files = page.locator('#files-window')
+  const tab = page.getByRole('tab', { name: /\.png/ })
+  await expect(tab).toHaveAttribute('aria-selected', 'false')
+  await tab.click()
   await expect(files).toBeVisible()
   await expect(files.locator('img.view-image')).toBeVisible()
   await shot(page, '51-browser-step-and-view')

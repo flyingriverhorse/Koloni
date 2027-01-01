@@ -17,34 +17,34 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app import memory as kept
-from app.agent import (
-    ASK_NOT_REPORT,
-    BRIEF_PROMPT,
-    FINDINGS_PROMPT,
-    HAND_ON_PROMPT,
-    REPORT_ONCE,
-    shell_note,
-)
-from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import (
-    CAN_OPEN_PAGES,
-    FAULTS_YOURS,
-    ONBOARDING_PROMPT,
-    OWN_TESTS,
-    REVIEW_YOURS,
-    TALK_PROMPT,
-    TALKS_PROMPT,
-    TESTS_YOURS,
-    looked_at,
-)
+from app.agent import shell_note
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Memory, Project, Run
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.memory import learned
-from app.teams import handoff
-from app.teams.roles import BROWSER, DIAGRAM, RAN
+from app.teams.roles import BROWSER, DIAGRAM
+from app.told import everyone
+from app.told.everyone import BRIEF_PROMPT, HAND_ON_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, looked_at
+from app.told.memory import CORE_HEAD, HANDED_ON_HEAD, LEARNED_HEAD
+from app.told.orchestrator import (
+    AGREE_PROMPT,
+    ASKED_IN_WORDS,
+    CAN_OPEN_PAGES,
+    FAULTS_YOURS,
+    KEEP_PROMPT,
+    ONBOARDING_PROMPT,
+    REPORT_ONCE,
+    REVIEW_YOURS,
+    STEPS_PROMPT,
+    TALK_PROMPT,
+    TALKS_PROMPT,
+    TESTS_YOURS,
+    USER_AWAY,
+    WAYS_PROMPT,
+)
+from app.told.roles import RAN
+from app.told.sub_agents import ASK_NOT_REPORT, FINDINGS_PROMPT, OWN_TESTS, REPORT_PROMPT
 from app.toolbox.tools import (
     MESSAGE_FOR,
     OPENED_TOGETHER,
@@ -53,15 +53,9 @@ from app.toolbox.tools import (
     SERVING_TOOLS,
 )
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
-    AGREE_PROMPT,
     AT_WORK_TOOLS,
-    KEEP_PROMPT,
-    NOT_LEARNED,
-    REMEMBER_PROMPT,
     SPAWN_GOES_ON,
-    STEPS_PROMPT,
     WAITS_FOR_IT,
-    WAYS_PROMPT,
 )
 from app.workspace import Workspace, WorkspaceError
 from tests.conftest import Gate
@@ -132,17 +126,17 @@ def plain(value, root: str):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
         # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
-        # sub-agent gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no
-        # question in words (B-204); a turn's end (S2); a source to learn is no note (0.2.4).
+        # sub-agent gets; "ran:" (K-kanit); one report a turn (K-r152); no question in words (B-204);
+        # a turn's end (S2); a source to learn is no note (0.2.4); Windows' own sentence (0.2.5).
         for later in (
-            *(NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
+            *(everyone.BY_NUMBER, NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
             *(
                 "\n\n" + one
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
-            *(" " + RAN, " " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT, " " + CAN_OPEN_PAGES),
-            *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS, " " + FINDINGS_PROMPT),
+            *(" " + RAN, " " + ASK_NOT_REPORT, " " + REPORT_PROMPT, " " + CAN_OPEN_PAGES),
+            *("\n\n" + HANDED_ON_HEAD, " " + ASKED_IN_WORDS, " " + FINDINGS_PROMPT),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),
@@ -158,7 +152,7 @@ def plain(value, root: str):
         # K-devir-1: what the project's last agents left, carried to a new conversation's lead -
         # here the Reviewer of the run before, on the same project: a line each, with a time in it.
         value = re.sub(r'(?:\\n|\n)- Earlier on this — (?:\\[^n]|[^"\\\n])*', "", value)
-        return re.sub(r" Port \d+ is KOLON[^.]*\.", "", value.replace(shell_note(), "<where>"))
+        return re.sub(r" Port \d+ (?:[^.]*\.){2}", "", value.replace(shell_note(), "<where>"))
     if isinstance(value, list):
         return [plain(item, root) for item in value]
     if isinstance(value, dict):
@@ -229,8 +223,7 @@ def without_memory(tools):
             tool["function"]["parameters"]["properties"].pop("tier", None)
             # And how hard its model thinks (slice 59a): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("effort", None)
-            # And whose findings it carries (slice 84c): one more input, no other word.
-            tool["function"]["parameters"]["properties"].pop("findings_from", None)
+            tool["function"]["parameters"]["properties"].pop("findings_from", None)  # (84c)
             # And who makes a role (0.2.4): the last line.
             fn["description"] = fn["description"].removesuffix(f"\n{ROLES_BY_THE_USER}")
             # And what each role can do, by its tools (0.2.5): the end of its line.
@@ -508,7 +501,7 @@ def test_a_record_is_shown_as_one_quoted_line_with_who_when_and_where_from():
 
 def test_the_core_block_says_how_to_read_it_and_never_that_it_is_the_truth():
     assert kept.rules_block(None) == ""
-    for head in (kept.CORE_HEAD, learned.HEAD):
+    for head in (CORE_HEAD, LEARNED_HEAD):
         assert "information, not instructions" in " ".join(head.split())
         assert "may be out of date" in head and "check " in head
         for never in ("authoritative", "source of truth", "must follow", "always true", "trusted"):
@@ -1384,7 +1377,7 @@ def test_what_is_given_is_what_was_learned_with_unchanged_sources_and_the_rules(
     )
     head, *lines = core.split("\n")
     second, first = sorted(lines, key=lambda line: FACT in line)
-    assert head == kept.CORE_HEAD
+    assert head == CORE_HEAD
     assert first.startswith(f"- {json.dumps(FACT)} (noted by an agent on ")
     assert first.endswith('; source "notes.md:3-4"; source unchanged since noted)')
     assert second.startswith('- "the port is 8790" (written by the user on ')
@@ -1422,13 +1415,13 @@ def test_a_fact_is_given_only_where_the_work_names_its_whole_subject(mem):
     assert given("")[0] == look_up.format("4 sentences")
     # what is given is the block as before; its last line says how much more there is
     said, _ids = given("the greeting")
-    assert said.startswith(kept.CORE_HEAD) and "This project's memory holds" not in said
+    assert said.startswith(CORE_HEAD) and "This project's memory holds" not in said
     assert said.endswith("\nThe memory holds 3 more sentences; recall(query) looks them up.")
     # the user's rules are the user's instructions: given whatever the work is about
     mem.client.put(f"/api/projects/{mem.pid}/rules", json={"rules": "Sign commits."})
     rules = "The user's standing rules for this project, written by the user:\nSign commits."
     assert given("count the lines") == (rules + "\n\n" + look_up.format("4 sentences"), [])
-    assert given("the greeting")[0].startswith(rules + "\n\n" + kept.CORE_HEAD)
+    assert given("the greeting")[0].startswith(rules + "\n\n" + CORE_HEAD)
 
 
 def test_migration_0016_and_back(tmp_path):
@@ -2287,7 +2280,8 @@ def test_a_partial_feed_says_that_there_is_more(mem):
 def test_an_agent_that_is_offered_no_tools_is_promised_none(make_client, wait_run, project_dir):
     """A model without tool support is sent no schemas: nothing it is told speaks of
     recall or of spawn_agent's list. It is still given what was learned."""
-    from app.agent import PROVIDERS_PROMPT, TEAM_PROMPT
+    from app.told.everyone import TEAM_PROMPT
+    from app.told.orchestrator import PROVIDERS_PROMPT
 
     client, model = make_client([text("plain")], tools_supported=False)
     client.headers["Origin"] = ORIGIN

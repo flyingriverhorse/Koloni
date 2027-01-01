@@ -299,25 +299,6 @@
   background: var(--accent-soft);
 }
 
-/* The state's chats: a long list scrolls by itself, so what stands under it stays in reach. */
-.now-chats {
-  flex: none;
-  max-height: min(40vh, 320px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* (Inside the row: the list would cut a focus ring at its sides.) */
-.now-chats .folder-row {
-  outline-offset: -2px;
-}
-
-.now-chats .folder-row-name > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* --- the projects' tabs (slices 86d, 86e) --------------------------------------------------- */
 
 /* The open one holds its project's name and its chat's; each other its name and, in words, that a chat of it waits. How many

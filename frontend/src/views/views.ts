@@ -64,6 +64,14 @@ const OPENED = new Set('.pdf .docx .xlsx .pptx .png .jpg .jpeg .gif .webp .bmp'.
 /** Whether Open is offered for a file: its last suffix, in any case, is a document's. */
 export const opensAsDocument = (path: string) => OPENED.has(/\.[^./\\]+$/.exec(path)?.[0].toLowerCase() ?? '')
 
+/** In KOLONİ's own folders or git's; and a picture its browser saved for you there. */
+const KEPT_APART = /(^|\/)(\.git|\.koloni\/(worktrees|copies|browser))(\/|$)/i
+const ownShot = (path: string) =>
+  /^\.koloni\/browser\/shots\/[^/]+$/.test(path) && /\.(png|jpe?g|gif|webp|bmp)$/i.test(path)
+/** Whether Show in folder and Open are offered for a file: one the server hands on (`app/workspace/opening.py` `located`
+ *  decides; a name with a comma, or a file with a second name, it refuses there, with why). */
+export const handedOn = (path: string) => !outside(path) && (!KEPT_APART.test(path) || ownShot(path))
+
 /** A server an agent's command keeps running (slice 42b): its page, live, under Previews. */
 export interface Served {
   id: string

@@ -9,11 +9,11 @@ import subprocess
 import pytest
 
 from app.agent import MAX_WHAT, REPORT_SCHEMA, _handed_findings
-from app.agent.summary import LOOK_AGAIN
 from app.llm import model_native
 from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
 from app.llm.model_native import ClaudeNativeClient, schema_errors
+from app.told.sub_agents import LOOK_AGAIN
 from tests.test_agent_talk import message
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
@@ -249,8 +249,8 @@ def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
                     "role": "coder",
                     "blocking": False,
                 },
-                {"what": "test_x fails", "kind": "code", "role": "Coder", "blocking": False},
-                {"what": "a nicer name", "kind": "code", "role": "Wizard", "blocking": False},
+                {"what": "test_x fails", "kind": "test", "role": "Coder", "blocking": False},
+                {"what": "a nicer error", "kind": "code", "role": "Wizard", "blocking": False},
                 {"what": "x" * 5000, "kind": "docs", "role": "Coder", "blocking": True},
             ],
             "checked": "nothing",
@@ -260,7 +260,7 @@ def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     )
     assert [f["blocking"] for f in found] == [True, True, False, True]
     assert found[0]["role"] == "Coder" and found[2]["role"] is None
-    assert found[3]["what"] == "x" * MAX_WHAT
+    assert found[3]["what"] == "x" * (MAX_WHAT - 1) + "…"
     assert before == ["old test"]
     assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], [])
 

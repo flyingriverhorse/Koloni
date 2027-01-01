@@ -752,11 +752,12 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
     // (The Coder it was handed to is at work on it.)
     expect(look('findings:v>c')).toEqual([
       'react-flow__edge react-flow__edge-lane edge-findings nopan animated selectable',
-      'stroke: var(--warn); stroke-width: 2; stroke-dasharray: 8 3;',
+      'stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 3;',
       true,
       null,
     ])
     expect(screen.getByText('1 finding')).toHaveClass('edge-arc')
+    expect(within(screen.getByText('1 finding')).getByRole('img', { name: 'Being mended' })).toBeInTheDocument()
     expect(screen.getByText('back to Coder')).toHaveClass('visually-hidden')
     // (The Tester waits for the Coder two cards up its column: round their right, arrowed into the Coder's side.)
     expect(look('waits:agent:w>agent:c')).toEqual([
@@ -778,7 +779,7 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
     await waitFor(() => expect(look('findings:v>c')[0]).toContain('edge-lit'))
     expect(look('findings:v>c').slice(0, 2)).toEqual([
       'react-flow__edge react-flow__edge-lane edge-findings edge-lit nopan animated selectable',
-      'stroke: var(--warn); stroke-width: 3; stroke-dasharray: 8 3;',
+      'stroke: var(--accent); stroke-width: 3; stroke-dasharray: 8 3;',
     ])
     expect(look('waits:agent:w>agent:c')[0]).toBe(
       'react-flow__edge react-flow__edge-lane edge-waits edge-faded nopan selectable',

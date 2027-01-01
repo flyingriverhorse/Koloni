@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import ALONGSIDE, recover_copies
+from app.agent import recover_copies
 from app.db.models import Agent
 from app.shell.command_facts import line_facts
 from app.shell.commands import (
@@ -34,6 +34,7 @@ from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
 from app.shell.commands import _stops_koloni as stops_koloni
 from app.shell.web_reach import web_off_reason
+from app.told.sub_agents import ALONGSIDE
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
 from tests.conftest import scaled
@@ -906,8 +907,7 @@ def test_what_leads_in_hides_nothing_that_runs_and_a_quoted_value_runs_nothing()
     assert line in readings(line) and joined(line) in readings(line)
 
 
-# Bash runs what a backtick pair holds, in double quotes too: a message holding one is no message
-# (review round 4).
+# Bash runs what a backtick pair holds, in double quotes too: a message holding one is no message.
 @pytest.mark.parametrize(
     "command",
     [

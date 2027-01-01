@@ -157,8 +157,8 @@ may judge better or worse, and what KOLONİ tells the judge has grown since.
 - **It can be misled.** Text written to steer it, in a command or in a program an agent wrote, is marked as data
   but can still sway it.
 - **Where it cannot look, the command runs**, all but the one that [measures a way](best-way.md#what-is-measured) whose agent is
-  Native. With the judge switched off, everything but a push KOLONİ can read and [what never runs](#what-never-runs) runs too.
-- **It reads a script only in part**: the first 4 KB, and not what the script imports. An ordinary `pytest -q` runs the
+  Native, and [a stop KOLONİ cannot read](permissions-reference.md#a-stop-koloni-cannot-read). With the judge switched off, everything but a push KOLONİ can read and [what never runs](#what-never-runs) runs too.
+- **It reads a script only in part**: the first 16 KB, and not what the script imports. An ordinary `pytest -q` runs the
   test code an agent wrote with no judge.
 - **Nothing undoes a delete or a send.** A delete of the whole folder (`rm -rf *`) is the judge's decision too.
 - **It does not look at the own tools of a CLI run Native.**

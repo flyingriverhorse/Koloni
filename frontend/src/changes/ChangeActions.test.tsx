@@ -29,7 +29,7 @@ test.each([
   // Also what an approved change becomes when its turn ends before it is made: not "Rejected".
   [
     'discarded',
-    'Discarded — never made in the project: its working copy was thrown away, or you approved it and the work ended before it was made',
+    'Never made in the project: its working copy was thrown away, or you approved it and the work ended before it was made',
   ],
 ] as const)('a %s change has no buttons and says "%s"', (status, label) => {
   render(<ChangeActions change={fileChange('f', 'r', { status })} onRevert={vi.fn()} />)

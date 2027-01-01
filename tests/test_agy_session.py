@@ -18,7 +18,7 @@ from app.llm.model_agy import NO_SESSION, USE_KOLONIS
 from app.llm.providers import ask_once
 from app.main import create_app
 from app.shell.command_facts import KOLONI_DATA
-from app.toolbox.tools_at_work import STEPS_PROMPT
+from app.told.orchestrator import STEPS_PROMPT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import FAKE, SKIP, read_record

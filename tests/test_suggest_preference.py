@@ -10,6 +10,7 @@ import pytest
 from app import memory as kept
 from app.db.models import Message, Project, UserPreferences
 from app.memory import preference_words
+from app.told.memory import NOTED_HEAD, SAID_HEAD
 from app.toolbox.tools_at_work import NOT_OPEN, SUGGESTED
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -374,7 +375,7 @@ def test_a_push_or_words_shown_are_added_unconfirmed(make_client, wait_run, proj
     with client.app.state.session_factory() as session:
         given = preference_words.given(session, session.get_one(Project, pid))
     (block,) = [one for one in given if one]
-    head = preference_words.NOTED_HEAD if label in SHOWN_LABELS else preference_words.SAID_HEAD
+    head = NOTED_HEAD if label in SHOWN_LABELS else SAID_HEAD
     assert block == f"{head}\n{line}"
 
 

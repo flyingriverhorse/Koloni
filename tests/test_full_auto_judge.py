@@ -319,7 +319,7 @@ def test_the_judge_reads_the_agents_program_cut_and_its_actions_not_its_words_no
     # (0.1.10, as Claude Code's auto mode: the user's words and the agent's actions - its tool
     # calls by name and arguments -, never what a tool gave back: a file it read, a command's output)
     (project_dir / "notes.md").write_text("FILE-TEXT-7731\n", encoding="utf-8")
-    program = "print(1)\n" + "#" * 5000 + "\nTAIL-7731\n"
+    program = "print(1)\n" + "#" * risk_judge.PROGRAM_BYTES + "\nTAIL-7731\n"
     client, _lead, judge, _executor = judging(
         [
             step(call("read_file", {"path": "notes.md"}, "r1")),
@@ -852,9 +852,7 @@ def test_a_failure_in_the_gate_itself_runs_it_unasked(judging, wait_run, project
     def broken(*_args, **_more):
         raise KeyError("a bug")
 
-    monkeypatch.setattr(
-        "app.agent.risk_judge_mixin.RiskJudgeMixin._risk_earlier", staticmethod(broken)
-    )
+    monkeypatch.setattr("app.agent.risk_judge_mixin.RiskJudgeMixin._not_asked", broken)
     client, _lead, judge, executor = judging([cmd("python gen.py"), text("left")], [], [Script([])])
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -889,7 +887,7 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
 ):
     # (Q1, the owner: a line too long is shown cut, words that read like orders are a fact - the
     # judge is asked and told so; never a refusal of KOLONİ's)
-    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 5 + "echo " + "y" * 1001
+    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 10 + "echo " + "y" * 1001
     steps = [write("gen.py", planted), cmd("python gen.py")] if planted else [cmd(long)]
     client, _lead, judge, executor = judging([*steps, text("left")], [said("risky")], [])
     _, cid, run_id = go(client, project_dir)

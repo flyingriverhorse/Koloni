@@ -21,18 +21,9 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     ANSWER_STEERED,
-    ANSWERED_BY_VOICE,
-    BY_VOICE,
-    GOES_ON,
-    GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
-    MAY_GO_ON,
     OF_THE_USER,
     READY_FOR_YOU,
-    SAY_AS_ASKED,
-    SAY_IN,
-    SAY_PROMPT,
-    SAY_STYLE,
     TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
@@ -51,8 +42,20 @@ from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
+from app.told.everyone import SAID_AGAIN
+from app.told.orchestrator import (
+    ANSWERED_BY_VOICE,
+    BY_VOICE,
+    GOES_ON,
+    GOES_ON_HERE,
+    MAY_GO_ON,
+    SAY_AS_ASKED,
+    SAY_IN,
+    SAY_PROMPT,
+    SAY_STYLE,
+)
 from app.toolbox.tools import ToolError, plan_question
-from app.toolbox.tools_at_work import ROLE_JUST_OPENED, SAID_AGAIN
+from app.toolbox.tools_at_work import ROLE_JUST_OPENED
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -107,6 +110,13 @@ WENT_ON_LINE = (
 
 # The user's own word to an agent at work, from its window (`tell_at_work`).
 USER_TOLD = "The user tells you while you work - their own word: {words}"
+# ...and what the Orchestrator does with it. (31 Dec 2026, live: Opus had "how is it going" in 23 s
+# and answered in 2:19; a question beside the job, had in 14 s, stood unanswered for minutes.)
+ANSWER_NOW = (
+    "\n\nAnswer them now with tell_user, all they said in one message, before your next step: a "
+    "sentence or two for each, more where the question needs it. Then go on with the work, and "
+    "with what their word changes in it."
+)
 
 # ...and the Orchestrator hears it too, else it reports what the user asked for as unasked.
 LEAD_TOLD = "KOLONİ: the user told {name} while it worked - their own word: {words}"

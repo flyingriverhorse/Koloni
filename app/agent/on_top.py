@@ -167,8 +167,10 @@ class OnTopMixin:
         told too whether this work could go in beside them)."""
         if not look["dirty"]:
             return None
-        root = copy.project
-        said = await asyncio.to_thread(waiting.in_the_way, self._factory, cid, look["dirty"], root)
+        root, began = copy.project, self._git_began(cid) if cid else None
+        said = await asyncio.to_thread(
+            waiting.in_the_way, self._factory, cid, look["dirty"], root, began
+        )
         return said if cid is None else told(said, top)
 
     def _whose_told(self: "AgentRunner", merge_id: str, why: str) -> str:
@@ -248,8 +250,9 @@ class OnTopMixin:
         task.add_done_callback(self._telling.discard)
 
     def others_looked_at(self: "AgentRunner", merge_id: str, project_id: str, root: Path) -> None:
-        """A card's work went into the project: the other cards waiting there, as git has them now -
-        it may be in their way, and the user would learn it only on pressing Merge."""
+        """A card's work went into the project, or came back out: the other cards waiting there, as
+        git has them now - it may be in their way, or no more, and the user would learn it only on
+        pressing Merge."""
         with self._factory() as session:
             others = session.scalars(
                 select(Merge.id)
@@ -333,8 +336,11 @@ class OnTopMixin:
         self._deciding.add(merge_id)
         try:
             with self._factory() as session:
-                made = (session.get_one(Merge, merge_id).commit or {}).get("state") == "committed"
+                merge = session.get_one(Merge, merge_id)
+                made = (merge.commit or {}).get("state") == "committed"
+                ctx, project_id = _whose(session, merge)
             await to_its_end(self._reverted(merge_id) if made else self._undone(merge_id))
+            self.others_looked_at(merge_id, project_id, Path(ctx.folder))
         finally:
             self._deciding.discard(merge_id)
 
@@ -359,12 +365,48 @@ class OnTopMixin:
                 except git.Refused as exc:
                     raise git.Refused(f"Not undone: {exc}") from None
             await self._seen_by_watchers(ctx, paths)
+        self._out_again(merge_id)
+
+    def _out_again(self: "AgentRunner", merge_id: str) -> None:
+        """The card of work whose commit was reverted says so."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            merge.commit = {**step, "undone": True}
+            merge.commit = {**(merge.commit or {}), "undone": True}
+            ctx, _project_id = _whose(session, merge)
             session.commit()
             payload = merge_out(merge)
         self._kept_said(ctx, [("merge.updated", payload)])
+
+    async def _reverts_seen(self: "AgentRunner", run_id: str, root: Path, head: str | None) -> None:
+        """At an answer's end: work of the project's cards whose commit was reverted since it began
+        at `head` with no Undo - by the git tool, or in a shell - is out as after the user's Undo.
+        Only on the branch it went into: on another it is still in that one."""
+        try:
+            gone = await asyncio.to_thread(git.reverted, root, head)
+            if not gone:
+                return
+            now = ((await asyncio.to_thread(git.where, root)) or {}).get("branch")
+            with self._factory() as session:
+                run = session.get_one(Run, run_id)
+                project_id = session.get_one(Conversation, run.conversation_id).project_id
+                out = [
+                    merge.id
+                    for merge in session.scalars(
+                        select(Merge)
+                        .join(Run, Run.id == Merge.run_id)
+                        .join(Conversation, Conversation.id == Run.conversation_id)
+                        .where(Conversation.project_id == project_id, Merge.status == "applied")
+                    )
+                    if (step := merge.commit or {}).get("sha") in gone
+                    and not step.get("undone")
+                    and ((merge.branch or {}).get("into") or now) == now
+                ]
+            for merge_id in out:
+                self._out_again(merge_id)
+            if out:
+                self.others_looked_at(out[0], project_id, root)
+        except Exception as exc:  # (it fails nothing of the turn)
+            log.warning("run %s: its reverts not looked at: %r", run_id, exc)
 
     async def _undone(self: "AgentRunner", merge_id: str) -> None:
         with self._factory() as session:

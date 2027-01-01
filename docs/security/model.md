@@ -42,7 +42,7 @@ No command, web request, MCP call or file step waits for you on a card. Three ha
 3. **KOLONİ's code** holds a few things whatever a model or you say.
 
 **What code refuses** ([the full list](../use/permissions.md#what-never-runs)): a line that reaches KOLONİ's own data or
-its own address, changes KOLONİ's own code or its own folders in `.koloni/`, shuts the computer down, may stop KOLONİ
+its own address, changes KOLONİ's own code or its own folders in `.koloni/`, shuts the computer down, stops KOLONİ
 itself, reaches the internet while web access is off, or would send the planted test key out. These limits read the words
 of a line. What a line builds as it runs can pass them; [Known limits](../reference/known-limits.md#commands) says how.
 
@@ -107,10 +107,11 @@ command that only names one of those places.
 **None of these checks is a wall.** What was measured, each on one computer:
 
 - **Codex on Windows**: its older sandbox does not close the network. A command in it reached the internet with no
-  review, and a write outside the project got past it in 1 of 6 tries (Codex 0.179.0). In Windows' own sandbox, which a
-  sign-in for KOLONİ alone uses, the internet was refused. Linux and macOS were not measured.
-- **Codex can read what your account can**, KOLONİ's data folder with its keys too. It is told not to open that; nothing
-  holds it to it at Full auto. Web access switched off is also only told to it.
+  review, and a write outside the project got past it in 1 of 6 tries (Codex 0.179.0). In Windows' own sandbox the
+  internet was refused; on **My own**, an agent that writes stays in the older one. Linux and macOS were not measured.
+- **Codex can read what your account can**, KOLONİ's data folder with its keys too. It is told not to open that. Only
+  where its commands reach this computer's servers is that folder shut to them. Web access switched off is also only told
+  to it.
 - **Copilot** refused a push in one run and let the same push by in another.
 - **Claude Code**: a permission rule in the project's own `.claude/settings.json` may let a step past its check where you
   have trusted the folder in Claude Code (not measured). Where you have not, Claude Code 2.1.354 ignores such rules. What
@@ -121,7 +122,8 @@ command that only names one of those places.
     - At Full access Codex may run a plain read, or a command one of its own allow rules covers, without asking KOLONİ. A
       role that only reads runs in Codex's read-only sandbox at both levels. With **Run commands** on, its commands may
       write in one new temp folder and nowhere else. KOLONİ checks what Codex says it opened, and where that is anything
-      more it starts Codex with nothing to write in.
+      more it starts Codex with nothing to write in. On Windows Codex's commands can reach servers on this computer
+      ([what that opens](../reference/known-limits.md#codex-run-native)).
     - A Copilot step that runs without KOLONİ having been asked stops the run.
     - Of Claude Code's and agy's other tools (a page read, an MCP tool, a sub-agent) KOLONİ reads only a command line they
       are given and an address with KOLONİ's own port. A path handed to such a tool is not read, so it could open
@@ -325,7 +327,7 @@ role, a project, a setting.
   agent did, never what came back from a file or a page, so text planted there does not reach it that way. The one
   exception is a script git has in your project, that a command runs: its text is shown, marked as
   data.
-- **It reads only part of a program.** It sees the first 4 KB of a script, not what the script imports, not a file made by
+- **It reads only part of a program.** It sees the first 16 KB of a script, not what the script imports, not a file made by
   copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an ordinary line that
   nobody is asked about.
 - **After 3 refusals in a row, or 20 in one answer**, the rest of that answer's steps that need the judge are refused

@@ -3,23 +3,31 @@ same work, and nobody else since - told to Full auto's judge as a fact (`app.age
 refused an agent three times the deletion of a page that agent had written only to look at. Told
 only where there is no doubt: a wrong one lets the user's work go (the review of 28 Dec 2026)."""
 
+import json
+import os
+import sys
 import time
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import made_here
 from app.agent.risk_judge_mixin import CHANGED
-from app.db.models import FileChange
+from app.db.models import FileChange, ToolCall
 from app.judge import risk_judge
+from app.shell.command_runner import SAME_EFFECT
 from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
 from tests.test_best_way_chat import sent
 from tests.test_chat_flow import text
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 RECORD = "KOLONİ's record: an agent of this chat wrote these files whole"
@@ -210,3 +218,186 @@ def test_not_of_a_file_that_was_there(judging, wait_run, project_dir):
 def test_nor_of_one_an_earlier_message_asked_for(judging, wait_run, project_dir):
     steps = [write("look.html", PAGE), text("done"), *GONE]
     assert RECORD not in asked_of(judging, wait_run, project_dir, steps, more="tidy up")[0]
+
+
+# (the shape of the live line, 30 Dec 2026)
+GONE_THEN_KEPT = (
+    "Remove-Item look.html; python -m unittest -q; "
+    "if ($LASTEXITCODE -eq 0) { git add make.py; git commit -m 'x' }"
+)
+NEW = "no file of these names was in the project as this answer began to work"
+
+
+class Later:
+    """`as_one_ran` of files that came a minute after the last command."""
+
+    def __init__(self, real):
+        self.real, self.asked = real, []
+
+    def __call__(self, session, cid, root, files):
+        self.asked += files
+        for row in session.query(ToolCall):
+            row.started_at -= timedelta(minutes=1)
+            row.ended_at = row.ended_at and row.ended_at - timedelta(minutes=1)
+        session.flush()
+        said = self.real(session, cid, root, files)
+        session.rollback()
+        return said
+
+
+def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT):  # noqa: F811
+    """The judge's question on `line`, after a command of the agent's that wrote `writes`."""
+    client, _lead, judge, _executor = judging(
+        [cmd("python make.py", id="m1"), cmd(line, id="k1"), text("done")],
+        [said("fine", "x")] * 4,
+        [Script([], writes=writes), Script([]), Script([])],
+    )
+    _, cid, run_id = go(client, project_dir, "make the page")
+    wait_run(client, cid, run_id)
+    return judge.calls[-1][0]["content"]
+
+
+def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, project_dir):  # noqa: F811
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+    assert NEW in asked and "came to be there while a command of an agent" in asked
+
+
+CLEARED = "foreach($n in 'zz-look','zz-old'){ Remove-Item -Recurse -Force \"$env:TEMP\\$n\" }"
+
+
+@pytest.mark.parametrize(
+    ("line", "told"),
+    [
+        (CLEARED, made_here.TEMP_RAN),
+        (CLEARED.replace("$env:TEMP", "drafts"), ""),
+        # (31 Dec 2026, live: a Tester was refused the server put there for it)
+        ('python "$env:TEMP/zz-look/serve.py" 8881', made_here.TEMP_OURS),
+        ('T="$TEMP/zz-look"; rm -rf "$T"', made_here.TEMP_RAN),
+        ("$d = Join-Path $env:TEMP 'zz-look'; Remove-Item -Recurse $d", made_here.TEMP_RAN),
+        # (the project's own folder of that name, or another's: not that one)
+        ("rm -rf zz-look tmp", ""),
+        ("Remove-Item -Recurse C:/Users/u/Pictures/zz-look, ./tmp", ""),
+        ("Remove-Item -Recurse $env:TEMP/zz-look/../../Documents", ""),
+        ('$tmp = "C:/Users/u/Documents"; Remove-Item -Recurse "$tmp/zz-look"', ""),
+        ("rm -rf $TEMP/zz-look*", ""),
+    ],
+)
+def test_a_folder_a_command_made_in_the_temporary_one_is_told_of(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    line,
+    told,
+):
+    """Not one that was there before: `zz-old`."""
+    temp = tmp_path / "temp"
+    (temp / "zz-old").mkdir(parents=True)
+    monkeypatch.setattr(made_here.tempfile, "gettempdir", lambda: str(temp))
+    time.sleep(0.1)
+    new = {f"{temp}/zz-look/a.txt": "x"}
+    asked = ran_then_gone(judging, wait_run, project_dir, new, line)
+    names = json.dumps([str(temp / "zz-look")])
+    for fact in (made_here.TEMP_RAN, made_here.TEMP_OURS):
+        assert (fact.format(names=names) in asked) == (fact == told)
+
+
+def test_what_a_folder_there_holds_counts_too(tmp_path):
+    """An older thing in it, a link in it: it is not all of a command's making."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "new.txt").write_text("x")
+    old = tmp_path / "old.txt"
+    old.write_text("x")
+    os.utime(old, (1, 1))
+    assert made_here._first_made(tmp_path / "a") is not None
+    assert made_here._first_made(tmp_path / "none") is None
+    if not hasattr(old.stat(), "st_birthtime"):  # (Linux)
+        assert made_here._first_made(tmp_path) == str(old)
+    if sys.platform != "win32":  # (a link there needs a right)
+        (tmp_path / "a" / "away").symlink_to(old)
+        assert made_here._first_made(tmp_path / "a") is None
+
+
+def test_nor_that_an_agent_made_one_that_came_between_its_commands(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    monkeypatch.setattr(made_here, "as_one_ran", later := Later(made_here.as_one_ran))
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+    assert later.asked == ["look.html"]
+    assert NEW in asked and "Who made them it did not see" in asked
+
+
+def test_the_users_file_written_over_by_a_command_is_not(judging, wait_run, project_dir):  # noqa: F811
+    (project_dir / "look.html").write_text("the user's\n", encoding="utf-8")
+    assert NEW not in ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+
+
+def test_nor_a_folder_that_held_one_of_the_users(judging, wait_run, project_dir):  # noqa: F811
+    (project_dir / "out").mkdir()
+    (project_dir / "out" / "notes.md").write_text("the user's\n", encoding="utf-8")
+    writes = {"out/look.html": PAGE}
+    assert NEW not in ran_then_gone(judging, wait_run, project_dir, writes, "rm -r out")
+
+
+@needs_git
+def test_nor_one_a_stash_took_away_and_brought_back(judging, wait_run, repo):  # noqa: F811
+    """The files are listed before the git tool sets the user's new ones aside."""
+    (repo / "look.html").write_text("the user's\n", encoding="utf-8")
+    save = call("git", {"action": "stash", "what": "save", "untracked": True}, "g1")
+    client, _lead, judge, _executor = judging(
+        [step(save), cmd("python back.py", id="m1"), cmd(GONE_THEN_KEPT, id="k1"), text("done")],
+        [said("fine", "x")] * 4,
+        [Script([], writes={"look.html": "the user's\n"}), Script([]), Script([])],
+    )
+    _, cid, run_id = go(client, repo, "make the page")
+    calls = wait_run(client, cid, run_id)["tool_calls"]
+    assert "Saved working directory" in calls[0]["result"], calls[0]
+    asked = judge.calls[-1][0]["content"]
+    assert "Remove-Item look.html" in asked and NEW not in asked
+
+
+def test_what_a_project_held(tmp_path):
+    for name in ("a.txt", "Out/b.txt", "node_modules/x/i.js", ".koloni/rules.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    had = made_here.there(tmp_path)
+    assert had is not None
+    (tmp_path / "new.txt").write_text("x")
+    # (a folder not looked into holds what it holds: nothing in it is called new)
+    (tmp_path / "node_modules/x/new.js").write_text("x")
+
+    def new(*names):
+        return made_here.since_began(had, tmp_path, list(names), list(names))
+
+    assert new("new.txt")
+    assert not new("new.txt", "a.txt")
+    assert not new("node_modules/x/new.js")
+    assert not new("out")  # (one name to Windows and macOS)
+    assert not made_here.since_began(None, tmp_path, ["new.txt"], ["new.txt"])
+    # An older file under a new name keeps its time.
+    old = had.at - 60_000_000_000
+    os.utime(tmp_path / "a.txt", ns=(old, old))
+    (tmp_path / "a.txt").rename(tmp_path / "moved.txt")
+    assert not new("moved.txt")
+    # ...and its id on the disk, also once it was touched; a disk that gives none says nothing.
+    os.utime(tmp_path / "moved.txt")
+    assert not new("moved.txt")
+    unknown = had._replace(ids=frozenset({(1, 0)}))
+    assert not made_here.since_began(unknown, tmp_path, ["new.txt"], ["new.txt"])
+
+
+def test_a_project_too_large_to_list_is_not_known(tmp_path, monkeypatch):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.txt").write_text("x")
+    monkeypatch.setattr(made_here, "MOST_WALKED", 1)
+    assert made_here.there(tmp_path) is None
+    assert made_here.there(tmp_path / "none") is None
+
+
+def test_a_refusal_says_the_harmless_parts_can_run_on_their_own():
+    assert "run the parts with none of these risks on their own" in risk_judge.REFUSED
+    assert SAME_EFFECT in risk_judge.REFUSED  # (`refused_by_rule` puts others in its place)

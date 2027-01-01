@@ -14,7 +14,7 @@ export const WAITS_FOR_A_PLACE =
  * which of the two it was, so both are said.
  */
 export const NEVER_MADE =
-  'Discarded — never made in the project: its working copy was thrown away, or you approved it and the work ended before it was made'
+  'Never made in the project: its working copy was thrown away, or you approved it and the work ended before it was made'
 
 /**
  * A change an agent made on its branch, whose work was merged, put in, or sent as a pull request: as one change of all
@@ -31,7 +31,7 @@ export const CHANGE_LABEL: Record<FileChange['status'], [text: string, tag: stri
   rejected: ['Rejected', 'tag'],
   // Never in the project, and nobody said no: thrown away with its working copy (Stop, or a
   // turn nobody watched), or approved and the turn ended before it was made.
-  discarded: ['Discarded', 'tag'],
+  discarded: ['Never made', 'tag'],
   reverted: ['Reverted', 'tag'],
   conflict: ['Conflict', 'tag tag-del'],
   failed: ['Not written', 'tag tag-del'],

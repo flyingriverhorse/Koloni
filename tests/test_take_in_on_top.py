@@ -492,9 +492,15 @@ def test_take_in_hears_why_not_and_the_choices(make_client, wait_run, mine):
     assert result_of(model_of(client), "t").startswith(f"WAITS: {why}")
 
 
-def test_the_other_waiting_card_learns_what_went_in(make_client, wait_run, project_dir):
+@pytest.mark.parametrize("users_own", [False, True])
+@pytest.mark.parametrize("way", ["committed", "uncommitted"])
+def test_the_other_waiting_card_learns_what_went_in_and_came_out(
+    make_client, wait_run, project_dir, way, users_own
+):
     """F999: with nothing uncommitted two cards wait clear; one put in is in the other's way at
-    once, not only as its Merge is pressed."""
+    once, not only as its Merge is pressed - and taken back out no more. What the user changed
+    themselves (`users_own`) still is."""
+    (project_dir / "mine.txt").write_bytes(b"as it was\n")
     spawned = step(
         call("spawn_agent", {"role": "Coder", "task": "first", "on_branch": "one"}, "s1"),
         call("spawn_agent", {"role": "Coder", "task": "second", "on_branch": "two"}, "s2"),
@@ -504,16 +510,34 @@ def test_the_other_waiting_card_learns_what_went_in(make_client, wait_run, proje
         lead=[spawned, text("ok")],
         repo=True,
     )
-    model_of(client).by_agent["Coder 2"] = [step(edit("two", "B", "e2")), text("ok")]
-    first, second = merges(wait_run(client, cid, run_id, timeout=LONG))
+    model_of(client).by_agent["Coder 2"] = [
+        step(edit("two", "B", "e2"), edit("as it was", "the agent's", "e3", "mine.txt")),
+        text("ok"),
+    ]
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    names = {agent["id"]: agent["name"] for agent in snap["agents"]}
+    by = {names[merge["agent_id"]]: merge for merge in merges(snap)}
+    first, second = by["Coder"], by["Coder 2"]
     assert not first["branch"]["dirty"] and not second["branch"]["dirty"]
-    done = press(client, first, body=UNCOMMITTED)
+    in_the_way = "conflicts" if way == "committed" else "dirty"
+    own = ["mine.txt"] if users_own else []
+    if users_own:
+        meanwhile(project_dir, "as it was", "the user's", "mine.txt")
+        if way == "committed":
+            git(project_dir, "commit", "-q", "-am", "the user's own")
+    done = press(client, first, body=UNCOMMITTED if way == "uncommitted" else None)
     assert done.status_code == 200, done.text
 
     def other():
         return next(m for m in merges(snap_of(client, cid)) if m["id"] == second["id"])
 
-    assert until(lambda: other()["branch"]["dirty"] == ["lines.txt"]), other()
+    def stands(paths):
+        return until(lambda: sorted(other()["branch"][in_the_way]) == paths)
+
+    assert stands(["lines.txt", *own]), other()
+    back = press(client, first, "undo")
+    assert back.status_code == 200, back.text
+    assert stands(own), other()
     assert other()["status"] == "kept"
 
 
@@ -581,6 +605,23 @@ def test_its_agent_told_to_go_on_after_an_undo_has_its_branch_again(make_client,
     kept = [m for m in merges(snap_of(client, cid)) if m["status"] == "kept"]
     assert [m["branch"]["name"] for m in kept] == [merge["branch"]["name"]]
     assert "TWO-more" in git(mine, "show", f"{merge['branch']['name']}:lines.txt")
+
+
+def test_a_question_to_its_agent_leaves_the_users_undo_said(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert press(client, merge, "undo").status_code == 200
+    (was,) = merges(snap_of(client, cid))
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
+    for _ in range(2):  # (its worktree went as it was put in: a new one, then that one again)
+        model_of(client).by_agent["Lead"] += [asks, text("asked")]
+        model_of(client).by_agent["Coder"] += [text("because")]
+        wait_run(client, cid, said_later(client, cid, "ask it why"), timeout=LONG)
+        (now,) = merges(snap_of(client, cid))
+        assert (now["id"], now["status"]) == (was["id"], "kept") and Path(now["kept_in"]).is_dir()
+        assert waiting.TAKEN_OUT_FACT in result_of(model_of(client), "m")
+    assert press(client, now, body=UNCOMMITTED).status_code == 200  # (it goes in as before)
 
 
 def test_a_secret_on_the_branch_is_not_put_in(make_client, wait_run, mine, monkeypatch):

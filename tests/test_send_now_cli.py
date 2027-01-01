@@ -23,7 +23,7 @@ from tests.test_steer_at_work import ECHOES, at_work
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 WORD = "use blue"
-TOLD = f"{STEERED}\n\n{USER_TOLD.format(words=f'"{WORD}"')}"
+TOLD = f"{STEERED}\n\n{USER_TOLD.format(words=f'"{WORD}"')}{questions_mixin.ANSWER_NOW}"
 
 
 def started(client, project_dir, provider, mode="full_auto"):

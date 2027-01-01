@@ -13,19 +13,21 @@ import json
 import sys
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.config import load_settings
-from app.llm.codex_own import READ_ONLY_RUNS
+from app.llm import codex_own
 from app.main import create_app
+from app.told.clis import READ_ONLY_RUNS
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN, by_call
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_spawn import begin, reads_only, role_id, spawn
-from tests.turn_helpers import only_temp
+from tests.turn_helpers import cage_of, only_temp
 
 pytestmark = pytest.mark.usefixtures("kept_roles")
 
@@ -219,6 +221,42 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
 
 
+def test_a_codex_reviewer_that_reaches_localhost_has_the_pages_key_shut_to_it(
+    clis, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setattr(codex_own, "WINDOWS", True)  # (this computer's servers open to it: K322)
+    client, providers = clis(
+        [spawn("Reviewer", "try it", "r0"), text("done")], codex=[{"say": "tried"}]
+    )
+    on(client, providers, "Codex", "Reviewer")
+    wait_run(client, *begin(client, project_dir, mode="full_auto"))
+    seen = clis.record("Codex")
+    (profile,) = seen["thread"]["config"]["permissions"].values()
+    runtime = client.app.state.settings.runtime_root.resolve()
+    assert only_temp(seen) and "network" in profile
+    assert (runtime / "page" / "koloni.key").is_file() and (runtime / "data").is_dir()
+    shut = {name for name, how in profile["filesystem"].items() if how == "deny"}
+    assert {str(runtime / "page"), str(runtime / "data")} <= shut
+
+
+@pytest.mark.parametrize("off", [False, True])
+def test_a_codex_coder_reaches_localhost_where_web_access_is_on(
+    clis, wait_run, project_dir, monkeypatch, off
+):
+    """On the user's own sign-in, in the sandbox they set up: off on the Tools page, it is off for
+    its commands as before (K322)."""
+    monkeypatch.setattr(codex_own, "WINDOWS", True)
+    asked = AsyncMock(side_effect=lambda _thread, held, _cli: "net" not in held)
+    monkeypatch.setattr(codex_own, "elevated", asked)
+    client, providers = clis([spawn("Coder", "try it", "c0"), text("done")], codex=[{"say": "ok"}])
+    on(client, providers, "Codex", "Coder")
+    if off:
+        shut = client.put("/api/builtin-tools/http_request", json={"on": False})
+        assert shut.status_code == 200, shut.text
+    wait_run(client, *begin(client, project_dir, mode="full_auto"))
+    assert ("config" in clis.record("Codex")["thread"]) is not off
+
+
 def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_judged_as_koloni_s_own(
     clis, wait_run, project_dir
 ):
@@ -287,7 +325,7 @@ def test_a_codex_coder_still_works_in_its_writable_sandbox(clis, wait_run, proje
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = clis.record("Codex")
-    assert seen["thread"]["sandbox"] == "workspace-write"
+    assert cage_of(seen["thread"]) == "workspace-write"
     assert "started you read-only" not in seen["stdin"]
 
 

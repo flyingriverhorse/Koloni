@@ -6,9 +6,13 @@ fact that is wrong would let the user's work go); else the judge decides as befo
 import os
 import re
 import stat
+import tempfile
+import time
 import unicodedata
+from collections.abc import Collection
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -22,6 +26,8 @@ from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text
 from app.workspace.copies import _is_link
+from app.workspace.project_view import UNREAD_FOLDERS
+from app.workspace.views import MOST_WALKED
 
 if TYPE_CHECKING:
     from app.agent.ctx import Ctx
@@ -44,6 +50,38 @@ SINCE_BRANCH = (
     "file of these names was in the project as that branch began, and the user's folder has none "
     "now (whether one was renamed to it is not looked at): {names}"
 )
+# ...and, in the project itself, of names no file had as the answer began to work (30 Dec 2026,
+# live: a list the agent's own program had just made was "there before this turn", and the commit
+# on the same line went with it). By KOLONİ's own list of then: an agent can set a file's times.
+SINCE_BEGAN = (
+    "KOLONİ looked: no file of these names was in the project as this answer began to work, so "
+    "the names are new since. Who made them it did not see (what an agent ran, or the user "
+    "meanwhile), nor whether an older file was copied to such a name, renamed to it and then "
+    "rewritten, or moved there from a folder KOLONİ does not list: {names}"
+)
+# ...and where each came to be as an agent's command ran (31 Dec 2026, live: the database its own
+# trial had made, "may hold data they did not ask to lose": haiku let it go 1 of 6 times, 5 of 6
+# told so - and never one a `git stash pop` had brought back, 0 of 6).
+SINCE_RAN = (
+    "KOLONİ looked: no file of these names was in the project as this answer began to work, and "
+    "each came to be there while a command of an agent of this chat ran (one such a command only "
+    "brought in, from a stash or another place, too): {names}"
+)
+# ...and of folders in the temporary folder a line that deletes names (31 Dec 2026, live: "which
+# this turn did not create", of the four its own agents had; the user was left to delete them).
+# By its full path: the project may have a `dist` too. One moved there on the same drive keeps the
+# time it was made, so it is not among them.
+TEMP_RAN = (
+    "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
+    "command of an agent of this chat ran: {names}"
+)
+# ...and of a line that only works there (31 Dec 2026, live: a Tester was refused the server its
+# Orchestrator had put there for it, "a database the user did not ask to be touched", and the user
+# got a card for it).
+TEMP_OURS = (
+    "KOLONİ looked: each of these is new in this machine's temporary folder, made there while a "
+    "command of an agent of this chat ran (what such a command fetched there, too): {names}"
+)
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
 IN_OWN = (
@@ -52,6 +90,8 @@ IN_OWN = (
     "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
     "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
 )
+# How far before that list a new file's time may be: a disk's clock is coarse (FAT's: 2 s).
+CLOCK_NS = 2_000_000_000
 # ...and of a script a way is measured by (`command_facts.MEASURE`), beside its text. Never that it
 # is as it was: what it loads, or a link on its path, may still be the way's own.
 NOT_AS_BEGAN = "the script {names} is not as it was in the commit this way's branch began from"
@@ -61,6 +101,7 @@ MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
 # none that is shown otherwise than it is (a line separator, a combining mark).
 _PLAIN = r"\w./\\-"
+_NAMED = r"\w[\w.-]*"  # (one thing in the temporary folder)
 _FILE = rf"(?:'[ {_PLAIN}]+'|\"[ {_PLAIN}]+\"|[{_PLAIN}]+)"
 _FLAG = r"(?:-(?:ErrorAction|EA)\s+\w+|-Confirm:\$false|--|-[A-Za-z]+)"
 _DELETES = re.compile(r"\s*(rm|del|erase|ri|remove-item)(?![\w-])", re.I)
@@ -71,6 +112,7 @@ _PLAINLY = re.compile(
     re.I,
 )
 _ENDS = re.compile(r"[;\r\n]|&&|\|\|")  # (a bare \r ends a line too, to PowerShell)
+MOST_TEMP_LINE = 16_000  # (`temp_ran`'s: read in a quarter of a second at worst)
 MOST_LINE = 2000  # (characters: a longer line is not read, it would hold the app up)
 
 
@@ -165,11 +207,157 @@ def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
         had = {_as_one(path) for path in (*git.paths_at(copy.project, commit), *copy.brought)}
     except (git.Refused, OSError, ValueError, RuntimeError):
         return False
-    return not any(
+    return not _any_had(names, had)
+
+
+def _any_had(names: list[str], had: Collection[str]) -> bool:
+    """Whether one of `names` is a path of `had` (`_as_one`'s), holds one or is in one."""
+    return any(
         path == name or path.startswith(f"{name}/") or name.startswith(f"{path}/")
         for name in map(_as_one, names)
         for path in had
     )
+
+
+class There(NamedTuple):
+    """What a project held at a moment (`there`): when, and its files by name (`_as_one`), with each
+    folder that was not looked into (a link, `UNREAD_FOLDERS`, `.koloni`) by its own; and each
+    file's id on its disk, which a new name does not change."""
+
+    at: int
+    names: frozenset[str]
+    ids: frozenset[tuple[int, int]]
+
+
+def _id(path: Path) -> tuple[int, int]:
+    held = path.lstat()
+    return held.st_dev, held.st_ino
+
+
+def there(root: Path) -> There | None:
+    """The files of a project now, by name; None where it cannot be read whole or holds over
+    MOST_WALKED. Blocking."""
+    at, walked, held, ids = time.time_ns(), 0, set[str](), set[tuple[int, int]]()
+
+    def failed(exc: OSError) -> None:
+        raise exc
+
+    try:
+        for folder, folders, files in os.walk(root, onerror=failed):
+            here = Path(folder)
+            shut = [
+                name
+                for name in folders
+                if name.casefold() in (*UNREAD_FOLDERS, ".koloni") or _is_link(here / name)
+            ]
+            walked += len(folders) + len(files)
+            if walked > MOST_WALKED:
+                return None
+            folders[:] = [name for name in folders if name not in shut]
+            held.update(
+                _as_one((here / name).relative_to(root).as_posix()) for name in (*shut, *files)
+            )
+            ids.update(_id(here / name) for name in files)
+    except (OSError, ValueError):
+        return None
+    return There(at, frozenset(held), frozenset(ids))
+
+
+def since_began(had: There | None, root: Path, names: list[str], files: list[str]) -> bool:
+    """Whether `names` of the project `root` (`files`: `files_in`'s of them) are new since `had` was
+    read: none was there, by its name or as the same file under another (its id; none where the disk
+    gives no ids), nor holds what was last written before (its time only ever takes the fact back,
+    as an agent can set it)."""
+    if had is None or not files or _any_had(names, had.names):
+        return False
+    try:
+        now = {_id(root / one) for one in files}
+        if now & had.ids or any(not ino for _dev, ino in now | had.ids):
+            return False
+        return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
+    except (OSError, ValueError):
+        return False
+
+
+def temp_ran(session: Session, cid: str, line: str) -> list[tuple[str, str]]:
+    """The fact `TEMP_RAN` of a line that deletes, `TEMP_OURS` of any other: each thing it spells
+    right below the temporary folder (`_in_temp`) that came to be, with all it holds, as
+    `as_one_ran` says; [] for none, and where the line climbs (`..`). Blocking."""
+    if len(line) > MOST_TEMP_LINE or re.search(r"\.\.[\\/]|[\\/]\.\.", line):
+        return []
+    top = Path(tempfile.gettempdir())
+    said = [
+        str(top / name)
+        for name in _in_temp(line, top)[:MOST_FILES]
+        if (first := _first_made(top / name)) and as_one_ran(session, cid, top, [first])
+    ]
+    kind, told = ("made", TEMP_RAN) if said and deletes_files(line) else ("trial", TEMP_OURS)
+    return [context_fact(kind, told, names=said)] if said else []
+
+
+def _in_temp(line: str, top: Path) -> list[str]:
+    """The names a line writes right below the temporary folder `top`, by its variable or its path
+    - by a loop's variable too, each the loop goes over (`foreach($n in 'a','b')`)."""
+    full = top.as_posix()
+    spelled = {str(top), full, re.sub(r"^([A-Za-z]):", lambda drive: f"/{drive[1]}", full), "/tmp"}
+    paths = "|".join(map(re.escape, spelled))
+    if re.search(r"(?im)(?:^|[;&|\s]|\$|env:)(?:te?mp|tmpdir)\s*=", line):
+        return []  # (the line's own variable of that name: another folder)
+    below = re.findall(
+        rf"(?i)(?:\$\{{?(?:env:)?(?:te?mp|tmpdir)\}}?|%te?mp%|(?<![\w.])(?:{paths}))"
+        rf"(?:[\"']?[\\/]+|\s+[\"'])(\$?\{{?(?>{_NAMED}))(?![*?{{])",
+        line,
+    )
+    names = set[str]()
+    for one in below:
+        if not one.startswith("$"):
+            names.add(one)
+            continue
+        loop = rf"(?i)\b(?:foreach\s*\(\s*\$|for\s+){re.escape(one.strip('${'))}\s+in\s+([^){{;]*)"
+        names.update(name for over in re.findall(loop, line) for name in re.findall(_NAMED, over))
+    return sorted(names)
+
+
+def _first_made(path: Path) -> str | None:
+    """`path`, or what it holds, whichever came to be first (an old folder a new file went into is
+    not new); None where it is not there, is a link or holds one, or holds over MOST_WALKED."""
+
+    def failed(exc: OSError) -> None:
+        raise exc
+
+    held = [path]
+    try:
+        for folder, folders, files in os.walk(path, onerror=failed) if path.is_dir() else ():
+            held += [Path(folder, name) for name in (*folders, *files)]
+            if len(held) > MOST_WALKED:
+                return None
+        return None if any(map(_is_link, held)) else str(min(held, key=_made))
+    except (OSError, ValueError):
+        return None
+
+
+def _made(path: Path) -> float:
+    """When it was made. shortcut: Linux tells none, so its last write stands for it there."""
+    held = path.stat()
+    return getattr(held, "st_birthtime", held.st_mtime)
+
+
+def as_one_ran(session: Session, cid: str, root: Path, files: list[str]) -> bool:
+    """Whether each of `files` came to be while a command of an agent of the chat `cid` ran (not one
+    that was refused: it may have waited long for that)."""
+    ran = session.execute(
+        select(ToolCall.started_at, ToolCall.ended_at)
+        .join(Run, Run.id == ToolCall.run_id)
+        .where(Run.conversation_id == cid, ToolCall.name == "run_command")
+        .where(ToolCall.status.in_(("succeeded", "failed")))
+        .where(ToolCall.started_at.is_not(None), ToolCall.ended_at.is_not(None))
+    ).all()
+    try:
+        made = [datetime.fromtimestamp(_made(root / one), UTC) for one in files]
+    except (OSError, ValueError):
+        return False
+    spans = [(start.replace(tzinfo=UTC), end.replace(tzinfo=UTC)) for start, end in ran]
+    return all(any(start <= at <= end for start, end in spans) for at in made)
 
 
 def script_since(copy: "Copy | None", root: Path, path: Path) -> list[tuple[str, str]]:
@@ -229,8 +417,8 @@ def on_record(
     it works; in the project also what came in with a branch. Not another agent's "applied": a
     Take in from a copy of files writes its rows' "before" anew (`_apply_text`). `came`: also what
     a command made that came in with a branch (`branch_rows`: no such file was in the project then).
-    shortcut: a file a CLI's own tool or a command made in the project itself is not told of: the
-    user may have made it meanwhile."""
+    shortcut: a file a CLI's own tool or a command made in the project itself is not told of here:
+    the user may have made it meanwhile (`since_began` says when, never who)."""
     if not files:
         return {}
     said = (

@@ -75,7 +75,7 @@ The browser shows a PDF of the project too: an agent that made one opens it and 
 
 Where a page asks “Are you sure?” or for a text, the agent presses **Cancel** unless its step says to press **OK**; what was asked and what it pressed are in the step's result.
 
-A page there starts no program on your computer: an address for one, such as `mailto:` or `tel:`, is not opened. The agent is told the address, and that the page is gone until it opens it again.
+A page there starts no program on your computer: an address for one, such as `mailto:` or `tel:`, is not opened. The agent is told the address, and that the page is gone until it opens it again. When you want the program itself, an agent opens it with [**Open a program**](computer.md).
 
 ### Computer
 
@@ -284,6 +284,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
+| **tell_user** | Answers you, or writes you a question, while it works on: you read it at once, word for word ([Talk while agents work](../use/talk-while-agents-work.md#send-now-and-after-this-turn)) |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 
@@ -300,7 +301,7 @@ commit it" makes it commit only if every test command passed.
 at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
 it; a picture or a deck by opening it; an API by a real request. A program with a window is
 [opened on your computer](computer.md) without asking you, where the tools for that are on. A small change gets a small look, and the answer says what
-nobody could look at. Work that shows on the screen, be it a page or two, the Orchestrator is told to
+nobody could look at. Anything new that shows on the screen or on paper, be it one box or one list, the Orchestrator is told to
 have a [Tester](../agents/roles.md) use as you would; a small edit needs none. These are words to a model: KOLONİ does not check that it looked.
 
 ## Taking work in { #take-in }
@@ -314,6 +315,7 @@ judges it ready, unless you said you want to look first ([Sub-agents](../use/per
 | "merge it" (also the default) | The branch goes into the branch the card names, as one commit |
 | "open a pull request for it" | The branch is pushed to GitHub as one commit and a pull request opened. Nothing is merged here |
 | "drop that branch" | Nothing enters the project. The branch stays in git; only its working folder goes, with what git ignores there |
+| "bring that work back" | Work it threw away waits on its card again, as it was. Nothing enters the project |
 | "merge it with the message: Add slugify" | As above, with your words |
 
 To take merged work out again, say "take that back": the **git** tool reverts it with a new commit ([Taking work

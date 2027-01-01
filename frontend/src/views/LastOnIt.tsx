@@ -52,7 +52,7 @@ export function LastOnIt({
                 {titleOf(one.agent_name || one.agent_role)} {clock(one.at)}
               </button>
               <span className="muted">
-                {DID[one.kind]}, {one.status}
+                {DID[one.kind]}, {one.status === 'discarded' ? 'thrown away' : one.status}
                 {one.conversation_id !== chat && `, in chat ${one.conversation_title}`}
               </span>
             </li>

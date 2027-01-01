@@ -9,13 +9,13 @@ import pytest
 from app.config import load_settings
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
-    RESUMED,
     drop,
     drop_folder,
     forget_session,
     sweep_codex_threads,
     sweep_session_folders,
 )
+from app.told.clis import RESUMED
 from tests.test_codex_resume import link, unlink
 from tests.test_session_resume import (
     FIRST,

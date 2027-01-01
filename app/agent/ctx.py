@@ -51,28 +51,6 @@ NO_FOLDER = (
     "folder button at the top of the chat."
 )
 
-# What an agent in a branch's worktree is told of git there (`_told_of_copy`). It has the user's
-# repository: what runs there unasked is `commands._own_git`'s list, not `reaches_shared_git`.
-GIT_ON_BRANCH = (
-    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
-    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
-    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - "
-)
-# ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
-GIT_JUDGED = "goes to KOLONİ's judge every time."
-GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
-# ...and, after those, where the branch began from the user's uncommitted work (`git._snapshot`).
-GIT_BEGAN = (
-    " The branch's first commit holds the user's own work, not committed yet. It is no leak: what "
-    "you take out of it goes from the user's folder too, so leave in what your task does not name."
-)
-# Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
-ASKED_OUTSIDE = (
-    " A file your task itself asks for outside the project, by its path, is the exception: write "
-    "that one there."
-)
-
 
 @dataclass(frozen=True)
 class Ctx:
@@ -105,6 +83,7 @@ class Ctx:
     # A turn taken on another agent's message (to answer it, or to carry on): the sender
     # holds this agent's turn for as long as it lasts.
     in_turn: bool = False
+    bring_up: bool = False  # (that message's `bring_up`, for its waiting branch: `_bring_up`)
     # Speaking in a discussion: which one, and the messages written in this speech (they
     # belong to the shared place, not to the agent's own conversation).
     discussion: str | None = None
@@ -323,8 +302,8 @@ class _Watch:
         # For an agent in a copy, the project as KOLONİ last saw it: what its CLI changes
         # there all the same, by a path outside its copy, is seen with what was before.
         self.project: ProjectView | None = None
-        # Another chat's agent that can write here was at work in the project beside it since its
-        # last look (`_beside_others`): what its CLI did not say it wrote may be that one's.
+        # Another agent that can write here was at work in the project beside it since its last look
+        # (`_beside_others`): what its CLI did not say it wrote may be that one's.
         self.shared = False
         self.unasked: set[str] = set()  # its commands that ran unasked, by their row's id
         self.straight: set[str] = set()  # the project's files it was found to have changed

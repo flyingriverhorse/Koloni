@@ -8,7 +8,7 @@ import { type Entry, MenuButton } from '../git/ScmMenu'
 import { GIT_SAYS, LIVE, didOf } from './changeGroups'
 import { ahead } from './reading'
 import type { ViewerProps } from './Viewer'
-import { clock, opensAsDocument, outside } from './views'
+import { clock, handedOn, opensAsDocument, outside } from './views'
 
 /** A file of more lines than this has a box to go to one by its number. */
 const SHORT = 12
@@ -102,6 +102,14 @@ export function ViewerHead(p: HeadProps) {
   )
 }
 
+/** Show in folder and Open, for a file the server hands on; Open for a document or a picture only. */
+function handing(path: string, ask: (what: 'reveal' | 'open-file') => () => void): Entry[] {
+  if (!handedOn(path)) return []
+  const show = { name: 'Show in folder', act: ask('reveal'), rule: 'In your file manager' }
+  const open = { name: 'Open', act: ask('open-file'), rule: 'With your system’s own program' }
+  return opensAsDocument(path) ? [show, open] : [show]
+}
+
 /** Under More: what else can be done with the file. */
 function moreOf({ viewer, inGit, onHistory }: HeadProps, onRefused: (why: string | null) => void): Entry[] {
   const { projectId, path, branch, change, who, hasGit, onRevert } = viewer
@@ -128,8 +136,7 @@ function moreOf({ viewer, inGit, onHistory }: HeadProps, onRefused: (why: string
         },
         rule: `Before ${who ?? 'an agent'} changed it`,
       },
-    mine && { name: 'Show in folder', act: ask('reveal'), rule: 'In your file manager' },
-    mine && opensAsDocument(path) && { name: 'Open', act: ask('open-file'), rule: 'With your system’s own program' },
+    ...(branch ? [] : handing(path, ask)),
     { name: 'Copy its path', act: () => void navigator.clipboard?.writeText(path).catch(() => {}) },
   ]
   return entries.filter(one => one !== false)

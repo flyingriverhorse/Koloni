@@ -27,14 +27,15 @@ Contract:
 import pytest
 
 from app.db.models import Agent
+from app.told.sub_agents import LOOK_AGAIN, ONLY_ASKED
 
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
-from app.agent.summary import LOOK_AGAIN, ONLY_ASKED  # noqa: E402
 from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
+from tests.test_dal_takim import repo, runtime  # noqa: E402, F401
 from tests.test_spawn import begin, call, spawn, step  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("kept_roles")
@@ -89,7 +90,7 @@ def test_a_report_s_findings_are_read_each_with_its_kind_and_an_existing_role(
         Reviewer=[text(REPORT)],
     )
     found = agent(snap, "Reviewer")["findings"]
-    unsaid = {"became": None, "by": None, "why": None}  # (tests/test_mark_findings.py)
+    unsaid = ("became", "by", "by_id", "why")  # (tests/test_mark_findings.py)
     assert [{k: v for k, v in one.items() if k not in unsaid} for one in found] == [
         {"what": 'greet() prints "Helo"', "kind": "code", "role": "Coder", "blocking": True},
         {
@@ -131,7 +132,8 @@ def test_the_lead_is_told_which_roles_the_findings_are_for(make_client, wait_run
         Reviewer=[text(REPORT)],
     )
     lead = model.calls_of["Lead"]
-    assert "may end with findings, each for a role" in lead[0][0]["content"]  # its instructions
+    told = lead[0][0]["content"]  # its instructions
+    assert "may end with findings" in told and "or the role named there" in told
     back = lead[1][-1]
     assert back["role"] == "tool" and back["content"].startswith("Reviewer finished.")
     assert "Findings to hand on: Coder (1), UI designer (1), no role named (1)" in back["content"]
@@ -180,9 +182,7 @@ def test_findings_from_gives_the_new_agent_its_role_s_findings_word_for_word(
     assert 'greet() prints "Helo"' in first
     assert "too light to read" not in first  # the UI designer's, not the Coder's
     # G1.4: each is answered one of two ways.
-    assert (
-        "`- <what> | fixed: <how>` or `- <what> | disputed: <why it is not to be fixed>`" in first
-    )
+    assert "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`" in first
     reviewer, coder = agent(snap, "Reviewer"), agent(snap, "Coder")
     given = [m for m in snap["channel_messages"] if m["kind"] == "findings"]
     assert [(m["from_agent_id"], m["to_agent_id"]) for m in given] == [
@@ -217,7 +217,10 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
-    assert "Leave none out, a line marked suggestion neither" in first
+    assert (
+        "Mend those your task names, all where it names none" in first
+        and "suggestions too" not in first
+    )
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):

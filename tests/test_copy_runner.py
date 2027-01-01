@@ -760,7 +760,7 @@ def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_p
     assert commands(snap) == [(straight, "refused")] and judge.asked == [straight]
     assert any("a sub-agent in its own copy" in fact for fact in judge.facts[straight])
     assert not (project_dir / "x.txt").exists()
-    told = "working inside one project folder: {}\n"
+    told = "inside one project folder: {}\n"
     # (K3a: its branch's worktree is made before it starts: told so from its first request)
     requests = [request[0]["content"] for request in model.calls_of["Coder"]]
     assert requests and all(told.format(tree_of(client, snap)) in one for one in requests)

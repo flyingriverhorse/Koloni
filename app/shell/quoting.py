@@ -14,6 +14,8 @@ _JOINS = ";&|\r\n"
 _STAND_INS = ""
 _HIDE = str.maketrans(_JOINS, _STAND_INS)
 _JOIN = re.compile("[;&|\r\n]")
+# What throws a program's words away, no target of a stop's (`kill $S 2>/dev/null`, `2>$null`).
+TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*&]?>(?:&[12]|\s*(?:/dev/null|\$null))(?=[\s;|)]|$)")
 _ESCAPED_JOIN = re.compile("[\\\\`^][;&|\r\n]")
 _QUOTES = re.compile("['\"\u2018-\u201e]")
 # A run of backslashes before anything but a quote, a backtick, a join or a line's end: a path's.
@@ -280,3 +282,15 @@ def holding(char: str, before: str, held: list[str]) -> bool:
         held.pop()
         return True
     return bool(held)
+
+
+def ids_said(command: str, name: str) -> str:
+    """A line without the id of a started process (`name`: `$p.id`) where a double-quoted string on
+    one line says it as `$($p.Id)` and holds no other `$` and no backtick (`"STARTED PID
+    $($p.Id)"`): it is only read there. Those letters alone are taken out: whatever else names the
+    variable, in the string too, is still found. sh's names (`$pid`): as it is."""
+    if not name.endswith(".id"):
+        return command
+    said = rf"\$\({re.escape(name)}\)"
+    whole = re.compile(rf'(?i)"(?:[^"`$\r\n]|{said})*"')
+    return whole.sub(lambda found: re.sub(rf"(?i){said}", " ", found[0]), command)

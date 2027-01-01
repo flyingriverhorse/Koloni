@@ -2,8 +2,8 @@
 was told: after its task, before that answer. Seen in CI, 26 Dec 2026: it went last at every step,
 so a model took it for the newest word after each result of its own and wrote its file for ever."""
 
-from app.agent import best_way, best_way_plans
 from app.llm.model_cli import since_its_last_word
+from app.told.best_way import LEARNED, WAY_PLANS
 from tests.conftest import Gate
 from tests.test_best_way import back, chat, opened, send
 from tests.test_best_way_plans import PLAN, asked, opens_two, planning
@@ -42,7 +42,7 @@ def test_a_candidates_note_stays_after_its_task(make_client, wait_run, project_d
         back(client, cid, gate, at)
     for name in ("Coder", "Coder 2"):
         # (system, its task, the note; then its answers and their results)
-        assert told_at(model.calls_of[name], best_way.LEARNED) == [[2]] * 3
+        assert told_at(model.calls_of[name], LEARNED) == [[2]] * 3
         assert [one[-1]["role"] for one in model.calls_of[name]] == ["user", "tool", "tool"]
         # A CLI's session it goes on in has read it: it is not sent again.
         assert since_its_last_word(model.calls_of[name][-1]) == []
@@ -60,7 +60,7 @@ def test_a_plan_candidates_note_stays_after_its_task(make_client, wait_run, proj
     )
     cid = planning(client, project_dir)
     wait_run(client, cid, asked(client, cid), 60)
-    assert told_at(model.calls_of["Coder"], best_way_plans.TOLD) == [[2]] * 3
+    assert told_at(model.calls_of["Coder"], WAY_PLANS) == [[2]] * 3
     assert [one[-1]["role"] for one in model.calls_of["Coder"]] == ["user", "tool", "tool"]
 
 

@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -39,7 +39,9 @@ from app.agent.line_files import (
     _said,
     _sees_python_path,
     _told,
+    without_handed,
 )
+from app.agent.merge import _git_parts
 from app.checked import proof
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
@@ -53,12 +55,21 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import as_json, masking, no_room, push_ask, push_judge, risk_judge
+from app.executors.host import shell_name
+from app.judge import (
+    as_json,
+    masking,
+    no_room,
+    older_steps,
+    push_ask,
+    push_judge,
+    risk_judge,
+)
 from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
 from app.judge.risk_judge import NOT_RUN, RUN_AGAIN, as_seen, not_run
 from app.llm import raw
 from app.llm.providers import ask_once
-from app.shell import command_facts, commands, link_reads, secret_set
+from app.shell import command_facts, commands, link_reads, own_data, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _program,
@@ -72,6 +83,7 @@ from app.shell.commands import (
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import homes, project_map
+from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -163,6 +175,33 @@ def _secret_step(head: str) -> bool:
     return any(
         is_secret(one) or outside_secret(one) for one in map(_unquoted, _PATH_IN.findall(head))
     )
+
+
+def _step(session, call_id: str, name: str, head: str) -> str:
+    """An earlier step as the judge may read it, by the `head` of its arguments, masked
+    (`_risk_earlier`)."""
+    if _secret_step(head):
+        said = risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
+    elif name in risk_judge.SENDS:
+        # (a request's headers, what was typed on a page, a key in a send: not shown again)
+        one = session.get_one(ToolCall, call_id)
+        said = commands.hide_keys(risk_judge.sent(name, one.arguments, one.why_asked))
+    else:
+        said = risk_judge.action(name, head)
+        said = commands.hide_keys(said) if "__" in name else said
+    return raw.hidden(said)
+
+
+def _older_step(session, call_id: str, name: str) -> str:
+    """An older step as the judge may read it: more of it than of a last one is read, so one that
+    names a secret file anywhere (a patch, `echo … > .env`) is shown by its texts' lengths only."""
+    arguments = session.get_one(ToolCall, call_id).arguments
+    head = arguments[: older_steps.SHOWN_READ]
+    # (its escapes read and its JSON's signs out: a name in a list of changes, or in a bare text)
+    words = re.sub(r'["{}\[\]]', " ", risk_judge.action(name, head))
+    if _secret_step(arguments) or commands.names_secret(words):
+        return raw.hidden(risk_judge.unshown(name, arguments))
+    return commands.hide_keys(_step(session, call_id, name, head))
 
 
 def _unquoted(found: str) -> str:
@@ -268,6 +307,7 @@ class _Seen(NamedTuple):
     links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
     made: dict[str, str] = {}  # (the files it deletes that an agent wrote: `made_here.on_record`)
     files: Sequence[tuple[Path, str]] = ()  # (each it is shown of, `_line_files`, and its digest)
+    handed: Sequence[tuple[str, str]] = ()  # (facts left out as all of its file is shown)
 
 
 def _asked(
@@ -279,24 +319,37 @@ def _asked(
     seen: _Seen,
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
+    first: int = risk_judge.PROGRAM_BYTES,
 ) -> str:
-    """The judge's one message of a line (`_risk_asked`), its first `most` characters shown, what
-    it reads masked (`raw.hidden`)."""
-    program, few = seen.program, risk_judge.SHORT_CHARS
+    """The judge's one message of a line (`_risk_asked`), its first `most` characters shown and the
+    `first` bytes of each script (cut so before), what it reads masked (`raw.hidden`)."""
+    # (Hidden, then cut: of a secret across the cut the first half would be left in sight.)
+    program, few, line = seen.program, risk_judge.SHORT_CHARS, raw.hidden(command)
     return risk_judge.prompt(
         said,
         {
-            "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
+            "command": line[:most] + (" …cut" if len(line) > most else ""),
             "where": raw.hidden(cwd) if cwd else "not known",
             "by": by,
-            **({"links": raw.hidden(seen.links[:few])} if seen.links else {}),
-            **({"leads": raw.hidden(seen.leads[:few])} if seen.leads else {}),
+            **({"links": raw.hidden(seen.links)[:few]} if seen.links else {}),
+            **({"leads": raw.hidden(seen.leads)[:few]} if seen.leads else {}),
             **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
         },
         seen.earlier,
         (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
         files=[one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files],
+        first=first,
     )
+
+
+def _cut_again(text: str, left: int) -> tuple[str, int]:
+    """A script's text as the judge is shown it and the bytes left (`_program_read`), cut at
+    SHORT_PROGRAM_BYTES."""
+    data, most = text.encode("utf-8", "surrogateescape"), risk_judge.SHORT_PROGRAM_BYTES
+    size = risk_judge.PROGRAM_BYTES + left if left else len(data)
+    if size <= most:
+        return text, left
+    return raw.first_bytes(data, most).decode("utf-8", "surrogateescape"), size - most
 
 
 def _shorter(
@@ -308,16 +361,29 @@ def _shorter(
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
 ) -> tuple[Callable[[], str] | None, Sequence[tuple[str, str]]]:
-    """What makes `_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then
-    are (what KOLONİ did not read of it is not shown either: `CUT` alone says so); None for a line
-    no longer."""
-    most = risk_judge.SHORT_CHARS
-    if len(command) <= most:
+    """What makes `_asked` of a line longer than SHORT_CHARS, or of a script longer than
+    SHORT_PROGRAM_BYTES, cut there, and the facts as they then are (what KOLONİ did not read of the
+    line is not shown either: `CUT` alone says so); None where neither is."""
+    most, less = risk_judge.MOST_COMMAND_CHARS, list(facts)
+    # (a line a limit holds is read whole, or not run: `_limit_read`)
+    held = any(kind in command_facts.HELD for kind, _said in facts)
+    if len(command) > risk_judge.SHORT_CHARS and not held:
+        most = risk_judge.SHORT_CHARS
+        cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
+        told = command_facts.too_long(command)
+        less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
+    program = (seen.program[0], *_cut_again(*seen.program[1:])) if seen.program else None
+    again = [
+        risk_judge.Shown(one.path, *_cut_again(one.text, one.left), one.by_agent, one.may_change)
+        for one in files
+    ]
+    scripts = program != seen.program or again != list(files)
+    if scripts:
+        less = [*seen.handed, *less, ("short", risk_judge.SCRIPTS_CUT)]
+    elif most == risk_judge.MOST_COMMAND_CHARS:
         return None, facts
-    cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
-    told = command_facts.too_long(command)
-    less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
-    return partial(_asked, said, command, most, cwd, by, seen, less, files), less
+    seen, first = seen._replace(program=program), risk_judge.SHORT_PROGRAM_BYTES
+    return partial(_asked, said, command, most, cwd, by, seen, less, again, first), less
 
 
 def _pinned(digest: str, links: str) -> str:
@@ -339,6 +405,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         cwd: str | None,
         urls: Sequence[str] = (),
         root: Path | None = None,
+        past: Sequence[str] = (),
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
@@ -347,11 +414,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         no judge is told (`takes_root`, `takes_whole`: at Full access, and a CLI on its own check)
         -, as its record
         (`not_run`); None for none. Never the judge's to lift.
-        `root`: where it works (the project, or its copy). Off the event loop."""
+        `root`: where it works (the project, or its copy). `past`: the limits not asked for.
+        Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
-        why = await asyncio.to_thread(
-            command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
-        )
+        own = (runtime, self.settings.port, past)
+        why = await asyncio.to_thread(command_facts.limit_at, command, cwd, off, urls, root, *own)
         if not why and (ctx.own_check or self._full_access(ctx)):
             held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
             why = command_facts.KOLONI_DATA if held else ""
@@ -364,7 +431,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         held = not_run(why, NOT_RUN + command_facts.way_out(why, command))
         if homes.cli_home():  # (agy's: is it held only as its home is not the user's?)
             with homes.users_home():
-                if await self._limited(ctx, command, cwd, urls, root) is None:
+                if await self._limited(ctx, command, cwd, urls, root, past) is None:
                     held["told"] += f" {homes.not_the_users()}"
         return held
 
@@ -451,6 +518,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     runtime,
                 )
             facts = list(dict.fromkeys([*found, *unread, *context]))
+            if any(kind == "stops" for kind, _sentence in context):
+                facts = [one for one in facts if one[0] != "kills"]  # (it says what is not known)
+            # (first: the block is cut at its end)
+            facts.sort(key=lambda one: one[0] not in command_facts.HELD)
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
                 ctx, command, cwd, root, known, facts, bool(facts), program, tool
@@ -463,15 +534,67 @@ class RiskJudgeMixin(JudgeRoomMixin):
             record = {"kind": "risk", "verdict": "unasked", "why": "", "model": "", "looked": False}
             return self._unlooked(ctx, {**record, **_facts_of(facts)}, NOT_LOOKED)
 
-    def _unlooked(self: "AgentRunner", ctx: Ctx, record: dict, why: str, say: bool = True) -> dict:
+    async def _limit_read(
+        self: "AgentRunner",
+        ctx: Ctx,
+        held: dict,
+        place: tuple[str, str | None, Path],
+        context: Sequence[tuple[str, str]],
+        ask: Callable[[Sequence[tuple[str, str]]], Awaitable[dict | None]],
+        shell: str = "",
+    ) -> dict:
+        """A line (`place`: it, where it runs) a code limit holds, by the limit's record (`held`) -
+        or, where only a text or a pattern in it is why the limit saw a reach of KOLONİ's own in
+        `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
+        (`ask`), told what the limit saw and the shell that runs it (`shell`; "":
+        KOLONİ's own). So is a stop that is not surely KOLONİ's (`command_facts.surely_stops`). The
+        limit stands where no judge read all of the line."""
+        line, cwd, root = place
+        if (
+            held["why"] not in command_facts.IN_TEXTS
+            or len(line) > risk_judge.MOST_COMMAND_CHARS
+            or push_judge.pushes(line)
+            or self._not_judged(ctx)
+        ):
+            return held
+        shell = shell or shell_name()
+        past = await asyncio.to_thread(own_data.past_texts, line, "PowerShell" in shell)
+        off, port = set(self._off()), self.settings.port
+        if past != line and await self._limited(ctx, past, cwd, root=root) is None:
+            # (another limit may stand in a text too, behind the one that was found first)
+            reads = partial(command_facts.limit_at, past=command_facts.IN_TEXTS)
+            if await asyncio.to_thread(
+                reads, line, cwd, off, (), root, self.settings.runtime_root, port
+            ):
+                return held
+            saw = ("text", command_facts.IN_TEXT.format(why=held["why"], shell=shell))
+        else:
+            one = command_facts.STOPS_KOLONI
+            if (
+                held["why"] != one
+                or await asyncio.to_thread(command_facts.surely_stops, line, cwd, root, port)
+                or await self._limited(ctx, line, cwd, root=root, past=(one,)) is not None
+            ):
+                return held
+            saw = command_facts.may_stop(port)
+        judged = await ask([saw, *context])
+        read = judged and (judged["verdict"] == "refuse" or judged.get("looked"))
+        return judged if judged and read else held
+
+    def _unlooked(
+        self: "AgentRunner", ctx: Ctx, record: dict, why: str, asked: bool = True
+    ) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
         record "unasked" saying so (`UNLOOKED`; `unjudged`: `why` alone, for the lines that count
         such commands, `no_room.unlooked_why`) - never kept for the turn -, and said in the chat:
         the answer's one line of such commands, each reason once (`_unasked_said`; R1 of the s3a
         fix round - a late, unreadable or failed answer, KOLONİ's own look failing, as no room;
-        `say` False: said already as `NOT_ASKED_LINE`)."""
-        if say and not self._held_unlooked(ctx, record):
-            self._unasked_said(ctx.cid, ctx.run_id, why)
+        `asked` False: no judge could be, said as `NOT_ASKED_LINE`)."""
+        if not self._held_unlooked(ctx, record):
+            if asked:
+                self._unasked_said(ctx.cid, ctx.run_id, why)
+            else:
+                self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 
@@ -785,7 +908,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
             (unread if unread is not None else []).append(fact)
             return False, path, None, "", False
-        if not _agents(self._factory, ctx.cid, root, path):
+        # (`_told`: one a command just wrote is on record only later - 31 Dec 2026, live: a Tester
+        # was refused its own helper, "contents are not shown", after the user had said yes)
+        if not (_agents(self._factory, ctx.cid, root, path) or _told(self._factory, ctx, path)):
             return plain, path, None, digest, exact
         # (a line that runs an agent's program is judged, its program shown)
         return False, path, shown, digest, exact
@@ -795,7 +920,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[dict[str, str], list[tuple[str, str]]]:
         """What KOLONİ knows of the files a line deletes, where it is sure of them all
         (`made_here`): those on record as an agent's, held to their digests till the judge
-        answered, and the fact; or, in a branch's worktree, that it began without them. Blocking."""
+        answered, and the fact; or that a branch's worktree, or in the project itself this answer,
+        began without them. Blocking."""
         names = made_here.deleted(command, cwd)
         files = (made_here.files_in(root, names) if names else None) or []
         for said, came in ((made_here.MADE, False), (made_here.CAME, True)):
@@ -805,7 +931,27 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return made, [command_facts.context_fact("made", said, names=list(made))]
         if files and made_here.since_branch(self._copy_of(ctx), root, names):
             return {}, [command_facts.context_fact("made", made_here.SINCE_BRANCH, names=names)]
-        return {}, []
+        if not in_copy and made_here.since_began(self._there.get(ctx.run_id), root, names, files):
+            with self._factory() as session:
+                ran = made_here.as_one_ran(session, ctx.cid, root, files)
+            said = made_here.SINCE_RAN if ran else made_here.SINCE_BEGAN
+            return {}, [command_facts.context_fact("made", said, names=names)]
+        with self._factory() as session:
+            return {}, made_here.temp_ran(session, ctx.cid, command)
+
+    async def _there_read(self: "AgentRunner", ctx: Ctx) -> None:
+        """The project's files as an answer begins to work in it (`made_here.there`), read once:
+        before the first change or command of any agent of it."""
+        if ctx.root is None or ctx.run_id in self._there:
+            return
+        self._there[ctx.run_id] = None  # (not known: while it is read, and where it cannot be)
+        self._there[ctx.run_id] = await asyncio.to_thread(made_here.there, Path(ctx.root))
+
+    async def _git_read(self: "AgentRunner", run_id: str, project: Path) -> None:
+        """git's hooks and config as they are now (`_git_at_start`), read once a turn."""
+        if run_id not in self._git_at_start:
+            held = await asyncio.to_thread(standing_files, str(project))
+            self._git_at_start.setdefault(run_id, _git_parts(held, project))
 
     def _shown_files(
         self: "AgentRunner",
@@ -817,8 +963,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         measures: bool,
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
-        its digest. Only one an agent wrote, one git has in the project, or one of the temporary
-        folder's as this agent wrote it in the turn (`_told`): the text of any other (a fetched
+        its digest. Only one an agent wrote (on record, or its text in a call of the chat's:
+        `_told`), or one git has in the project: the text of any other (a fetched
         `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
         (`measures`), which it runs itself: any is shown there, with the fact where the branch did
         not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
@@ -828,10 +974,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         commit = made_here.began(copy, root) or "HEAD"
         for _part, path, may_change in _line_files(root, command, cwd):
             outside = not path.is_relative_to(root.resolve())
-            by_agent = (
-                _told(self._factory, ctx, path)
-                if outside
-                else _agents(self._factory, ctx.cid, root, path)
+            by_agent = (not outside and _agents(self._factory, ctx.cid, root, path)) or _told(
+                self._factory, ctx, path
             )
             if not (by_agent or measures or _git_has(root, commit, path)):
                 continue
@@ -872,6 +1016,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         stage = risk_judge.tool_stage(command) if tool else ""
         read = stage if stage.startswith("git commit ") else command
         below, harm, reads = await asyncio.to_thread(_first_look, read, cwd, root, known, unread)
+        # (a "fine" on one a limit holds is kept no more than a harm's: `_limit_read`)
+        harm = harm or any(kind in command_facts.HELD for kind, _said in facts)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -894,16 +1040,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if project is None:
                 return None
             own = project_map.own_test(project.test_commands, command, cwd) and not must
-            earlier = self._risk_earlier(session, ctx)
+            earlier = _looked("steps", unread, [], self._risk_earlier, session, ctx, read)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
         made: dict[str, str] = {}
         own_copy: list[tuple[str, str]] = []
-        if harm and known:
+        if known:
             look = partial(self._made, ctx, root, command, cwd or ".", in_copy)
             made, said = await asyncio.to_thread(_looked, "held", unread, ({}, []), look)
             facts = [*facts, *said]
-            if made or not said:  # (`SINCE_BRANCH` says it is its copy)
+            if harm and (made or not said):  # (`SINCE_BRANCH` says it is its copy)
                 look = partial(made_here.in_own, self._copy_of(ctx), root, read, cwd or ".")
                 own_copy = await asyncio.to_thread(_looked, "git", unread, [], look)
         plain, path, program, digest, exact = await asyncio.to_thread(
@@ -923,13 +1069,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None
         files: list[risk_judge.Shown] = []
         digests: list[tuple[Path, str]] = []
+        handed: list[tuple[str, str]] = []
         if known and not tool and given is None:
             measures = any(kind == "measure" for kind, _sentence in facts)
             look = partial(self._shown_files, ctx, read, cwd or ".", root, unread, measures)
             files, digests, said = await asyncio.to_thread(
                 _looked, "program", unread, ([], [], []), look
             )
-            facts = [*facts, *said]
+            told = [*facts, *said]
+            facts = without_handed(command, files, told)
+            handed = [one for one in told if one not in facts]
         # (one file, an agent's: shown as it was measured - `risk_judge.prompt`)
         if program and program not in [one[:3] for one in files]:
             files = (
@@ -988,7 +1137,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return settled
         where = (cwd or ".") if known else None
         seen = _Seen(
-            root, where, path, program, digest, earlier, led, links, made=made, files=digests
+            *(root, where, path, program, digest, earlier, led, links),
+            made=made,
+            files=digests,
+            handed=handed,
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm, files=files
@@ -1017,17 +1169,21 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
-    def _risk_earlier(session, ctx: Ctx) -> list[str]:
+    def _risk_earlier(session, ctx: Ctx, line: str = "") -> list[str]:
         """What the same agent did before in the turn (as Claude Code's auto mode's classifier reads
         it): its calls that ended, succeeded or failed - not refused nor turned down - a command, a
         file written or read, a page opened, by name and arguments (`risk_judge.action`), never what
         it gave back -, at most `EARLIER`, oldest first, each's first `EARLIER_READ` characters
-        masked - one on a secret file by its path and its texts' lengths only (`_secret_step`)."""
+        masked - one on a secret file by its path and its texts' lengths only (`_secret_step`).
+        Of a `line` judged, before them up to `older_steps.OLDER` older ones with a name in them
+        that it has too, and how many more there are. A step that failed says so."""
+        last, read = risk_judge.EARLIER, risk_judge.EARLIER_READ
         done = session.execute(
             select(
                 ToolCall.id,
                 ToolCall.name,
-                func.substr(ToolCall.arguments, 1, risk_judge.EARLIER_READ),
+                func.substr(ToolCall.arguments, 1, older_steps.READ if line else read),
+                ToolCall.status,
             )
             .where(
                 ToolCall.run_id == ctx.run_id,
@@ -1036,24 +1192,38 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 ~ToolCall.provider_call_id.startswith(proof.LISTED_CALL),  # (KOLONİ's)
             )
             .order_by(literal_column("tool_calls.rowid").desc())
-            .limit(risk_judge.EARLIER)
-        ).all()
-        return [
-            raw.hidden(
-                risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
-                if _secret_step(head)
-                # (a request's headers, what was typed on a page, a key in a send: not shown again)
-                else commands.hide_keys(
-                    risk_judge.sent(
-                        name, (one := session.get_one(ToolCall, call_id)).arguments, one.why_asked
-                    )
-                )
-                if name in risk_judge.SENDS
-                else commands.hide_keys(risk_judge.action(name, head))
-                if "__" in name
-                else risk_judge.action(name, head)
+            .limit(last + (older_steps.MOST_STEPS if line else 0))
+        ).all()[::-1]
+        # (a command that ran to its end is a step that succeeded, whatever its exit code)
+        ended = select(Command.tool_call_id, Command.exit_code).where(
+            Command.run_id == ctx.run_id, Command.status == "exited", Command.exit_code != 0
+        )
+        failed = {call_id: f"(exit code {code}) " for call_id, code in session.execute(ended)}
+        failed |= {call_id: "(failed) " for call_id, _, _, status in done if status == "failed"}
+        before = max(0, len(done) - last)
+        steps = [(name, head) for _id, name, head, _status in done[:before]]
+        # (a folder deleted by its bare name - `rm -r trial` - is looked for as `./trial` is)
+        deletes = "".join(f' "./{one}"' for one in made_here.deleted(line, ""))
+        older, more = older_steps.picked(line + deletes, steps) if line else ({}, 0)
+        said = older_steps.MORE_ONE if more == 1 else older_steps.MORE
+        # (what is further back was not looked at)
+        least = "at least " if before == older_steps.MOST_STEPS else ""
+        shown = [
+            older_steps.around(
+                older_steps.OLDER_STEP
+                + failed.get(done[at][0], "")
+                + _older_step(session, *done[at][:2]),
+                name,
             )
-            for call_id, name, head in reversed(done)
+            for at, name in older.items()
+        ]
+        return [
+            *shown,
+            *([said.format(least=least, more=more)] if more else []),
+            *(
+                failed.get(call_id, "") + _step(session, call_id, name, head[:read])
+                for call_id, name, head, _status in done[before:]
+            ),
         ]
 
     def _not_asked(self: "AgentRunner", ctx: Ctx, record: dict, capped: bool = True) -> dict | None:
@@ -1171,7 +1341,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are -, what it reads masked (`raw.hidden`), what KOLONİ found in its block
         (`facts`), a line longer than MOST_COMMAND_CHARS shown cut (its `cut` fact says so), and
-        one longer than SHORT_CHARS where it is asked a second time. Where no model can be asked
+        one longer than SHORT_CHARS, or a script than SHORT_PROGRAM_BYTES, where it is asked a
+        second time (`_shorter`). Where no model can be asked
         (`NO_MODEL`) or the turn is past its token limit, it could not look - said once a turn in
         the chat: the line runs, "unasked" (`_unlooked`). Else the judges are asked one by one
         (`_judge_chain`): where every one was refused by its provider for want of room, the line
@@ -1199,8 +1370,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if why == NO_MODEL and listed:
                 return None
             if why:
-                self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
-                return self._unlooked(ctx, record, why, say=False)
+                return self._unlooked(ctx, record, why, asked=False)
         # (a harm's "fine" holds for what it named as it was BEFORE the judge was asked - the gate
         # holds it there; one pinned after the answer let a link made while it read run: K3)
         if harm and held is None:
@@ -1210,7 +1380,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         whole = _asked(said, command, risk_judge.MOST_COMMAND_CHARS, cwd, by, seen, facts, files)
         shorter, less = _shorter(said, command, cwd, by, seen, facts, files)
         got, failed, answered, refused = await self._judge_chain(ctx, judges, whole, shorter)
-        record = {**record, **(_facts_of(less) if answered.pop("shorter", False) else {})}
+        short = answered.pop("shorter", False)
+        record = {**record, **(_facts_of(less) if short else {})}
         if got is None and len(refused) == len(judges):
             return self._as_off(ctx, refused, record)
         record = {**record, **answered}
@@ -1230,8 +1401,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if got["verdict"] == "fine" and held is not None:
             record |= held
         # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
-        # `rm -rf build` fine once is not after the agent filled `build`)
-        if full and not ("on_disk" in record and got["verdict"] == "fine"):
+        # `rm -rf build` fine once is not after the agent filled `build`; nor is a verdict on the
+        # shorter text: asked anew, the judge may read the whole)
+        if full and not short and not ("on_disk" in record and got["verdict"] == "fine"):
             cache[full] = record
         return record
 
@@ -1285,7 +1457,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         Stop. Into `room`: where its provider refused this very request for want of room
         (`no_room.refused_for_room`: the client's own class of that answer), "refused" - the reset
         it named (None: none); where it said to ask again in a moment (`ModelUnavailable.retry_in`),
-        "retry_in" - its seconds."""
+        "retry_in" - its seconds; where it is the request's size it refused (`no_room.too_large`),
+        "refused" and "too_large"."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
@@ -1303,7 +1476,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None, LATE
         except Exception as exc:
             refused, resets = no_room.refused_for_room(exc)
-            if room is not None and refused:
+            if room is not None and no_room.too_large(exc):  # (whatever wait it names)
+                room.update(refused=None, too_large=True)
+            elif room is not None and refused:
                 room["refused"] = resets
             elif room is not None and (wait := getattr(exc, "retry_in", None)) is not None:
                 room["retry_in"] = wait

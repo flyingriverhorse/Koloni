@@ -36,7 +36,7 @@ export interface PlanStep {
   words: string
 }
 
-/** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
+/** The line a plan's text is parted at, the same in every language (`DETAILS`, app/told). */
 const DETAILS = '## Details'
 
 /** How the message an approved plan's work starts with begins (`approved_work`, app/agent/words.py), with where KOLONİ

@@ -16,6 +16,7 @@ from app.db.models import FileChange
 from app.levels import NOT_JUDGED
 from app.llm import copilot_own, own_check
 from app.llm.model_client import OwnStop
+from app.told.clis import COMMIT_IN_PROJECT
 from app.workspace import MAX_WRITE_BYTES, WorkspaceError, sha256_text
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -565,7 +566,7 @@ def test_it_is_told_to_commit_with_kolonis_git_tool_where_its_check_decides(
     cid, run_id = start(client, project_dir, provider, mode=level)
     fine(wait_run(client, cid, run_id))
     told = json.dumps(copilot_native.record(), ensure_ascii=False)
-    assert (copilot_own.COMMIT_IN_PROJECT in told) is (level == "full_auto")
+    assert (COMMIT_IN_PROJECT in told) is (level == "full_auto")
 
 
 def test_its_checks_words_are_masked_cut_and_one_line(copilot_native, wait_run, project_dir):  # noqa: F811

@@ -210,8 +210,9 @@ def test_how_is_the_api_orchestrators_and_reach_and_the_limit_hold(
         for tools in model.tool_args
         if tools and any(t["function"]["name"] == "message_agent" for t in tools)
     ]
-    hows = {"how" in one["parameters"]["properties"] for one in message_agent}
-    assert hows == {True, False}  # (the Lead's has it, the Coder's not)
+    has = [one["parameters"]["properties"] for one in message_agent]
+    hows = {("how" in one, "bring_up" in one) for one in has}
+    assert hows == {(True, True), (False, False)}  # (the Lead's has them, the Coder's not)
 
 
 def test_now_into_a_cli_at_work_is_its_turn_and_c2s_outcome_is_the_senders(

@@ -160,6 +160,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "try_ways",  # (0.2.3: candidates, where the user asked for them)
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
+        "tell_user",  # (0.2.5: its words to the user while it works)
         "suggest_preference",  # (the user's words, a line for their preferences)
         "note_model",  # (0.2.3: the user's words on a model, its note)
         "learn_source",  # (0.2.4: a source the user named, learned in the background)
@@ -229,7 +230,7 @@ def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run
     seen = session_app.record()
     # (show and recall_output: every agent's at its own work; the rest: the Orchestrator's own)
     own = ["stop_agent", "agents_at_work", "update_plan", "agree_first", "ask_advisor"]
-    own += ["note_decision", "suggest_preference", "note_model", "learn_source"]
+    own += ["note_decision", "tell_user", "suggest_preference", "note_model", "learn_source"]
     assert seen["tools"] == ["read_file", "show", *own, "recall_output"]
     # a tool that was not offered is refused at the door: nothing is recorded or run
     assert (
@@ -795,6 +796,8 @@ def test_a_session_agent_messages_its_child(session_app, wait_run, project_dir):
             {"say": "All reviewed."},
         ],
         default_steps=[text("Looks fine."), text("There are none.")],
+        later_script=[{"say": "Read."}],  # (the reply comes later, as a report does)
+        later_when="There are none.",
     )
     local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": local["id"]})
@@ -803,10 +806,10 @@ def test_a_session_agent_messages_its_child(session_app, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = session_app.record()
     assert "message_agent" in seen["tools"]  # offered at the start, before anyone exists
-    assert [reported(r["content"][0]["text"]) for r in seen["results"]] == [
-        "Reviewer finished.\n\nLooks fine.",
-        "Reviewer replied:\n\nThere are none.",
+    (reply,) = [
+        m for m in snap["messages"] if "There are none." in m["content"] and m["role"] == "agent"
     ]
+    assert reported(reply["content"]) == "Reviewer replied:\n\nThere are none.", reply
     assert default.calls[1][-1]["content"] == (
         "Message from Orchestrator (the agent you work for):\n\nAnd the tests?"
     )

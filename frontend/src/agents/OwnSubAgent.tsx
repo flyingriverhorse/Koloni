@@ -1,5 +1,6 @@
 import { Robot } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { HeapRows } from '../chat/HeapRows'
 import { Markdown } from '../chat/Markdown'
 import type { ToolCall } from '../api/types'
 import { TOOL_STATUS, ToolRow } from '../chat/ToolRow'
@@ -38,34 +39,36 @@ export function OwnSubAgentWork({ state, call, onOpenChange }: Props) {
       {role && <div className="choice-note">{`${role} (inside ${ownSubAgentCli(call)})`}</div>}
       {prompt && <div className="agent-feed-task">{prompt}</div>}
       {calls.length === 0 && <p className="muted">{working ? 'Nothing on record yet.' : 'Nothing on record.'}</p>}
-      {calls.map(inner => {
-        // A sub-agent it opened itself: a block of its own, inside this one.
-        if (isOwnSubAgent(inner)) {
-          return <OwnSubAgentBlock key={inner.id} state={state} call={inner} onOpenChange={onOpenChange} />
-        }
-        const ran = commandsOf(state.commands, inner.id)
-        if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={inner} />)
-        const change = state.fileChanges.find(f => f.tool_call_id === inner.id)
-        if (change) {
-          return (
-            <div key={inner.id} className="chat-change">
-              <span className="mono chat-change-path">{change.path}</span>
-              <span className="mono" style={{ color: 'var(--ok)' }}>
-                +{change.additions}
-              </span>
-              <span className="mono" style={{ color: 'var(--del)' }}>
-                −{change.deletions}
-              </span>
-              {onOpenChange && (
-                <button type="button" className="btn btn-small" onClick={() => onOpenChange(change.id)}>
-                  View diff
-                </button>
-              )}
-            </div>
-          )
-        }
-        return <ToolRow key={inner.id} call={inner} />
-      })}
+      <HeapRows calls={calls} fileChanges={state.fileChanges}>
+        {inner => {
+          // A sub-agent it opened itself: a block of its own, inside this one.
+          if (isOwnSubAgent(inner)) {
+            return <OwnSubAgentBlock key={inner.id} state={state} call={inner} onOpenChange={onOpenChange} />
+          }
+          const ran = commandsOf(state.commands, inner.id)
+          if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={inner} />)
+          const change = state.fileChanges.find(f => f.tool_call_id === inner.id)
+          if (change) {
+            return (
+              <div key={inner.id} className="chat-change">
+                <span className="mono chat-change-path">{change.path}</span>
+                <span className="mono" style={{ color: 'var(--ok)' }}>
+                  +{change.additions}
+                </span>
+                <span className="mono" style={{ color: 'var(--del)' }}>
+                  −{change.deletions}
+                </span>
+                {onOpenChange && (
+                  <button type="button" className="btn btn-small" onClick={() => onOpenChange(change.id)}>
+                    View diff
+                  </button>
+                )}
+              </div>
+            )
+          }
+          return <ToolRow key={inner.id} call={inner} />
+        }}
+      </HeapRows>
       {ending && (
         <>
           <div className="kicker">{ending.label}</div>

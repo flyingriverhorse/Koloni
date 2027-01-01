@@ -11,6 +11,7 @@ from app.agent.planning_mixin import NOT_ASKED
 from app.db.models import Conversation, Run
 from app.db.settings_models import app_settings
 from app.teams.roles import title_of
+from app.told.best_way import THIS_ANSWER
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -74,7 +75,7 @@ class ChatRowsMixin:
             with self._factory() as session:
                 theirs = session.get_one(Run, ctx.run_id).by_user and self._by_words(session, ctx)
             said = best_way.beside(self, ctx.cid) if theirs else None
-        return f"\n\n{best_way.THIS_ANSWER.format(said=said)}" if said else ""
+        return f"\n\n{THIS_ANSWER.format(said=said)}" if said else ""
 
     def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an answer's tools are made: where it is about to read a round

@@ -39,6 +39,7 @@ from app.shell.command_facts import (
 from app.shell.web_reach import web_off_reason
 from app.teams.roles import title_of, tools_off, typed_said
 from app.teams.team import reads_only
+from app.told.everyone import SKILLS_HANDED_ON, SKILLS_PROMPT, SKILLS_SHUT
 from app.toolbox.tools import ToolError, skill_schemas
 from app.workspace import MAX_READ_BYTES
 
@@ -99,19 +100,11 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
         whole = Path(skill.folder, script).read_bytes()
     except OSError:
         return None
-    head = whole[: risk_judge.PROGRAM_BYTES]
-    return f"{skill.name}/{script}", head.decode("utf-8", "replace"), len(whole) - len(head)
+    most = risk_judge.PROGRAM_BYTES
+    text = raw.first_bytes(whole, most).decode("utf-8", "surrogateescape")
+    return f"{skill.name}/{script}", text, max(0, len(whole) - most)
 
 
-# Told, with each one's name and line, to an agent that has skills...
-SKILLS_PROMPT = f"{skills.LISTED}. {skills.FIRST.format(how='use_skill')}"
-# ...and to one that is not offered use_skill (a model that takes no tools, a CLI with none of
-# KOLONİ's): its answer says which it lacked, and the Orchestrator can put that text in a task.
-SKILLS_SHUT = (
-    f"{skills.LISTED} - that you cannot open here. Where your work is of a kind named and the "
-    "skill's text is not in your task, do the work all the same and say in your answer which skill "
-    "you could not open."
-)
 SHUT_WHY = "it cannot open skills here"
 
 
@@ -186,7 +179,7 @@ class SkillsMixin:
         if not known:
             return ""
         head = SKILLS_PROMPT if "use_skill" in has else SKILLS_SHUT
-        head += skills.HANDED_ON if "spawn_agent" in has else ""
+        head += SKILLS_HANDED_ON if "spawn_agent" in has else ""
         return f"\n\n{head}" + "".join(
             f"\n- {one.name}: {skills.line(one.description)}" for one in known
         )

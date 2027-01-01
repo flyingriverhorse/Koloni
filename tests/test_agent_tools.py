@@ -42,8 +42,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
     # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3; less the two that made roles, and
-    # learn_source: 0.2.4; and mark_findings: 0.2.5)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 49
+    # learn_source: 0.2.4; and mark_findings and tell_user: 0.2.5)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 50
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -113,36 +113,37 @@ def test_tools_are_withheld_when_the_model_does_not_support_them(
 def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
-    from app.agent import (
+    from app.agent.questions_mixin import RECORDED
+    from app.executors.host import SHELL_WRITES
+    from app.teams.roles import BUILTIN_ROLES
+    from app.told.everyone import (
         BRIEF_PROMPT,
         DATA_PROMPT,
         HAND_ON_PROMPT,
-        LANGUAGE_PROMPT,
         MESSAGE_PROMPT,
-        PROVIDERS_PROMPT,
-        REPORT_ONCE,
+        REMEMBER_PROMPT,
         SETTLED_PROMPT,
+        SHELL_REFUSED,
         TEAM_PROMPT,
     )
-    from app.agent.context_mixin import AGAIN_PROMPT, ASKED_IN_WORDS, USER_AWAY
-    from app.agent.questions_mixin import RECORDED
-    from app.agent.words import (
+    from app.told.orchestrator import (
+        AGAIN_PROMPT,
+        AGREE_PROMPT,
         AS_UNDERSTOOD,
+        ASKED_IN_WORDS,
         CAN_OPEN_PAGES,
         FAULTS_YOURS,
+        KEEP_PROMPT,
+        LANGUAGE_PROMPT,
         ONBOARDING_PROMPT,
+        PROVIDERS_PROMPT,
+        REPORT_ONCE,
         REVIEW_YOURS,
+        STEPS_PROMPT,
         TALK_PROMPT,
         TALKS_PROMPT,
         TESTS_YOURS,
-    )
-    from app.executors.host import SHELL_WRITES
-    from app.teams.roles import BUILTIN_ROLES
-    from app.toolbox.tools_at_work import (
-        AGREE_PROMPT,
-        KEEP_PROMPT,
-        REMEMBER_PROMPT,
-        STEPS_PROMPT,
+        USER_AWAY,
         WAYS_PROMPT,
     )
 
@@ -160,6 +161,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         1442
         + 77
         + len(SHELL_WRITES)
+        + len(SHELL_REFUSED)
         + len(BUILTIN_ROLES["Lead"].instructions)
         + len(" " + ASKED_IN_WORDS)
         + len("\n\n" + AS_UNDERSTOOD)

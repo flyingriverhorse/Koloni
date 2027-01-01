@@ -171,7 +171,7 @@ async def discard_all(
             why = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]
         except Exception:
             log.exception("kept copy %s was not discarded", merge_id)
-            why = "it could not be discarded: KOLONİ's log says why"
+            why = "it could not be thrown away: KOLONİ's log says why"
         if why is not None:
             left.append({"merge_id": merge_id, "why": why})
     return {"discarded": discarded, "left": left}

@@ -106,3 +106,27 @@ def log(project: Path, most: int = 50) -> list[dict] | None:
             }
         )
     return found
+
+
+# As `git revert` writes it, in every language; a merge's goes on ", reversing changes made to ...".
+_REVERTS = re.compile(rf"^This reverts commit ({AN_ID.pattern})[.,]", re.MULTILINE)
+
+
+def reverted(project: Path, since: str | None) -> set[str]:
+    """The commits (full ids) taken out by a revert that HEAD holds and `since` does not, by git's
+    own sentence in its message - none for a revert that was itself reverted since. A look as
+    `where` takes one; Refused where the project shows no git.
+    shortcut: a commit cut off (`git reset`), or reverted under other words (a message of one's
+    own, `revert.reference`), is not seen; look at what HEAD holds if users are misled by it."""
+    git, until = core._looking(project)
+    span = f"{since}..HEAD" if since else "HEAD"
+    only = "--grep=This reverts commit "
+    said = core._said(
+        project, git, until, "log", *core.READ_PLAIN, only, "-z", "--format=%H%n%B", span, "--"
+    )
+    gone: set[str] = set()
+    for one in (said or "").split("\0"):  # (newest first: the last word on a commit wins)
+        sha, _, message = one.partition("\n")
+        if sha not in gone:
+            gone.update(core._REVERTS.findall(message))
+    return gone

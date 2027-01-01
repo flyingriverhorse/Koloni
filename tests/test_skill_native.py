@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.skills_mixin import SHUT_WHY, SKILLS_PROMPT, SKILLS_SHUT
+from app.agent.skills_mixin import SHUT_WHY
 from app.judge import risk_judge
 from app.shell.command_facts import SKILL_ASKED
+from app.told.everyone import SKILLS_PROMPT, SKILLS_SHUT
 from tests.kept_helpers import patch_role
 from tests.test_agy_agent import agy_app, short_bridge_wait  # noqa: F401  (fixtures)
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
