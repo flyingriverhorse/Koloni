@@ -83,6 +83,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Limits**: a command that writes a regular expression (`.*\p{L}`, `.*\d+`) into your file is no longer refused as one
   that reaches KOLONİ's own folder.
+- **Judge**: a script of more than 4,000 characters that ends a program it started itself goes to the judge, as a short
+  one does. It was refused as one that may stop KOLONİ.
 - **Native**: a sub-agent of Claude Code may read a file git ignores in your project, as one in Session could. Its own
   copy has no such file, so a checker was refused the very list it had to check. One file at a time: a search, a change
   and a secret there stay closed, and so do the other agents' working copies, which a project that has `.koloni/` in

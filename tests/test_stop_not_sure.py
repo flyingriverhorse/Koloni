@@ -100,6 +100,25 @@ def test_what_the_code_cannot_tell_is_not_sure(line):
     assert not command_facts.surely_stops(line, ".", port=8790)
 
 
+@pytest.mark.parametrize(
+    ("end", "sure"),
+    [
+        ("c.kill()", False),
+        ("pkill python", True),
+        ("kill $S; echo it's", True),
+        # (past what is read, each half said before in harmless company)
+        ("pkill \\\nno\npython\n" + "echo aaaa\n" * 1800 + "pkill \\\npython\n", True),
+    ],
+    ids=["its own", "by name", "a quote left open", "past the end"],
+)
+def test_a_long_script_read_in_windows_is_all_read(end, sure):
+    # (1 Jan 2027, live: `sl(500)` passed for a `cd`, said again in the second window)
+    line = "node x.js; " + ("await sl(500);\n" + "await p.click(b);\n" * 25) * 11 + end
+    assert len(command_facts._windows(line)) > 1
+    assert command_facts.limit_at(line, ".") == STOPS
+    assert command_facts.surely_stops(line, ".", port=8790) is sure
+
+
 # (its own process id is in one: no name to call a test by)
 @pytest.mark.parametrize("line", SURE, ids=range(len(SURE)))
 def test_what_stops_koloni_by_its_name_its_id_or_its_port_is_sure(line):
