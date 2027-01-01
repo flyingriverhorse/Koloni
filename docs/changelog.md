@@ -82,6 +82,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Fixed
 
 - **Chat**: the line that a commit also holds changes of yours comes only for a file that was changed before the answer began. Before, it came for files the Orchestrator's own commands had made, such as a PDF or a program, and told you to take the commit back ([docs](use/source-control.md#your-own-unfinished-work)).
+- **Chat**: a chat opens at its latest message again, and follows the answer as it is written. Since the first steps came (not in a release) it opened at its top.
+- **Chat**: what you write while the Orchestrator works stands where you said it, with its answer under it. Before, all you wrote during one answer stood in a row over it, and the answers came far below.
 - **Canvas**: a step whose work you threw away on its card says **Thrown away by you**. Before, it stayed ticked with no
   word of it.
 - **Agents**: in Native with Claude Code, a Tester or another role that only looks is told from the start that a trial
@@ -242,6 +244,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Removed
 
+- **Chat**: the number at the chat's top right, which counted its messages, is gone.
 - **Project page**: **Measure command** is gone. What is measured is said with each `/best`, and the Orchestrator picks the command; name one in your message to have it used. A command you had set is deleted with the update.
 - **Memory** › Sources: **Breaking:** **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before, and a learned repository's code can still be looked up. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](knowledge.md#this-project)).
 - **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](use/chat-and-canvas.md#the-chat)).

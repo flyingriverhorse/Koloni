@@ -22,7 +22,8 @@ The work of a plan you approved takes your message too: "that is wrong, fix it" 
 
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
 change to an agent, or do it itself. It is told to answer you before its next step, all you asked
-in one message, each answer under a quote of your words, so that you see which is which. If it waits for an
+in one message, each answer under a quote of your words, so that you see which is which. Your message stands in the chat
+where you said it, and the answer under it. If it waits for an
 agent whose result it needs now, it reads your message once that agent is back.
 
 If you press **Stop**, or the answer fails, before the Orchestrator read your message, the message goes on in an answer
