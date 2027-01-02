@@ -174,6 +174,8 @@ def _reads(runner: "AgentRunner", cid: str, ids: list[str]) -> dict[str, str]:
             if read["read_at"]:
                 said = f"{read['total']:,} rows read"
                 said += f" in {runner._name_of(read['owner'])}'s copy" if read["owner"] else ""
+            if read["passed"]:
+                said += f"; {read['passed']:,} more passed over: more cells than the header has"
             if read["open"]:
                 said += "; its last line has no line break, so it is left out as half written"
             if read["why"]:

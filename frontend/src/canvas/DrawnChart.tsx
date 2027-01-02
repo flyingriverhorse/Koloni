@@ -1,5 +1,5 @@
 import type { Node, NodeProps } from '@xyflow/react'
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { CanvasChart, CanvasReading } from '../api/types'
 import { clock } from '../views/views'
@@ -203,6 +203,9 @@ function From({ chart, read }: { chart: CanvasChart; read: CanvasReading | null 
           {chart.as !== 'numbers' && read.total > shown && ` · ${said(read.total)} rows, ${part}`}
         </div>
       )}
+      {!!read?.passed && (
+        <div className="chart-wrong">Rows left out, with more cells than the header: {said(read.passed)}.</div>
+      )}
       {read?.open && <div>Its last line is not finished: left out.</div>}
       {!!read?.missing.length && (
         <div className="chart-wrong">
@@ -217,16 +220,21 @@ function From({ chart, read }: { chart: CanvasChart; read: CanvasReading | null 
 /** A chart of a file, read again as it grows; no model is asked for it (app/canvas_chart.py). */
 function Chart({ chart, path }: { chart: CanvasChart; path: string }) {
   const [read, setRead] = useState<CanvasReading | null>(null)
+  const title = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let live = true
-    // (KOLONİ not reached for a moment: what was read stays.)
-    const look = () =>
-      api.get<CanvasReading>(path).then(
-        got => live && setRead(was => (JSON.stringify(was) === JSON.stringify(got) ? was : got)),
-        () => {},
-      )
+    let asked = false
+    const look = async () => {
+      // (Not while the last look is on its way, nor where Settings or another tab covers it.)
+      if (asked || document.hidden || title.current?.closest('[hidden]')) return
+      asked = true
+      // (KOLONİ not reached for a moment: what was read stays.)
+      const got = await api.get<CanvasReading>(path).catch(() => null)
+      asked = false
+      if (live && got) setRead(was => (JSON.stringify(was) === JSON.stringify(got) ? was : got))
+    }
     void look()
-    const timer = setInterval(() => document.hidden || void look(), EVERY)
+    const timer = setInterval(look, EVERY)
     return () => {
       live = false
       clearInterval(timer)
@@ -235,11 +243,13 @@ function Chart({ chart, path }: { chart: CanvasChart; path: string }) {
   const Form = FORMS[chart.as]
   return (
     <>
-      <div className="chart-title">{calledChart(chart)}</div>
+      <div className="chart-title" ref={title}>
+        {calledChart(chart)}
+      </div>
       {read && read.rows.length > 0 && <Form chart={chart} rows={read.rows} />}
       {read?.rows.length === 0 && (
         <p className="muted">
-          {read.read_at ? 'Nothing in it yet.' : 'Not there yet: drawn once the file is written.'}
+          {read.read_at ? 'No rows in it yet.' : 'Not there yet: drawn once the file is written.'}
         </p>
       )}
       <From chart={chart} read={read} />

@@ -9,6 +9,7 @@ const LOSS = { file: 'log/loss.csv', as: 'line', x: 'epoch', y: ['train', 'held_
 const NOTHING: CanvasReading = {
   rows: [],
   total: 0,
+  passed: 0,
   missing: [],
   columns: [],
   open: false,
@@ -24,7 +25,11 @@ const ROWS = [
 
 let chart: object
 let reading: CanvasReading
+let asked: number
+let answer: Promise<void> | null
 beforeEach(() => {
+  asked = 0
+  answer = null
   chart = LOSS
   reading = { ...NOTHING, rows: ROWS, total: 3, read_at: '2027-01-02T12:35:00Z' }
   vi.stubGlobal(
@@ -37,7 +42,10 @@ beforeEach(() => {
   )
   vi.stubGlobal('fetch', async (path: string) => {
     const things = [{ id: 'loss', chart, by: 'model' }] as CanvasThing[]
-    const body = path.endsWith('/canvas/loss/reading') ? reading : { seq: 1, things, undo: true, redo: false }
+    const ofChart = path.endsWith('/canvas/loss/reading')
+    if (ofChart) asked++
+    if (ofChart && answer) await answer
+    const body = ofChart ? reading : { seq: 1, things, undo: true, redo: false }
     return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
   })
 })
@@ -110,6 +118,28 @@ test('it reads its file again by itself, and says where the file is not there, o
   await act(() => vi.advanceTimersByTimeAsync(2_100))
   expect(node).toHaveTextContent('Not read now: a file is 5 MB at most.')
   expect(slider(node)).toBeInTheDocument()
+})
+
+test('a look waits for the one before it, and none is made where Settings covers the page', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const node = await opened()
+  await waitFor(() => expect(slider(node)).toBeInTheDocument())
+  expect(node).not.toHaveTextContent('left out')
+  let come = () => {}
+  answer = new Promise(done => (come = done))
+  reading = { ...reading, passed: 2 }
+  const before = asked
+  await act(() => vi.advanceTimersByTimeAsync(9_000))
+  expect(asked).toBe(before + 1)
+  come()
+  await waitFor(() => expect(node).toHaveTextContent('Rows left out, with more cells than the header: 2.'))
+  document.body.hidden = true
+  const shown = asked
+  await act(() => vi.advanceTimersByTimeAsync(9_000))
+  document.body.hidden = false
+  expect(asked).toBe(shown)
+  await act(() => vi.advanceTimersByTimeAsync(2_100))
+  expect(asked).toBeGreaterThan(shown)
 })
 
 test('bars, numbers and a table: a missing number is said, never drawn as 0', async () => {

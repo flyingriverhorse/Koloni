@@ -59,13 +59,15 @@ class CanvasOut(BaseModel):
 
 class CanvasReadingOut(BaseModel):
     """What a chart's file held when it was last read (`canvas_chart.look`): `rows`, each x and
-    every y, None where there is no number; `total`, how many the file has. `missing`: columns
+    every y, None where there is no number; `total`, how many the file has; `passed`, how
+    many more were passed over, with more cells than the header. `missing`: columns
     asked for that are not there, and then `columns`, those that are. `open`: its last line has no
     line break yet, and is left out. `whose`: the agent in whose
     working copy it was read. `why`: what keeps the file from being read now."""
 
     rows: list[list[float | str | None]]
     total: int
+    passed: int
     missing: list[str]
     columns: list[str]
     open: bool

@@ -3,13 +3,16 @@ stays once it is gone (`app.canvas_chart`)."""
 
 import json
 import os
+import threading
 import time
+from pathlib import Path
 
 import pytest
 
 from app import canvas_chart
 from app.canvas import NotTaken, apply
 from app.db.models import Conversation, Project
+from tests.conftest import scaled
 from tests.test_background_spawn import tool_result
 from tests.test_canvas_tool import change, draws
 from tests.test_chat_flow import text
@@ -44,6 +47,29 @@ def test_a_cell_with_no_number_is_a_gap_and_never_0(file, data):
     assert got["rows"] == [[1, 0.5], [2, None], [3, None], [4, None], [5, 0]]
     assert (got["total"], got["missing"]) == (5, [])
     json.dumps(got, allow_nan=False)
+
+
+@pytest.mark.parametrize(
+    "data, rows, passed",
+    [
+        ("y\n0,45\n0,31\n7\n", [[1, 7]], 2),
+        ("x,y\n1,1,234\n2,5\n", [[2, 5]], 1),
+        ("x,y\n1,5,\n2,\n", [[1, 5], [2, None]], 0),  # (a last comma: nothing is left over)
+        ("x,y\n1,1_000\n", [[1, None]], 0),
+    ],
+)
+def test_no_number_is_drawn_that_is_not_in_the_file(data, rows, passed):
+    got = held(data, x="x") if data.startswith("x") else held(data)
+    assert (got["rows"], got["passed"]) == (rows, passed)
+
+
+def test_a_secret_in_a_file_is_masked_before_it_is_kept():
+    key = "ghp_" + "a1B2c3D4" * 5
+    row = f"{key},{'w' * (canvas_chart.MOST_WORDS - 10)} {key}\n"
+    drawn = held(f"x,y,{key}\n{row}", **{"as": "table"}, x="x", y=["y", "z"])
+    line = held(f"x,y\n{key},1\n", x="x")
+    assert len(drawn["rows"][0]) == 3 and line["rows"][0][1] == 1 and len(drawn["columns"]) == 3
+    assert "ghp_" not in json.dumps([drawn, line])
 
 
 def test_a_half_written_last_line_waits_until_it_is_whole():
@@ -129,7 +155,7 @@ def chart(client, tmp_path):
             places = [(None if i == 0 else f"a{i}", root) for i, root in enumerate(among)]
             return canvas_chart.look(session, chat.id, "c", LOSS | also, places, over=over)
 
-        look.session = session
+        look.cid, look.sessions = chat.id, client.app.state.session_factory
         yield look
 
 
@@ -205,6 +231,51 @@ def test_a_file_past_256_kb_is_read_and_one_past_5_mb_keeps_what_was_read(chart,
     assert big["total"] == 100_000 and "5 MB" in big["why"]
 
 
+def test_a_slow_read_of_one_chart_holds_no_other_up(chart, tmp_path, monkeypatch):
+    wrote(tmp_path, 2)
+    reads, go, real = threading.Event(), threading.Event(), canvas_chart._held
+
+    def slow(*args):
+        reads.set()
+        go.wait(scaled(30))
+        return real(*args)
+
+    monkeypatch.setattr(canvas_chart, "_held", slow)
+    of, among = {"file": "log/loss.csv", "as": "line", "y": ["train"]}, [(None, tmp_path)]
+    got = []
+
+    def other():
+        with chart.sessions() as session:
+            got.append(canvas_chart.look(session, chart.cid, "slow", of, among)["total"])
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    try:
+        assert reads.wait(scaled(10))
+        monkeypatch.setattr(canvas_chart, "_held", real)
+        seen = []
+        quick = threading.Thread(target=lambda: seen.append(chart(tmp_path)["total"]))
+        quick.start()
+        quick.join(scaled(10))
+        assert seen == [2] and got == []
+    finally:
+        go.set()
+        thread.join()
+    assert got == [2]
+
+
+@pytest.mark.parametrize("name", [".koloni", "KOLONI~1"])
+def test_no_copys_file_is_read_as_the_projects(chart, tmp_path, monkeypatch, name):
+    """Nor by the short name Windows gives the folder (said here on every system)."""
+    wrote(tmp_path, 3, file=f"{name}/copies/a.csv")
+    real = Path.resolve
+    monkeypatch.setattr(
+        Path, "resolve", lambda *a, **k: Path(str(real(*a, **k)).replace("KOLONI~1", ".koloni"))
+    )
+    got = chart(tmp_path, file=f"{name}/copies/a.csv")
+    assert got["rows"] == [] and got["why"] == canvas_chart.NOT_OPENED
+
+
 @pytest.mark.parametrize("file", [".env.csv/../.env", "../out.csv", "secrets/../../out.csv"])
 def test_nothing_outside_the_project_is_read(chart, tmp_path, file):
     (project := tmp_path / "p").mkdir()
@@ -273,6 +344,7 @@ def test_what_an_agent_wrote_in_its_copy_stands_after_the_copy(
 
 def test_the_orchestrator_is_told_what_kolonis_look_found(make_client, wait_run, project_dir):
     wrote(project_dir, 3)
+    (project_dir / "one.csv").write_text("loss\n0,45\n7\n")
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -284,6 +356,7 @@ def test_the_orchestrator_is_told_what_kolonis_look_found(make_client, wait_run,
                         # (Its whole path, as some models write it.)
                         {"id": "a", "chart": LOSS | {"file": str(project_dir / "log/loss.csv")}},
                         {"id": "b", "chart": LOSS | {"y": ["acc"]}},
+                        {"id": "c", "chart": {"file": "one.csv", "as": "line", "y": ["loss"]}},
                     ],
                 ),
                 draws("secret", put=[{"id": "x", "chart": LOSS | {"file": "secrets/.env.csv"}}]),
@@ -298,10 +371,11 @@ def test_the_orchestrator_is_told_what_kolonis_look_found(make_client, wait_run,
     told = tool_result(lead[1], "drew")
     assert "- a: chart, line of train, held_out in log/loss.csv (3 rows read)" in told
     assert "no column acc, it has: epoch, train, held_out" in told
+    assert "(1 rows read; 1 more passed over: more cells than the header has)" in told
     assert "not in the project" in tool_result(lead[3], "out")
     assert "(3 rows read)" in tool_result(lead[4], "read")
     things = client.get(f"/api/conversations/{cid}/canvas").json()["things"]
-    assert things[0]["chart"] == LOSS and len(things) == 2, tool_result(lead[2], "secret")
+    assert things[0]["chart"] == LOSS and len(things) == 3, tool_result(lead[2], "secret")
     assert reading(client, cid, "nobody").status_code == 404
 
 

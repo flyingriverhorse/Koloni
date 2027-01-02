@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app import canvas
 from app.db.canvas_models import CanvasReading
 from app.db.models import Conversation, Project, now
+from app.judge import masking
 from app.workspace import project_files, stray_in_koloni
 from app.workspace.views import MAX_BYTES, Refused
 
@@ -43,8 +44,8 @@ AT_REST = 600
 STAYS = 60 * 10**9  # nanoseconds
 NOT_OPENED = "a secret file, a link, or not a file of the project"
 _COMMA = re.compile(r"\s*-?\d+,\d+\s*")  # 0,45
-# (Two tabs ask at once: one reads.)
-_one_at_a_time = threading.Lock()
+# (Two tabs ask for a chart at once: one reads. No other chart waits.)
+_reading: dict[tuple[str, str], threading.Lock] = {}
 
 Places = list[tuple[str | None, Path]]  # the project (None) and the agents' copies, by their owner
 
@@ -61,11 +62,12 @@ def look(
     session: Session, cid: str, own: str, chart: dict, among: Places, over: str | None = None
 ) -> dict:
     """What the chart `own` shows now: `rows` ([x, each y], None where there is no number), of how
-    many (`total`), the columns asked for that are not there (`missing`), whose copy it was read in
-    (`owner`), when, whether a half-written last line was left out (`open`), and `why` the file was
-    not read now. `over`: the agent whose work is over, and no file of its copy written any more."""
+    many (`total`), how many more were passed over (`passed`), the columns asked for that are not
+    there (`missing`), whose copy it was read in (`owner`), when, whether a half-written last line
+    was left out (`open`), and `why` the file was not read now. `over`: the agent whose work is
+    over, and no file of its copy written any more."""
     of = {key: value for key, value in chart.items() if key != "title"}
-    with _one_at_a_time:
+    with _reading.setdefault((cid, own), threading.Lock()):
         row = session.get(CanvasReading, (cid, own))
         was = row if row and row.of == of else None
         stamp, why = _newest(of["file"], among, was.stamp if was else None)
@@ -84,20 +86,16 @@ def look(
                 was.owner = None if same else stamp[0]
                 session.add(was)
                 session.commit()
-        held = (
-            was.held
-            if was
-            else {"rows": [], "total": 0, "missing": [], "columns": [], "open": False}
-        )
+        none = {"rows": [], "total": 0, "passed": 0, "missing": [], "columns": [], "open": False}
         owner, read_at = (was.owner, was.read_at) if was else (None, None)
-        return held | {"owner": owner, "read_at": read_at, "why": why}
+        return none | (was.held if was else {}) | {"owner": owner, "read_at": read_at, "why": why}
 
 
 def last_look(runner: "AgentRunner", cid: str, owner: str) -> None:
     """The chat's charts read once more, before this agent's working copy goes. (On the event loop:
     nothing is read where no chart is, or no file is newer.)
-    shortcut: a file near 5 MB holds every turn up for the second it takes; hand it to a thread if
-    that is felt."""
+    shortcut: one of 5 MB holds every turn up for 0.5 s, of two short columns 1.6 s (measured); hand
+    it to a thread, and the copy's removal after it, if that is felt."""
     try:
         with runner._factory() as session:
             row = canvas.standing(session, cid)
@@ -116,9 +114,11 @@ def _newest(file: str, among: Places, stamp: list | None) -> tuple[list | None, 
     for owner, root in among:
         with contextlib.suppress(OSError):
             try:
-                if stray_in_koloni(file):
+                at = project_files._where(root := Path(root).resolve(), file)
+                # (By its real name: KOLONI~1 is .koloni on Windows.)
+                if stray_in_koloni(at.resolve().relative_to(root).as_posix()):
                     raise Refused(404, NOT_OPENED)
-                status = project_files._where(Path(root).resolve(), file).stat()
+                status = at.stat()
             except Refused:
                 why = NOT_OPENED
                 continue
@@ -150,18 +150,27 @@ def _held(of: dict, data: bytes, whole: bool) -> dict:
     if is_open:
         text = text[: text.rfind("\n") + 1]
     names: dict[str, None] = {}
+    passed: list[int] = []
     try:
-        rows, total = _kept(of, _rows(of["file"], text, names), names)
+        rows, total = _kept(of, _rows(of["file"], text, names, passed), names)
     except csv.Error:
         raise Refused(415, "it is no table KOLONİ can read") from None
     asked = dict.fromkeys([*([of["x"]] if "x" in of else []), *of["y"]])
     missing = [name for name in asked if name not in names] if total else []
-    there = [name[:MOST_WORDS] for name in [*names][:MOST_NAMES]] if missing else []
-    return {"rows": rows, "total": total, "missing": missing, "columns": there, "open": is_open}
+    there = [_shown(name) for name in [*names][:MOST_NAMES]] if missing else []
+    return {
+        "rows": rows,
+        "total": total,
+        "passed": len(passed),
+        "missing": missing,
+        "columns": there,
+        "open": is_open,
+    }
 
 
-def _rows(file: str, text: str, names: dict[str, None]) -> Iterator[dict]:
-    """The file's rows by column; `names` gets its columns. A line that is no row is passed over."""
+def _rows(file: str, text: str, names: dict[str, None], passed: list[int]) -> Iterator[dict]:
+    """The file's rows by column; `names` gets its columns. A line that is no row is passed over;
+    `passed` gets one whose cells are more than the columns: which number is whose is not known."""
     if file.lower().endswith(".jsonl"):
         for line in io.StringIO(text):
             with contextlib.suppress(ValueError, RecursionError):
@@ -176,7 +185,9 @@ def _rows(file: str, text: str, names: dict[str, None]) -> Iterator[dict]:
     columns = [name.strip() for name in next(lines, [])]
     names.update(dict.fromkeys(columns))
     for cells in lines:
-        if any(cells):
+        if any(cells[len(columns) :]):  # (0,45 under one column; an empty one is a last comma)
+            passed.append(lines.line_num)
+        elif any(cells):
             if mark == ";":
                 cells = [
                     cell.replace(",", ".") if _COMMA.fullmatch(cell) else cell for cell in cells
@@ -211,12 +222,15 @@ def _kept(of: dict, rows: Iterator[dict], names: dict[str, None]) -> tuple[list[
     numbers = [_number(each) for each in along]
     if form in ("line", "numbers") and numbers.count(None) == along.count(None):
         along = numbers
-    return [[at, *found[2]] for at, found in zip(along, kept, strict=True)], total
+    drawn = ([at, *found[2]] for at, found in zip(along, kept, strict=True))
+    return [[_shown(one) for one in row] for row in drawn], total
 
 
 def _number(value: object) -> float | None:
     """A cell's number; None where it has none: a gap, never 0."""
     if isinstance(value, bool) or not isinstance(value, str | int | float):
+        return None
+    if isinstance(value, str) and "_" in value:  # (1_000 is a number to Python alone)
         return None
     with contextlib.suppress(ValueError, OverflowError):
         if math.isfinite(number := float(value)):
@@ -225,4 +239,9 @@ def _number(value: object) -> float | None:
 
 
 def _word(value: object) -> str | None:
-    return None if value is None else str(value).strip()[:MOST_WORDS] or None
+    return None if value is None else str(value).strip() or None
+
+
+def _shown(value: str | float | None) -> str | float | None:
+    """A cell as it is kept and drawn: words with no secret in them (looked for before the cut)."""
+    return masking.masked(value)[:MOST_WORDS] if isinstance(value, str) else value

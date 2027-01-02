@@ -6271,7 +6271,8 @@ export interface components {
         /**
          * CanvasReadingOut
          * @description What a chart's file held when it was last read (`canvas_chart.look`): `rows`, each x and
-         *     every y, None where there is no number; `total`, how many the file has. `missing`: columns
+         *     every y, None where there is no number; `total`, how many the file has; `passed`, how
+         *     many more were passed over, with more cells than the header. `missing`: columns
          *     asked for that are not there, and then `columns`, those that are. `open`: its last line has no
          *     line break yet, and is left out. `whose`: the agent in whose
          *     working copy it was read. `why`: what keeps the file from being read now.
@@ -6283,6 +6284,8 @@ export interface components {
             missing: string[];
             /** Open */
             open: boolean;
+            /** Passed */
+            passed: number;
             /** Read At */
             read_at: string | null;
             /** Rows */

@@ -511,7 +511,8 @@ again, so a long job costs nothing more for it, and no model writes the numbers.
 - **Under the chart** stand the file, the columns, and when the file was last read. So you see it when a wrong column was taken; a column that
   is not in the file is named, with those that are. To have another one drawn, say so in the chat.
 - **Read a point**: move the pointer over the lines, or go to the chart with Tab and use the left and right arrow keys.
-- **A missing number is a gap**, never 0. A last line that is only half written waits. Before the file is there, the chart says "Not there yet".
+- **A missing number is a gap**, never 0. A last line that is only half written waits. A row with more cells than the
+  header, such as `0,45` under one column, is left out, and the chart says how many were. Before the file is there, the chart says "Not there yet".
 - **A file in an agent's working copy** is found too, and the chart names the agent. The last numbers stay when the work is done and the copy is
   gone, also where git ignores the file.
 - Of more than 400 rows, a line draws some at even steps and always the last, and says how many: a short peak between two of them is not seen.
