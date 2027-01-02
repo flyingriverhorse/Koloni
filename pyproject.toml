@@ -23,7 +23,7 @@ dependencies = [
   # The project's CI workflows, read for the end check's commands (kanıtlı bitiş S8): MIT.
   "pyyaml>=6,<7",
   # What is in a window, read through Windows' UI Automation (app/computer/windows_reading.py): MIT, pinned.
-  "comtypes==1.5.0 ; sys_platform == 'win32'",
+  "comtypes==1.5.1 ; sys_platform == 'win32'",
   # The same on a Mac, its Accessibility and Quartz (app/computer/macos_calls.py): MIT, pinned.
   "pyobjc-core==13.1 ; sys_platform == 'darwin'",
   "pyobjc-framework-ApplicationServices==13.1 ; sys_platform == 'darwin'",
@@ -54,7 +54,7 @@ lint = [
 ]
 # The user guide (docs): `zensical build` (zensical.toml).
 docs = [
-  "zensical==0.1.7",
+  "zensical==0.1.8",
 ]
 
 [tool.hatch.build.targets.wheel]
