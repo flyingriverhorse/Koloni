@@ -18,8 +18,6 @@ How to write an entry (every release looks the same):
 - Links to the docs where a feature is explained, by their path in the repository, such as
   `([docs](docs/use/ready.md))`; the release notes point them at the version's tag.
 -->
-- **Chat**: a plan at its limit is one plain line, not a red failure for each agent: "Codex's plan is used up; it is back at 14:00. 3 agents went on with Claude Code." It also says who did not finish and whether an agent was opened since. The Orchestrator's own limit reads the same, with the CLI's words folded under it and how to go on. On the Canvas, in the top bar and in an agent's window it is no longer red either ([docs](docs/troubleshooting.md#when-a-turn-fails)).
-- **Models**: agents were opened on a plan that had been used up since KOLONİ last read it, and the page went on saying "near its limit: 10% left" after the limit was reached. KOLONİ now asks the plan again before it opens an agent on one it read more than ten minutes ago, and when a model is refused for its limit. No model is called for it ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
 
 ## [Unreleased]
 
@@ -34,12 +32,14 @@ How to write an entry (every release looks the same):
 
 - **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box that would stand on it moves aside. **Undo** puts it back ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](docs/use/source-control.md#a-folder-with-no-git)).
+- **Chat**: a plan at its limit is one plain line, not a red failure for each agent: "Codex's plan is used up; it is back at 14:00. 3 agents went on with Claude Code." It also says who did not finish. The Orchestrator's own limit reads the same, with the CLI's words folded under it and how to go on. On the Canvas, in the top bar and in an agent's window it is no longer red either ([docs](docs/troubleshooting.md#when-a-turn-fails)).
 
 ### Fixed
 
 - **Chat**: after work with a list of steps, or of a plan you approved, was cut short, because KOLONİ closed, a model's plan reached its limit, the answer failed or you pressed **Stop**, your next message goes on with it. Write "go on": the same steps and the same map go on where they stopped, agents can be opened again, and with Plan first on there is no new plan to approve. **Send** on a "Not sent" message does the same. If you ask for something else, the Orchestrator is told that the plan you approved does not cover it ([docs](docs/use/talk-while-agents-work.md#go-on)).
 - **Source control**: a folder that held a `.koloni/` before KOLONİ made it a git repository had that folder shut out of git for good, in `.git/info/exclude`, and was told that it was a repository of its own.
 - **Permissions**: on a new install where KOLONİ added Claude Code or Codex by itself, Full auto's judge had no model to ask, and commands ran on the agent's own reading. With no model in the Fast tier it now asks the CLI's fast model, one request on your plan for each command it looks at ([docs](docs/use/permissions-judge.md#which-model)).
+- **Models**: agents were opened on a plan that had been used up since KOLONİ last read it, and the page went on saying "near its limit: 10% left" after the limit was reached. KOLONİ now asks the plan again before it opens an agent on one it read more than ten minutes ago, and when a model is refused for its limit. No model is called for it ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
 
 ## [0.2.5] - 2027-01-02
 

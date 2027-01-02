@@ -52,25 +52,26 @@ test('agents a full plan sent on to another model are one line, with when it is 
   expect(said([moved('Coder', at(-3))])[0]).toMatch(/^Codex's plan was used up until /)
 })
 
-test('agents that fell are told of once, and whether anyone was opened since', () => {
-  const two = [fell('Coder'), fell('Tester')]
-  const first = `Codex's plan is used up; it is back at ${clock(at(2))}. Coder and Tester did not finish; `
-  expect(said(two)).toEqual([`${first}no other agent has taken over yet.`])
-  // (Not one on the same plan, one opened before it, nor one of another request.)
-  const no = [
-    sub('Coder 3', 'running', { created_at: at(0) }),
-    sub('Coder 4', 'running', { created_at: at(-2), provider_name: 'Claude Code' }),
-    sub('Coder 5', 'running', { created_at: at(0), provider_name: 'Claude Code', run_id: 'other' }),
-  ]
-  const runs = [run('r', 'completed'), run('w', 'running', { woken: true, woken_by: 'r' }), run('other', 'running')]
-  expect(said([...two, ...no], runs)).toEqual([`${first}no other agent has taken over yet.`])
-  const since = ['a', 'b'].map(id =>
-    sub(id, 'running', { created_at: at(0), provider_name: 'Claude Code', run_id: 'w' }),
-  )
-  expect(said([...two, ...since], runs)).toEqual([`${first}since then 2 were opened on Claude Code.`])
+test('agents that fell are told of once', () => {
+  expect(said([fell('Coder'), fell('Tester')])).toEqual([
+    `Codex's plan is used up; it is back at ${clock(at(2))}. Coder and Tester did not finish.`,
+  ])
   // A plan each, and a real failure is none of this.
   expect(said([fell('Coder'), fell('Tester', { provider_name: 'Claude Code' })])).toHaveLength(2)
   expect(said([fell('Coder', { failure: 'cli_crashed' })])).toEqual([])
+})
+
+test('a plan that came back and was met again is not said to be back', () => {
+  const first = fell('Coder', { failure_resets_at: at(-3), ended_at: at(-5) })
+  const again = fell('Tester', { failure_resets_at: null })
+  expect(said([again, first])).toEqual(["Codex's plan has reached its limit. Tester and Coder did not finish."])
+  expect(said([first])[0]).toContain('was used up until')
+  // (one still to come is known for the newest too)
+  expect(said([fell('Coder', { ended_at: at(-2) }), again])[0]).toContain(`it is back at ${clock(at(2))}`)
+  // The Orchestrator met it last: it waits, whatever its agent's old time says.
+  const lead = agent('r', 'failed', { provider_name: 'Codex', failure: 'rate_limited', ended_at: at(-1) })
+  const state = convState({ runs: [run('r', 'failed')], agents: [lead, first] })
+  expect(planLimits(state, state.runs[0], PROVIDERS, NOW)[0]).toMatchObject({ lead, back: false })
 })
 
 test('a limit is not drawn as a failure; a real failure is', () => {
@@ -120,7 +121,7 @@ test("the Orchestrator's own limit: a plain line, how to go on, the raw words fo
   const note = screen.getByRole('status')
   expect(note).toHaveTextContent(/^Codex's plan is used up; it is back .+\. The Orchestrator stopped there\./)
   expect(note).toHaveTextContent(
-    'Wait until it resets, or pick another model. Then write “go on”: the work carries on where it stopped.',
+    'Wait until it is back, or pick another model. Then write “go on”: the work carries on where it stopped.',
   )
   expect(screen.getByText(error).closest('details')).not.toHaveAttribute('open')
   expect(screen.queryByText('Run failed')).toBeNull()

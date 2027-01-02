@@ -1,7 +1,6 @@
 import { titleOf } from '../agents/agentStatus'
 import { atLimit } from '../agents/failure'
 import type { Agent, Provider, Run } from '../api/types'
-import { answersOf } from '../canvas/turns'
 import { isCli } from '../models/ModelsPage'
 import type { ConvState } from '../state/applyEvent'
 import { refills } from '../usage/limitsText'
@@ -44,18 +43,6 @@ function byProvider(agents: Agent[]): [on: string, agents: Agent[]][] {
   return [...new Set(agents.map(on))].map(name => [name, agents.filter(a => on(a) === name)])
 }
 
-/** Who did not finish there, and whether anyone was opened since, in the same request, on another plan. */
-function unfinished(state: ConvState, run: Run, plan: string, fell: Agent[]): string {
-  const from = Math.min(...fell.map(a => Date.parse(a.ended_at ?? a.created_at)))
-  const answers = new Set(answersOf(state, run).map(one => one.id))
-  const since = state.agents.filter(
-    a => a.depth > 0 && answers.has(a.run_id) && a.provider_name !== plan && Date.parse(a.created_at) >= from,
-  )
-  const opened = byProvider(since).map(([on, { length }]) => `${length} ${length > 1 ? 'were' : 'was'} opened on ${on}`)
-  const after = opened.length ? `since then ${opened.join(' and ')}` : 'no other agent has taken over yet'
-  return `${named(fell)} did not finish; ${after}.`
-}
-
 /** Whether a turn's Orchestrator stopped at its plan's limit: it did not fail. */
 export const leadAtLimit = (state: ConvState, run: Run) =>
   state.agents.some(a => a.run_id === run.id && a.depth === 0 && atLimit(a))
@@ -76,10 +63,13 @@ export function planLimits(state: ConvState, run: Run, providers: Provider[], no
     const fell = stopped.filter(a => (a.provider_name ?? 'The model') === plan)
     const lead = fell.find(a => a.depth === 0)
     const subs = fell.filter(a => a !== lead)
-    const times = [...left.map(a => a.left_full!.resets_at), ...fell.map(a => a.failure_resets_at)].filter(
-      t => t != null,
-    )
-    const resets = times.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
+    // (a moved one left before its first word: as it began)
+    const met = [
+      ...left.map(a => ({ at: a.started_at ?? a.created_at, resets: a.left_full!.resets_at })),
+      ...fell.map(a => ({ at: a.ended_at ?? a.created_at, resets: a.failure_resets_at })),
+    ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    // The newest's own time; not known, an earlier one's only while it is still to come: one past says nothing of now.
+    const resets = met.at(-1)!.resets ?? met.findLast(one => one.resets && Date.parse(one.resets) > now)?.resets
     const back = !!resets && Date.parse(resets) <= now
     const [what, is] = whose(plan, providers)
     const first = back
@@ -92,7 +82,7 @@ export function planLimits(state: ConvState, run: Run, providers: Provider[], no
     const said = [
       first,
       ...byProvider(left).map(([on, agents]) => `${named(agents)} went on with ${on}.`),
-      ...(subs.length ? [unfinished(state, run, plan, subs)] : []),
+      ...(subs.length ? [`${named(subs)} did not finish.`] : []),
       ...(lead ? [`The ${titleOf(lead.name || 'Lead')} stopped there.`] : []),
     ]
     return { plan, said: said.join(' '), lead, back }

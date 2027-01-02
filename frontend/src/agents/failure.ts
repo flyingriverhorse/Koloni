@@ -57,7 +57,7 @@ export function nextStep(
       if (usedUp(agent, provider))
         return 'Plan quota used up – it comes back at the start of its next subscription month, or with a usage bundle.'
       return agent.failure_resets_at
-        ? 'Wait until it resets, or pick another model.'
+        ? 'Wait until it is back, or pick another model.'
         : 'Wait a while, or pick another model.'
     case 'credits_exhausted':
       return 'Add credits to that account, or pick another model.'

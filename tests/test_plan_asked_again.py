@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 import app.llm.limits
-from app.db.models import Provider
+from app.db.models import Agent, Provider
 from app.llm import plan_fresh
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import scaled
@@ -137,6 +137,11 @@ def test_a_refused_agent_moves_and_the_page_has_the_new_number(codex, wait_run, 
     assert left["provider"] == "Codex"
     assert datetime.fromisoformat(left["resets_at"]) == resets
     assert (left_now(client, codex_id), asked) == ([100], [100])
+    # Renamed, what it left goes by the new name too.
+    client.patch(f"/api/providers/{codex_id}", json={"name": "Codex 2"})
+    with client.app.state.session_factory() as session:
+        kept = session.get_one(Agent, reviewer["id"]).left_full
+    assert kept == {**left, "provider": "Codex 2", "resets_at": resets.isoformat()}
 
 
 def test_nor_is_a_refused_agent_moved_onto_a_plan_used_up_since_it_was_read(
