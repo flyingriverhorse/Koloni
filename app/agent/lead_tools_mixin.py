@@ -21,7 +21,7 @@ from app import git
 from app import memory as kept
 from app.agent import findings_marked, open_folder, plan_document, plan_list, tell_user, waiting
 from app.agent.cards import _answer
-from app.agent.chain import plan_work, request_of, work_message
+from app.agent.chain import cut_short, plan_work, request_of, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
@@ -55,12 +55,15 @@ from app.told.asked import ADVICE
 from app.told.everyone import NOT_LEARNED
 from app.told.orchestrator import (
     AGREE_PROMPT,
+    CUT_BY,
     ONBOARDING_PROMPT,
+    OTHER_WORK,
     PLAN_LISTED,
     PLAN_STEPS,
     ROLE_OPEN_HERE,
     SPEC_AND_PLAN,
     STANDING_NOTED,
+    STEPS_CUT,
     STEPS_GO_ON,
     STEPS_SO_FAR,
     TALKS_PROMPT,
@@ -422,6 +425,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         words = {one["id"]: one["step"] for one in approved}
         return last["steps"], last.get("done_when") or [], words
 
+    def _steps_over(self: "AgentRunner", session, answers: list[str]) -> bool:
+        """Whether the steps those answers showed last are all done, and every point met."""
+        steps, points, _approved = self._list_so_far(session, answers)
+        over = all(one["status"] in plan_list.OVER for one in steps)
+        return bool(steps) and over and all(one["met"] for one in points)
+
     def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
         """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
         by the plan's own numbers, as the user approved them (`plan_document.approved_steps`) - the
@@ -498,7 +507,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke
-        (`STEPS_SO_FAR`) or the user's message into its work started (`STEPS_GO_ON`): its own list
+        (`STEPS_SO_FAR`) or the user's message into its work started (`STEPS_GO_ON`; `STEPS_CUT`
+        where that work was cut short, an approved plan's with no list too): its own list
         to go on with, as the page has it (`stepList.ts`: the newest, and one step is no list),
         with all it said of them. The same at each step of the answer. "" where none was shown, all
         are done - and every point of `done_when` met - or it has no update_plan."""
@@ -506,11 +516,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return ""
         earlier = [one for one in request_of(session, ctx.run_id) if one != ctx.run_id]
         steps, points, _approved = self._list_so_far(session, earlier)
-        over = all(one["status"] in plan_list.OVER for one in steps)
-        if len(steps) < 2 or (over and all(one["met"] for one in points)):
+        run, listed = session.get_one(Run, ctx.run_id), plan_list.told(steps, points)
+        goes_on = len(steps) > 1 and not self._steps_over(session, earlier)
+        why = cut_short(session, run.woken_by, run.started_at) if not run.woken else ""
+        if why and (goes_on or plan_work(session, run.id)):
+            first = session.get_one(Conversation, ctx.cid).plan_first != "off"
+            other = OTHER_WORK[first]
+            return STEPS_CUT.format(why=CUT_BY[why], other=other, steps=listed or "(none shown)")
+        if not goes_on:
             return ""
-        told = STEPS_SO_FAR if session.get_one(Run, ctx.run_id).woken else STEPS_GO_ON
-        return told.format(steps=plan_list.told(steps, points))
+        return (STEPS_SO_FAR if run.woken else STEPS_GO_ON).format(steps=listed)
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 

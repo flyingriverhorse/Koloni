@@ -33,9 +33,8 @@ of its own, but the same [list of steps](chat-and-canvas.md#the-steps-of-a-job) 
     - A message in a new or another topic.
     - A message while a plan is being written or waits for your word: it is about that plan.
     - With Plan first or Spec and plan on, a message you wrote while no approved work was going on. It is planned first, as any.
-    - A message sent once no agent is at work any more.
+    - A message sent once the work has ended and was not [cut short](#go-on).
     - A message sent once that work is over its token limit, or one that still waits its turn when it gets there. It starts from zero.
-    - A message that still waited its turn when KOLONİ restarted, once you send it again.
 
 The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
 
@@ -57,6 +56,18 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
     | this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
     | this answer takes no message now (not one you started) | the answer was not started from your own page |
     | it is for another topic | you wrote into another topic, or started a new one |
+
+### Work that was cut short: write "go on" { #go-on }
+
+Your next message goes into the work in the same way when the newest answer did not come to its end: KOLONİ closed, the model's
+plan reached its limit, the answer failed, or you pressed **Stop** on it. It also does when the answer had ended but KOLONİ closed, or a plan's limit
+came, while an agent of it was at work. So does a "Not sent" message, once you press **Send**.
+
+- Write "go on". The Orchestrator is told why the work stopped and how its steps stood. It looks at what is already there, goes on
+  at the step where it stopped, and can open agents again. Nothing starts before you write.
+- With Plan first on, work you approved gets no new plan. If you ask for **something else**, the Orchestrator is told that your yes does not
+  cover it and that it should say first what it would do. That is its judgement, not a lock: for a plan on a card write `/plan` and the job.
+- Once the work was gone on with and that answer ended well, your next message is a job of its own again.
 
 ### With a CLI as the Orchestrator
 

@@ -31,6 +31,8 @@ To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-an
 
 **What KOLONİ holds:** with Plan first nothing can change before you approve, from your message on. With Spec and plan that is
 so once the design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
+A message into approved work that [goes on](talk-while-agents-work.md#into-the-work), or that was [cut short](talk-while-agents-work.md#go-on), is answered
+as part of that work, with no new plan.
 
 **Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
 Clear an edit and both the card and the tab stay empty until you type again. You cannot approve an empty edit.
@@ -103,8 +105,8 @@ runs as it does for any message:
 - **No approved step gets lost while that work goes on**, in its answer, in those its agents' reports start and in those to what you write
   into it. One the Orchestrator says is not needed stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One
   it only forgot to list stays as it was. One your plan did not have says "Added on the way". Steps it sends in other words and
-  without their numbers are not taken: KOLONİ shows it the numbered list and asks again. If you write "go on" after a **Stop**, with no agent at work any more, the Orchestrator starts a new list; the old one stays in
-  its answer.
+  without their numbers are not taken: KOLONİ shows it the numbered list and asks again. If the work is cut short, by a **Stop** or because KOLONİ
+  closed, write "go on": the same list goes on, with no new plan ([more](talk-while-agents-work.md#go-on)).
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.

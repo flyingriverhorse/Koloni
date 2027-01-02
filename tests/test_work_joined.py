@@ -246,25 +246,6 @@ def test_one_queued_leaves_work_that_passes_its_token_limit_before_it_starts(
     tester.release()
 
 
-def test_one_sent_again_after_a_restart_is_a_message_of_its_own(make_client, wait_run, project_dir):
-    client, _model, cid, work, coder, tester = working(
-        make_client, wait_run, project_dir, text("read"), text("1. E\n2. F"), text("x"), text("x")
-    )
-    run = now(client, cid, "and D too").json()["run"]
-    assert (run["woken_by"], run["plan_turn"]) == (work, False)
-    wait_run(client, cid, run["id"])
-    with client.app.state.session_factory() as session:  # (as a restart leaves one still queued)
-        row_ = session.get_one(Run, run["id"])
-        row_.status, row_.started_at = "interrupted", None
-        session.commit()
-    own = {"Origin": "http://127.0.0.1:8790"}
-    again = client.post(f"/api/runs/{run['id']}/send", json={}, headers=own).json()["run"]
-    assert (again["woken_by"], again["plan_turn"]) == (None, True)
-    wait_run(client, cid, run["id"])
-    coder.release()
-    tester.release()
-
-
 def test_one_taken_out_of_the_queue_is_no_answer_of_the_work(make_client, wait_run, project_dir):
     held = Gate()
     client, _model, cid, work, coder, tester = working(

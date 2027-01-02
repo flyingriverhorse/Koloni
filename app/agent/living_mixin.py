@@ -23,7 +23,7 @@ from sqlalchemy.orm import aliased
 from app import git
 from app.agent import answers_out, best_way, best_way_plans, findings_marked, secret_cards
 from app.agent.cards import _changes_nothing
-from app.agent.chain import chain_of, plan_waits, plan_work, request_of
+from app.agent.chain import chain_of, cut_short, plan_waits, plan_work, request_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents, work_of
 from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
@@ -494,7 +494,8 @@ class LivingMixin:
     def work_joined(self: "AgentRunner", session, cid: str, topic_id: str | None) -> str | None:
         """The request a message of the user's goes on with where it starts a turn of its own: the
         newest of its topic an agent of which works on past its answer - by its newest answer begun,
-        the turn's `woken_by`. None where there is none, and where the message is about a plan:
+        the turn's `woken_by`. Where none is at work, the topic's newest answer begun, if its work
+        was cut short (`_cut_work`). None where there is neither, and where it is about a plan:
         one is written or waits for their word, or the chat agrees on work first and this is no
         approved one's. None past its token limit too: what goes on with it starts from zero."""
         living = [one for one in self._living_in(cid) if one not in self._stopped_one]
@@ -504,7 +505,9 @@ class LivingMixin:
         plans = select(Run.id).where(
             Run.conversation_id == cid, Run.plan_turn, Run.status.not_in(TERMINAL)
         )
-        run_id = session.scalar(its.where(Run.id.in_(of)).limit(1))
+        run_id = session.scalar(its.where(Run.id.in_(of)).limit(1)) or self._cut_work(
+            session, its.where(Run.conversation_id == cid, Run.started_at.is_not(None))
+        )
         if run_id is None or session.scalar(plans.limit(1)) or plan_waits(session, cid):
             return None
         first = session.get_one(Conversation, cid).plan_first
@@ -515,6 +518,16 @@ class LivingMixin:
         # (never one still queued: taken out of the queue, it is no answer to go on from)
         begun = its.where(Run.id.in_(request_of(session, run_id)), Run.started_at.is_not(None))
         return session.scalar(begun.limit(1))
+
+    def _cut_work(self: "AgentRunner", session, begun: Select[tuple[str]]) -> str | None:
+        """The newest answer of `begun`, where its work was cut short (`cut_short`): no plan's own,
+        which is no work yet, nor one that ended well with all its steps done - an agent of it was
+        cut off, and another did its work."""
+        run = session.get(Run, session.scalar(begun.limit(1)) or "")
+        if run is None or run.plan_turn or not cut_short(session, run.id, now()):
+            return None
+        done = run.status == "completed" and self._steps_over(session, request_of(session, run.id))
+        return None if done else run.id
 
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""

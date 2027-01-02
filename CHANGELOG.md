@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Fixed
+
+- **Chat**: after work was cut short, because KOLONİ closed, a model's plan reached its limit, the answer failed or you pressed **Stop**, your next message goes on with it. Write "go on": the same steps and the same map go on where they stopped, agents can be opened again, and with Plan first on there is no new plan to approve. **Send** on a "Not sent" message does the same. If you ask for something else, the Orchestrator is told that the plan you approved does not cover it ([docs](docs/use/talk-while-agents-work.md#go-on)).
+
 ## [0.2.5] - 2027-01-02
 
 ### Added

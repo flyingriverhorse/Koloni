@@ -10,12 +10,15 @@ Never the user's own word for a push: that stays the turn's own (`Run.by_user`,
 `JudgeMixin._push_leave`); nor is a click's message ever the user's word (each reader asks
 `Run.by_user` of the head) - only what they send into a plan's work is (`sent_into_work`)."""
 
+from datetime import datetime
+
 from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
 from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Run, now
+from app.llm.limits import ACCOUNT_LIMITS
 from app.teams.roles import title_of
 from app.told.orchestrator import PLAN_GO
 
@@ -86,6 +89,31 @@ def work_message(session: Session, run_id: str) -> str | None:
         .limit(1)
     )
     return first if first and first.startswith(PLAN_GO) else None
+
+
+def cut_short(session: Session, run_id: str, at: datetime) -> str:
+    """Why the work of the answer `run_id`, its request's newest begun, stopped before it was done,
+    as it stood at `at` (a key of `CUT_BY`): the answer did not end well, or an agent was cut off
+    after it began - often it had ended well itself, and work gone on with since is not cut. "":
+    neither, or it or an agent was still at work then. An agent's own Stop cuts nothing."""
+    run = session.get_one(Run, run_id)
+    if run.status not in TERMINAL or run.started_at is None:
+        return ""
+    its = Agent.run_id.in_(request_of(session, run_id))
+    agents = session.scalars(select(Agent).where(its, Agent.depth > 0, Agent.created_at < at)).all()
+    for one in agents:
+        if one.ended_at > at if one.ended_at else one.status not in AGENT_TERMINAL:
+            return ""
+    if run.status in ("interrupted", "cancelled"):
+        return run.status
+    if run.status == "failed":
+        lead = select(Agent.failure).where(Agent.run_id == run_id, Agent.depth == 0)
+        return "limit" if session.scalar(lead) in ACCOUNT_LIMITS else "failed"
+    late = [one for one in agents if one.ended_at and one.ended_at > run.started_at]
+    if any(one.status == "interrupted" for one in late):
+        return "interrupted"
+    spent = any(one.status == "failed" and one.failure in ACCOUNT_LIMITS for one in late)
+    return "limit" if spent else ""
 
 
 def work_let_go(session: Session, run: Run) -> Run | None:

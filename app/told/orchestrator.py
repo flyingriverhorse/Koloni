@@ -127,6 +127,27 @@ STEPS_GO_ON = (
     "want is left_out, with why, and you stop the agent at work on it (stop_agent). Ask for no "
     "new approval. A question changes nothing in the list: answer it."
 )
+# ...and where nothing of that work is going on any more: it was cut short (`cut_short`, whose
+# word `CUT_BY` says). Going on stands last: a model obeys the last order of a text.
+STEPS_CUT = (
+    "The user writes after your work stopped before it was done: {why}. Do what their message "
+    "asks: a question is answered, other work {other}, and to go on with this work, or change it, "
+    "you first look at what is already there, so that nothing is done twice, then take it up at "
+    "the step where it stopped, with the same list (update_plan), the agents it needs and no new "
+    "approval. The list as it stood:\n{steps}"
+)
+CUT_BY = {
+    "interrupted": "KOLONİ closed",
+    "cancelled": "the user stopped it",
+    "failed": "it failed",
+    "limit": "a model's plan reached its limit",
+}
+# What of other work, by whether the chat plans first.
+OTHER_WORK = {
+    True: "is not covered by the plan they approved, so you say what you would do and wait for "
+    "their yes",
+    False: "is done instead",
+}
 
 # A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the
 # one who does the work needs goes under `DETAILS`, folded on the page (frontend `planParts`).
