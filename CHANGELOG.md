@@ -45,6 +45,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: a long command that Claude Code or GitHub Copilot, run **Native**, has in the background is no longer cut off after 15 minutes without a word while it works, such as a training that writes only to a file of its own. KOLONİ looks at the processor time it uses. A server left idle is still ended ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
 - **CLIs**: a command that Claude Code run **Native** moves to the background by itself, because it ran past its time limit, keeps the answer open until it ends, as one it was told to put there. The answer ended while it ran, and the command died with it, unsaid ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
 - **Chat**: a file that an answer changed and a command then deleted is said "(deleted)" in the line **In the project**, not as changed.
+- **Chat** › Plan first: an answer that is no plan, such as "I cannot create files in this turn", gets no card to approve and is never written to `.koloni/plans/`. Before, your next message could approve it. If you go back to an approved plan you had put aside for something else, its work goes on, or the plan comes on its card again ([docs](docs/use/talk-while-agents-work.md#go-on)).
 
 ## [0.2.5] - 2027-01-02
 

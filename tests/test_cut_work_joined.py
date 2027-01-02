@@ -279,6 +279,55 @@ def test_what_is_told_stays_short():
             assert len(STEPS_CUT.format(why=why, other=other, steps="")) <= 550
 
 
+NO_PLAN = "In this turn I cannot create files. Send it again to retry."
+
+
+def test_back_to_an_approved_plan_whose_steps_were_dropped_for_other_work(
+    make_client, wait_run, project_dir
+):
+    """Seen live (2 Jan 2027): "go on with the handbook" began a plan turn, whose answer was this
+    apology; it stood as the plan, and the next message approved it into a document."""
+    held = Gate()
+    dropped = [one | {"status": "left_out", "why": "a price list instead"} for one in BEGUN[1:]]
+    other = [update("p1", BEGUN[0], *dropped), text("The price list is in.")]
+    lead = [text(STEPS), update("p0", *BEGUN), held.step(text("x")), *other, text(NO_PLAN), PLAN]
+    client, model, cid, work = at_work(make_client, project_dir, lead)
+    held.wait_partial()
+    assert client.post(f"/api/runs/{work}/cancel").status_code == 202
+    held.release()
+    wait_run(client, cid, work)
+    run = now(client, cid, "a price list instead").json()["run"]
+    assert (run["plan_turn"], run["woken_by"]) == (False, work)
+    wait_run(client, cid, run["id"])
+    assert "steps they drop, not just put aside" in system(model, -1)
+    for plan in (None, "proposed"):  # (an answer that is no plan, then the plan again)
+        run = now(client, cid, "no, go on with the handbook").json()["run"]
+        assert (run["plan_turn"], run["woken_by"]) == (True, None)
+        snap = wait_run(client, cid, run["id"])
+        assert run_of(snap, run["id"])["status"] == "completed", run_of(snap, run["id"])["error"]
+        assert plans(snap)[-1] == plan
+        assert "approved work that was put aside" in system(model, -1)
+    assert len(list((project_dir / ".koloni" / "plans").glob("*.md"))) == 1
+    work = approve(client, run["id"])
+    wait_run(client, cid, work)
+    assert len(list((project_dir / ".koloni" / "plans").glob("*.md"))) == 2
+
+
+def test_a_native_clis_answer_that_is_no_plan_is_none_to_approve(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider, _model = claude_app([{"say": NO_PLAN}])
+    cid, first = native_start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, first, 60)
+    client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
+    run = now(client, cid, "go on with the handbook").json()["run"]
+    snap = wait_run(client, cid, run["id"], 60)
+    assert run["plan_turn"] and run_of(snap, run["id"])["status"] == "completed"
+    assert plans(snap) == [None, None]
+
+
 def test_a_native_clis_cut_work_is_gone_on_with(
     claude_app,  # noqa: F811
     settings_env,

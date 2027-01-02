@@ -90,10 +90,11 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
 
 
 def is_plan(text: str) -> bool:
-    """Whether a plan turn's answer is its plan, by the shape it is asked for (`PLAN_TURN`): steps,
-    or the line `DETAILS`, which a plan of one sentence has too. Without either it only says
-    something beside a plan."""
-    return bool(approved_steps(text)) or DETAILS in map(str.rstrip, text.splitlines())
+    """Whether a plan turn's answer is its plan, by the shape it is asked for (`PLAN_TURN`): its
+    heading first, steps, or the line `DETAILS`, which a plan of one sentence has too. With none of
+    them it only says something beside a plan."""
+    lines = [line.rstrip() for line in text.splitlines()]
+    return text.lstrip().startswith("# ") or DETAILS in lines or bool(approved_steps(text))
 
 
 def approved_steps(text: str, whole: bool = False) -> dict[int, str]:

@@ -348,7 +348,7 @@ def test_as_a_session_too_its_words_between_its_steps_are_shown_and_its_answer_s
 def test_its_plan_is_its_answer_not_the_commentary_after_it(codex_session, wait_run, project_dir):
     client, provider = codex_session(
         [
-            {"say": "1. Say hello.", "phase": "final_answer"},
+            {"say": "# Say hello.", "phase": "final_answer"},
             {"say": "Plan written.", "phase": "commentary"},
         ]
     )
@@ -358,7 +358,7 @@ def test_its_plan_is_its_answer_not_the_commentary_after_it(codex_session, wait_
     assert client.patch(f"/api/conversations/{cid}", json=chosen).status_code == 200
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "greet"}).json()
     run = wait_run(client, cid, sent["run"]["id"])["runs"][0]
-    assert run["plan"] and run["plan"]["text"] == "1. Say hello.", run
+    assert run["plan"] and run["plan"]["text"] == "# Say hello.", run
     # (The plan waits for the user's word: how it understood them is for work it goes on with.)
     told = instructions(codex_session.record()["stdin"])
     assert ASK_PROMPT in told and AS_UNDERSTOOD not in told, told
