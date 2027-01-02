@@ -19,6 +19,7 @@ import {
   isOfWork,
   laidNow,
   sidesOf,
+  takesAll,
 } from './drawn'
 import type { DrawnData } from './DrawnNodes'
 import type { Rect, Size } from './viewport'
@@ -410,6 +411,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     /** What is said of boxes of the work, and those of them that stand in a group. */
     records,
     boxes,
+    takesAll: takesAll(held.things),
     /** The nodes of the agents that wait for the user. */
     asking,
     spot,

@@ -3,7 +3,7 @@ import type { CanvasThing } from '../api/types'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { agent, convState, note, run, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
-import { arrange, besideWork, laidNow } from './drawn'
+import { arrange, besideWork, laidNow, takesAll } from './drawn'
 import { NODE_H, NODE_W, layoutGraph, withPut } from './layout'
 import { mapOf, planWork, row, shows, worker } from './planMap.fixtures'
 import { isMap, mapSize } from './planLayout'
@@ -171,6 +171,16 @@ test('the drawings begin beside what made way, not beside what was put by hand',
   const [corner, right] = beside('agent:a', x, y)
   expect(corner).toBeGreaterThan(right)
   expect(beside('agent:a', 5000, y)[0]).toBe(besideWork(nodes, auto, {}).x)
+})
+
+test('with groups for all the work the drawings begin under what is left of the map, not right of it', () => {
+  const { auto, nodes } = standing(['a', 'b'], [])
+  const foot = Math.max(...nodes.map(({ id }) => auto.positions[id].y + NODE_H))
+  const [beside, under] = [false, takesAll(GROUPS)].map(below => besideWork(nodes, auto, {}, below))
+  expect(beside.y).toBeLessThan(foot)
+  expect(under.y).toBeGreaterThan(foot)
+  expect(under.x).toBeLessThan(beside.x)
+  expect(takesAll(GROUPS.slice(1))).toBe(false)
 })
 
 test('with all its steps in groups the map is the message, the Orchestrator and when it is done', () => {

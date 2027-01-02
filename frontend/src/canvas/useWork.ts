@@ -32,7 +32,12 @@ export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
     () => putOnMap(base, auto, records, id => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }),
     [base, auto, records, sizes],
   )
-  const corner = useCorner(besideWork(base.nodes, madeWay(base.nodes, auto, records, kept), sizes), drawings.writing)
+  // (Under the work nothing the user put on the map is counted: the groups do not stir as a box is taken out of one.)
+  const counted = drawings.takesAll
+    ? base.nodes.filter(node => !isMovable(node, state?.agents ?? []) || !saidOf(node, records)?.at)
+    : base.nodes
+  const way = madeWay(base.nodes, auto, records, kept)
+  const corner = useCorner(besideWork(counted, way, sizes, drawings.takesAll), drawings.writing)
   const inGroup = (id: string) => drawings.boxes.some(box => box.id === id)
   /** Where a box that stands in a group is on the canvas, and how big; of any other nothing. */
   const rectOf = (id: string): Rect | undefined => {

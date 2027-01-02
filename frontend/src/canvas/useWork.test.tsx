@@ -91,9 +91,9 @@ test('arranged by how it stands, every step is in the column of its state, and w
   await waitFor(() => expect(node('drawn:Todo')).not.toBeNull())
   const where = (n: number) => todo.map(({ id }) => id).filter(id => isIn(`step:w:${n}`, id))
   expect([1, 2, 3].map(where)).toEqual([['Over'], ['Now'], ['Todo']])
-  // Under the Orchestrator, left of the groups.
+  // Under the Orchestrator, over the groups.
   expect(at('goal:w')[1]).toBeGreaterThan(at('agent:w')[1])
-  expect(at('goal:w')[0]).toBeLessThan(at('drawn:Todo')[0])
+  expect(at('goal:w')[1]).toBeLessThan(at('drawn:Todo')[1])
   // The three side by side.
   expect(new Set(todo.map(({ id }) => at(`drawn:${id}`)[1])).size).toBe(1)
 })

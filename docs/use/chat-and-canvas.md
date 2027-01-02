@@ -476,8 +476,8 @@ Orchestrator may put it on the Canvas. A short answer stays in the chat. You can
 Orchestrator can do it, in Session and Native, also in a chat with no folder and while you plan.
 
 There are three things: a **text** (Markdown as in the chat, so tables, lists and mermaid diagrams too), a **group** with a title
-around several, and an **arrow** between two. They stand right of the work, in an area of their own, and stay for the whole chat,
-whichever request is drawn.
+around several, and an **arrow** between two. They stand right of the work, in an area of their own (under it, where groups take in all the work), and stay for the
+whole chat, whichever request is drawn.
 
 ![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, Both, Work and Drawings at the top right](../images/canvas-drawings.png)
 

@@ -23,6 +23,7 @@ export const isArrow = (thing: CanvasThing) => thing.from != null
 
 /** Clear of the work, and of the lines that run beside it. */
 const AREA_GAP = 160
+const UNDER_GAP = 64
 const GAP = 32
 /** Things with no place of their own stand side by side, and go on in the next row past this. */
 const ROW = 1000
@@ -126,15 +127,22 @@ export function arrange(things: CanvasThing[], sizeOf: (thing: CanvasThing) => S
   return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }), ...inside])
 }
 
-/** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top. */
-export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>): Point {
+/** Whether groups that fill themselves take in all the work, whatever it stands at: little is left on the map then. */
+export const takesAll = (things: CanvasThing[]) =>
+  (['waiting', 'working', 'done'] as const).every(how => things.some(thing => thing.holds === how))
+
+/** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top; `under`: below
+ *  it, from its left - groups that hold all the work are then seen with what is left of the map. */
+export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>, under = false): Point {
   const boxes = nodes.flatMap(({ id, parent }) => {
     const at = parent ? undefined : layout.positions[id]
     return at ? [{ ...at, ...(layout.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }) }] : []
   })
   if (boxes.length === 0) return { x: 0, y: 0 }
-  const lines = isMap(nodes) ? farthest(nodes, layout).x : 0
-  return { x: Math.max(lines, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: Math.min(...boxes.map(b => b.y)) }
+  const lines = isMap(nodes) ? farthest(nodes, layout) : { x: 0, y: 0 }
+  const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))]
+  if (under) return { x: left, y: Math.max(lines.y, ...boxes.map(b => b.y + b.height)) + UNDER_GAP }
+  return { x: Math.max(lines.x, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: top }
 }
 
 /** What a thing is called where it is not seen: its first words, without the signs of Markdown. */
