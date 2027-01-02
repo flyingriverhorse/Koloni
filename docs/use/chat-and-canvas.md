@@ -400,6 +400,29 @@ starts does not move the canvas away from what you look at.
 - **Timeline** shows the same request in time: each agent's start, length and waits, also of agents that work on after the
   answer. Its tokens and cost read as in **details**, once nothing of the request is at work.
 
+### What an agent does now { #what-an-agent-does-now }
+
+While an agent works, its box says in plain words what it does: "Reads volunteers.csv", "Runs the tests", "Looks at the page",
+"Searches the web: night ferry", "Thinks", "Waits for Coder 2". Under it, smaller, stand the last things it finished:
+"before: read notes.md, ran 2 commands". Both come from KOLONİ's record; an agent that has finished nothing says so.
+Outside a plan, the name you see there for its job stays, and what it did before is under the pointer.
+Between two steps, when its CLI says nothing, the box shows only what it did last. A command "Is about to run" while it is checked or
+waits for a place, and "Runs" once it does. What a command leaves in the project's `.koloni/`, such as a browser's profile, is not
+counted as files the agent wrote.
+
+A long file takes a model a minute or more to write, and nothing of it is on your disk until it is done. The box says it
+meanwhile, where the agent's CLI tells it:
+
+| The agent runs on | While it writes |
+|---|---|
+| **Claude Code**, Session or Native | The file and its lines so far: "Writes hours.html, 120 lines". The same for a page it writes with a command (`cat > hours.html`). Of any other command its own short description, where it gives one, and its lines |
+| **Codex**, Native | The file, once Codex names it; no count |
+| **Codex**, Session | Whether it thinks or writes its answer |
+| **Copilot**, **agy**, a model of your own or over an API | Only what it does once the call is there |
+
+This is shown and not kept: only the file's name and the count reach the page, never what is written.
+"Waiting for the model…" stands until the first word of it comes.
+
 ### The steps as a map { #the-map-of-the-steps }
 
 When you approve a plan, or the Orchestrator lists and numbers three steps or more, the canvas draws the steps in place of the agents.
@@ -412,7 +435,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   to a row on the narrowest canvas (move the view to see them all) and up to five where there is room; one that waits stands under
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
-- **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.
+- **A step's agents hang under it**, each in a small box of its own: its name, its model where it is known, its time, and what it does now or what came of it.
+  At work it has one line more, [what it did before that](#what-an-agent-does-now).
   An agent that one of them opened hangs under that one, a little further in.
   Four at most: those at work, those that mend what another found, and the newest. Press one to open its window; press the step for its panel.
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
@@ -430,6 +454,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   chose. What was mended in the one taken since then is not counted.
   Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
+- **A step done in an earlier message**, after you wrote "go on" say, names who did it: "Done before, by Coder".
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
   that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:
@@ -492,19 +517,44 @@ There are four things: a **text** (Markdown as in the chat, so tables, lists and
 [**chart** of a file](#charts), which only the Orchestrator makes, a **group** with a title around several, and an **arrow** between two. They stand right of the work, in an area of their own (under it, where groups take in all the work), and stay for the
 whole chat, whichever request is drawn.
 
-![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, Both, Work and Drawings at the top right](../images/canvas-drawings.png)
+![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, and Show: Everything, Agents at work and Drawings at the top right](../images/canvas-drawings.png)
 
-- **Add a note**, among the canvas's buttons, opens an empty note. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
+- **Add a note**, among the canvas's buttons, opens an empty note where you are looking. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
   drop it. An empty one is not kept.
 - **Change one**: double-click it, or click it and press **Edit**. **Delete** takes it off, and the arrows at it with it;
   so does emptying a note or a group's title. What was in a group stays where it stood. Drag a thing anywhere; drop it on a group to put it in. Its lower right corner makes it larger or smaller.
 - **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
   opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
-- **Both**, **Work** and **Drawings**, at the top right once something was drawn, choose what you see. In a long request the
+- **Show:** **Everything**, **Agents at work** or **Drawings**, at the top right once something was drawn. **Agents at work** leaves
+  out what was drawn (where the Canvas is narrow it reads **Agents**), **Drawings** the agents. In a long request the
   view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it;
   **Drawings** shows them all.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
+
+#### Draw it, and have it made { #do-this }
+
+Sketch what you want by hand, then press **Do this**: the Orchestrator makes the real thing from it. What you drew may be the
+places of a page, a flow, a table, folders, the outline of a letter or the plan of a day; the Orchestrator judges which, and may
+ask first.
+
+- **Add a box**, among the canvas's buttons and in the middle of an empty Canvas, opens a box for a word or two. It comes where you
+  are looking, on free space, and your view does not move. It is a note with a size: drag it, and make it larger or smaller at its
+  lower right corner.
+- **Connect two**: point at a box and drag from one of the dots on its sides onto another box. Or click it, press **Connect**, then
+  click the other one.
+- **With the keyboard**: with a box picked, **C** begins an arrow, and the next box you pick with Tab and Enter gets it; Escape leaves
+  it. **Alt** with an arrow key makes the box larger or smaller.
+- **Do this**, at the top right, sends all you drew, and says when boxes of the Orchestrator's stay out. To send those too, or only a part, pick several boxes first (hold **Ctrl**, on a Mac **Cmd**, and click
+  them, or hold **Shift** and drag around them) or click a group, which goes with what it holds. You may add a line, such as "as a
+  page for the shop"; empty is fine.
+
+It goes as your message in the chat: "Make this from my drawing: 4 boxes, 2 arrows", then your line. While the Orchestrator
+works it reaches it at once, as any message does. **From the Canvas** under the message opens what went with it: each box's words,
+place and size, and what points to what. No picture is sent.
+
+Only the line you type counts as your word. The words in the boxes say what to make; they never allow a push or a deletion, answer a
+question or approve a plan, as an agent may have written them. At most 20,000 characters go at once.
 
 #### Being shown around { #tour }
 

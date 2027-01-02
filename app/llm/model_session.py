@@ -56,6 +56,7 @@ from app.llm.model_cli import (
 )
 from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
+from app.llm.writing_now import PIECES, WritingNow
 from app.told.clis import ASKING_WORKS, RESUMED, SESSION_RULES, SYSTEM_LINE
 
 log = logging.getLogger(__name__)
@@ -759,6 +760,12 @@ class CliSessionClient(KeepsSessions, CliStepClient):
         caught_up = asyncio.Condition()
         text_open = False  # whether the model message being written already has text
 
+        async def tell(_kind: str, item: dict) -> None:
+            if on_live:
+                on_live(item)
+
+        writing_now = WritingNow(tell)
+
         async def before_call() -> None:
             nonlocal answered
             try:
@@ -792,6 +799,8 @@ class CliSessionClient(KeepsSessions, CliStepClient):
             stdin.close()
             async for raw in stdout:
                 heard = time.monotonic()
+                if await writing_now.claude(raw):
+                    continue
                 written = raw.decode("utf-8", errors="replace")
                 feed("stdout", written, (server.key,))
                 for event in (told for line in _events(written) for told in self._translate(line)):
@@ -995,6 +1004,7 @@ class ClaudeSessionClient(CliSessionClient):
             "--output-format",
             "stream-json",
             "--verbose",
+            PIECES,
             "--system-prompt",
             SYSTEM_LINE,
         ]

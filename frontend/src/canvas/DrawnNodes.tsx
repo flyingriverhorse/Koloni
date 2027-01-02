@@ -1,4 +1,4 @@
-import { ArrowUUpLeft, ArrowUUpRight, NotePencil } from '@phosphor-icons/react'
+import { ArrowUUpLeft, ArrowUUpRight, BoundingBox, NotePencil } from '@phosphor-icons/react'
 import {
   ControlButton,
   Handle,
@@ -9,9 +9,11 @@ import {
   Panel,
   Position,
 } from '@xyflow/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import type { CanvasThing } from '../api/types'
 import { Markdown } from '../chat/Markdown'
+import { DoThis } from './DoThis'
+import { leastOf, MOST } from './drawn'
 import { ADD, type Shown, type useDrawn } from './useDrawn'
 
 export interface DrawnData extends Record<string, unknown> {
@@ -24,6 +26,13 @@ export interface DrawnData extends Record<string, unknown> {
   sized: boolean
   /** Of a folded group: how many of what it holds are not seen. */
   away: number
+  /** It alone is picked: its buttons are shown. */
+  alone: boolean
+  /** An arrow begins at it, and waits for the thing it goes to. */
+  linking: boolean
+  link(): void
+  /** "Do this", for what is picked. */
+  make(): void
   fold(): void
   edit(): void
   remove(): void
@@ -31,6 +40,8 @@ export interface DrawnData extends Record<string, unknown> {
   /** The words as they were. */
   drop(): void
 }
+
+const LONG_HINT = 'Write a note. Markdown works: tables, lists, a mermaid diagram.'
 
 /** The words, written in place: kept when left or at Ctrl+Enter, dropped at Esc. */
 function Words({ data, label }: { data: DrawnData; label: string }) {
@@ -48,7 +59,7 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
       ref={box}
       className="drawn-edit nodrag nopan nowheel nokey"
       aria-label={label}
-      placeholder={title ? undefined : 'Write a note. Markdown works: tables, lists, a mermaid diagram.'}
+      placeholder={title ? undefined : data.sized ? 'What goes here' : LONG_HINT}
       rows={title ? 1 : 6}
       maxLength={title ? 200 : 8000}
       defaultValue={data.thing.title ?? data.thing.text ?? ''}
@@ -86,12 +97,13 @@ export function Around({ data, selected }: { data: DrawnData; selected?: boolean
   return (
     <>
       {SIDES.flatMap(side => [
-        <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={side} className="found-handle" />,
+        // (An arrow is drawn by dragging from here to another thing; CanvasView.tsx keeps it.)
+        <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={side} className="drawn-out" />,
         <Handle key={`in-${side}`} id={`in-${side}`} type="target" position={side} className="found-handle" />,
       ])}
       {/* (A group lies under the work: its buttons would lie under the canvas itself.) */}
       <NodeToolbar
-        isVisible={!!selected && !data.open}
+        isVisible={!!selected && data.alone && !data.open}
         align="end"
         offset={6}
         className="drawn-tools"
@@ -109,6 +121,20 @@ export function Around({ data, selected }: { data: DrawnData; selected?: boolean
               Fold
             </button>
           )}
+          <button
+            type="button"
+            className="ag-pill"
+            aria-pressed={data.linking}
+            title="Draw an arrow: then pick the thing it goes to (C)"
+            onClick={data.link}
+          >
+            Connect
+          </button>
+          {isGroup && (
+            <button type="button" className="ag-pill" title="Have the Orchestrator make this" onClick={data.make}>
+              Do this
+            </button>
+          )}
           <button type="button" className="ag-pill" onClick={data.remove}>
             Delete
           </button>
@@ -116,11 +142,10 @@ export function Around({ data, selected }: { data: DrawnData; selected?: boolean
       </NodeToolbar>
       {selected && !data.open && !data.thing.fold && (
         <NodeResizeControl
-          // (Smaller, a chart's numbers lie over each other.)
-          minWidth={data.thing.chart ? 240 : 80}
-          minHeight={data.thing.chart ? 180 : 80}
-          maxWidth={4000}
-          maxHeight={4000}
+          minWidth={leastOf(data.thing).width}
+          minHeight={leastOf(data.thing).height}
+          maxWidth={MOST}
+          maxHeight={MOST}
           className="drawn-corner"
         />
       )}
@@ -162,58 +187,117 @@ export function DrawnGroup({ data, selected }: NodeProps<Node<DrawnData>>) {
 }
 
 /** Among the canvas's own buttons while a chat is open, whether anything was drawn yet or not. */
-export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: () => void }) =>
+export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: (box?: 'box') => void }) =>
   chat && (
-    <ControlButton className={ADD} title="Add a note of your own to the Canvas" aria-label="Add a note" onClick={onAdd}>
-      <NotePencil />
-    </ControlButton>
+    <>
+      <ControlButton
+        className={ADD}
+        title="Add a note of your own to the Canvas"
+        aria-label="Add a note"
+        onClick={() => onAdd()}
+      >
+        <NotePencil />
+      </ControlButton>
+      <ControlButton
+        title="Add a box: draw what you want made, then press Do this"
+        aria-label="Add a box"
+        onClick={() => onAdd('box')}
+      >
+        <BoundingBox />
+      </ControlButton>
+    </>
   )
 
-const SHOWN: [Shown, string][] = [
-  ['both', 'Both'],
-  ['work', 'Work'],
-  ['drawings', 'Drawings'],
+/** While an arrow waits for where it goes: what to do, and the way out. */
+const Linking = ({ drawn }: { drawn: ReturnType<typeof useDrawn> }) =>
+  drawn.linking && (
+    <span role="status" className="drawn-hint">
+      Pick the thing the arrow goes to
+      <button type="button" className="ag-pill" onClick={drawn.unlink}>
+        Cancel
+      </button>
+    </span>
+  )
+
+const SHOWN: [Shown, ReactNode, string][] = [
+  ['both', 'Everything', 'Shows the agents’ work and all that was drawn.'],
+  [
+    'work',
+    <span>
+      Agents <span className="drawn-show">at work</span>
+    </span>,
+    'Shows only the steps and the agents, and what each does now.',
+  ],
+  ['drawings', 'Drawings', 'Shows only what the Orchestrator and you drew: notes, charts and groups.'],
 ]
 
-/** Undo, Redo and what is shown: on the Canvas once something was drawn there. */
-export function DrawnBar({ drawn, onShow }: { drawn: ReturnType<typeof useDrawn>; onShow: (shown: Shown) => void }) {
-  if (!drawn.used && !drawn.error) return null
+type BarProps = { drawn: ReturnType<typeof useDrawn>; onShow: (shown: Shown) => void }
+/** Undo, Redo, what is shown, and "Do this" once the user drew something: on the Canvas once something was drawn there,
+ *  over the part the chat leaves free. */
+export const DrawnBar = (its: BarProps) =>
+  its.drawn.used || its.drawn.error ? (
+    <div className="drawn-over">
+      <Bar {...its} />
+    </div>
+  ) : null
+
+function Bar({ drawn, onShow }: BarProps) {
+  const part = drawn.isPart ? 'picked' : 'all'
   return (
     <Panel position="top-right" className="drawn-bar">
-      {drawn.error && <span role="alert">{drawn.error}</span>}
-      <button
-        type="button"
-        className="ag-pill"
-        aria-label="Undo"
-        title="Undo the last change on the Canvas, yours or the Orchestrator’s. No file changes."
-        disabled={!drawn.undo}
-        onClick={() => drawn.undo?.()}
-      >
-        <ArrowUUpLeft aria-hidden />
-      </button>
-      <button
-        type="button"
-        className="ag-pill"
-        aria-label="Redo"
-        title="Redo"
-        disabled={!drawn.redo}
-        onClick={() => drawn.redo?.()}
-      >
-        <ArrowUUpRight aria-hidden />
-      </button>
-      <span role="group" aria-label="Show on the Canvas" className="drawn-switch">
-        {SHOWN.map(([shown, label]) => (
+      <span className="drawn-row">
+        {drawn.error && <span role="alert">{drawn.error}</span>}
+        <button
+          type="button"
+          className="ag-pill"
+          aria-label="Undo"
+          title="Undo the last change on the Canvas, yours or the Orchestrator’s. No file changes."
+          disabled={!drawn.undo}
+          onClick={() => drawn.undo?.()}
+        >
+          <ArrowUUpLeft aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="ag-pill"
+          aria-label="Redo"
+          title="Redo"
+          disabled={!drawn.redo}
+          onClick={() => drawn.redo?.()}
+        >
+          <ArrowUUpRight aria-hidden />
+        </button>
+        <span role="group" aria-label="Show on the Canvas" className="drawn-switch">
+          <span className="drawn-show muted" aria-hidden>
+            Show:
+          </span>
+          {SHOWN.map(([shown, label, title]) => (
+            <button
+              key={shown}
+              type="button"
+              className="ag-pill"
+              title={title}
+              aria-pressed={drawn.shown === shown}
+              onClick={() => onShow(shown)}
+            >
+              {label}
+            </button>
+          ))}
+        </span>
+        {drawn.shown !== 'work' && drawn.sketch(part).boxes.length > 0 && (
           <button
-            key={shown}
             type="button"
             className="ag-pill"
-            aria-pressed={drawn.shown === shown}
-            onClick={() => onShow(shown)}
+            aria-expanded={drawn.making !== null}
+            title="Have the Orchestrator make the real thing from your drawing"
+            onClick={() => drawn.make(drawn.making ? null : part)}
           >
-            {label}
+            Do this
           </button>
-        ))}
+        )}
       </span>
+      {drawn.making && <DoThis drawn={drawn} />}
+      <Linking drawn={drawn} />
     </Panel>
   )
 }

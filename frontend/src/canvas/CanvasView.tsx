@@ -29,22 +29,32 @@ import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
 import { EmptyBee } from './EmptyBee'
-import { isDrawn } from './drawn'
+import {
+  edgeClass,
+  edgeColour,
+  edgeDash,
+  edgeLabel,
+  edgeWidth,
+  foundEnds,
+  pairOf,
+  planLine,
+  roundLine,
+  talkOf,
+} from './canvasLines'
+import { NOWHERE, freeIn, idOf, isDrawn, underPointer } from './drawn'
 import { DrawnChart } from './DrawnChart'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
-import { underBar, useDrawn } from './useDrawn'
+import { newSize, underBar, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
 import {
-  DASH,
   type Direction,
   FILES_HEAD,
   NODE_H,
   NODE_W,
   abreast,
   ARC_HOOK,
-  crosses,
   bestColumns,
   EDGE,
   farthest,
@@ -210,6 +220,10 @@ const CHAT = '.chat, .react-flow__controls'
 
 /** Half of a talk's count, which sits on its line, and a little room. */
 const COUNT = 26
+/** All that lies over what the user sees. (On a phone the first steps are in the chat's own tab.) */
+const LAID_OVER = `${OVER}, .stage > .first-steps, .react-flow__controls, .drawn-bar`
+/** What is added by the user stands this far from the edges of what they see. */
+const SEEN_PAD = 12 // px
 /** How long the canvas's width stands still before the rows are worked out for it. */
 const STILL_MS = 250
 
@@ -244,31 +258,6 @@ function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
     .filter(box => box.width > 0 && box.height > 0) // (a closed panel lies over nothing)
 }
 
-/** A line that goes round the rows (`ways`), foot to top: with an arrow where it says something, none on a line of the work. */
-const roundLine = (e: GraphEdge, data: LineData): Partial<Edge> => ({
-  type: e.talk || e.messages || e.findings !== undefined || isWait(e) ? 'lane' : 'round',
-  sourceHandle: undefined,
-  targetHandle: undefined,
-  data,
-})
-
-/**
- * An approved plan's line straight down to the Lead under it, or a message's to its plan under it: a relation, not a
- * flow - no arrow, no tab stop, nothing read out.
- */
-const planLine = (e: GraphEdge): Edge => ({
-  id: e.id,
-  source: e.source,
-  target: e.target,
-  type: 'straight',
-  sourceHandle: 'plan-out',
-  targetHandle: 'plan-in',
-  focusable: false,
-  selectable: false,
-  domAttributes: { 'aria-hidden': true },
-  style: { stroke: 'var(--border-strong)', strokeWidth: 1.5, strokeDasharray: DASH.plan },
-})
-
 /** A card stands by its agent, and is lit, not selected (K-shared-bagli); a step has a button of its own. */
 const standing = (n: GraphNode) =>
   n.kind === 'shared'
@@ -286,88 +275,6 @@ function measured({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }, 
   if (!nodes.some(isStep)) return { nodes, edges }
   return { nodes: nodes.map(n => (isStep(n) && sizes[n.id] ? { ...n, size: sizes[n.id] } : n)), edges }
 }
-
-/** A talk line's two ends, in one order: who talked with whom, whichever spoke first. */
-const pairOf = (e: GraphEdge) => [e.source, e.target].sort((a, b) => a.localeCompare(b)).join('|')
-
-/** Talk on a line: whether it is drawn as talk - one of edges.tsx's lines - and its pair's colour. */
-const talkOf = (e: GraphEdge, drawn: Partial<Edge>, talkHues: Map<string, string>) => ({
-  talking: !!e.talk && !!e.messages && !!drawn.type,
-  talkHue: e.talk && e.messages ? talkHues.get(pairOf(e)) : undefined,
-})
-
-/**
- * A line's colour: a card's, findings', its talk pair's, at work or handed, a member's to its discussion
- * (talk with no messages: its own colour, not a sub-agent's grey - the user's, 21 Nov), or none of those.
- */
-const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean): string =>
-  e.shared
-    ? e.shared.colour
-    : e.findings !== undefined
-      ? e.past
-        ? 'var(--border-strong)'
-        : 'var(--accent)'
-      : (talkHue ??
-        (talking
-          ? 'var(--tool-team)'
-          : e.active || e.handed
-            ? 'var(--accent)'
-            : e.talk
-              ? 'var(--member-line)'
-              : 'var(--border-strong)'))
-
-/** A line's classes: it waits, carries findings, hands a file on, and is lit or faded while something is; none, undefined. */
-const edgeClass = (e: GraphEdge, lit: GraphEdge[] | null): string | undefined =>
-  [
-    e.waits && 'edge-waits',
-    e.findings !== undefined && 'edge-findings',
-    e.past && 'edge-past',
-    e.handed && 'edge-handed',
-    lit && (lit.includes(e) ? 'edge-lit' : 'edge-faded'),
-  ]
-    .filter(Boolean)
-    .join(' ') || undefined
-
-/** Which sides findings leave and come in at: those that face each other, or, with `others` between, one side of both. */
-function foundEnds(s: Rect, t: Rect, others: Rect[], down: boolean): Pick<Edge, 'sourceHandle' | 'targetHandle'> {
-  const [from, to] = [s, t].map(box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }))
-  if (crosses({ x1: from.x, y1: from.y, x2: to.x, y2: to.y }, others)) return { targetHandle: 'side-in' }
-  return (down ? to.x < from.x : to.y < from.y)
-    ? { sourceHandle: 'up-out', targetHandle: 'up-in' }
-    : { sourceHandle: 'found-out', targetHandle: 'found-in' }
-}
-
-/** What a line React Flow draws says on it: its messages, counted. */
-const edgeLabel = (e: GraphEdge): string | undefined =>
-  e.messages ? `${e.messages} message${e.messages > 1 ? 's' : ''}` : undefined
-
-/** How thick a line is: lit, at work or talk or to a card, waiting, or any other. */
-const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): number =>
-  lit?.includes(e) ? 3 : e.active || talking || e.shared || e.step ? 2 : e.waits || e.past ? 1 : 1.5
-
-/** How a line is dashed, by what it is (`DASH`); undefined, a solid line. */
-const edgeDash = (e: GraphEdge, talking: boolean): string | undefined =>
-  e.step
-    ? e.step === 'waits'
-      ? DASH.step
-      : undefined
-    : e.shared
-      ? e.shared.dotted
-        ? DASH.shared
-        : undefined
-      : talking
-        ? DASH.talkLine
-        : e.handed
-          ? DASH.handed
-          : e.findings !== undefined
-            ? DASH.findings
-            : e.waits
-              ? DASH.waits
-              : e.talk
-                ? DASH.talk
-                : e.spawn
-                  ? DASH.spawn
-                  : undefined
 
 /** What lights its lines and the nodes at their ends when picked. */
 const FOCUSED: ReadonlySet<string> = new Set(['agent', 'discussion'])
@@ -488,7 +395,8 @@ export function CanvasView({
   })
   // Only nodes the user or the Orchestrator put somewhere have a place of their own, kept with the chat; the rest follow the
   // layout - or the box they belong to (`withPut`) -, and make way for those.
-  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, state })
+  const [origin, setOrigin] = useState(NOWHERE)
+  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, state, origin })
   const { corner } = work
   // The layout as it is drawn: what belongs to a box that was dragged goes with it, live.
   const laid = withPut(base.nodes, base.edges, auto, work.puts)
@@ -664,7 +572,8 @@ export function CanvasView({
     }
     let tries = 0
     const narrowed = () => {
-      if (flow.current !== instance) return
+      // (Or the user took the view while nothing was there to fit: their first box does not move it.)
+      if (flow.current !== instance || (tries && userMoved.current)) return
       const [around, bounds] = [stageSize(), turnBounds()]
       if (!around?.width) return
       // Not laid out yet: it was drawn a moment ago.
@@ -789,6 +698,26 @@ export function CanvasView({
 
   const beside = drawings.from(corner)
   const nodeCount = graph.nodes.length + beside.nodes.length
+  /** A note or a box of the user's: in the middle of what they see, or on free space near it. The view stays where it is. */
+  const add = (box?: 'box') => {
+    const [stage, view] = [stageSize(), flow.current?.getViewport()]
+    if (!stage?.width || !view) return drawings.add(box)
+    const room = freePart(stage, lyingOver(container.current, LAID_OVER))
+    const seen = {
+      x: (room.x + SEEN_PAD - view.x) / view.zoom,
+      y: (room.y + SEEN_PAD - view.y) / view.zoom,
+      width: (room.width - 2 * SEEN_PAD) / view.zoom,
+      height: (room.height - 2 * SEEN_PAD) / view.zoom,
+    }
+    const noWork = graph.nodes.length === 0
+    // (Nothing at all: the area begins where this first one goes.)
+    const from = noWork && drawings.none ? freeIn(seen, [], newSize(box)) : corner
+    if (from !== corner) setOrigin(from)
+    const inArea = (rect: Rect) => ({ ...rect, x: rect.x - from.x, y: rect.y - from.y })
+    const work = graph.nodes.flatMap(node => (node.parent ? [] : (rectOf(node.id) ?? [])))
+    // (Left of where the area begins the work comes to stand.)
+    drawings.add(box, { part: inArea(seen), work: work.map(inArea), ...(noWork && { left: 0 }) })
+  }
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
   const reach = useMemo(() => {
     const inside = new Set(graph.nodes.filter(n => n.parent).map(n => n.id))
@@ -1263,6 +1192,14 @@ export function CanvasView({
             : alone
               ? 'Nothing is drawn here now.'
               : 'Nothing of this message’s work is on record yet.')}
+        {!noneOpen && state && rows.length === 0 && (
+          <span className="canvas-empty-ways canvas-empty-draw">
+            or draw what you want:
+            <button type="button" className="btn btn-small" onClick={() => add('box')}>
+              Add a box
+            </button>
+          </span>
+        )}
       </div>
     )
   /** The turn's timeline, under the canvas, while it is open. */
@@ -1371,6 +1308,11 @@ export function CanvasView({
                 theirs()
               }}
               nodesConnectable={false}
+              connectOnClick={false}
+              onConnectEnd={(event, line) => {
+                const [from, to] = [line.fromNode?.id, underPointer(event) ?? line.toNode?.id]
+                if (from && to && isDrawn(from) && isDrawn(to)) drawings.connect(idOf(from), idOf(to))
+              }}
               deleteKeyCode={null}
               minZoom={ALL_ZOOM}
               maxZoom={MAX_ZOOM}
@@ -1404,7 +1346,7 @@ export function CanvasView({
                   <CornersOut />
                 </ControlButton>
                 <DirectionButton down={down} onTurn={turnIt} />
-                <AddNote chat={state} onAdd={() => void (centre.current = drawings.add())} />
+                <AddNote chat={state} onAdd={add} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"

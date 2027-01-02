@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import { type Point, besideWork } from './drawn'
+import { NOWHERE, type Point, besideWork } from './drawn'
 import { type Layout, NODE_H, NODE_W } from './layout'
 import { REST_MS, useCorner, type useDrawn } from './useDrawn'
 import type { Rect, Size } from './viewport'
@@ -22,10 +22,12 @@ interface Props {
   auto: Layout
   sizes: Record<string, Size>
   state: ConvState | null
+  /** Where the drawings' area begins while no work is drawn. */
+  origin: Point
 }
 
 /** The user's hands on the boxes of the work: moved, each stays where it was put, or is in the group it was dropped on. */
-export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
+export function useWork({ drawings, nodes, base, auto, sizes, state, origin }: Props) {
   const { records, boxes, spot, groupOver, keep } = drawings
   const [moved, setMoved] = useState<Moved | null>(null)
   const sizeBy = useCallback(
@@ -38,7 +40,8 @@ export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
     ? base.nodes.filter(node => !isMovable(node, state?.agents ?? []) || !saidOf(node, records)?.at)
     : base.nodes
   const way = madeWay(base.nodes, auto, records, kept)
-  const corner = useCorner(besideWork(counted, way, sizes, drawings.takesAll), drawings.writing)
+  const beside = useCorner(besideWork(counted, way, sizes, drawings.takesAll), drawings.writing)
+  const corner = beside === NOWHERE ? origin : beside
   // (For what is kept, not for what is being dragged: nothing jumps under the user's hand.)
   drawings.makeWay(
     useMemo(

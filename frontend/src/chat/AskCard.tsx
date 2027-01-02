@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { GoesOn, QuestionCard } from '../agents/QuestionCard'
-import { WENT_ON, shownOption } from '../agents/teamRun'
+import { ON_CARD, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
@@ -351,6 +351,7 @@ const ENDED: Partial<Record<Question['status'], string>> = {
   interrupted: 'not answered',
   superseded: 'asked again: its files changed since',
   went_on: WENT_ON,
+  on_card: ON_CARD,
 }
 
 /** In its turn, the Orchestrator's question once it is over: "Question: … / Answered: …"; opened, its options, the one given ticked. */

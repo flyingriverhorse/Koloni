@@ -114,6 +114,18 @@ export interface PlanPoint {
 export interface AgentLive {
   context: { used: number; window: number } | null
   plan: PlanRow[] | null
+  /** What its model writes right now, kept nowhere (app/llm/writing_now.py); none: not told. */
+  now?: AgentNow | null
+}
+
+/** What its model writes as its CLI tells it: it thinks, says something, or writes a call of `tool` - of its arguments
+ *  only what names it, and how many lines of a file so far (app/llm/writing_now.py). */
+export interface AgentNow {
+  does?: 'thinks' | 'says'
+  tool?: string
+  origin?: ToolCall['origin']
+  arguments?: string
+  lines?: number
 }
 
 export const TERMINAL: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
@@ -438,7 +450,7 @@ function keptEvent(state: ConvState, type: string, payload: unknown): ConvState 
       // The latest, whole; nothing in it: its CLI has ended.
       const { agent_id, ...shown } = payload as AgentLive & { agent_id: string }
       const { [agent_id]: _was, ...others } = state.live
-      return { ...state, live: shown.context || shown.plan ? { ...others, [agent_id]: shown } : others }
+      return { ...state, live: Object.values(shown).some(Boolean) ? { ...others, [agent_id]: shown } : others }
     }
     case 'view.shown':
       return { ...state, shown: state.shown + 1 }

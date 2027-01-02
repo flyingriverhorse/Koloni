@@ -4,8 +4,9 @@
 One wait a chat, in memory alone: closed, KOLONİ forgets it, and nothing starts by itself after.
 The wall clock is looked at every `LOOK_SECONDS`, not one long timer: this computer may sleep. What
 it starts is a woken answer (`Run.woken`, of the cut one's chain), within the bounds of one a report
-wakes (`LivingMixin._wake_bound`); so is the one the user's "Go on" starts (`app.api.go_on`): a
-press, no words of theirs, so no leave for anything."""
+wakes (`LivingMixin._wake_bound`); so is the one the user's "Go on" starts (`app.api.go_on`), or
+their putting in finished work that the rest waits for (`card_decided`): a press, no words of
+theirs, so no leave for anything."""
 
 import asyncio
 import logging
@@ -13,18 +14,19 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app.agent.chain import chain_of
+from app.agent import plan_list
+from app.agent.chain import busy_runs, chain_of, plan_waits, request_of
 from app.config import is_local
-from app.db.models import Agent, Conversation, Provider, Role, Run, ToolCall, now
+from app.db.models import Agent, Conversation, Merge, Message, Provider, Role, Run, ToolCall, now
 from app.llm.limits import ACCOUNT_LIMITS, account, at_limit, on_server
 from app.llm.providers import per_token
-from app.teams.roles import LEAD, shown_name
+from app.teams.roles import LEAD, shown_name, title_of
 from app.teams.team import Would, would_run
 from app.todo import backlog
-from app.told.orchestrator import LIMIT_OVER
+from app.told.orchestrator import LIMIT_OVER, WORK_PUT_IN, WORK_PUT_IN_ALONE
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -37,6 +39,15 @@ MOST = timedelta(hours=24)  # a plan back later than this is not waited for
 # KOLONİ's line over such an answer (frontend `MessageList.UNFOLDED`).
 IS_BACK = "{name}'s plan is back, so the work goes on."
 NOT_GONE_ON = "The work did not go on by itself: it is over {why}."
+# ...and over one that their putting work in started (`card_decided`; frontend `woken.PLAN_OVER`).
+PUT_IN = "You put {whose} work in, so the rest goes on."
+# ...with no list of steps, where nobody but the Orchestrator knows whether something is left.
+PUT_IN_ALONE = "You put {whose} work in, so the Orchestrator looks whether something is left."
+# ...and where they threw it away, or some of it, so that none was started (frontend, both as
+# `NOT_GONE_ON`: `MessageList.UNFOLDED`).
+THROWN_AWAY = (
+    "You threw {whose} work away, so nothing goes on by itself. Write “go on” if something is left."
+)
 
 
 @dataclass(frozen=True)
@@ -48,6 +59,49 @@ class Wait:
     provider_id: str
     cut: bool
     resets: datetime | None
+
+
+@dataclass(frozen=True)
+class StepsAfter:
+    """What goes on once a card's work is put in (`PlanWaitMixin.steps_after`): `run`, the answer it
+    goes on from; `listed`, whether steps of its list are left (False: it has no list, and whether
+    something is left is its to judge); `others`, the request's other cards, which wait too;
+    `put` and `thrown`, whose work of it they put in and threw away since; `why`, what it would be
+    over ("": nothing holds it)."""
+
+    run: Run
+    listed: bool
+    others: int
+    put: list[str]
+    thrown: list[str]
+    why: str
+
+
+def _at_work(session: Session, cid: str) -> bool:
+    """Whether an answer or an agent of the chat is at work, or waits to be."""
+    busy = select(Run.id).where(Run.conversation_id == cid, busy_runs())
+    return session.scalar(busy.limit(1)) is not None
+
+
+def _wrote_since(session: Session, cid: str, decided: set[str]) -> bool:
+    """Whether the user wrote in the chat after the last of those cards was decided."""
+    at = select(func.max(Merge.decided_at)).where(Merge.id.in_(decided)).scalar_subquery()
+    wrote = select(Message.id).where(
+        Message.conversation_id == cid, Message.role == "user", Message.created_at > at
+    )
+    return session.scalar(wrote.limit(1)) is not None
+
+
+def _waited(merge: Merge, run: Run) -> bool:
+    """Whether the card stood there as the answer `run` ended - and did not come back by Undo, after
+    it had been put in once."""
+    there = run.ended_at is not None and merge.created_at <= run.ended_at
+    return there and not (merge.branch or {}).get("taken_out")
+
+
+def _listed(whose: list[str]) -> str:
+    """As a sentence has them: Coder's, Coder 2's and Tester's."""
+    return " and ".join(part for part in (", ".join(whose[:-1]), *whose[-1:]) if part)
 
 
 def back_at(reading: dict, model: str | None) -> datetime | None:
@@ -109,9 +163,12 @@ class PlanWaitMixin:
 
     def _plan_wait_init(self: "AgentRunner") -> None:
         self._limit_waits: dict[str, Wait] = {}  # by chat
-        # The answers started after a limit, by the wait or the user's press -> what each is told
-        # of why (`LIMIT_OVER`); None: a report woke it, and it is told so as ever.
+        # The answers started after a limit, by the wait or the user's press, or by their putting
+        # work in -> what each is told of why (`LIMIT_OVER`, `WORK_PUT_IN`); None: a report woke
+        # it, and it is told so as ever.
         self._after_limit: dict[str, str | None] = {}
+        # By chat, the cards the user decided that nothing came of yet (`look_at_decided`).
+        self._decided: dict[str, set[str]] = {}
 
     def plan_wait(self: "AgentRunner", cid: str) -> dict | None:
         """The chat's wait as the page shows it; None: none stands."""
@@ -123,6 +180,11 @@ class PlanWaitMixin:
         name = shown_name(plan.name) if plan else "The model"
         at = (wait.resets + AFTER).isoformat()
         return {"run_id": wait.run_id, "plan": name, "at": at, "cut": wait.cut}
+
+    def stays_up(self: "AgentRunner") -> bool:
+        """Whether the computer is to stay awake (`app.awake`): something is at work, or goes on by
+        itself once its plan is back - a day at most (`MOST`)."""
+        return self.busy() or any(wait.resets for wait in self._limit_waits.values())
 
     def _set_wait(self: "AgentRunner", cid: str, wait: Wait | None) -> None:
         had = self.plan_wait(cid)
@@ -302,3 +364,169 @@ class PlanWaitMixin:
         self._after_limit[started] = told
         self._begin_woken(cid, started, payload, said)
         return None
+
+    def steps_after(
+        self: "AgentRunner", session: Session, cid: str, card: Merge | None = None
+    ) -> StepsAfter | None:
+        """What goes on once the user puts `card`'s work in, a waiting one of its request - or, with
+        none, now that they decided on cards (`_decided`): the request whose list of steps is the
+        chat's newest, where steps of it are left; or one with no list, where no later request
+        showed one or left a card, and work stood on its card as its last answer ended (`_waited`).
+        None: nothing does - something of the chat is at work or a plan waits for the user's word,
+        the chat is put away or Stop everything holds; the request's last answer did not end well,
+        or the user stopped some of its work that waited."""
+        conversation = session.get_one(Conversation, cid)
+        held = self._closing or conversation.archived_at is not None or backlog.held(session)
+        if held or _at_work(session, cid) or plan_waits(session, cid):
+            return None
+        answers, steps = self._request_decided(session, cid, card)
+        if not answers:
+            return None
+        head = session.get_one(Run, answers[0])
+        ended = select(Run).where(Run.id.in_(answers), Run.started_at.is_not(None))
+        ended = ended.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        run = session.scalar(ended.limit(1))
+        if run is None or run.status != "completed" or run.plan or run.plan_turn or run.task_id:
+            return None
+        if not (head.by_user or head.users_click):
+            return None
+        if steps and all(one["status"] in plan_list.OVER for one in steps):
+            return None
+        if not steps and card is not None and not _waited(card, run):
+            return None
+        decided = self._decided_since(session, cid, answers, run, bool(steps))
+        if decided is None:
+            return None
+        if (why := self._lead_wakes(session, conversation)) is None:
+            return None
+        others = session.scalar(
+            select(func.count(Merge.id)).where(
+                Merge.run_id.in_(answers),
+                Merge.id != (card.id if card is not None else ""),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
+            )
+        )
+        why = why or self._wake_bound(session, conversation, run.id)
+        return StepsAfter(run, bool(steps), others or 0, *decided, why)
+
+    def _request_decided(
+        self: "AgentRunner", session: Session, cid: str, card: Merge | None
+    ) -> tuple[list[str], list[dict]]:
+        """The answers of the request of `card`, or of those decided on (`_decided`), and its list
+        of steps (one is none, as on the page): the chat's newest list, or [] - then only of the
+        chat's newest request that showed one or left a card. ([], []): neither."""
+        of = select(Merge.run_id).where(Merge.id.in_(self._decided.get(cid, ())))
+        cards = {card.run_id} if card is not None else set(session.scalars(of))
+        shown = select(ToolCall.run_id).join(Agent, Agent.id == ToolCall.agent_id)
+        shown = shown.where(
+            Agent.depth == 0, ToolCall.name == "update_plan", ToolCall.status == "succeeded"
+        )
+        runs = select(Run.id).where(Run.conversation_id == cid)
+        runs = runs.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc()).limit(1)
+        left = or_(Run.id.in_(shown), Run.id.in_(select(Merge.run_id)))
+        for newest, listed in ((Run.id.in_(shown), True), (left, False)):
+            last = session.scalar(runs.where(newest))
+            answers = request_of(session, last) if last else []
+            if cards.isdisjoint(answers):
+                continue
+            steps, _points, _approved = self._list_so_far(session, answers)
+            if (len(steps) > 1) is listed:
+                return answers, steps if listed else []
+        return [], []
+
+    def _decided_since(
+        self: "AgentRunner",
+        session: Session,
+        cid: str,
+        answers: list[str],
+        run: Run,
+        listed: bool,
+    ) -> tuple[list[str], list[str]] | None:
+        """Whose work of that request the user put in, and whose they threw away, oldest first:
+        since its last answer `run` ended, or while the chat was at work (`_decided`); with no
+        list (`listed`) only what `_waited`. None: with none thrown away, where they stopped an
+        agent of it since, or one whose card this is."""
+        rows = session.execute(
+            select(Merge, Agent)
+            .join(Agent, Agent.id == Merge.agent_id)
+            .where(
+                Merge.run_id.in_(answers),
+                or_(
+                    Merge.status == "interrupted",
+                    Merge.decided_at >= run.ended_at,
+                    Merge.id.in_(self._decided.get(cid, ())),
+                ),
+            )
+            .order_by(Merge.decided_at, literal_column("merges.rowid"))
+        ).all()
+        put, thrown, by_user = [], [], False
+        for merge, agent in rows:
+            if not listed and not _waited(merge, run):
+                continue
+            whose = f"{title_of(agent.name or agent.role_name)}'s"
+            if merge.status == "rejected":
+                thrown.append(whose)
+                continue
+            by_user = by_user or bool((merge.branch or {}).get("by_user"))
+            sent = (merge.commit or {}).get("state") == "pull_request"  # (not in the project)
+            by_lead = (merge.taken or {}).get("by") == "orchestrator"
+            if merge.status == "applied" and not (sent or by_lead):
+                put.append(whose)
+        stopped = select(Agent.id).where(
+            Agent.run_id.in_(answers), Agent.status == "cancelled", Agent.ended_at >= run.ended_at
+        )
+        if not thrown and (by_user or session.scalar(stopped.limit(1))):
+            return None
+        return list(dict.fromkeys(put)), list(dict.fromkeys(thrown))
+
+    def card_decided(self: "AgentRunner", merge_id: str) -> None:
+        """The user put a card's work in, or threw it away; a pull request of it starts nothing.
+        Where the Orchestrator asks them about that work meanwhile, it is told in that answer
+        (`decided_while_asked`), so none starts for it later. Never fails the click."""
+        try:
+            with self._factory() as session:
+                merge = session.get_one(Merge, merge_id)
+                if (merge.commit or {}).get("state") == "pull_request":
+                    return
+                if self.decided_while_asked(session, merge):
+                    return
+                cid = session.get_one(Run, merge.run_id).conversation_id
+            self._decided.setdefault(cid, set()).add(merge_id)
+            self.look_at_decided(cid)
+        except Exception:
+            log.exception("merge %s: the rest did not go on", merge_id)
+
+    def look_at_decided(self: "AgentRunner", cid: str) -> None:
+        """What waited for work the user put in goes on in a new answer (`steps_after`):
+        once nothing of the chat is at work - looked at again as each answer ends, and the last
+        agent that outlived one - and no other card of the request waits, so that several in a row
+        start one. Not where they wrote after it: that answer had their newest word. Where they
+        threw some of it away, or over what bounds it (`_wake_bound`), the chat says so."""
+        if cid not in self._decided:
+            return
+        with self._factory() as session:
+            if _at_work(session, cid):
+                return
+            after = self.steps_after(session, cid)
+            if after is not None and after.others:
+                return  # (till the last of them is decided)
+            decided = self._decided.pop(cid)
+            if after is None or _wrote_since(session, cid, decided):
+                return
+            if not (after.put or after.thrown):
+                return
+            last = after.run.id
+            stays = after.thrown or after.why
+            started, payload = (None, None) if stays else self._woken_run(session, after.run)
+        if started is None:
+            thrown = THROWN_AWAY.format(whose=_listed(after.thrown))
+            said = thrown if after.thrown else NOT_GONE_ON.format(why=after.why)
+            self._koloni_line(cid, last, said)
+            return
+        whose = _listed(after.put)
+        told, said = WORK_PUT_IN, PUT_IN
+        if not after.listed:
+            told, said = WORK_PUT_IN_ALONE, PUT_IN_ALONE
+        self._after_limit[started] = told.format(whose=whose)
+        self._begin_woken(cid, started, payload, said.format(whose=whose))

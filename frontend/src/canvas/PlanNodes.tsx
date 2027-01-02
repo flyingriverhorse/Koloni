@@ -5,8 +5,8 @@ import { FoundList } from '../agents/FoundList'
 import { FoundMark } from '../agents/FoundMark'
 import { FEW, outcomes, tight } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
-import { type Holds, saidOf, told } from './bestWay'
-import { BACK, BACK_NEXT, CREW } from './planLayout'
+import { type Holds, agentTop, saidOf, told } from './bestWay'
+import { BACK, BACK_NEXT } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Worker } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
@@ -39,7 +39,7 @@ export function Took({ since, until }: { since: string; until: string | null }) 
 /** How far over a box the line it hangs on begins: at the foot of the one it hangs under, or at the last beside it. */
 export function hangsFrom(team: Worker[], at: number): number {
   const beside = team.findLastIndex((one, i) => i < at && one.under <= team[at].under)
-  return beside < 0 || team[beside].under < team[at].under ? 10 : (at - beside) * CREW - 22
+  return beside < 0 || team[beside].under < team[at].under ? 10 : agentTop(team, at) - agentTop(team, beside) - 22
 }
 
 /** How many letters of what was found an agent's box has room for (canvas.css `.step-found`). */
@@ -60,12 +60,20 @@ const HoldsOf = ({ short, whole, misses }: Holds) => (
 /** What was found, in one line of its box: without how many it was, where that has no room. */
 const fitted = (line: string) => (tight(line, ROOM).length > ROOM ? outcomes(line) : tight(line, ROOM))
 
-/** What it does now or came to: what it found, with its mark. */
-const Line = ({ line, found, looks, whys }: Worker) => (
-  <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ? `${line}\n${looks}` : line, whys)}>
-    {found && <FoundMark look={found} />}
-    {found ? fitted(line) : line}
-  </span>
+/** What it does now or came to: what it found, with its mark; and, at work, what it did before that. (Between two steps the
+ *  first line says that already; the second keeps its room.) */
+const Line = ({ line, before, found, looks, whys, look }: Worker) => (
+  <>
+    <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ? `${line}\n${looks}` : line, whys)}>
+      {found && <FoundMark look={found} />}
+      {found ? fitted(line) : line}
+    </span>
+    {look === 'run' && (
+      <span className="step-before" title={before ?? undefined}>
+        {before === line ? '\u00a0' : (before ?? 'nothing finished yet')}
+      </span>
+    )}
+  </>
 )
 
 /** An agent of a step, hanging under it or under the one of them that opened it - of those side by side, `at` its place:
@@ -87,9 +95,11 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
       <span className="step-agent-head">
         <Robot size={14} aria-hidden />
         <b>{agent.name}</b>
-        <span className="step-model" title={way && (agent.model ?? undefined)}>
-          {agent.model}
-        </span>
+        {agent.model && (
+          <span className="step-model" title={agent.model}>
+            {agent.model}
+          </span>
+        )}
         {agent.since && <Took since={agent.since} until={agent.until} />}
         {way?.seen && (
           <span className="way-now" title={told(way.now).join('\n')}>
@@ -122,9 +132,10 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
 function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
   const to = [...new Set(back.map(one => one.to))]
   const rowOf = (id: string) => team.findIndex(one => one.id === id)
+  const topOf = (id: string) => agentTop(team, rowOf(id))
   const lines = back.map((one, i) => {
     const more = back.slice(0, i).filter(other => other.from === one.from).length
-    const [out, into] = [rowOf(one.from) * CREW + 45 - more * 16, rowOf(one.to) * CREW + 21]
+    const [out, into] = [topOf(one.from) + 45 - more * 16, topOf(one.to) + 21]
     const x = BACK + to.indexOf(one.to) * BACK_NEXT
     const turn = out > into ? -6 : 6
     const path = `M0 ${out}H${x - 6}q6 0 6 ${turn}V${into - turn}q0 ${turn} -6 ${turn}H7`

@@ -434,6 +434,36 @@ LIMIT_OVER = {
     "answer short. It may have been another model's." + _TAKE_UP,
 }
 
+# ...and where the user put the finished work in themselves, with steps of its list left
+# (`PlanWaitMixin.card_decided`). {whose}: "Coder's".
+# shortcut: not measured with a model; do so where one does a step again or stops at once.
+WORK_PUT_IN = (
+    "The user wrote nothing new: they put {whose} work into the project themselves, and steps of "
+    "your list are left." + _TAKE_UP
+)
+
+# ...and with no such list: whether anything is left is the Orchestrator's to judge. Live, 2 Jan
+# 2027: "once it is in, you put the link to it on the home page" - they put it in, and nothing came.
+# shortcut: not measured with a model; do so where one begins new work, or says too much.
+WORK_PUT_IN_ALONE = (
+    "The user wrote nothing new: they put {whose} work into the project themselves, on its card. "
+    "If what they asked for left something for after that, do it now; look first at what is "
+    "already there. If not, say in one short line that it is in, and begin no new work. It is a "
+    "yes to nothing else: no push, delete, spending or plan. What they asked for is earlier in "
+    "this chat: write in their language."
+)
+
+# ...and where they did so, or threw it away, while its own question waited: that question's result
+# (`QuestionsMixin.decided_while_asked`).
+# shortcut: not measured with a model; do so where one reads the press as leave for more.
+DECIDED_ON_CARD = (
+    "The user wrote no answer. While your question waited they {did} themselves, on its card: do "
+    "not take it in or discard it. Whether that answers your question is yours to judge; if it "
+    "does, go on. It is a yes to nothing else: no push, delete, spending or plan."
+)
+PUT_IN_MEANWHILE = "put {whose} work into the project"
+THREW_MEANWHILE = "threw {whose} work away"
+
 # ...and where they turned down a plan of its request, or of the message after it.
 PLAN_REFUSED = (
     "The user said no to the plan put to them for their word: do not carry it out, nor any part "

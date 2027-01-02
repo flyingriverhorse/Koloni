@@ -38,6 +38,15 @@
   pointer-events: auto;
 }
 
+/* (A line more goes up, not down: the first steps stand right below.) */
+.canvas-empty:has(> .canvas-empty-draw) {
+  margin-top: -40px;
+}
+
+.canvas-empty-draw {
+  align-items: center;
+}
+
 /* With the chat open, in the middle of what its column leaves (0.1.4); the first steps under it too. */
 .stage:has(> .chat:not(.chat-closed)) .canvas-empty,
 .stage:has(> .chat:not(.chat-closed)) > .first-steps {
@@ -608,6 +617,33 @@ button.shared-row:hover,
   resize: none;
 }
 
+/* Where an arrow is drawn from: on each side of a drawn thing that is picked or pointed at, easy to hit by a finger. */
+.react-flow__handle.drawn-out {
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  background: var(--tool-team);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.react-flow__handle.drawn-out::after {
+  position: absolute;
+  inset: -7px;
+  content: '';
+}
+
+:is(.react-flow__node:hover, .react-flow__node.selected) > :is(.drawn-text, .drawn-group, .drawn-chart) > .drawn-out {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.react-flow__connection .react-flow__connection-path {
+  stroke: var(--tool-team);
+  stroke-width: 1.6;
+}
+
 .react-flow__resize-control.drawn-corner.handle {
   width: 10px;
   height: 10px;
@@ -618,14 +654,97 @@ button.shared-row:hover,
 
 .drawn-tools > span,
 .drawn-bar,
+.drawn-row,
 .drawn-switch {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
+/* (On a phone in two rows: one would run off the canvas beside a box near its edge.) */
+@media (max-width: 500px) {
+  .drawn-tools > span {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 170px;
+  }
+}
+
 .drawn-bar {
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
+  max-width: calc(100% - 30px);
+}
+
+.drawn-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* "Do this", open, and what to do while an arrow waits for where it goes. */
+.drawn-do,
+.drawn-hint {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-note);
+}
+
+.drawn-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawn-do {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 400px;
+  max-width: 100%;
+}
+
+.drawn-do label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawn-switch {
+  white-space: nowrap;
+}
+
+/* The part of the canvas the chat leaves free: as wide as the bar may be. */
+.drawn-over {
+  position: absolute;
+  inset: 0 0 auto var(--chat-w, 0px);
+  z-index: 5;
+  container: drawn-over / inline-size;
+  pointer-events: none;
+}
+
+.drawn-over > .drawn-bar {
+  pointer-events: auto;
+}
+
+/* (Its buttons need the room, and name themselves.) */
+@container drawn-over (max-width: 450px) {
+  .drawn-show {
+    display: none;
+  }
+
+  :is(.drawn-bar, .drawn-row) {
+    gap: 4px;
+  }
+
+  .drawn-bar .ag-pill {
+    padding-inline: 7px;
+  }
 }
 
 .drawn-bar [role='alert'] {
@@ -652,6 +771,27 @@ button.shared-row:hover,
 .react-flow__edge.drawn-arrow:focus .react-flow__edge-path {
   stroke: var(--accent);
   stroke-width: 2.4;
+}
+
+/* In the chat, under a message sent from the Canvas: the drawing as it went, once opened. */
+.from-canvas {
+  display: block;
+  max-width: 100%;
+  text-align: right;
+}
+
+.from-canvas > summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.from-canvas > pre {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* A box of the work the Orchestrator or the user marked: it says so, whatever colour its state gives it. */
@@ -2068,8 +2208,8 @@ button.plan-step:hover {
   overflow-wrap: anywhere;
 }
 
-/* A step's agents, each a box under it on a line from it (planLayout.ts `crewOf`: 50 high, 8 between): what one does now
-   changes by the minute, and moves nothing. */
+/* A step's agents, each a box under it on a line from it (bestWay.ts `agentHigh`: 50 high, 67 at work, 8 between): what
+   one does now changes by the second, and moves nothing. */
 .step-crew {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2187,15 +2327,32 @@ button.plan-step:hover {
 }
 
 .step-agent-run {
+  height: 67px;
   border-color: var(--accent);
+}
+
+/* (Its name is read whole: the model gives way.) */
+.step-agent:not(.way) .step-model {
+  flex: 0 100000 auto;
+}
+
+.step-before {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .step-agent-run::before {
   border-color: var(--accent);
 }
 
+/* (Cut at its end, not before a name too long for the line.) */
 .step-agent-run .step-said {
   color: var(--accent);
+  word-break: break-all;
 }
 
 .step-agent-asks {

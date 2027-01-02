@@ -6,7 +6,7 @@ import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planTe
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
 import { isBeside, isIn, isKept, withoutTrials } from '../changes/copies'
-import { modelName } from '../shell/modelName'
+import { knownModel } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
 import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, holdsOf, stood, told } from './bestWay'
 import {
@@ -18,6 +18,7 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
+import { didBefore } from './doingNow'
 import { type FoundRow, type Look, countedIn, foundFor, isAnswered, looksOf, looksSaid } from '../agents/foundLooks'
 import {
   type Finding,
@@ -59,6 +60,8 @@ export interface Worker {
   until: string | null
   /** What it does now, or came to; `look`: at work, waiting for the user, over, or over before its end. */
   line: string
+  /** At work: the last one or two things it got done; null: none yet. */
+  before?: string | null
   /** `limit`: its plan is full, so nothing broke and it is not red (`atLimit`). */
   look: 'run' | 'asks' | 'done' | 'limit' | 'lost'
   /** How what it found stands, where `line` says that; and all its looks, where there was more than one. */
@@ -615,10 +618,27 @@ const endedAs = (of: Reading, agent: Agent) => activityOf(agent, runOf(of, agent
 function ticked(of: Reading, step: Step, last: Agent[], result: string | null, back: number): Stand {
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
   const came = lost ? endedAs(of, last.at(-1)!) : result
-  const how = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
+  const how = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : (doneBefore(of, step) ?? 'Done'))
   const gone = takenBack(of, last)
   const said = gone ? `${how}. ${gone}` : how
   return { look: 'done', line: back ? `${said}, ${againOf(of, step, back).toLowerCase()}` : said, lost }
+}
+
+/** Of a step nobody of this request was on, who did it in the last request before it that had it: told by its words.
+ *  shortcut: the names only, and only of what the page holds (not of messages not shown yet). */
+function doneBefore({ state, list, on }: Reading, step: Step): string | null {
+  const lists = mapped(state)
+  const earlier = lists.slice(
+    0,
+    lists.findIndex(one => one.runIds[0] === list.runIds[0]),
+  )
+  if (on.has(step.n)) return null
+  for (const { steps, runIds } of earlier.reverse()) {
+    const same = numbered(steps).find(one => plainWords(one.step) === plainWords(step.step))
+    const by = state.agents.filter(one => same && one.depth === 1 && one.step === same.n && runIds.includes(one.run_id))
+    if (by.length) return `Done before, by ${and([...new Set(by.map(one => titleOf(one.name || one.role_name)))])}`
+  }
+  return null
 }
 
 /** What became of their work after all, by its last card: nothing of it is in the project. */
@@ -685,20 +705,31 @@ function nested(of: Reading, agents: Agent[]): Nested[] {
   return under(undefined, [])
 }
 
+const lookOf = (agent: Agent, asks: boolean): Worker['look'] =>
+  asks
+    ? 'asks'
+    : AT_WORK.has(agent.status)
+      ? 'run'
+      : agent.status === 'completed'
+        ? 'done'
+        : atLimit(agent)
+          ? 'limit'
+          : 'lost'
+
 function asWorker(of: Reading, agent: Agent, under: number): Worker {
   const works = AT_WORK.has(agent.status)
-  const over = agent.status === 'completed'
-  const asks = atIt(of, [agent]).asking !== undefined
-  const ended = () => (over ? (cameTo(of, [agent]) ?? 'Done') : endedAs(of, agent))
-  const line = asks ? asksLine(of, agent) : works ? nowOf(of, agent) : ended()
+  const look = lookOf(agent, atIt(of, [agent]).asking !== undefined)
+  const ended = () => (agent.status === 'completed' ? (cameTo(of, [agent]) ?? 'Done') : endedAs(of, agent))
+  const line = look === 'asks' ? asksLine(of, agent) : works ? nowOf(of, agent) : ended()
   const found = foundBox(of.state, agent)
   return {
     id: agent.id,
     name: titleOf(agent.name || agent.role_name),
-    model: agent.model_id && modelName(agent.model_id),
+    model: knownModel(agent.model_id),
     since: agent.started_at,
     until: works ? null : agent.ended_at,
     line,
+    before: look === 'run' ? didBefore(agent, of.state) : null,
     ...(found &&
       [found.line, looksAgain(of, agent)].includes(line) && {
         found: found.look,
@@ -706,7 +737,7 @@ function asWorker(of: Reading, agent: Agent, under: number): Worker {
         whys: found.whys,
       }),
     under,
-    look: asks ? 'asks' : works ? 'run' : over ? 'done' : atLimit(agent) ? 'limit' : 'lost',
+    look,
   }
 }
 

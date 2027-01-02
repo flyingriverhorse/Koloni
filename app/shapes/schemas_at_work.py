@@ -1,7 +1,7 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
 what is asked of its spoken answer), a word to one agent (`TellIn`) and "Go on" (`GoOnIn`)."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -29,6 +29,20 @@ class BestWish(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     most: int | None = Field(None, ge=2, le=5, strict=True)
+
+
+# Pixels of the Canvas, no further than it goes (`canvas.FARTHEST`); no NaN, no infinity.
+Pixels = Annotated[float, Field(ge=-1_000_000, le=1_000_000, allow_inf_nan=False)]
+
+
+class DrawnBox(BaseModel):
+    """A thing of the chat's Canvas that is sent with a message: which one, and where it stands as
+    the page draws it. What it says is on the server's record. Unknown fields are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(max_length=40)
+    at: tuple[Pixels, Pixels]
+    size: tuple[Annotated[Pixels, Field(ge=0)], Annotated[Pixels, Field(ge=0)]]
 
 
 class MessageIn(BaseModel):
@@ -70,6 +84,9 @@ class MessageIn(BaseModel):
     # ...before anything of an answer to what they said last was read to them: this answer is
     # to cover both.
     goes_on: bool = False
+    # Sent from the Canvas ("Do this"): what was drawn, which KOLONİ writes the message from;
+    # `content` is then only what the user typed beside it, "" for nothing (`app.canvas_sent`).
+    drawing: list[DrawnBox] | None = Field(None, max_length=200)  # canvas.MOST_THINGS
 
 
 class PostMessageOut(BaseModel):
@@ -111,6 +128,16 @@ class GoOnOut(BaseModel):
     same: bool
     first: GoOnModel | None
     more: list[GoOnModel]
+
+
+class StepsAfterOut(BaseModel):
+    """What goes on by itself once the user puts a waiting card's work in
+    (`PlanWaitMixin.steps_after`): "rest", what is left of the Orchestrator's list of steps;
+    "if_left", what it finds left, as it made no list; None: nothing does. And how many other cards
+    of that work have to be put in too."""
+
+    goes_on: Literal["rest", "if_left"] | None
+    others: int
 
 
 class GoOnIn(BaseModel):

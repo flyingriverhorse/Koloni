@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent import lead_questions
+from app.agent.chain import request_of
 from app.agent.ctx import Ctx
 from app.agent.push_words import USER_TELL
 from app.agent.words import (
@@ -28,13 +29,16 @@ from app.agent.words import (
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
     ByVoice,
+    OnCard,
 )
 from app.db.models import (
     Agent,
     FileChange,
+    Merge,
     Message,
     Question,
     Run,
+    ToolCall,
     now,
 )
 from app.db.settings_models import app_settings
@@ -42,17 +46,21 @@ from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
+from app.told.canvas import DRAWN
 from app.told.everyone import SAID_AGAIN
 from app.told.orchestrator import (
     ANSWERED_BY_VOICE,
     BY_VOICE,
+    DECIDED_ON_CARD,
     GOES_ON,
     GOES_ON_HERE,
     MAY_GO_ON,
+    PUT_IN_MEANWHILE,
     SAY_AS_ASKED,
     SAY_IN,
     SAY_PROMPT,
     SAY_STYLE,
+    THREW_MEANWHILE,
 )
 from app.toolbox.tools import ToolError, plan_question
 from app.toolbox.tools_at_work import ROLE_JUST_OPENED
@@ -226,6 +234,8 @@ class QuestionsMixin:
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
                 question.status, question.answer, question.answered_at = ("answered", answer, now())
+                if isinstance(answer, OnCard):  # (no words of theirs)
+                    question.status, question.answer = "on_card", None
                 question.by_voice = isinstance(answer, ByVoice)
                 session.commit()
                 payload = question_out(question)
@@ -245,6 +255,8 @@ class QuestionsMixin:
             left = AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
             with self._factory() as session:
                 return "succeeded", left + (AWAY_DESIGN if self._design_waits(session, ctx) else "")
+        if isinstance(answer, OnCard):
+            return "succeeded", str(answer)
         await self._answer_steered(ctx, answer)
         note = f"\n\n{ANSWERED_BY_VOICE}" if isinstance(answer, ByVoice) else ""
         return "succeeded", ANSWER_PREFIX + answer + note
@@ -346,6 +358,25 @@ class QuestionsMixin:
         future.set_result(answer)
         return True
 
+    def decided_while_asked(self: "AgentRunner", session: Session, merge: Merge) -> bool:
+        """The user put a card's work in, or threw it away, while the Orchestrator's own ask_user
+        about the same request waits: that wait ends, and its result says so (`DECIDED_ON_CARD`).
+        False: no such question waits. Never KOLONİ's own card, such as leave for a folder."""
+        did = {"applied": PUT_IN_MEANWHILE, "rejected": THREW_MEANWHILE}.get(merge.status)
+        run = session.get_one(Run, merge.run_id)
+        asked = self.question_here(run.conversation_id, run.topic_id) if run.topic_id else None
+        if did is None or asked is None:
+            return False
+        question = session.get_one(Question, asked)
+        call = session.get(ToolCall, question.tool_call_id) if question.tool_call_id else None
+        if call is None or call.name != "ask_user":
+            return False
+        if merge.run_id not in request_of(session, question.run_id):
+            return False
+        agent = session.get_one(Agent, merge.agent_id)
+        did = did.format(whose=f"{title_of(agent.name or agent.role_name)}'s")
+        return self.answer_question(asked, OnCard(DECIDED_ON_CARD.format(did=did)))
+
     async def take_answer(
         self: "AgentRunner", question_id: str, answer: str, pasted: list | None = None
     ) -> bool:
@@ -415,13 +446,14 @@ class QuestionsMixin:
 
     @staticmethod
     def _said_how(word: Message, into: bool) -> str:
-        """What goes after words of the user's that a speech model wrote down, or that are said
-        again in the folder their chat moved to; "" for others.
+        """What goes after words of the user's that a speech model wrote down, that are said again
+        in the folder their chat moved to, or that came with a drawing; "" for others.
         `into`: they came into a turn at work, they did not start it."""
         goes_on = GOES_ON_HERE if into else GOES_ON
         notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
         notes += [goes_on] if word.goes_on else []
         notes += [SAID_AGAIN] if word.again else []
+        notes += [DRAWN.format(data=word.from_canvas)] if word.from_canvas else []
         return "".join(f"\n\n{note}" for note in notes)
 
     @staticmethod

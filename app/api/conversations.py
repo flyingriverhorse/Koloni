@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import canvas, levels
+from app import canvas, canvas_sent, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, best_way, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
@@ -1147,10 +1147,11 @@ def _users_turn(
     project: Project | None,
     topic_id: str,
     body: MessageIn,
+    content: str,
 ) -> tuple[Run, Message, str | None, str]:
-    """`post_message`'s turn, and its message (not committed): Send now (`now`) - the user's
-    own word (an agent's would be taken for theirs) - into the turn at work where it takes one
-    (`takes_word`: from there to `word_came` nothing is awaited), else a turn of its own, with
+    """`post_message`'s turn, and its message, `content` (not committed): Send now (`now`) - the
+    user's own word (an agent's would be taken for theirs) - into the turn at work where it takes
+    one (`takes_word`: from there to `word_came` nothing is awaited), else a turn of its own, with
     why where it was sent now. (run, message, the open turn's id or None, why or "").
     `/plan <job>` plans in a turn of its own, the chat's choice left as it is; `/spec <job>` turns
     Spec and plan on, as its switch does: it takes several messages. Neither goes into work that
@@ -1158,8 +1159,7 @@ def _users_turn(
     shortcut: `/spec` stays on after its job; put the choice before it back once a chat keeps it."""
     if body.now:
         require_own_origin(request)
-    content = body.content.strip()
-    first = _asked_first(content)
+    first = _asked_first(body.content.strip())
     if first == "spec":  # (their own page's, as leaving Plan first has to be: `post_message`)
         conversation.plan_first = "spec"
     into, why = (
@@ -1215,10 +1215,10 @@ async def _as_answer(
     more than a card takes (`ANSWER_MOST`). What they pasted answers too, marked so on record
     (`Question.pasted`): an answer may ask for a push, and what is pasted may not (`push_ask`). Not
     words the page did not mark (KOLONİ's own text of a decision's Change), or put its own around
-    (`typed`; a role picked: `FOR_A_ROLE`). Whether they answer it is the Orchestrator's to read,
-    never read here."""
+    (`typed`; a role picked: `FOR_A_ROLE`), nor a drawing. Whether they answer it is the
+    Orchestrator's to read, never read here."""
     content = body.content.strip()
-    if not body.now or not content or len(content) > ANSWER_MOST:
+    if not body.now or not content or len(content) > ANSWER_MOST or body.drawing is not None:
         return None
     if body.attachments or body.best or body.new_topic or body.over_budget:
         return None
@@ -1244,6 +1244,24 @@ async def _as_answer(
         return session.get_one(Run, session.get_one(Question, asked).run_id)
     refuse_above_shown(conversation, body.shown_level)
     return None
+
+
+def _written(session: Session, conversation_id: str, body: MessageIn) -> tuple[str, dict | None]:
+    """A message's `content` and `blocks`: the user's words, and how they came. One sent from the
+    Canvas begins with KOLONİ's own sentence (what the user typed is `_typed`'s alone), its drawing
+    apart (`Message.from_canvas`); 422 with why it is not taken."""
+    words = body.content.strip()
+    marks: dict[str, object] = {}
+    if body.by_voice:
+        marks = {"by_voice": True, "goes_on": body.goes_on}
+    if body.drawing is not None:
+        try:
+            drawn = canvas_sent.drawing(session, conversation_id, body.drawing)
+        except canvas.NotTaken as exc:
+            raise HTTPException(422, str(exc)) from None
+        words = f"{drawn.said}\n\n{words}".strip()
+        marks["canvas"] = drawn.data
+    return words, marks or None
 
 
 def _wish_refused(
@@ -1290,7 +1308,7 @@ async def post_message(
     require_own_page_message(request)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     _wish_refused(request, session, conversation, body)
-    content = body.content.strip()
+    content, marks = _written(session, conversation_id, body)
     # The files added to it: this conversation's, and not on a message already.
     added = session.scalars(
         select(Attachment).where(
@@ -1317,22 +1335,25 @@ async def post_message(
             raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
         # Spending past the user's own limit is the user's word: not an agent's request.
         require_own_origin(request)
-    _titled(session, conversation, content or ", ".join(one.name for one in added))
+    named = body.content.strip() or content or ", ".join(one.name for one in added)
+    _titled(session, conversation, named)
     try:
         topic, new = topics.for_message(
             session,
             conversation_id,
-            content or ", ".join(one.name for one in added),
+            named,
             body.topic_id,
             body.new_topic,
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
+    run, message, into, why = _users_turn(
+        request, session, conversation, project, topic.id, body, content
+    )
     _attached(session, added, message)
     _users_own_message(project, conversation, run, _typed(body))
     message.typed, message.pasted = _typed(body), _pasted(body)
-    message.blocks = {"by_voice": True, "goes_on": body.goes_on} if body.by_voice else None
+    message.blocks = marks
     conversation.updated_at = now()
     session.commit()
 

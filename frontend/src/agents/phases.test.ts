@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
-import type { Message } from '../api/types'
+import type { Agent, Message } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, toolCall } from '../test-fixtures'
-import { firstSentence, isTest, phaseLine, phasesOf, phaseTone } from './phases'
+import { isTest } from '../commands/commandStatus'
+import { firstSentence, phaseLine, phasesOf, phaseTone } from './phases'
 
 const said = (id: string, content: string, at = '2026-10-05T10:00:01Z'): Message => ({
   ...assistantMessage(id, 'r', content),
@@ -130,6 +131,17 @@ test('what it was handed, a sub-agent it opened, a talk and its report are phase
   expect(phases[3].at).toBe('2026-10-05T10:05:00Z')
 })
 
+test('an agent that did not get to its end wrote no report: what is kept as one says how it ended', () => {
+  const state = convState({ runs: [run('r')], messages: [said('m1', 'I look.')] })
+  const last = (status: Agent['status']) => {
+    const phase = phasesOf(state, { id: 'a', status, report: 'stopped by the user', ended_at: null }).at(-1)!
+    return [phaseLine(state, phase).title, phaseTone(state, phase)]
+  }
+  expect(last('completed')).toEqual(['Wrote its report', 'ok'])
+  expect(last('cancelled')).toEqual(['Was stopped before its report', 'warn'])
+  expect(last('failed')).toEqual(['Ended before its report', 'warn'])
+})
+
 test('a running command is "running…"; the tests are known by their runner; a quote is one sentence', () => {
   const state = convState({
     ...coder,
@@ -140,7 +152,25 @@ test('a running command is "running…"; the tests are known by their runner; a 
   const phase = phasesOf(state, { id: 'a', report: null, ended_at: null }).find(p => p.kind === 'command')!
   expect(phaseLine(state, phase)).toEqual({ title: 'Ran go build', result: 'running…' })
   expect(['pytest -q', 'npx vitest run', 'npm run test', 'cargo test'].every(isTest)).toBe(true)
-  expect(isTest('python measure.py')).toBe(false)
+  const more = [
+    'cd app && CI=1 .venv/Scripts/python.exe -m pytest -q',
+    '"C:/app/python.exe" -m pytest',
+    'npm --prefix frontend exec vitest run',
+    'timeout 100 uv run pytest tests; echo done',
+    'py -3 -m unittest',
+    'npm run test:unit',
+  ]
+  expect(more.filter(one => !isTest(one))).toEqual([])
+  const none = [
+    'python measure.py',
+    'pip install pytest',
+    'npm i -D vitest',
+    'cat jest.config.js',
+    './jest.config.js',
+    'pytest --version',
+    'grep -r pytest .',
+  ]
+  expect(none.filter(isTest)).toEqual([])
   expect(firstSentence('I will look.\nThen fix it.')).toBe('I will look.')
   expect(firstSentence('x'.repeat(300))).toHaveLength(160)
 })

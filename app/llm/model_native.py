@@ -99,6 +99,7 @@ from app.llm.model_session import (
     why_picked,
 )
 from app.llm.raw import feed
+from app.llm.writing_now import PIECES, WritingNow
 from app.shell.commands import only_looks
 from app.told.clis import (
     CLAUDE_RULES,
@@ -1527,6 +1528,7 @@ class CodexNativeClient(CliStepClient):
         numbers = itertools.count(5)  # (1 to 4: its start and its turn's)
         window: object = None  # the window its thread says it is held to
         marks = {"outran": False}
+        writing_now = WritingNow(on_item)
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
         def end_now() -> None:
@@ -1610,6 +1612,8 @@ class CodexNativeClient(CliStepClient):
                             allowed.pop(str(params.get("itemId") or item.get("id")), None)
                         if item.get("type") == "commandExecution":
                             commands.add(str(item.get("id")))
+                        if "id" not in message and params.get("threadId") == thread_id:
+                            await writing_now.codex(method, params)
                         if method is None:  # an answer to a request of KOLONİ's
                             number = message.get("id")
                             future = replies.get(number) if isinstance(number, int) else None
@@ -2610,6 +2614,7 @@ class ClaudeNativeClient(CodexNativeClient):
             "--output-format",
             "stream-json",
             "--verbose",
+            PIECES,
             # What its own check would still ask a person comes to KOLONİ, which refuses it.
             "--permission-prompt-tool",
             "stdio",
@@ -2735,6 +2740,7 @@ class ClaudeNativeClient(CodexNativeClient):
         # What it last said its session cost, a later result of a run holding the earlier ones' (31
         # Dec 2026: never added up here), and the tokens written by then: `SessionResult.list_made`.
         cost, wrote = None, (None, None)
+        writing_now = WritingNow(on_item)
 
         def end_now() -> None:
             if job:
@@ -2864,27 +2870,13 @@ class ClaudeNativeClient(CodexNativeClient):
                 heard = time.monotonic()
 
         async def read() -> None:  # noqa: C901
-            nonlocal \
-                heard, \
-                said, \
-                usage, \
-                earlier, \
-                failure, \
-                reported, \
-                limited, \
-                own_word, \
-                held, \
-                live, \
-                late, \
-                resting, \
-                measured, \
-                handed, \
-                session_id, \
-                cost, \
-                wrote
+            nonlocal heard, said, usage, earlier, failure, reported, limited, own_word, held
+            nonlocal live, late, resting, measured, handed, session_id, cost, wrote
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
+                    if await writing_now.claude(raw):
+                        continue
                     written = raw.decode("utf-8", errors="replace")
                     lines = _events(written)
                     if deliveries.echoed(lines):  # (its echo of a line of KOLONİ's, `steer`)

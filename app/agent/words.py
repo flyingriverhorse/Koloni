@@ -20,6 +20,11 @@ class ByVoice(str):
     """An answer to a question that the user said aloud, on its way to who asked."""
 
 
+class OnCard(str):
+    """What ends a question where the user wrote nothing, but decided on a card of its work
+    (`DECIDED_ON_CARD`): its result, and no words of theirs."""
+
+
 MAX_FINDINGS, MAX_WHAT = 50, 2000
 
 # A card of KOLONİ's own; an agent's question may not

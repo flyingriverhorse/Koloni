@@ -1,7 +1,7 @@
 import { Position } from '@xyflow/react'
 import { expect, test } from 'vitest'
 import type { CanvasThing } from '../api/types'
-import { across, arrange, groupAt, laidNow, sidesOf } from './drawn'
+import { across, arrange, freeIn, groupAt, laidNow, sidesOf } from './drawn'
 
 const note = (id: string, more: Partial<CanvasThing> = {}): CanvasThing => ({ id, text: id, by: 'model', ...more })
 const size = () => ({ width: 200, height: 100 })
@@ -80,4 +80,23 @@ test('an arrow leaves and comes in at the sides that face each other', () => {
   expect(sidesOf(box(400, 0), box(0, 0))).toEqual([Position.Left, Position.Right])
   expect(sidesOf(box(0, 0), box(50, 300))).toEqual([Position.Bottom, Position.Top])
   expect(sidesOf(box(0, 300), box(50, 0))).toEqual([Position.Top, Position.Bottom])
+})
+
+test('a new thing goes to the middle of what is seen, else to the nearest free place, else where it covers the least', () => {
+  const seen = { x: 0, y: 0, width: 1000, height: 700 }
+  const size = { width: 200, height: 120 }
+  expect(freeIn(seen, [], size)).toEqual({ x: 400, y: 290 })
+  const middle = { x: 400, y: 290, ...size }
+  const below = freeIn(seen, [middle], size)
+  expect(below).toEqual({ x: 400, y: 443 })
+  expect(freeIn(seen, [middle, { ...below, ...size }], size)).toEqual({ x: 400, y: 137 })
+  // What is out of sight stands in nobody's way; left of `left` only where the rest is taken.
+  expect(freeIn(seen, [{ x: 2000, y: 0, width: 9, height: 9 }], size, 500)).toEqual({ x: 500, y: 290 })
+  const right = { x: 480, y: -50, width: 900, height: 900 }
+  expect(freeIn(seen, [right], size, 500)).toEqual({ x: 247, y: 290 })
+  // All of it taken, but a strip at the right: it covers as little as it can, and is still seen whole.
+  const at = freeIn(seen, [{ x: -50, y: -50, width: 900, height: 900 }], size)
+  expect(at.x).toBe(800)
+  // Closer in than the thing is big: in the middle.
+  expect(freeIn({ x: 0, y: 0, width: 100, height: 60 }, [], size)).toEqual({ x: -50, y: -30 })
 })

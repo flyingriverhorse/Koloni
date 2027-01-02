@@ -8,7 +8,7 @@ import { talkOf } from '../chat/TalkRow'
 import { isBeside, isBesideCall, withoutTrials } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { asksSecret, skillOf, toolSummary } from '../chat/toolSummary'
+import { asksSecret } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -18,7 +18,8 @@ import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
 import { handOns, onTheWay } from './handOns'
 import { outputCards } from './outputs'
-import { liveKind } from '../agents/liveLine'
+import { WAITS_FOR_MODEL, liveKind } from '../agents/liveLine'
+import { beingWritten, didBefore, toolNow } from './doingNow'
 import { type SharedData, sharedColumn } from './sharedColumn'
 import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
@@ -113,6 +114,8 @@ export interface AgentData extends GroupData {
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
+  /** At work: the last things it got done (`didBefore`). */
+  before?: string | null
 }
 
 /** What an agent's look found: how it stands, by its mark and on a short line, and each of them in `detail`. */
@@ -321,29 +324,6 @@ export function statusOf(agent: Agent, run: Run, state: ConvState): AgentData['s
   return run.status === 'waiting_approval' && !someoneElse ? 'waiting_approval' : 'running'
 }
 
-const DOING: Record<string, string> = {
-  read_file: 'reading',
-  edit_file: 'editing',
-  write_file: 'editing',
-  save_attachment: 'editing',
-}
-
-/**
- * The tool of an agent's that runs now, in words, and since when: a command by what it runs, a file by
- * what is done to it, any other call by its summary. Null: none runs.
- * shortcut: a CLI's own Read or Edit is said by its tool's name alone (its path is in `file_path`); read that too if it is missed.
- */
-function toolNow(agent: Agent, state: ConvState): string | null {
-  const call = state.toolCalls.find(t => t.agent_id === agent.id && t.status === 'running')
-  if (!call) return null
-  // (A CLI's own command too: it is on record by the call that ran it.)
-  const command = state.commands.find(c => c.tool_call_id === call.id)
-  if (command) return skillOf(call) ? toolSummary(call) : command.command
-  const summary = toolSummary(call)
-  const doing = DOING[call.name]
-  return doing && summary !== call.name ? doing + summary.slice(call.name.length) : summary
-}
-
 /** What an agent that waits for the user waits for. */
 function waitsForYou(agent: Agent, state: ConvState): string {
   if (wonders(agent, state)) return 'Waits for your answer'
@@ -362,7 +342,7 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
   // Only so many agents work at once; this one is next.
-  if (agent.status === 'queued') return 'Waiting for its turn'
+  if (agent.status === 'queued') return 'Waits for its turn'
   // For a file another agent holds, until that one's work is done.
   if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state)
@@ -378,10 +358,10 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
  */
 function talkWait(agent: Agent, run: Run, state: ConvState): string | null {
   const talks = state.discussions.filter(d => d.run_id === run.id && d.status === 'running')
-  if (talks.some(talk => talk.agent_id === agent.id)) return 'Waiting for the discussion'
+  if (talks.some(talk => talk.agent_id === agent.id)) return 'Waits for the discussion'
   const member = talks.flatMap(talk => talk.members).find(m => m.agent_id === agent.id && m.opened_here)
   if (!member) return null
-  return member.status === 'left' ? 'Left the discussion' : 'Waiting for its turn to speak'
+  return member.status === 'left' ? 'Left the discussion' : 'Waits for its turn to speak'
 }
 
 /** What a waiting agent waits for: its turn's discussion, a reply, its sub-agents - each called as its node is. */
@@ -393,8 +373,8 @@ function waitingFor(agent: Agent, run: Run, state: ConvState): string {
   const asked = state.toolCalls.findLast(
     t => t.agent_id === agent.id && t.name === 'message_agent' && t.status === 'running',
   )
-  if (asked) return `Waiting for ${titleOf(talkOf(asked).to) || 'a reply'}`
-  return `Waiting for ${kids.map(a => titleOf(a.name || a.role_name)).join(', ') || 'a sub-agent'}`
+  if (asked) return `Waits for ${titleOf(talkOf(asked).to) || 'a reply'}`
+  return `Waits for ${kids.map(a => titleOf(a.name || a.role_name)).join(', ') || 'a sub-agent'}`
 }
 
 /** While an agent is at work: since when, the tokens it wrote, its tier or model (a lead's turn's, from before models were per agent). */
@@ -407,16 +387,17 @@ function liveOf(agent: Agent, run: Run, status: AgentData['status']): Pick<Agent
   }
 }
 
-/** What an agent at work does now. */
+/** What an agent at work does now. (Each for itself: several work, and think, at the same time.) */
 function workingOn(agent: Agent, state: ConvState): string {
-  const working = toolNow(agent, state)
+  const { now } = state.live[agent.id] ?? {}
+  const working = toolNow(agent, state) ?? (now && beingWritten(now))
   if (working) return working
   const writing = state.messages.some(m => m.agent_id === agent.id && m.status === 'streaming' && m.content)
-  if (writing) return 'Writing reply…'
+  if (writing) return 'Writes its answer'
   if (state.summarisingAgents.includes(agent.id)) return SUMMARISING
-  // Each agent for itself: several work, and think, at the same time.
-  if (state.thinkingAgents.includes(agent.id)) return 'Thinking…'
-  return 'Waiting for the model…'
+  if (state.thinkingAgents.includes(agent.id)) return 'Thinks'
+  // (Between two steps, or its model is asked: what it did last is what is known.)
+  return didBefore(agent, state) ?? WAITS_FOR_MODEL
 }
 
 /** How an agent ended, or - any other state - that state in words. */
@@ -682,6 +663,7 @@ function agentNodes(
     status,
     failure: agent.failure,
     activity: activityOf(agent, run, state),
+    before: status === 'running' ? didBefore(agent, state) : null,
     left: leftOf(agent, run, status, state),
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),

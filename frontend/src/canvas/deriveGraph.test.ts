@@ -88,11 +88,11 @@ function activity(over: Partial<ConvState>, status: Run['status'] = 'running', r
 
 test('agent activity comes from records, in priority order', () => {
   expect(activity({}, 'waiting_approval')).toBe('Waits for your approval')
-  expect(activity({ toolCalls: [toolCall('1', 'r', 'read_file', 'running', '{"path":"a.py"}')] })).toBe('reading a.py')
+  expect(activity({ toolCalls: [toolCall('1', 'r', 'read_file', 'running', '{"path":"a.py"}')] })).toBe('Reads a.py')
   expect(activity({ messages: [userMessage('r', 'x'), assistantMessage('a', 'r', 'So', 'streaming')] })).toBe(
-    'Writing reply…',
+    'Writes its answer',
   )
-  expect(activity({ thinkingAgents: ['r'] })).toBe('Thinking…')
+  expect(activity({ thinkingAgents: ['r'] })).toBe('Thinks')
   expect(activity({ thinkingAgents: ['r'], summarisingAgents: ['r'] })).toBe('Summarising its earlier work…')
   expect(activity({})).toBe('Waiting for the model…')
 })
@@ -113,20 +113,20 @@ test('what an agent does now (slice 84d): a command by what it runs, a file by w
       toolCalls: [ran],
       commands: [command('k', 'r', { status: 'running', command: 'pytest tests/test_mail.py', ended_at: null })],
     }),
-  ).toEqual(['pytest tests/test_mail.py', began, null, 'qwen'])
+  ).toEqual(['Runs the tests', began, null, 'qwen'])
   expect(now({ toolCalls: [toolCall('1', 'r', 'edit_file', 'running', '{"path":"mail.py"}', started)] })[0]).toBe(
-    'editing mail.py',
+    'Edits mail.py',
   )
   expect(now({ toolCalls: [toolCall('1', 'r', 'write_file', 'running', '{"path":"cart.py"}', started)] })[0]).toBe(
-    'editing cart.py',
+    'Writes cart.py',
   )
   expect(now({ toolCalls: [toolCall('1', 'r', 'search', 'running', '{"pattern":"TODO"}', started)] })[0]).toBe(
-    'search "TODO"',
+    'Searches the files for “TODO”',
   )
   // Its model at work too: the time is the agent's, not a tool's.
   expect(
     now({ thinkingAgents: ['r'] }, 'running', agent('r', 'running', { output_tokens: 1234, tier: 'fast' })),
-  ).toEqual(['Thinking…', began, 1234, 'Fast'])
+  ).toEqual(['Thinks', began, 1234, 'Fast'])
   // Waiting for you: no time.
   expect(now({ toolCalls: [ran] }, 'waiting_approval')[1]).toBeNull()
 })
@@ -147,7 +147,7 @@ test('each agent at work says for itself whether its model is thinking or writin
     }),
   )
   const says = (id: string) => (g.nodes.find(n => n.id === `agent:${id}`)!.data as AgentData).activity
-  expect(['c', 't', 'v', 'n'].map(says)).toEqual(['Writing reply…', 'Thinking…', 'Thinking…', 'Waiting for the model…'])
+  expect(['c', 't', 'v', 'n'].map(says)).toEqual(['Writes its answer', 'Thinks', 'Thinks', 'Waiting for the model…'])
 })
 
 test('a finished run reports how it ended', () => {
@@ -335,7 +335,7 @@ test('a findings line flows only while the agent it was handed to is at work (sl
 })
 
 test('a waiting agent names who it waits for', () => {
-  expect(activityOf(tree('running'), 'agent:lead')).toBe('Waiting for Reviewer')
+  expect(activityOf(tree('running'), 'agent:lead')).toBe('Waits for Reviewer')
   expect(activityOf(tree('running'), 'agent:kid')).toBe('Waiting for the model…')
   // (One declined on the card of before 0.2.1 says so, as the chat, the Board and the legend do - not "Not started".)
   expect(activityOf(tree('rejected'), 'agent:kid')).toBe('Rejected')
@@ -347,7 +347,7 @@ test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team 
       agent_id: 'kid',
     })
   const waits = (to: string) => activityOf(tree('waiting', { toolCalls: [asked(to)] }), 'agent:kid')
-  expect(waits('Lead')).toBe('Waiting for Orchestrator')
+  expect(waits('Lead')).toBe('Waits for Orchestrator')
   const g = deriveGraph(
     convState({
       runs: [run('r')],
@@ -358,7 +358,7 @@ test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team 
       ],
     }),
   )
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs lead')
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for Docs lead')
 })
 
 test('the agent that asked is the one that shows the approval', () => {
@@ -367,7 +367,7 @@ test('the agent that asked is the one that shows the approval', () => {
     commands: [command('k', 'r', { status: 'proposed', agent_id: 'kid' })],
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for your approval')
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for Reviewer')
 })
 
 test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent', () => {
@@ -387,7 +387,7 @@ test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent',
     agents: [agent('r', 'waiting', { id: 'lead' })],
     commands: [{ ...asked, status: 'rejected' }],
   })
-  expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
+  expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waits for a sub-agent')
 })
 
 test('every node says which agent it belongs to', () => {
@@ -426,7 +426,7 @@ test('G140: an agent that waits for a secret waits for it from you, not for a su
     ],
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for a secret from you')
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for Reviewer')
 })
 
 test('an agent whose card for a secret is open works on: its box says both, and is marked as waiting for you', () => {
@@ -439,8 +439,8 @@ test('an agent whose card for a secret is open works on: its box says both, and 
   })
   const kid = g.nodes.find(n => n.id === 'agent:kid')!.data as AgentData
   expect([kid.status, kid.attention]).toEqual(['running', true])
-  expect(kid.activity).toMatch(/^A secret waits for you · .*list_dir/)
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+  expect(kid.activity).toMatch(/^A secret waits for you · Looks through the folder/)
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for Reviewer')
 })
 
 test('an agent with an open question waits for your answer', () => {
@@ -456,7 +456,7 @@ test('an agent with an open question waits for your answer', () => {
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for your answer')
   expect((g.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('waiting_approval')
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for Reviewer')
   // What it asks, under the pointer on its box (0.1.4): the question's first line; one answered asks nothing.
   const asks = (id: string) => (g.nodes.find(n => n.id === id)!.data as AgentData).asks
   expect(asks('agent:kid')).toBe('Should mean() of an empty list raise ZeroDivisionError, or return 0?')

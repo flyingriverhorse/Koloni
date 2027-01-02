@@ -580,6 +580,8 @@ class LivingMixin(PlanWaitMixin):
             )
         if ended:
             await self._stopped_later(ended)
+        with contextlib.suppress(Exception):  # (where its report wakes no answer)
+            self.look_at_decided(cid)
 
     def _keep_chain_secrets(self: "AgentRunner", run_id: str, cid: str) -> None:
         """The turn's end is no end of the secrets given in its chain while a report of the chain

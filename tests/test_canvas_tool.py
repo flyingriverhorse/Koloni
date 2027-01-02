@@ -363,6 +363,58 @@ def test_a_place_that_is_not_the_chat_s_is_refused_and_nothing_is_done(
     assert "new" not in [one["id"] for one in read(client, cid)["things"]]
 
 
+def test_every_fault_of_a_call_is_told_and_a_taken_one_says_what_lies_under_what(
+    make_client, wait_run, project_dir
+):
+    chart = {"file": "../x.csv", "as": "pie", "y": ["a"]}
+    bad = {
+        "add": [1],
+        "put": [
+            {"id": "a", "text": 3},
+            {"id": "c", "chart": chart},
+            {"id": "agent:No 2"},
+            {"id": "agent:No 3"},
+        ],
+        "show": [{"id": "a"}, {"id": "nowhere"}, {"id": "c", "say": 3}],
+    }
+    big = {"id": "library-journey", "text": "x", "at": [0, 0], "size": [400, 300]}
+    under = {"id": "done-work", "title": "Done", "at": [380, 20], "size": [300, 40]}
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [draws("bad", **bad), draws("good", put=[big, under]), text("ok")]},
+    )
+    wait_run(client, cid, run_id)
+    lead = model.calls_of["Lead"]
+    told = tool_result(lead[1], "bad").split(canvas_tool.WRITTEN)[0]
+    for fault in (
+        "canvas takes put, remove and show, not add",
+        "a: text is words",
+        "c: '../x.csv' is a secret, or not in the project",
+        "c: a chart's as is line",
+        "the work has no box 'agent:No 2', 'agent:No 3'. Its boxes: none yet",
+        "show: there is no 'nowhere'",
+        "c: say is one sentence",
+    ):
+        assert fault in told, told
+    assert "there is no 'a'" not in told and "there is no 'c'" not in told
+    told = tool_result(lead[2], "good")
+    assert "done-work: its size is [300, 80], 80 is the least." in told
+    assert "Measured: done-work lies under library-journey." in told
+
+
+def test_of_one_put_twice_the_last_word_stands(make_client, wait_run, project_dir):
+    small = {"id": "a", "text": "x", "size": [10, 10]}
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [draws("twice", put=[small, {"id": "a", "size": None}]), text("ok")]},
+    )
+    wait_run(client, cid, run_id)
+    told = tool_result(model.calls_of["Lead"][1], "twice")
+    assert told.startswith("Done") and "size" not in told and told.count("- a: text") == 1
+
+
 def test_a_chat_with_no_folder_shows_what_it_drew(make_client, wait_run, monkeypatch):
     drew = {"put": [{"id": "a", "text": "x"}], "show": [{"id": "a"}]}
     client, model = make_client(

@@ -1148,6 +1148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/go-on/after/{merge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * After
+         * @description What goes on by itself once the user puts a waiting card's work in.
+         */
+        get: operations["after_api_conversations__conversation_id__go_on_after__merge_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/looking": {
         parameters: {
             query?: never;
@@ -7340,6 +7360,25 @@ export interface components {
             title: string;
         };
         /**
+         * DrawnBox
+         * @description A thing of the chat's Canvas that is sent with a message: which one, and where it stands as
+         *     the page draws it. What it says is on the server's record. Unknown fields are refused.
+         */
+        DrawnBox: {
+            /** At */
+            at: [
+                number,
+                number
+            ];
+            /** Id */
+            id: string;
+            /** Size */
+            size: [
+                number,
+                number
+            ];
+        };
+        /**
          * FileChangeDiffOut
          * @description A change's diff with the whole file around it: read when a fold is opened.
          */
@@ -9528,6 +9567,8 @@ export interface components {
             by_voice: boolean;
             /** Content */
             content: string;
+            /** Drawing */
+            drawing?: components["schemas"]["DrawnBox"][] | null;
             /**
              * Goes On
              * @default false
@@ -9595,6 +9636,8 @@ export interface components {
             discussion_id: string | null;
             /** From Agent Id */
             from_agent_id: string | null;
+            /** From Canvas */
+            from_canvas?: string | null;
             /** Id */
             id: string;
             learning?: components["schemas"]["LearningOut"] | null;
@@ -10805,7 +10848,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on" | "on_card";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -11775,6 +11818,19 @@ export interface components {
             started_by: "user" | "trigger" | "koloni";
             /** Unknown Agents */
             unknown_agents: number;
+        };
+        /**
+         * StepsAfterOut
+         * @description What goes on by itself once the user puts a waiting card's work in
+         *     (`PlanWaitMixin.steps_after`): "rest", what is left of the Orchestrator's list of steps;
+         *     "if_left", what it finds left, as it made no list; None: nothing does. And how many other cards
+         *     of that work have to be put in too.
+         */
+        StepsAfterOut: {
+            /** Goes On */
+            goes_on: ("rest" | "if_left") | null;
+            /** Others */
+            others: number;
         };
         /**
          * StorageOut
@@ -14505,6 +14561,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    after_api_conversations__conversation_id__go_on_after__merge_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsAfterOut"];
+                };
             };
             /** @description Validation Error */
             422: {

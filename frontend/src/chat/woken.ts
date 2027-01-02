@@ -33,8 +33,10 @@ export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: bo
   return { ids: [...new Set(ids)], asked, over: null }
 }
 
-/** KOLONİ's line over an answer that goes on after a plan's limit (`plan_wait.IS_BACK`, `go_on.WENT_ON`, `PRESSED`). */
-export const PLAN_OVER = /^(?:(.+'s plan) is back, so the work goes on|You (?:went on with .+|pressed Go on))\.$/s
+/** KOLONİ's line over an answer that goes on after a plan's limit (`plan_wait.IS_BACK`, `go_on.WENT_ON`, `PRESSED`), or as
+ *  you put in the work the rest waited for (`plan_wait.PUT_IN`, `PUT_IN_ALONE`). */
+export const PLAN_OVER =
+  /^(?:(.+'s plan) is back, so the work goes on|You (?:went on with .+|pressed Go on|(put .+ work in), so the .+))\.$/s
 
 /** ...where it alone says why the answer started: no report or end was read first. */
 export function planOver(conv: ConvState, run: Run | undefined): Message | undefined {
@@ -60,11 +62,12 @@ interface Woke {
   failed: boolean
 }
 
-/** "Claude Code's plan is back", "You went on". */
+/** "Claude Code's plan is back", "You went on", "You put Coder's work in". */
 function planWoke(conv: ConvState, run: Run): Woke | null {
   const line = planOver(conv, run)
-  const plan = line && PLAN_OVER.exec(line.content)![1]
-  return line ? { who: plan ?? 'You', did: plan ? 'is back' : 'went on', at: line.created_at, failed: false } : null
+  if (!line) return null
+  const [, plan, put] = PLAN_OVER.exec(line.content)!
+  return { who: plan ?? 'You', did: plan ? 'is back' : (put ?? 'went on'), at: line.created_at, failed: false }
 }
 
 function noteWoke(conv: ConvState, run: Run): Woke {

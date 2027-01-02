@@ -700,6 +700,9 @@ function nextStep(all, tools = [], model = '') {
   // what an earlier turn's search finds).
   const told = last.role === 'user' ? /^Answer only: (.+)$/s.exec(String(last.content)) : null
   if (told) return say(told[1])
+  // "Do this" on a drawing: it says what it was given of it, its arrows.
+  const drew = last.role === 'user' && /^Make this from my drawing: .+^(Arrows: [^\n]+)/ms.exec(String(last.content))
+  if (drew) return say(`I was given the drawing. ${drew[1]}`)
   // "canvas: {...}": its Canvas tool is called with what the line gives - and with each more line -, and it says so.
   const draws = /^canvas: (\{.+\})$/s.exec(String(messages.findLast(m => m.role === 'user')?.content))
   const lines = draws?.[1].split('\n') ?? []

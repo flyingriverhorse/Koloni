@@ -6,7 +6,7 @@ import { cardKey, carry, useCardDraft } from '../chat/cardDrafts'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
 import { useNow } from './useNow'
-import { READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
+import { ON_CARD, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
@@ -199,6 +199,7 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   // (G5.4: its files changed after your answer - the card was asked again.)
   superseded: 'asked again: its files changed since',
   went_on: WENT_ON,
+  on_card: ON_CARD,
 }
 
 /** A question that is over: what was asked and what you said. */

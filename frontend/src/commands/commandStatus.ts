@@ -99,3 +99,18 @@ export function timeLimit(command: Pick<Command, 'timeout_seconds' | 'origin'>):
 export function placeLabel(command: Pick<Command, 'location' | 'image'>): string {
   return command.location === 'docker' ? `Docker · ${command.image ?? 'no image'}` : 'This machine'
 }
+
+// What may stand before a runner in a line of its own: a variable, a time limit, what starts it, its folder.
+const STARTS = String.raw`(?:^|[;&|\n(])\s*(?:\w+=\S*\s+)*(?:timeout\s+\S+\s+)?`
+const BY = String.raw`(?:(?:npx|bunx|pnpm|yarn|(?:uv|poetry) run|npm(?: --prefix \S+)? exec(?: --)?)\s+)?`
+const PYTHON = String.raw`(?:(?:"?\S*python[\d.]*(?:\.exe)?"?|py(?: -\d\S*)?)\s+-m\s+)?`
+const RUNNER = String.raw`(?:"?(?:\S*[\\/])?(?:pytest|vitest|jest)(?:\.exe|\.cmd)?"?|unittest|playwright test)`
+const SCRIPT = String.raw`(?:npm|pnpm|yarn)(?: --prefix \S+)? (?:run )?test\b|(?:go|cargo) test`
+// (Not where it only says something of itself.)
+const TESTS = new RegExp(
+  `${STARTS}(?:${BY}${PYTHON}${RUNNER}|${SCRIPT})(?=$|[\\s;&|):])(?![^;&|\\n]*--(?:version|help)\\b)`,
+)
+
+/** A test run: it is "the tests", and it "passed". A line that only names a runner (`pip install pytest`) is none.
+ * shortcut: known test runners by name only; a project's own test script ("make check") is "Ran make check". */
+export const isTest = (command: string) => TESTS.test(command)

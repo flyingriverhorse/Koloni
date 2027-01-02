@@ -1087,7 +1087,14 @@ export function App() {
         folder={project?.root_path ?? null}
         empty={emptyFolder}
         answered={answered}
-        turn={conv ? conv.runs.length > 0 : conversations.some(c => !c.archived_at) ? undefined : false}
+        // (Nor does it lie over what they draw on the Canvas first.)
+        turn={
+          conv
+            ? conv.runs.length > 0 || conv.canvasSeq > 0
+            : conversations.some(c => !c.archived_at)
+              ? undefined
+              : false
+        }
         again={stepsAgain}
         pinned={!!providerOpen}
         on={leadOn(

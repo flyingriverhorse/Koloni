@@ -5,8 +5,8 @@ import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, bestColumns, crosses, layoutGraph, nearest, withPut } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, worker } from './planMap.fixtures'
-import { CREW, STEP_W, mapSize } from './planLayout'
-import type { StepData } from './planMap'
+import { agentTop } from './bestWay'
+import { STEP_W, crewOf, mapSize } from './planLayout'
 
 const FOUND = {
   id: 'f',
@@ -50,7 +50,7 @@ const boxesOf = (nodes: GraphNode[], { positions, sizes }: ReturnType<typeof lay
 
 /** A step's own box and its agents' under it, further in: there a line back from one of them runs, or to one. */
 const partsOf = (node: GraphNode, box: ReturnType<typeof boxesOf>[number], down: boolean) => {
-  const crew = down && node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0
+  const crew = down ? crewOf(node) : 0
   const [own, inset] = [box.height - crew, crew && 28]
   return [
     { ...box, height: own },
@@ -381,7 +381,10 @@ test('a line back runs from the box of the one that found it to that of the one 
     const [first, last] = [trunks[edge.id][0], trunks[edge.id].at(-1)!]
     return [first.y - positions[edge.source].y, last.y - positions[edge.target].y]
   }
-  const own = [back.source, back.target].map(id => mapSize(nodes.find(n => n.id === id)!).height - CREW)
+  const own = [back.source, back.target].map(id => {
+    const node = nodes.find(n => n.id === id)!
+    return mapSize(node).height - crewOf(node)
+  })
   const rows = ends(back)
   rows.forEach((y, i) => expect(y).toBeGreaterThan(own[i]))
   // Several found it, or its box is not shown: at the step's own.
@@ -508,10 +511,12 @@ test('on the left a line back meets an agent’s box under the one that box hang
     layout.positions['step:w:2'],
     mapSize(sentFrom(2, 0, 'down', 5).nodes.find(n => n.id === 'step:w:2')!),
   ]
-  const crew = p.y + own.height - CREW + 8
+  const crew = p.y + own.height - agentTop([{ look: 'done' }]) + 8
   // (The one it hangs on ends 24 px down that box, which is 50 high.)
   expect(line[0]).toEqual({ x: p.x + 28, y: crew + 37 })
-  expect(right.line[0].y).toBe(right.layout.positions['step:w:3'].y + own.height - CREW + 8 + 25)
+  expect(right.line[0].y).toBe(
+    right.layout.positions['step:w:3'].y + own.height - agentTop([{ look: 'done' }]) + 8 + 25,
+  )
   const lead = layout.positions['agent:w']
   expect(line.at(-1)).toEqual({ x: lead.x + 110, y: lead.y })
   expect(Math.min(...line.map(at => at.x))).toBeLessThan(layout.positions['request:w'].x)

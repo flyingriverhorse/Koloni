@@ -27,6 +27,8 @@ export type VoiceModels = Schemas['VoiceModelsOut']
 export type VoicePart = Schemas['VoicePartOut']
 export type Heard = Schemas['HeardOut']
 /** What goes with a message beside its words. */
+/** A drawn thing sent with a message: which, and where it stands. */
+export type DrawnBox = Schemas['DrawnBox']
 export type SendWith = Partial<Omit<Schemas['MessageIn'], 'content'>>
 export type ToolCall = Schemas['ToolCallOut']
 export type FileChange = Schemas['FileChangeOut']
@@ -157,6 +159,8 @@ export type CiWatch = Schemas['CiWatchOut']
 export type PlanWait = Schemas['PlanWaitOut']
 export type GoOnModel = Schemas['GoOnModel']
 export type GoOnOffer = Schemas['GoOnOut']
+/** What goes on by itself once a waiting card's work is put in. */
+export type StepsAfter = Schemas['StepsAfterOut']
 /** What is drawn on a chat's Canvas, and one thing of it: a text, a chart, a group or an arrow. */
 export type CanvasDrawn = Schemas['CanvasOut']
 export type CanvasThing = Schemas['CanvasThing']

@@ -149,14 +149,14 @@ test('while it runs, its opener and the members opened for it say what they wait
   const doing = (state: typeof talking, id: string) =>
     (deriveGraph(state).nodes.find(n => n.id === `agent:${id}`)!.data as { activity: string }).activity
   expect(['lead', 'rev', 'doc', 'coder'].map(id => doing(talking, id))).toEqual([
-    'Waiting for the discussion',
-    'Waiting for its turn to speak',
+    'Waits for the discussion',
+    'Waits for its turn to speak',
     'Left the discussion',
-    'Waiting for a sub-agent',
+    'Waits for a sub-agent',
   ])
   // (Over, it is no longer what they wait for.)
   expect(doing({ ...talking, discussions: [talk({ status: 'ended', outcome: 'agreed' })] }, 'rev')).toBe(
-    'Waiting for a sub-agent',
+    'Waits for a sub-agent',
   )
   // Two at once: the second one's opener and member say so too, the first one's as before.
   const second = talk({
@@ -169,10 +169,10 @@ test('while it runs, its opener and the members opened for it say what they wait
   })
   const both = { ...talking, discussions: [talk(), second] }
   expect(['lead', 'rev', 'coder', 'doc'].map(id => doing(both, id))).toEqual([
-    'Waiting for the discussion',
-    'Waiting for its turn to speak',
-    'Waiting for the discussion',
-    'Waiting for its turn to speak',
+    'Waits for the discussion',
+    'Waits for its turn to speak',
+    'Waits for the discussion',
+    'Waits for its turn to speak',
   ])
 })
 

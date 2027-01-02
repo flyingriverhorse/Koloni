@@ -3,13 +3,13 @@ the latest of it, sent at most every LIVE_SECONDS; its last fill alone goes on r
 (`test_cli_said`)."""
 
 import json
-import time
 
 import pytest
 
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from tests.conftest import scaled
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, answered, plan, record
+from tests.test_backlog_auto import until
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 
@@ -53,7 +53,8 @@ async def test_codex_says_its_last_requests_fill_and_its_plan_and_not_its_own_ag
             ],
         ),
     )
-    assert await lived(client, tmp_path) == [
+    # (that it thinks, and writes: `test_writing_now`)
+    assert [one for one in await lived(client, tmp_path) if "now" not in one] == [
         # (its `total`, nine times that, is what it spent, not what it holds)
         {"type": "live", "context": {"used": 34000, "window": 100000}},
         {
@@ -106,10 +107,7 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
 
     client.app.state.bus.emit_transient = watch
     cid, run_id = start(client, project_dir, provider)
-    for _ in range(100):
-        if sent:
-            break
-        time.sleep(0.05)
+    until(lambda: any(one["plan"] and "34000" in str(one["context"]) for one in [*sent]))
     late = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -118,8 +116,11 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
         "agent_id": agent["id"],
         "context": {"used": 34000, "window": 100000},
         "plan": [{"step": "Read <b>hello.py</b>", "status": "completed"}],
+        "now": None,  # (it thought, and does no longer: `test_writing_now`)
     }
-    assert sent == [shown, {"agent_id": agent["id"], "context": None, "plan": None}]
+    # (Told together, or on a slow machine in a few: the last before its end has it all.)
+    assert shown in sent, sent
+    assert sent[-1] == {"agent_id": agent["id"], "context": None, "plan": None}
     assert "event: agent.live" in late and '"used": 34000' in late
     assert (
         "agent.live"

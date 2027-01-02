@@ -63,7 +63,7 @@ leave the field. Text you are still typing when the browser window closes is not
 | Setting | What it does | At first |
 |---|---|---|
 | **Answer in** | The language agents write in, in every chat, the ones made before too. Pick one or type another. Empty is the language you write in; if a cheap model still answers in another one, pick yours here. KOLONİ's own screens stay in English. | The language you write in |
-| **Keep this computer awake while agents work** | This computer does not fall asleep by itself while an answer or an agent is at work. The screen may go dark. | On |
+| **Keep this computer awake while agents work** | This computer does not fall asleep by itself while an answer or an agent is at work, or while work waits for a plan to be back. The screen may go dark. | On |
 
 ??? note "Keep this computer awake: what it does not do"
 
@@ -71,8 +71,9 @@ leave the field. Text you are still typing when the browser window closes is not
       laptops fall asleep all the same.
     - A long command an agent left running counts as work until it ends: a development server it started keeps the
       computer awake until you stop it.
-    - Work that only waits for your answer does not keep the computer awake, nor does a preview left on, a wait for a plan to be back or a wait for
-      GitHub's checks.
+    - Work that goes on by itself [when a plan is back](use/talk-while-agents-work.md#when-the-plan-is-back) keeps the computer
+      awake until then, a day at most.
+    - Work that only waits for your answer does not keep the computer awake, nor does a preview left on or a wait for GitHub's checks.
     - Nothing is held once the last work ends, you turn the switch off, or KOLONİ closes or crashes. Your power settings are not
       changed.
     - On Linux it needs `systemd-inhibit`, and your desktop may refuse its own **Suspend** while agents work. Where the

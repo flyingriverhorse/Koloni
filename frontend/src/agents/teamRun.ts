@@ -6,6 +6,8 @@ import type { Question } from '../api/types'
 export const READY_FOR_YOU = 'Ready for you'
 /** The Orchestrator's own question you did not answer in Settings' minutes (k-soru-2): it went on. */
 export const WENT_ON = 'went on without your answer - the Orchestrator decided: see its answer'
+/** ...or you wrote none, and put the work it asked about in, or threw it away. */
+export const ON_CARD = "you decided on the work's card instead"
 /** That card's title as shown; the card is still known by its prefix. */
 export const TEAMS_READY = "Teams' work is ready"
 /** KOLONİ's own Ready for you card: KOLONİ's (`leave`), and by its prefix - an agent's question that starts so is the agent's. */

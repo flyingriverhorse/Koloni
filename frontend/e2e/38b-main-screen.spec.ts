@@ -241,7 +241,7 @@ for (const theme of ['light', 'dark'] as const) {
     const now = lead.locator('.node-now')
     try {
       // the command itself, then how long it has worked (0.1.5: what is cut is the command): the time grows
-      await expect(now).toHaveText(/^python -u slow\.py · (<1|\d+)s( · |$)/, { timeout: 15_000 })
+      await expect(now).toHaveText(/^Runs python -u slow\.py · (<1|\d+)s( · |$)/, { timeout: 15_000 })
       await expect(now).toHaveText(/ · ([2-9]|\d\d)s( · |$)/)
       const moves = () =>
         Promise.all([

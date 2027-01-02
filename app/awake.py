@@ -1,5 +1,6 @@
-"""While an answer or an agent is at work this computer does not fall asleep by itself: asked of
-the system's own means, only meanwhile, the screen left alone and no power setting changed.
+"""While an answer or an agent is at work, or work waits for its plan to be back, this computer does
+not fall asleep by itself: asked of the system's own means, only meanwhile, the screen left alone
+and no power setting changed.
 What holds it ends with KOLONİ, however that ends: Windows forgets a thread's request with the
 thread, `caffeinate` watches our pid, and the child of `systemd-inhibit` reads a pipe that closes
 with us.
