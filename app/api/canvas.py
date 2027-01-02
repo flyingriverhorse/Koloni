@@ -17,7 +17,8 @@ By = Literal["model", "user"]
 
 class CanvasThing(BaseModel):
     """A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-    from its corner; None where nobody gave it a place."""
+    from its corner; None where nobody gave it a place. Or where a box of the work stands - its
+    node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`."""
 
     id: str
     text: str | None = None
@@ -28,7 +29,10 @@ class CanvasThing(BaseModel):
     near: str | None = None
     at: tuple[int, int] | None = None
     size: tuple[int, int] | None = None
-    by: By
+    holds: Literal["waiting", "working", "done"] | None = None
+    fold: bool | None = None
+    mark: bool | None = None
+    by: By | None = None
     placed_by: By | None = None
 
 

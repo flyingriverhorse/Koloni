@@ -377,8 +377,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         kept = {"steps": steps} | ({"done_when": points} if points else {})
         self._set_call(ctx.cid, call_id, arguments=json.dumps(kept, ensure_ascii=False))
         self._show_steps(ctx, steps)
-        if plan_list.begun_anew(steps, before) and (names := self._off_the_old_steps(ctx)):
-            told += plan_list.LET_GO.format(names=", ".join(names))
+        if plan_list.begun_anew(steps, before):
+            canvas_tool.forget_steps(self, ctx)
+            if names := self._off_the_old_steps(ctx):
+                told += plan_list.LET_GO.format(names=", ".join(names))
         await self._document_marked(ctx, steps, approved)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)

@@ -6231,7 +6231,8 @@ export interface components {
         /**
          * CanvasThing
          * @description A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-         *     from its corner; None where nobody gave it a place.
+         *     from its corner; None where nobody gave it a place. Or where a box of the work stands - its
+         *     node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
          */
         CanvasThing: {
             /** At */
@@ -6239,17 +6240,20 @@ export interface components {
                 number,
                 number
             ] | null;
-            /**
-             * By
-             * @enum {string}
-             */
-            by: "model" | "user";
+            /** By */
+            by?: ("model" | "user") | null;
+            /** Fold */
+            fold?: boolean | null;
             /** From */
             from?: string | null;
+            /** Holds */
+            holds?: ("waiting" | "working" | "done") | null;
             /** Id */
             id: string;
             /** In */
             in?: string | null;
+            /** Mark */
+            mark?: boolean | null;
             /** Near */
             near?: string | null;
             /** Placed By */

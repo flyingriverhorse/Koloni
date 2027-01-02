@@ -1,8 +1,11 @@
 import { type Edge, MarkerType, type Node, type NodeChange } from '@xyflow/react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { asksNow } from '../agents/agentParts'
 import { api, errorText } from '../api/client'
 import type { CanvasDrawn, CanvasThing } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
+import type { GraphNode } from './deriveGraph'
+import { agentOf } from './foldGraph'
 import {
   DRAWN,
   type Point,
@@ -13,11 +16,14 @@ import {
   isArrow,
   isDrawn,
   isGroupOf,
+  isOfWork,
   laidNow,
   sidesOf,
+  takesAll,
 } from './drawn'
 import type { DrawnData } from './DrawnNodes'
 import type { Rect, Size } from './viewport'
+import { type CanvasPut, boxSize, boxesIn } from './work'
 
 /** What of the Canvas is shown: the work and the drawings, or one of them. */
 export type Shown = 'both' | 'work' | 'drawings'
@@ -26,12 +32,14 @@ const NOTHING: CanvasDrawn = { seq: 0, things: [], undo: false, redo: false }
 /** About a note's size, until it is measured. */
 const ABOUT: Size = { width: 240, height: 88 }
 /** Arrow keys move a thing a little each: kept once they rest. */
-const REST_MS = 300
+export const REST_MS = 300
+/** A group lies under the work's lines and boxes: those in it are drawn on it. Picked, React Flow lifts it by 1,000. */
+const UNDER = -2000
 
 /** What a screen reader calls it. */
 function calledOf(thing: CanvasThing): string {
   const kind = isGroupOf(thing) ? 'Group' : thing.by === 'user' ? 'Your note' : 'Drawing'
-  return `${kind}: ${firstWords(thing)}`
+  return `${kind}: ${firstWords(thing)}${thing.fold ? ', folded' : ''}`
 }
 const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
 
@@ -39,7 +47,7 @@ const whole = ([x, y]: [number, number]): [number, number] => [Math.round(x), Ma
 const same = (a: [number, number], b: [number, number]) => String(whole(a)) === String(whole(b))
 
 interface Patch {
-  put?: (Partial<CanvasThing> & { id: string })[]
+  put?: CanvasPut[]
   remove?: string[]
   laid?: Record<string, number[]>
 }
@@ -68,12 +76,22 @@ export function useCorner(beside: Point, writing: boolean): Point {
   return beside
 }
 
+/** The work as the canvas draws it now: the turn's nodes, how big they were measured, which way it goes, what is picked. */
+interface Work {
+  nodes: GraphNode[]
+  sizes: Record<string, Size>
+  down: boolean
+  picked: string | null
+}
+
 /**
  * What the Orchestrator and the user drew on a chat's Canvas (app/canvas.py), and the user's hands on it. Read again when
  * the chat's state knows of a newer change than is held here; a chat with nothing drawn asks for nothing.
  * (One chat's: the canvas is made anew for another, App.tsx.) `touched`: the user picked a drawn thing, or writes.
+ * A group may hold boxes of the work too: which, and where in it, is said here (`boxes`, `spot`); they are drawn as the
+ * work's nodes (useWork.ts).
  */
-export function useDrawn(state: ConvState | null, touched: () => void) {
+export function useDrawn(state: ConvState | null, touched: () => void, work: Work) {
   const path = state ? `/conversations/${state.conversation.id}/canvas` : null
   const [held, setHeld] = useState(NOTHING)
   const [error, setError] = useState<string | null>(null)
@@ -129,12 +147,38 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
     return draft ? { ...one, [wordsOf(one)]: draft.said ?? draft.thing[wordsOf(one)] } : one
   }
   const gone = Object.values(drafts).flatMap(({ thing }) => (stands(thing.id) ? [] : [thing]))
-  const things = [...held.things, ...gone].map(worded)
+  const things = [...held.things.filter(one => !isOfWork(one)), ...gone].map(worded)
+  const records = useMemo(() => held.things.filter(isOfWork), [held.things])
+  const { nodes: own } = work
+  const at = work.picked && agentOf(state, work.picked)
+  const agents = state?.agents
+  const asking = useMemo(
+    () => new Set(state?.agents.filter(one => asksNow(state, one)).map(one => `agent:${one.id}`)),
+    [state],
+  )
+  const boxes = useMemo(
+    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, at) : []),
+    [own, held.things, agents, asking, at, shown],
+  )
+  // (Another box of the work is picked: the thing drawn that was is let go of.)
+  const [other, setOther] = useState(work.picked)
+  if (other !== work.picked) {
+    setOther(work.picked)
+    if (work.picked) setPicked(null)
+  }
+  // Folded away with its group: a text all the same while one writes in it.
+  const isAway = (one: CanvasThing) => !drafts[one.id]?.open && !!held.things.find(box => box.id === one.in)?.fold
+  const away = [...things.filter(isAway), ...boxes.filter(box => box.hidden)]
+  const seen = [...things, ...boxes].filter(one => !away.includes(one))
+  const nodeBy = new Map(own.map(node => [node.id, node]))
   const sized = (one: CanvasThing): CanvasThing =>
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
-  const places = arrange(things.map(sized), ({ id, size }) =>
-    size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT),
-  )
+  const places = arrange(seen.map(sized), ({ id, size }) => {
+    const node = nodeBy.get(id)
+    if (node) return boxSize(node, work.sizes, work.down)
+    return size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT)
+  })
+  const laid = (but: string[] = []) => laidNow(seen, places, but)
   const thingOf = (id: string) => things.find(one => one.id === id)
 
   /** What was sent of a move is no longer on its way: what was moved on since stays so. */
@@ -157,7 +201,7 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
       if (!other && same(to, [place.x, place.y])) return []
       return [{ id, at: whole(to), ...(other && { in: group }) }]
     })
-    if (put.length > 0) await save({ put, laid: laidNow(things, places, Object.keys(drop.at)) })
+    if (put.length > 0) await save({ put, laid: laid(Object.keys(drop.at)) })
     arrived(drop.at)
   }
   useEffect(() => {
@@ -174,7 +218,7 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
     if (!from || same([size.width, size.height], [from.width, from.height])) return setResized(null)
     const now = { id, size, from }
     setResized(now)
-    await save({ put: [{ id, size: whole([size.width, size.height]) }], laid: laidNow(things, places, []) })
+    await save({ put: [{ id, size: whole([size.width, size.height]) }], laid: laid() })
     setResized(was => (was === now ? null : was))
   }
 
@@ -195,7 +239,7 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
   /** Taken off, the rest where it stands: what was in a group too. */
   const takeOff = (id: string) => {
     if (moved) arrived({ [id]: moved.at[id] })
-    return save({ remove: [id], laid: laidNow(things, places, []) })
+    return save({ remove: [id], laid: laid() })
   }
   const remove = (id: string) => {
     toAdd()
@@ -251,12 +295,15 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
       measured: size ?? measured[id] ?? (open ? ABOUT : undefined),
       selected: picked === id,
       ariaLabel: calledOf(thing),
+      ...(isGroupOf(thing) && { zIndex: UNDER }),
       data: {
         thing,
         open,
         sized: !!size,
         edit: () => edit(id),
         remove: () => remove(id),
+        away: away.filter(one => one.in === id).length,
+        fold: () => void save({ put: [{ id, fold: !thing.fold }], laid: laid() }),
         write: said => void write(id, said),
         drop: () => redraft(id, null),
       },
@@ -266,9 +313,11 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
   /** The nodes and arrows, in their area from `corner` on. */
   const from = (corner: Point): { nodes: Node<DrawnData>[]; edges: Edge[] } => {
     if (shown === 'work') return { nodes: [], edges: [] }
-    const boxes = things.filter(one => places.has(one.id))
+    const standing = things.filter(one => places.has(one.id))
     // (A group before what it holds, as React Flow asks.)
-    const nodes = [...boxes.filter(isGroupOf), ...boxes.filter(one => !isGroupOf(one))].map(one => nodeOf(one, corner))
+    const nodes = [...standing.filter(isGroupOf), ...standing.filter(one => !isGroupOf(one))].map(one =>
+      nodeOf(one, corner),
+    )
     const edges = things.filter(isArrow).flatMap((arrow): Edge[] => {
       const [source, target] = [arrow.from!, arrow.to!]
       const ends = [across(things, places, source), across(things, places, target)]
@@ -290,6 +339,24 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
       ]
     })
     return { nodes, edges }
+  }
+
+  /** Where a group's corner is on the canvas now - as it is dragged too -, and a box of the work in one. */
+  const cornerOf = (id: string, corner: Point): Point => {
+    const at = moved?.at[id] ?? places.get(id) ?? { x: 0, y: 0 }
+    return { x: corner.x + at.x, y: corner.y + at.y }
+  }
+  const spot = (id: string, corner: Point): Rect | undefined => {
+    const [box, place] = [boxes.find(one => one.id === id), places.get(id)]
+    if (!box || !place) return undefined
+    const from = cornerOf(box.in, corner)
+    return { ...place, x: from.x + place.x, y: from.y + place.y }
+  }
+  /** The group a box of the work is over, let go of at `rect`. */
+  const groupOver = (rect: Rect, corner: Point) => {
+    if (shown !== 'both') return undefined
+    const id = groupAt(things, places, { ...rect, x: rect.x - corner.x, y: rect.y - corner.y })
+    return id ? { ...thingOf(id)!, place: cornerOf(id, corner) } : undefined
   }
 
   const grown = (id: string, size: Size, resizing?: boolean) => {
@@ -341,7 +408,20 @@ export function useDrawn(state: ConvState | null, touched: () => void) {
     undo: held.undo ? () => go('undo') : null,
     redo: held.redo ? () => go('redo') : null,
     error,
+    /** What is said of boxes of the work, and those of them that stand in a group. */
+    records,
+    boxes,
+    takesAll: takesAll(held.things),
+    /** The nodes of the agents that wait for the user. */
+    asking,
+    spot,
+    groupOver,
+    /** What the user did with a box of the work. */
+    keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>
+      save({ put: [{ ...one, id }], laid: laid(moved) }),
     add,
+    /** Whether a node of these was measured: only then is its place the one it stays at. */
+    hasSize: (node: string) => node.slice(DRAWN.length) in measured,
     from,
     changed,
     key,

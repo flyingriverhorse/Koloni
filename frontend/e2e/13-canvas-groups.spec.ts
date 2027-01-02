@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { openFreshConversation } from './helpers'
+import { openFreshConversation, OWN, say } from './helpers'
 
 /** The Reviewer's group, by its title (the lead's group may name the Reviewer as the one it waits for). */
 const reviewerGroup = (page: Page) =>
@@ -100,4 +100,28 @@ test('an agent that waits for your answer is lit, and says so on its state line'
   await card.getByRole('radio', { name: 'strict' }).check()
   await card.getByRole('button', { name: 'Submit' }).click()
   await expect(page.locator('[data-run="completed"]')).toBeVisible()
+})
+
+// 2 Jan: beside a tall drawing and a small one the note opened below the screen, and its words went in unseen.
+test('a note of yours opens where you see it, whatever is drawn already', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello', 'Hello! Ask me to read or change a file.')
+  const tall = Array.from({ length: 34 }, (_, i) => `- step ${i + 1} of the order`).join('\n')
+  const put = [
+    { id: 'flow', text: tall },
+    { id: 'prices', text: 'Prices: 12, 14, 15' },
+  ]
+  const drawn = await page.request.patch(`/api/conversations/${id}/canvas`, { headers: OWN, data: { put } })
+  expect(drawn.ok(), await drawn.text()).toBe(true)
+  for (const words of ['first', 'second', 'third']) {
+    await page.getByRole('button', { name: 'Add a note' }).click()
+    const note = page.locator('.react-flow__node textarea')
+    await expect(note).toBeFocused()
+    await settled(page)
+    await expect(note).toBeInViewport({ ratio: 1 })
+    await note.fill(words)
+    await note.press('Control+Enter')
+    await expect(note).toHaveCount(0)
+  }
 })

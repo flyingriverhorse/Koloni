@@ -7,6 +7,7 @@ import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
+import { canvasServer } from './drawn.fixtures'
 import { chainOf, topicOf } from './thread.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
 
@@ -947,6 +948,7 @@ test.each(['right', 'down'] as const)(
 
 test('the work goes down; one button turns it to the right and back, kept in this browser, with what was picked and where the focus is', async () => {
   const { measure, stage, view, moved } = laidOut()
+  const kept = canvasServer()
   const { unmount } = render(<Selecting conv={chainOf(7)} />)
   await waitFor(() => expect(node('agent:r6')).not.toBeNull())
   stage(1400)
@@ -987,6 +989,7 @@ test('the work goes down; one button turns it to the right and back, kept in thi
   for (let i = 0; i < 3; i++) fireEvent.keyDown(node('agent:r0')!, { key: 'ArrowRight', shiftKey: true })
   const put = r0()
   expect(put).not.toBe(from)
+  await waitFor(() => expect(kept.put).toHaveLength(1))
   await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
   await waitFor(() => expect(side()).toBe('right'))
   expect(step()[1][1]).toBe(step()[0][1])
@@ -1002,6 +1005,7 @@ test('the work goes down; one button turns it to the right and back, kept in thi
 
 test('the rows follow the canvas’s width once it stands still - not while the view is the user’s own, and a box they dragged stays', async () => {
   const { measure, stage, moved } = laidOut()
+  const kept = canvasServer()
   const state = convState({
     runs: [run('r', 'completed')],
     messages: [userMessage('r', 'go')],
@@ -1029,11 +1033,21 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   // Put somewhere by hand (the arrow keys, 20 px each): it is there after the rows change too.
   fireEvent.click(node('agent:s4')!)
   for (let i = 0; i < 3; i++) fireEvent.keyDown(node('agent:s4')!, { key: 'ArrowRight', shiftKey: true })
-  const [put, other] = [at('agent:s4'), at('agent:s3')]
+  // (From the Orchestrator: as its rows come and go, a box put beside the work stays beside it.)
+  const fromLead = () => {
+    const [[x, y], [leadX, leadY]] = ['agent:s4', 'agent:r'].map(id =>
+      at(id)
+        .match(/-?[\d.]+/g)!
+        .map(Number),
+    )
+    return [x - leadX, y - leadY]
+  }
+  const [put, other] = [fromLead(), at('agent:s3')]
+  await waitFor(() => expect(kept.put).toHaveLength(1))
   act(() => void window.dispatchEvent(new Event('resize')))
   stage(970)
   await waitFor(() => expect(at('agent:s3')).not.toBe(other))
-  expect(at('agent:s4')).toBe(put)
+  expect(fromLead()).toEqual(put)
   act(() => void window.dispatchEvent(new Event('resize')))
   stage(530)
   await waitFor(() => expect(at('agent:s3')).toBe(other))
@@ -1046,11 +1060,12 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   await userEvent.click(screen.getByRole('button', { name: 'Fit View' }))
   // (One row, and the one put by hand.)
   await waitFor(() => expect(rows()).toBe(2))
-  expect(at('agent:s4')).toBe(put)
+  expect(fromLead()).toEqual(put)
 })
 
 test('a box put elsewhere has its note card with it, also once the work was turned and back', async () => {
   const { measure, stage, moved } = laidOut()
+  const kept = canvasServer()
   const state = convState({
     runs: [run('r', 'completed')],
     messages: [userMessage('r', 'go')],
@@ -1075,8 +1090,12 @@ test('a box put elsewhere has its note card with it, also once the work was turn
   // (Each beside its box.)
   const beside = [a, a + 244, put, put + 244]
   expect(drawn()).toEqual(beside)
+  await waitFor(() => expect(kept.put).toHaveLength(1))
+  const fromLead = put - x('agent:r')
   await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
-  await waitFor(() => expect(x('agent:a')).toBe(x('agent:b')))
+  await waitFor(() => expect(x('agent:a')).toBeGreaterThan(x('agent:r')))
+  // (Turned too, it is as far from the Orchestrator as it was put.)
+  expect(x('agent:b') - x('agent:r')).toBe(fromLead)
   await userEvent.click(screen.getByRole('button', { name: 'Draw the work down' }))
   await waitFor(() => expect(drawn()).toEqual(beside))
 })
@@ -1181,6 +1200,22 @@ test('so does one picked elsewhere; a view the user moved stays theirs', async (
   await pick('agent:a', 1170)
   await pick(null, 1170)
   expect(view()).toEqual(own)
+})
+
+test("in a view of the user's own the boxes stay where they are as the stage reaches under the chat again", async () => {
+  const { view, moved, stage } = await besideTheChat()
+  const edge = (left: number, width: number) => {
+    lyingAt('.canvas-flow, .react-flow', { left, top: 0, width, height: 600 })
+    stage(width)
+  }
+  edge(420, 750)
+  await moved()
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -40, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  edge(0, 1170)
+  await moved()
+  expect(view()).toEqual({ ...own, x: own.x + 420 })
 })
 
 /** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */
