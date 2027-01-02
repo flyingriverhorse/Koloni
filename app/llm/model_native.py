@@ -3353,7 +3353,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended, shells)
             if kind == "result":
-                return _turn_result(event, subs, shells, follows)
+                return [] if follows is None else _turn_result(event, subs, shells, follows)
             return []
 
         return translate

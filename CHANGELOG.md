@@ -107,6 +107,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **A message to Claude Code run natively is answered also where its last command was still at work.** Claude Code moves a command that passes its own time limit to the background; the next answer then ended at once, with no word and no error, and what an agent had handed back stayed unread. KOLONİ took Claude Code's note on that command for the answer's end.
 - **Canvas**: where the Orchestrator mends itself what an agent found, the line from that agent's step to its box is there also once that step is ticked, as long as the agent's mark says that it is being mended. Before, the mark turned amber and no line was drawn ([docs](docs/use/chat-and-canvas.md)).
 - **Models**: with no model listed, the page names the CLIs on this computer that work without one. Before, it said "No model yet".
 - **Agents**: on a phone, "commands" in a role's panel no longer breaks in the middle of the word.

@@ -53,16 +53,24 @@ def shells_gone(
     ]
 
 
-def goes_on(event: dict, turn: dict[str, bool]) -> bool:
+# Whose word a turn was on, where Claude Code began it by itself on a task's end.
+TASK_SAID = "task-notification"
+
+
+def goes_on(event: dict, turn: dict[str, bool]) -> bool | None:
     """Whether this line is a result Claude Code takes one more turn after, by itself: a command
     ended in that turn ("owed") with no tool's result given to it since, which it would have been
     told of it with (measured: that turn begins 1.7 to 2.8 s later). "over": no turn runs now.
+    None: a result that ends no turn of ours. A session gone on with says it first, of a command
+    left at work in it, in a turn no model took; the message sent is read after it (2.1.358).
     shortcut: a sub-agent's end just so is not measured: the turn on it may go unread."""
     if event.get("parent_tool_use_id"):
         return False
     if event.get("type") == "assistant":
         turn["over"] = False
     elif event.get("type") == "result":
+        if event.get("num_turns") == 0 and _dict(event.get("origin")).get("kind") == TASK_SAID:
+            return None
         follows = turn["owed"]
         turn.update(over=True, owed=False)
         return follows
