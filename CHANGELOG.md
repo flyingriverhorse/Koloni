@@ -38,6 +38,7 @@ How to write an entry (every release looks the same):
 - **Chat**: after work with a list of steps, or of a plan you approved, was cut short, because KOLONİ closed, a model's plan reached its limit, the answer failed or you pressed **Stop**, your next message goes on with it. Write "go on": the same steps and the same map go on where they stopped, agents can be opened again, and with Plan first on there is no new plan to approve. **Send** on a "Not sent" message does the same. If you ask for something else, the Orchestrator is told that the plan you approved does not cover it ([docs](docs/use/talk-while-agents-work.md#go-on)).
 - **Source control**: a folder that held a `.koloni/` before KOLONİ made it a git repository had that folder shut out of git for good, in `.git/info/exclude`, and was told that it was a repository of its own.
 - **Permissions**: on a new install where KOLONİ added Claude Code or Codex by itself, Full auto's judge had no model to ask, and commands ran on the agent's own reading. With no model in the Fast tier it now asks the CLI's fast model, one request on your plan for each command it looks at ([docs](docs/use/permissions-judge.md#which-model)).
+- **CLIs**: a file that Copilot's cheapest model wanted to read was refused ("cannot read which file it names"), though it gave the whole path: it called it `file`, not `path`.
 
 ## [0.2.5] - 2027-01-02
 

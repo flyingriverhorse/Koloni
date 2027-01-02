@@ -5061,7 +5061,10 @@ class CopilotNativeClient(CodexNativeClient):
             return {"kind": "shell", "toolCallId": call, "fullCommandText": command}
         if name == COPILOT_PATCH and isinstance(args, str):
             return {"kind": "patch", "toolCallId": call, "patch": args}
-        path = _tool_path(given.get("path"), root, folder=name == "view")
+        named = given.get("path")
+        if name == "view" and "path" not in given:
+            named = given.get("file")  # (as its cheapest model sends it, live, 2 Jan 2027)
+        path = _tool_path(named, root, folder=name == "view")
         text, old, new = given.get("file_text"), given.get("old_str"), given.get("new_str", "")
         if old is None and type(given.get("insert_line")) is int and "new_str" in given:
             old = ""  # (its edit that puts lines in at one: nothing goes)
