@@ -54,7 +54,7 @@ def test_a_message_taken_back_before_its_turn_started_is_not_the_last_turn(
 def test_a_plan_that_waits_for_a_yes_is_said_so_until_it_is_answered(
     make_client, wait_run, project_dir
 ):
-    client, _model, pid = project(make_client, project_dir, [text("PLAN: 1. Read hello.py.")])
+    client, _model, pid = project(make_client, project_dir, [text("# PLAN: 1. Read hello.py.")])
     client.headers["Origin"] = ORIGIN
     cid = talk(client, pid, plan_first=True)
     run_id = go(client, cid)

@@ -507,14 +507,7 @@ class PlanningMixin:
         with self._factory() as session:
             run = session.get(Run, run_id)
             before = run and self._plan_before(session, run)
-            if not run or not before:
-                return
-            plan = before.plan or {}
-            if run.plan and (
-                not run.plan_turn
-                or plan_document.is_plan(run.plan["text"])
-                or not plan_document.is_plan(plan["text"])
-            ):
+            if not run or not before or run.plan:
                 return
             changed = select(FileChange.id).where(FileChange.run_id == run_id)
             opened = select(Agent.id).where(Agent.run_id == run_id, Agent.depth > 0)

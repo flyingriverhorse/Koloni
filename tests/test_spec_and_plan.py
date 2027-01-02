@@ -90,7 +90,7 @@ def test_only_leaving_plan_first_needs_the_apps_own_page(make_client, project_di
 
 
 def test_slash_plan_with_a_job_plans_that_job_alone(make_client, wait_run, project_dir):
-    client, model = make_client([text("1. Add it"), text("Hello."), text("Mine.")])
+    client, model = make_client([text("# Add it"), text("Hello."), text("Mine.")])
     cid, run_id = begin(client, project_dir, content="/Plan add an export")
     snap = wait_run(client, cid, run_id)
     (run,) = snap["runs"]
@@ -99,7 +99,7 @@ def test_slash_plan_with_a_job_plans_that_job_alone(make_client, wait_run, proje
     for words in ("hello", "/planning is hard"):
         run = wait_run(client, cid, say(client, cid, words))["runs"][-1]
         # (not a plan turn: the plan only goes on waiting under it)
-        assert (run["plan_turn"], run["plan"]["text"]) == (False, "1. Add it")
+        assert (run["plan_turn"], run["plan"]["text"]) == (False, "# Add it")
     assert "This turn is for a plan only" not in model.calls[-1][0]["content"]
 
 
@@ -115,7 +115,7 @@ def test_a_job_agreed_on_first_never_goes_into_the_answer_at_work(
     make_client, wait_run, project_dir, gate
 ):
     """Sent now, `/plan <job>` waits for an answer of its own: the one at work may change files."""
-    client, _model = make_client([gate.step(text("Working."), partial="W"), text("1. Add it")])
+    client, _model = make_client([gate.step(text("Working."), partial="W"), text("# Add it")])
     cid, run_id = begin(client, project_dir)
     gate.wait_partial()
     sent = client.post(
