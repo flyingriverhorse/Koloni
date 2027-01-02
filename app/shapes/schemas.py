@@ -2991,8 +2991,8 @@ class HoldOut(BaseModel):
     since: datetime | None
     running: int
     stopped: list[HoldStopped]
-    # Of the turns it stopped, those that have not ended yet.
-    stopping: int
+    stopping: int  # of the turns it stopped, those that have not ended yet
+    awake: bool  # KOLONİ keeps this computer awake now (`app.awake`)
     # That the turns it stopped stay stopped after Resume, in a sentence - while it holds,
     # and in Resume's answer; None where it stopped none.
     stays_stopped: str | None = None

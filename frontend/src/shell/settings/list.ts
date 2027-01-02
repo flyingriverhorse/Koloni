@@ -211,6 +211,20 @@ const AGENTS: Setting[] = [
     reload: () => askOwn('/answer-in'),
   },
   {
+    ...ofOwn('/keep-awake', 'keep_awake', OWN_USUAL.keep_awake),
+    key: 'keep_awake',
+    section: 'agents',
+    group: 'Every chat, the ones made before too',
+    name: 'Keep this computer awake while agents work',
+    says: () =>
+      'It does not fall asleep by itself meanwhile. The screen may go dark. It cannot help when you close the lid, put the computer to sleep, or the battery runs out.',
+    more: 'While an answer or an agent is at work. Work that only waits for your answer does not keep it awake. Your power settings are not changed, and nothing is held once the work ends, you turn this off or KOLONİ closes. On battery, some laptops fall asleep all the same.',
+    doc: GUIDE.settingsAgents,
+    off: (_values, { own }) => own['/keep-awake']?.can === false && 'This system does not let KOLONİ do this.',
+    control: 'switch',
+    find: 'sleep asleep suspend standby power night overnight screen laptop',
+  },
+  {
     ...ofOwn('/compaction', 'compact_at', OWN_USUAL.compact_at),
     key: 'compact_at',
     section: 'agents',

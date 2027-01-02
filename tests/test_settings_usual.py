@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from app import awake
 from app.agent.limits_mixin import CEILING_HOURS, STUCK_MINUTES
 from app.agent.summary import COMPACT_AT
 from app.db.models import Project
@@ -44,6 +45,7 @@ def test_every_default_the_page_says_is_the_model_s():
 
 def test_the_defaults_kept_by_endpoints_of_their_own_are_the_server_s():
     assert _page_defaults("OWN_USUAL") == {
+        "keep_awake": awake.USUAL,
         "compact_at": COMPACT_AT,
         "asks_most": ASKS_MOST,
         "from_words": MODES[0],

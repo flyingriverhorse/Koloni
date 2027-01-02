@@ -37,6 +37,7 @@ export const USUAL = {
 
 /** The settings kept by endpoints of their own, as a new KOLONİ has them (the same test holds them to the server's). */
 export const OWN_USUAL = {
+  keep_awake: true,
   compact_at: 75,
   asks_most: 3,
   from_words: 'add',
