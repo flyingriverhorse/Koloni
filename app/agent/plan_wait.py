@@ -40,11 +40,12 @@ MOST = timedelta(hours=24)  # a plan back later than this is not waited for
 IS_BACK = "{name}'s plan is back, so the work goes on."
 NOT_GONE_ON = "The work did not go on by itself: it is over {why}."
 # ...and over one that their putting work in started (`card_decided`; frontend `woken.PLAN_OVER`).
-PUT_IN = "You put {whose} work in, so the {left} left {goes} on."
-# ...and where they threw some of it away, so that none was started.
+PUT_IN = "You put {whose} work in, so the {left} on."
+# ...and where they threw some of it away, so that none was started (frontend, both as
+# `NOT_GONE_ON`: `MessageList.UNFOLDED`).
 THROWN_AWAY = (
-    "You threw {whose} work away, so the {left} left did not go on by themselves. Write “go on” "
-    "and the Orchestrator does them."
+    "You threw {whose} work away, so nothing goes on by itself. {left} left: write “go on” for "
+    "the rest."
 )
 
 
@@ -474,14 +475,16 @@ class PlanWaitMixin:
             decided = self._decided.pop(cid)
             if after is None or not after.put or _wrote_since(session, cid, decided):
                 return
-            last, left = after.run.id, "step" if after.steps == 1 else f"{after.steps} steps"
+            last, one = after.run.id, after.steps == 1
             stays = after.thrown or after.why
             started, payload = (None, None) if stays else self._woken_run(session, after.run)
         if started is None:
+            left = "1 step is" if one else f"{after.steps} steps are"
             thrown = THROWN_AWAY.format(whose=_listed(after.thrown), left=left)
             said = thrown if after.thrown else NOT_GONE_ON.format(why=after.why)
             self._koloni_line(cid, last, said)
             return
-        whose, goes = _listed(after.put), "goes" if after.steps == 1 else "go"
+        whose = _listed(after.put)
+        left = "step left goes" if one else f"{after.steps} steps left go"
         self._after_limit[started] = WORK_PUT_IN.format(whose=whose)
-        self._begin_woken(cid, started, payload, PUT_IN.format(whose=whose, left=left, goes=goes))
+        self._begin_woken(cid, started, payload, PUT_IN.format(whose=whose, left=left))

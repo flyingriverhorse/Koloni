@@ -8,7 +8,9 @@ import pytest
 from app.db.models import Agent, Merge, Run
 from app.told.orchestrator import WORK_PUT_IN
 from tests.conftest import Gate
+from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
+from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import edit, needs_git
 from tests.test_take_in_tool import CODER, LONG, again, model_of, start, started
@@ -199,17 +201,24 @@ def test_thrown_away_it_starts_nothing(work):
     assert one.woken() == [] and not [said for said in one.lines() if "threw" in said]
 
 
-@pytest.mark.parametrize("first", ["approve", "reject"])
-def test_part_of_the_work_thrown_away_the_chat_says_that_the_steps_wait(work, first):
-    one = work(many=2)
+@pytest.mark.parametrize(
+    "first, shown, left",
+    [
+        ("approve", OPEN, "3 steps are"),
+        ("reject", OPEN, "3 steps are"),
+        ("approve", listed("completed", "pending"), "1 step is"),
+    ],
+)
+def test_part_of_the_work_thrown_away_the_chat_says_what_is_left(work, first, shown, left):
+    one = work(many=2, shown=shown)
     one.press(0, first)
     assert not [said for said in one.lines() if "threw" in said]
     one.press(1, "reject" if first == "approve" else "approve")
     assert one.woken() == []
     whose = "Coder 2's" if first == "approve" else "Coder's"
     said = (
-        f"You threw {whose} work away, so the 3 steps left did not go on by themselves. "
-        "Write “go on” and the Orchestrator does them."
+        f"You threw {whose} work away, so nothing goes on by itself. {left} left: "
+        "write “go on” for the rest."
     )
     assert one.lines().count(said) == 1
 
@@ -259,12 +268,53 @@ def test_put_in_before_the_answer_that_did_the_work_ends(make_client, wait_run, 
     lead = [step(opens), step(OPEN), held.step(text("Your yes?")), text("gone on"), text("never")]
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=lead)
     started(held)
-    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    (card,) = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"])["merges"]
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     held.release()
     snap = settled(client, cid, LONG)
     (woken,) = [one for one in snap["runs"] if one["woken"]]
     assert (woken["status"], woken["woken_by"]) == ("completed", run_id)
+
+
+def test_put_in_while_another_agent_is_at_work_it_counts_once_that_ones_is_put_in(
+    make_client, wait_run, project_dir
+):
+    """The press is not forgotten as the other's report wakes an answer, whose end is after it."""
+    (project_dir / "b.txt").write_bytes(b"a\nb\n")
+    first, held = Gate(), Gate()  # (each ends after the answer that opened it)
+    opens = [bg("Coder", f"part {n}", f"s{n}") for n in range(2)]
+    texts = ["both at work", "one is done", "both are done", "gone on", "never"]
+    lead = [*(step(one) for one in opens), step(OPEN), *map(text, texts)]
+    ends = [first.step(CODER[0]), *CODER[1:]]
+    client, _pid, cid, run_id = start(make_client, project_dir, ends, lead=lead)
+    coder = [held.step(step(edit("a", "A", path="b.txt"))), text("done")]
+    model_of(client).by_agent["Coder 2"] = coder
+    wait_run(client, cid, run_id, timeout=LONG)
+
+    def press(count):
+        """The newest card, once `count` are there and no answer is at work."""
+        snap = until(
+            client,
+            cid,
+            lambda s: (
+                len(s["merges"]) == count
+                and s["merges"][-1]["status"] == "kept"
+                and len(s["runs"]) == count + 1
+                and {r["status"] for r in s["runs"]} == {"completed"}
+            ),
+            timeout=LONG,
+        )
+        url = f"/api/merges/{snap['merges'][-1]['id']}/approve"
+        assert client.post(url).status_code == 200
+
+    first.release()
+    press(1)
+    held.release()
+    press(2)
+    said = [one["content"] for one in settled(client, cid, LONG)["messages"]]
+    assert [one for one in said if one.startswith("You put")] == [
+        "You put Coder's and Coder 2's work in, so the 3 steps left go on."
+    ]
 
 
 @pytest.mark.parametrize("how", ["stopped", "done", "wrote"])

@@ -150,6 +150,7 @@ const UNFOLDED = [
   /^(The Orchestrator looks for|What it looks for now): /,
   /^The Orchestrator stopped .+ \((at work for|not begun yet)/, // (`best_way.LEAD_STOPPED`)
   /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
+  /^(You threw .+ work away, so nothing goes on|The work did not go on) by itself/, // (`plan_wait`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
 // Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
