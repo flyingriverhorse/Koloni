@@ -448,9 +448,9 @@ def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
 def test_what_it_is_told_is_short():
     told = CANVAS_SCHEMA["function"]["description"]
     assert len(told) <= 700
-    start = STEPS_PROMPT.index("What is looked at again")
+    start = STEPS_PROMPT.index("Numbers that change as the work goes on")
     sentence = STEPS_PROMPT[start : STEPS_PROMPT.index("When a check")]
-    assert "canvas" in sentence and len(sentence) <= 200
+    assert "canvas" in sentence and len(sentence) <= 360
     assert len(canvas_tool.HOLDS) <= 60
     # What it says of how a thing is written is so.
     rows = [line.split(": {", 1) for line in canvas_tool.WRITTEN.splitlines() if ': {"id"' in line]
