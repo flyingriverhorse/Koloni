@@ -3,7 +3,7 @@ import { errorText } from '../api/client'
 import { usePastedBox } from '../chat/pastedMarks'
 import { activeRun } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { saysOf } from './sketch'
+import { leftOut, saysOf } from './sketch'
 import type { useDrawn } from './useDrawn'
 
 const WHICH = [
@@ -66,7 +66,7 @@ export function DoThis({ drawn }: { drawn: ReturnType<typeof useDrawn> }) {
       )}
       <label>
         <span className="muted">
-          {saysOf(sketch)} go to the Orchestrator, which makes the real thing. Anything to add?
+          {saysOf(sketch)} go to the Orchestrator, which makes the real thing. {leftOut(sketch)} Anything to add?
         </span>
         <input
           // (Opened by a press of theirs: the line is where the keys go on.)

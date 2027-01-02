@@ -100,6 +100,7 @@ test('with nothing picked, Do this sends all the user drew, with the line they t
   await userEvent.click(pill('Do this'))
   const form = within(screen.getByRole('form', { name: 'Do this' }))
   expect(form.getByText(/3 boxes, 1 arrow/)).toBeInTheDocument()
+  expect(form.getByText(/1 box of the Orchestrator’s stays out/)).toBeInTheDocument()
   expect(form.queryByRole('group')).toBeNull()
   await userEvent.type(form.getByRole('textbox'), 'as a page for the shop{Enter}')
   expect(send).toHaveBeenCalledExactlyOnceWith('as a page for the shop', {

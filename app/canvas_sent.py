@@ -11,14 +11,9 @@ from app import canvas
 from app.shapes.schemas_at_work import DrawnBox
 from app.teams.team import quoted
 
-MOST_BOXES = 80
 MOST_DATA = 20_000  # characters of the drawing as it is handed over
 GONE = "the Canvas changed meanwhile: look at the drawing, then press Do this again"
 NOTHING = "nothing is drawn there: draw a box first"
-TOO_MANY = (
-    "{count:,} boxes are too many to make something from at once, {most} at most: pick a part of "
-    "the drawing, then press Do this"
-)
 TOO_LONG = (
     "the drawing holds {count:,} characters, {most:,} at most: pick a part of it, or shorten the "
     "words in its boxes, then press Do this"
@@ -43,8 +38,6 @@ def drawing(session: Session, cid: str, boxes: list[DrawnBox]) -> Sent:
         raise canvas.NotTaken(NOTHING)
     if any(canvas.kind_of(things.get(own, {})) in ("box", "arrow") for own in placed):
         raise canvas.NotTaken(GONE)
-    if len(placed) > MOST_BOXES:
-        raise canvas.NotTaken(TOO_MANY.format(count=len(placed), most=MOST_BOXES))
     order = _reading_order([*placed.values()])
     left, top = min(box.at[0] for box in order), min(box.at[1] for box in order)
     number = {box.id: n for n, box in enumerate(order, 1)}
@@ -85,7 +78,9 @@ def _reading_order(boxes: list[DrawnBox]) -> list[DrawnBox]:
 def _what(one: dict) -> str:
     """A thing's kind, and whose words it holds where they are not the user's."""
     kind = {"text": "box"}.get(canvas.kind_of(one), canvas.kind_of(one))
-    return f"{kind} (words of the Orchestrator's)" if one.get("by") == "model" else kind
+    if one.get("changed"):
+        return f"{kind} (the Orchestrator's words, changed by the user)"
+    return f"{kind} (the Orchestrator's words)" if one.get("by") == "model" else kind
 
 
 def _words(one: dict) -> str:

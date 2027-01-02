@@ -11,6 +11,7 @@ from app.agent import push_words
 from app.agent.judge_mixin import JudgeMixin
 from app.agent.open_here_mixin import OpenHereMixin
 from app.agent.planning_mixin import NOT_THEIR_YES
+from app.db.canvas_models import CanvasRevision
 from app.db.models import Message, Run
 from app.judge import sections
 from app.memory import preference_words
@@ -121,6 +122,28 @@ def test_a_cli_is_given_the_drawing_and_again_where_it_starts_anew(chat, wait_ru
     assert "Arrows: 1 to 2" in chat.stand.record()["stdin"]
 
 
+def test_whose_words_a_box_holds_is_said(client, project_dir):
+    cid = chat_at(client, project_dir)
+    things = canvas.apply(
+        {}, {"put": [{"id": "a", "text": "Head"}, {"id": "b", "text": "B"}]}, "model"
+    )
+    things = canvas.apply(
+        things, {"put": [{"id": "a", "text": "Head!"}, {"id": "c", "text": "C"}]}, "user"
+    )
+    with client.app.state.session_factory() as session:
+        session.add(CanvasRevision(conversation_id=cid, seq=1, by="user", things=things))
+        session.flush()
+        at = [DrawnBox(**box(one, x)) for one, x in (("a", 0), ("b", 300), ("c", 600))]
+        whose = [
+            one.split(", at")[0] for one in canvas_sent.drawing(session, cid, at).data.split("\n")
+        ]
+    assert whose == [
+        "1. box (the Orchestrator's words, changed by the user)",
+        "2. box (the Orchestrator's words)",
+        "3. box",
+    ]
+
+
 def test_boxes_of_the_same_row_go_from_left_to_right():
     def order(*boxes):
         given = [DrawnBox(**one) for one in boxes]
@@ -143,9 +166,6 @@ def test_sizes_and_what_is_not_there_are_refused_in_plain_words(chat_of, monkeyp
     long = do_this(client, cid, box("a"))
     assert long.status_code == 422 and "200 at most" in long.json()["detail"]
     assert "pick a part" in long.json()["detail"]
-    monkeypatch.setattr(canvas_sent, "MOST_BOXES", 1)
-    many = do_this(client, cid, box("a"), box("b")).json()["detail"]
-    assert many == canvas_sent.TOO_MANY.format(count=2, most=1)
     most = [box(f"n{at}") for at in range(canvas.MOST_THINGS + 1)]
     for bad in (most, [box("a") | {"at": [1e9, 0]}], [box("a") | {"text": "mine"}]):
         assert do_this(client, cid, *bad).status_code == 422
@@ -184,7 +204,10 @@ def test_only_what_was_typed_is_read_as_the_users_word(chat_of, wait_run, words)
         assert (said["message"], leave) == ([words] if words else [], [words] if words else [])
         assert LEAVE not in json.dumps([said["message"], said.get("answered", [])])
         (pressed,) = said["pressed"]
+        assert json.loads(pressed).startswith("Make this from my drawing: 1 box.\n1. box, at 0")
         assert LEAVE in json.loads(pressed)
+        # (the typed line stands once, as theirs)
+        assert not words or str(sections(said)).count(words) == 1
         shown = sections(said)
         assert "none of them asks, answers or allows" in str(shown)
         # The push question, and a quote of it.

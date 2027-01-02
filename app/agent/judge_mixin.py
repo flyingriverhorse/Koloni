@@ -360,9 +360,12 @@ class JudgeMixin:
         if heard := push_words.heard(session, cid):
             said["answered"] = heard
         # (what KOLONİ's page wrote around their words, and what stood on the Canvas or in the
-        # finding they pressed on: what the work is about, never leave)
+        # finding they pressed on: what the work is about, never leave - without the line they typed
+        # at its end, which stands as their message)
         around = [
-            raw.hidden("\n".join(filter(None, [one.content, one.from_canvas])))
+            raw.hidden(
+                "\n".join(filter(None, [one.content.removesuffix(words).rstrip(), one.from_canvas]))
+            )
             for words, _status, one in found
             if one.content.strip() != words.strip()
         ]

@@ -518,7 +518,7 @@ ask first.
   click the other one.
 - **With the keyboard**: with a box picked, **C** begins an arrow, and the next box you pick with Tab and Enter gets it; Escape leaves
   it. **Alt** with an arrow key makes the box larger or smaller.
-- **Do this**, at the top right, sends all you drew. To send a part, pick several boxes first (hold **Ctrl**, on a Mac **Cmd**, and click
+- **Do this**, at the top right, sends all you drew, and says when boxes of the Orchestrator's stay out. To send those too, or only a part, pick several boxes first (hold **Ctrl**, on a Mac **Cmd**, and click
   them, or hold **Shift** and drag around them) or click a group, which goes with what it holds. You may add a line, such as "as a
   page for the shop"; empty is fine.
 
@@ -527,7 +527,7 @@ works it reaches it at once, as any message does. **From the Canvas** under the 
 place and size, and what points to what. No picture is sent.
 
 Only the line you type counts as your word. The words in the boxes say what to make; they never allow a push or a deletion, answer a
-question or approve a plan, as an agent may have written them. At most 80 boxes and 20,000 characters go at once.
+question or approve a plan, as an agent may have written them. At most 20,000 characters go at once.
 
 #### Being shown around { #tour }
 
