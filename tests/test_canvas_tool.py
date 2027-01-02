@@ -343,7 +343,7 @@ def test_it_takes_the_user_to_places_of_the_chat_and_says_what_it_can(
         "file:/etc/passwd",
         "file:C:\\Windows\\win.ini",
         "file:https://example.com/a.md",
-        "file:.koloni/memory/x.md",
+        "file:.koloni/worktrees/a/x.md",
         "file:",
         "file:a\0b",
     ],
@@ -353,6 +353,8 @@ def test_a_place_that_is_not_the_chat_s_is_refused_and_nothing_is_done(
 ):
     client, model, cid, _snap = drawn
     (project_dir / ".env").write_text("A=1", encoding="utf-8")
+    (project_dir / ".koloni" / "worktrees" / "a").mkdir(parents=True)
+    (project_dir / ".koloni" / "worktrees" / "a" / "x.md").write_text("x", encoding="utf-8")
     (project_dir.parent / "outside.md").write_text("x", encoding="utf-8")
     change(client, cid, put=[{"id": "to", "from": "offers", "to": "pick"}])
     args = {"put": [{"id": "new", "text": "x"}], "show": [{"id": "pick"}, {"id": place}]}

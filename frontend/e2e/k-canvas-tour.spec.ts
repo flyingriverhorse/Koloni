@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
-import { messageBox, openFreshConversation, say } from './helpers'
+import { contrasts, messageBox, openFreshConversation, say } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const FOLDER = path.join(PROJECT_DIR, 'trip-notes')
@@ -48,6 +48,12 @@ test('a tour of two places and a file, with Back and Next, the keys and nothing 
   await expect(strip(page)).toContainText('The night ferry is cheaper')
   await expect(page.locator('.canvas-taken')).toHaveAttribute('data-id', 'drawn:ferries')
   await inSight(page, 'ferries')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const pale = (await strip(page).evaluate(contrasts)).filter(one => one.ratio < 4.5)
+    expect(pale, colorScheme).toEqual([])
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
 
   await messageBox(page).focus()
   await page.keyboard.press('F6')
@@ -74,27 +80,21 @@ test('a tour of two places and a file, with Back and Next, the keys and nothing 
   await expect(strip(page)).toHaveCount(0)
 })
 
-test('a view the user moved stays: what is shown, or drawn out of sight, is one press away', async ({ page }) => {
+test('nobody is pulled from what they read: what is shown, or drawn out of sight, is one press away', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1500, height: 900 })
   await openFreshConversation(page)
   await asks(page, { put: [ferries] }, /Done; the user sees it/)
   await inSight(page, 'ferries')
   await expect(strip(page)).toHaveCount(0) // (it is in sight: nothing to say)
 
-  // They moved it since they asked: a slow answer finds the view theirs.
-  await page.route('**/api/conversations/*/messages', async route => {
-    await route.continue()
-    const pane = (await page.locator('.react-flow__pane').boundingBox())!
-    await page.mouse.move(pane.x + pane.width - 300, pane.y + 200)
-    await page.mouse.down()
-    await page.mouse.move(pane.x + pane.width - 340, pane.y + 220, { steps: 4 })
-    await page.mouse.up()
-  })
+  // They read the project's files: nothing comes in front of those.
+  const files = page.getByRole('tab', { name: 'Workspace' })
+  await files.click()
   await asks(page, { put: [towns, first], show: [{ id: 'first', say: 'Start here.' }] }, /The user is taken there/)
-  const view = () => page.locator('.react-flow__viewport').getAttribute('style')
-  const was = await view()
   await expect(strip(page)).toContainText('To show you: Start here.')
-  expect(await view()).toBe(was)
+  await expect(files).toHaveAttribute('aria-selected', 'true')
   await strip(page).getByRole('button', { name: 'Show me' }).click()
   await inSight(page, 'first')
   await strip(page).getByRole('button', { name: 'Close' }).click()

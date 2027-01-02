@@ -490,7 +490,8 @@ whole chat, whichever request is drawn.
 - **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
   opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
 - **Both**, **Work** and **Drawings**, at the top right once something was drawn, choose what you see. In a long request the
-  view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it.
+  view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it;
+  **Drawings** shows them all.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
 

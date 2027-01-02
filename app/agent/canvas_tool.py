@@ -225,6 +225,8 @@ def _stop(own: str, things: dict, boxes: dict[str, str], root: str | None) -> tu
         project_files._where(Path(root).resolve(), rel)  # (and what the Workspace itself reads)
     except (WorkspaceError, project_files.Refused, OSError, ValueError) as exc:
         raise drawn.NotTaken(f"show: {exc}") from None
+    if stray_in_koloni(rel):
+        raise drawn.NotTaken(f"show: {rel} is KOLONİ's own: give the path as it is in the project")
     return f"file:{rel}", rel
 
 
