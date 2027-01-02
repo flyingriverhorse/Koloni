@@ -654,6 +654,26 @@ button.shared-row:hover,
   stroke-width: 2.4;
 }
 
+/* A box of the work the Orchestrator or the user marked: it says so, whatever colour its state gives it. */
+.react-flow__node.work-marked > :first-child:not(.found-handle),
+.react-flow__node.work-marked > .plan-step {
+  outline: 2px solid var(--tool-team);
+  outline-offset: 3px;
+}
+
+.react-flow__node.work-marked::after {
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--tool-team);
+  color: var(--tool-team);
+  font-size: var(--text-kicker);
+  content: 'Marked';
+}
+
 /* Who said what on what is picked (W's box). */
 /* Who said what (the user's, 5 Nov): a short conversation - a title bar, then a bubble a message, the two sides left and
    right, the sender in its pair's colour (--pair, the line's), the words in the text colour; SAID_BOX big at most. */

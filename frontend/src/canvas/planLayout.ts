@@ -83,7 +83,8 @@ type Corner = [main: number, cross: number]
 
 /** One that stands in a row of the map: a step, or those opened side by side for one. */
 export const inRow = ({ kind }: GraphNode) => kind === 'step' || kind === 'crew'
-export const isMap = (nodes: GraphNode[]) => nodes.some(inRow)
+/** (All its steps may stand in groups of the Canvas, work.ts: when it is done is left.) */
+export const isMap = (nodes: GraphNode[]) => nodes.some(node => inRow(node) || node.kind === 'goal')
 
 /** How big the box of a step, or of when it is done, is: as measured (`size`), before that by its words. */
 export function mapSize(node: GraphNode): Size {

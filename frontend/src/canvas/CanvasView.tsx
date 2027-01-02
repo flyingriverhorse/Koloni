@@ -40,7 +40,6 @@ import {
   FILES_HEAD,
   NODE_H,
   NODE_W,
-  PUT,
   abreast,
   ARC_HOOK,
   crosses,
@@ -59,6 +58,9 @@ import { useOutputs } from './outputs'
 import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
 import { isMap } from './planLayout'
+import { WorkTools } from './WorkTools'
+import { useWork } from './useWork'
+import { asPut, isLine, onMap } from './work'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
@@ -183,7 +185,6 @@ function DirectionButton({ down, onTurn }: { down: boolean; onTurn: () => void }
   )
 }
 
-type Positions = Record<string, { x: number; y: number }>
 type Sizes = Record<string, { width: number; height: number }>
 
 /** How long the view takes to a fit. */
@@ -266,6 +267,8 @@ const standing = (n: GraphNode) =>
   n.kind === 'shared'
     ? { draggable: false, selectable: false, focusable: false }
     : (isStep(n) || n.kind === 'crew') && { selectable: false, focusable: false }
+const classOf = (faded: boolean, marked: boolean) =>
+  `${faded ? 'canvas-faded' : ''}${marked ? ' work-marked' : ''}`.trim()
 const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
 
 /** The graph with its steps as big as they were measured to be. */
@@ -461,25 +464,27 @@ export function CanvasView({
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))
-  // What the Orchestrator and the user drew, beside the work - or alone.
-  const drawings = useDrawn(state, () => hold())
-  const { shown: parts, show: showDrawn, writes } = drawings
-  const alone = parts === 'drawings'
-  // The turn as it is drawn.
-  const folded = useMemo(() => (alone ? { nodes: [], edges: [] } : foldGraph(own, folds)), [own, folds, alone])
+  const { direction, down, turn } = useDirection()
   // What React Flow measured each node to be. The nodes are rebuilt from the records on
   // every render, and a node handed back without its size is hidden until measured again.
   const [sizes, setSizes] = useState<Sizes>({})
+  // What the Orchestrator and the user drew, beside the work - or alone.
+  const drawings = useDrawn(state, () => hold(), { nodes: own.nodes, sizes, down, picked: selectedId })
+  const { shown: parts, show: showDrawn, writes, records, boxes } = drawings
+  const alone = parts === 'drawings'
+  // The turn as it is drawn.
+  const folded = useMemo(
+    () => (alone ? { nodes: [], edges: [] } : asPut(foldGraph(own, folds), records, boxes)),
+    [own, folds, alone, records, boxes],
+  )
   const graph = useMemo(() => measured(folded, sizes), [folded, sizes])
   // The request's steps are drawn as a map (planMap.ts).
   const map = isMap(graph.nodes)
-  const { direction, down, turn } = useDirection()
+  // What of it the map lays out: the rest stands in groups of the Canvas.
+  const base = useMemo(() => onMap(graph, boxes), [graph, boxes])
   // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
   const [columns, setColumns] = useState(5)
-  const auto = useMemo(
-    () => layoutGraph(graph.nodes, graph.edges, direction, columns),
-    [graph.nodes, graph.edges, direction, columns],
-  )
+  const auto = useMemo(() => layoutGraph(base.nodes, base.edges, direction, columns), [base, direction, columns])
   // The talk line whose words are shown, by its edge's id: it and its two agents stay lit (K-canvas-dili) - while the
   // selection it was picked under stands: another, made here or elsewhere, ends it.
   const [talk, setTalk] = useState<{ line: string; under: string | null } | null>(null)
@@ -497,37 +502,12 @@ export function CanvasView({
   useEffect(() => {
     selectedNow.current = selectedId
   })
-  // Only nodes the user dragged keep a position of their own; the rest follow the layout - or the box they belong to (`withPut`).
-  // (Inside a box a position is counted from the box's corner, so a box that is moved
-  // takes what is inside it along.) A node belongs to one turn, so each turn keeps its own.
-  // Kept only while the layout still puts the node where it stood when dragged: a click that moved a card a pixel pinned
-  // it (5 Nov).
-  // shortcut: a card dragged on purpose goes back too once the layout moves it; keep it by an offset if that is missed.
-  const [pins, setPins] = useState<
-    Record<string, { from?: Positions[string]; to: Positions[string]; columns: number }>
-  >({})
-  const dragged = (id: string) => {
-    const pin = pins[id]
-    if (!pin?.from) return undefined
-    // Its rows changed with the canvas's width: it stays where it was put, while the rows it was put in would be the same.
-    const other = pin.columns !== columns
-    if (other && Math.hypot(pin.to.x - pin.from.x, pin.to.y - pin.from.y) < PUT) return undefined
-    const { positions } = other ? layoutGraph(graph.nodes, graph.edges, direction, pin.columns) : auto
-    const at = positions[id]
-    return at && pin.from.x === at.x && pin.from.y === at.y ? pin.to : undefined
-  }
+  const corner = useCorner(besideWork(base.nodes, auto, sizes), drawings.writing)
+  // Only nodes the user or the Orchestrator put somewhere have a place of their own, kept with the chat; the rest follow the
+  // layout - or the box they belong to (`withPut`) -, and make way for those.
+  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, corner, state })
   // The layout as it is drawn: what belongs to a box that was dragged goes with it, live.
-  const laid = withPut(
-    graph.nodes,
-    graph.edges,
-    auto,
-    Object.fromEntries(
-      graph.nodes.flatMap(({ id }) => {
-        const to = dragged(id)
-        return to ? [[id, to]] : []
-      }),
-    ),
-  )
+  const laid = withPut(base.nodes, base.edges, auto, work.puts)
   const flow = useRef<ReactFlowInstance | null>(null)
   const userMoved = useRef(false)
   const container = useRef<HTMLDivElement>(null)
@@ -581,7 +561,7 @@ export function CanvasView({
     const apart = steps.length > 1 && stage && all.width * READ_ZOOM > roomIn(stage).width - 2 * EDGE
     return apart ? rectOf(steps[steps.length >> 1].id) : all
   }, [stageSize, roomIn, rectOf])
-  const drawn = useRef(graph)
+  const drawn = useRef(base)
   // A box is being dragged: nothing moves under it.
   const dragging = useRef(false)
   /** The rows of agents for the canvas's width - at its full one, whatever panel is open beside it, as a fit has it. Not
@@ -596,9 +576,9 @@ export function CanvasView({
   }, [stageSize, roomIn])
   // (Before it is painted: the rows are right from the start, and as agents come.)
   useLayoutEffect(() => {
-    drawn.current = graph
+    drawn.current = base
     if (down) recount()
-  }, [graph, down, recount])
+  }, [base, down, recount])
   // How far left of the boxes, and over them, the lines go that run past the rows: part of the turn as its boxes are.
   const lines = useRef({ x: 0, y: 0 })
   // How far a map's lines run right of its boxes, and under them; and, the work going right, findings round a column.
@@ -821,7 +801,6 @@ export function CanvasView({
     recount()
   }
 
-  const corner = useCorner(besideWork(graph.nodes, auto, sizes), drawings.writing)
   const beside = drawings.from(corner)
   const nodeCount = graph.nodes.length + beside.nodes.length
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
@@ -1046,6 +1025,7 @@ export function CanvasView({
   const rect = (id: string) => ({
     ...(laid.positions[id] ?? { x: 0, y: 0 }),
     ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
+    ...work.rectOf(id),
   })
   /**
    * How a line is drawn (`edges.tsx`); any other as React Flow draws it. B-133: talk is its bubble too (count, pair
@@ -1100,8 +1080,8 @@ export function CanvasView({
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
   useLayoutEffect(() => chips.stand(stoodOn(graph.nodes, laid.positions, sizeOf)))
   const nodes: Node[] = graph.nodes.map(n => {
-    const sized = auto.sizes[n.id]
-    const placed = laid.positions[n.id] ?? { x: 0, y: 0 }
+    const sized = auto.sizes[n.id] ?? work.sizeOf(n)
+    const { x, y } = rect(n.id)
     const within = n.parent ? auto.sizes[n.parent] : undefined
     return {
       id: n.id,
@@ -1110,7 +1090,7 @@ export function CanvasView({
       sourcePosition: down ? Position.Bottom : Position.Right,
       targetPosition: down ? Position.Top : Position.Left,
       // A box may have become smaller since a node inside it was dragged.
-      position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
+      position: within ? keepInside({ x, y }, sizeOf(n.id), within, FILES_HEAD) : { x, y },
       data: { ...n.data },
       // A box the layout sized is exactly that big; nothing waits to be measured.
       measured: sized ?? sizes[n.id],
@@ -1123,7 +1103,7 @@ export function CanvasView({
       // One call that is selected shows on the tool node that lists it.
       selected: n.id === (n.kind === 'step' ? selectedId : shown?.id),
       // An agent or a talk line picked: what is not its fades.
-      ...(faded(n.id) && { className: 'canvas-faded' }),
+      className: classOf(faded(n.id), work.isMarked(n)),
     }
   })
   // The agent at a line's end.
@@ -1149,7 +1129,7 @@ export function CanvasView({
   const onTop = (e: GraphEdge) =>
     laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) - Number(!!e.past) : 0
   const edges: Edge[] = graph.edges
-    .filter(e => !e.plan)
+    .filter(e => !e.plan && isLine(e, boxes, shown?.id))
     .sort((a, b) => onTop(a) - onTop(b))
     .map(e => {
       const drawn = lineOf(e)
@@ -1209,8 +1189,7 @@ export function CanvasView({
     for (const change of changes) {
       if (drawings.changed(change, corner)) continue
       if (change.type === 'position' && change.position) {
-        const { id, position } = change
-        setPins(prev => ({ ...prev, [id]: { from: auto.positions[id], to: position, columns } }))
+        work.move(change.id, change.position, change.dragging)
       } else if (change.type === 'dimensions' && change.dimensions) {
         const { id, dimensions } = change
         setSizes(prev => ({ ...prev, [id]: dimensions }))
@@ -1464,6 +1443,7 @@ export function CanvasView({
                   showDrawn(shown)
                 }}
               />
+              <WorkTools node={graph.nodes.find(n => n.id === shown?.id)} edges={own.edges} drawings={drawings} />
               {saidBox()}
             </ReactFlow>
           </NodeActions.Provider>
