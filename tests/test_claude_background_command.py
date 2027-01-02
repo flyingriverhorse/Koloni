@@ -467,7 +467,7 @@ def test_what_short_children_used_before_they_ended_is_counted():
         assert parent.stdout.readline() == "done\n"
         used = job.seconds() if job else tree_seconds(parent.pid, processes())
         parent.stdin.close()
-    assert used is not None and used >= 1.5
+    assert used is not None and 1.5 <= used < 30  # (more: read in the wrong unit)
 
 
 def test_the_processor_time_counted_is_the_clis_and_all_it_started():

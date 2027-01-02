@@ -66,7 +66,7 @@ import { chatMessages, newestTurn } from './checked'
 import { TurnCard, WokeLine } from './TurnCard'
 import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
-import { answerLast, isLeadAsk } from './chatLine'
+import { COMMAND_ENDED, answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
@@ -143,7 +143,7 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
-  /^KOLONİ ended the command .+ had left in the background, /, // (`observe_mixin.CUT_LINE`)
+  COMMAND_ENDED,
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
   /^The Orchestrator stopped .+ \((at work for|not begun yet)/, // (`best_way.LEAD_STOPPED`)
