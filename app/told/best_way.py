@@ -92,12 +92,12 @@ WAY_PLANS = (
 # was ready at 5 to 19 minutes, and the others, then thrown away, were waited for 13 to 23 more.
 ONE_ENDED = (
     "{change}. Of the ways of the user's best way (/best) these ended: {ended}; still at work: "
-    "{working}. Decide now whether to wait for the rest. Where what you look for can be checked "
-    "and one that ended meets it, more ways add little: stop each of the rest with stop_agent - "
-    "what it did is kept, and the last stop's answer brings KOLONİ's facts on the round and how to "
-    "go on. Where it is a matter of taste, or the user wants all of them or said how many, wait: "
-    "end your answer, and the next that ends starts you again. Say in one sentence which you do "
-    "and why. Before the round is over take none in and open no more"
+    "{working}. Open no more now, and take one in only once the round is over. Decide now whether "
+    "to wait for the rest, and say in one sentence which and why. Where it is a matter of taste, "
+    "or the user wants all of them or said how many, wait: end your answer, and the next that ends "
+    "starts you again. Where what you look for can be checked and one that ended meets it, more "
+    "ways add little: stop each of the rest with stop_agent - what it did is kept, and the last "
+    "stop's answer brings KOLONİ's facts on the round and how to go on"
 )
 
 # --- To the Orchestrator: after a round -----------------------------------------------------------

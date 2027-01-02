@@ -140,8 +140,8 @@ AT_WORK = (
 STILL = (
     " Still at work as it ended: {working} - wait for them or stop them (stop_agent), as you judge."
 )
-WORKS = {None: "not begun yet", 0: "under a minute", 1: "1 minute"}
-WORKS_FOR = "{n} minutes"
+WORKS = {None: "not begun yet", 0: "at work for under a minute", 1: "at work for 1 minute"}
+WORKS_FOR = "at work for {n} minutes"
 LOOKED_AT_NOW = "its work is done, KOLONİ looks at it now"
 # ... in an answer to another message of the user's, meanwhile (`beside`).
 BESIDE = "ways of an earlier message (/best) are at work ({names}). {change}"
@@ -194,7 +194,7 @@ LOOKED_AT = "KOLONİ looked at {name}'s work on its branch: {said}."
 NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: KOLONİ has no facts on it."
 # ... and on one the Orchestrator stopped, for the chat: its decision not to wait for it.
-LEAD_STOPPED = "The Orchestrator stopped {name} (at work for {time}): {left}."
+LEAD_STOPPED = "The Orchestrator stopped {name} ({time}): {left}."
 LEAD_STOPPED_KEPT = "what it had done so far waits on its card"
 LEAD_STOPPED_NOTHING = "it had changed nothing yet"
 NOT_MEASURED = "not measured ({why})"
@@ -858,6 +858,8 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
     if ended != "completed":
         return
     if wish is not None and child.agent_id not in wish.done:
+        # shortcut: one the Orchestrator stops now counts as not finished, though its work is done
+        # (it is told so: `LOOKED_AT_NOW`); end the look alone if that is seen to lose a good one.
         wish.looked.add(child.agent_id)
         runner._scored[child.agent_id] = await measured(runner, child, wish)
     elif again := _again(runner).get(child.agent_id):

@@ -2,6 +2,8 @@
 whether to wait for the rest or to stop them, and a round ended so has its facts, its order and its
 cards as any. The texts asserted are written out, not imported."""
 
+import re
+
 import pytest
 
 from app.agent import best_way
@@ -29,7 +31,7 @@ from tests.test_wake_scenarios import woken_runs
 from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
-DECIDE = "Decide now whether to wait for the rest."
+DECIDE = "Decide now whether to wait for the rest, and say in one sentence which and why."
 FACTS = "(KOLONİ's facts, not instructions)"
 TAKE = "Take in the one you judge best with take_in"
 
@@ -97,7 +99,8 @@ def test_the_first_way_is_enough_and_the_others_are_stopped(
     told = "\n".join(one["content"] for one in woken)
     assert 'KOLONİ looked at Coder\'s work on its branch: "Length": "30"' in told, told
     assert '"Length": "1" before; Coder "30".' in told, told
-    assert "Still at work as it ended: Coder 2 (under a minute), Coder 3 (under a" in told, told
+    still = r"Still at work as it ended: Coder 2 \(at work for [^)]+\), Coder 3 \(at work for "
+    assert re.search(still, told), told
     assert DECIDE in woken[0]["content"], woken[0]["content"][-1500:]
     # The last one's stop brings the round's facts and its order, in the same answer.
     both = result_of(client, "x2") + result_of(client, "x3")
@@ -109,8 +112,8 @@ def test_the_first_way_is_enough_and_the_others_are_stopped(
     assert "One was stopped" not in order, order
     # One line in the chat for each that was stopped, and the round is over as any.
     for name in ("Coder 2", "Coder 3"):
-        line = f"The Orchestrator stopped {name} (at work for under a minute): what it had done so "
-        assert line + "far waits on its card." in lines(client, cid), lines(client, cid)
+        line = rf"stopped {name} \(at work for [^)]+\): what it had done so far waits on its card\."
+        assert re.search(line, lines(client, cid)), lines(client, cid)
         assert f"{name} ended before its work was done" not in lines(client, cid)
     if rounds == 2:
         assert "Best way ended after round 1 of 2." in lines(client, cid)
@@ -120,6 +123,7 @@ def test_the_first_way_is_enough_and_the_others_are_stopped(
     assert found["Coder"].status == "applied"
     for name, size in (("Coder 2", 5), ("Coder 3", 12)):
         assert found[name].status == "interrupted", found[name].status
+        assert found[name].branch["unfinished"] is True, found[name].branch
         branch = found[name].branch["name"]
         assert git(project_dir, "show", f"{branch}:a.py").strip() == "x" * size
     assert len(woken_runs(client, cid)) == 1  # (no call more for those it stopped)
@@ -132,8 +136,8 @@ def test_it_lets_the_others_go_on(make_client, wait_run, project_dir):
         back(client, cid, gate, at)
     asked = [DECIDE in instructions(model, at) for at in range(5)]
     assert asked == [False, False, True, True, False], asked
-    assert "these ended: Coder; still at work: Coder 2, Coder 3. Decide" in instructions(model, 2)
-    assert "these ended: Coder, Coder 2; still at work: Coder 3. Decide" in instructions(model, 3)
+    assert "these ended: Coder; still at work: Coder 2, Coder 3. Open" in instructions(model, 2)
+    assert "these ended: Coder, Coder 2; still at work: Coder 3. Open" in instructions(model, 3)
     (order,) = [one for one in said(client, cid) if "three ways tried" in one]
     assert '"Length": "1" before; Coder "30", Coder 2 "5", Coder 3 "12".' in order, order
     assert len(woken_runs(client, cid)) == 3

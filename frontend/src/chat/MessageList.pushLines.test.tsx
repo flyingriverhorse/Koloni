@@ -34,6 +34,7 @@ test.each([
   'Best way: round 1, two ways tried. "Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".',
   'Best way: round 2 of 3 opened by the Orchestrator - why.',
   'Best way ended after round 1 of 3.',
+  'The Orchestrator stopped Coder 2 (at work for 6 minutes): what it had done so far waits on its card.',
   'Best way did not begin: the Orchestrator answered without opening any.',
   'KOLONİ ended the command Orchestrator had left in the background, and the answer it kept open: nothing was printed or said for 15 minutes, and next to no processor time was used here.',
 ])('KOLONİ’s line stays in sight beside the fold: %s', line => {

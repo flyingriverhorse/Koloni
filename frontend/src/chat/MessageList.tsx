@@ -146,6 +146,7 @@ const UNFOLDED = [
   /^KOLONİ ended the command .+ had left in the background, /, // (`observe_mixin.CUT_LINE`)
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
+  /^The Orchestrator stopped .+ \((at work for|not begun yet)/, // (`best_way.LEAD_STOPPED`)
   /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
