@@ -297,7 +297,10 @@ def test_what_ends_the_wait(plan, how, monkeypatch):
     assert one.wait() is not None
     one.used = 3
     if how == "cancel":
+        stays_up = one.client.app.state.runner.stays_up
+        assert stays_up() is True
         assert one.client.delete(one.url).status_code == 204
+        assert stays_up() is False  # (this computer may sleep again)
     elif how == "message":
         said = {"content": "how far is it?"}
         one.client.post(f"/api/conversations/{one.cid}/messages", json=said)

@@ -612,9 +612,11 @@ class RecordMixin:
             if status == "failed":
                 self._wait_for_plan(cid, run_id)
             if status == "cancelled":  # (the user stopped it: nothing starts by itself)
+                self._decided.pop(cid, None)
                 self.leave_held(cid, run_id)
             else:
                 self.wake_held(cid)
+                self.look_at_decided(cid)  # (work they put in meanwhile)
         except Exception:  # (never the answer's end: what follows it goes on)
             log.warning("chat %s: a waiting report woke no answer", cid, exc_info=True)
 

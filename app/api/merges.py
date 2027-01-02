@@ -101,8 +101,7 @@ async def _decide(
     said = {"keep_branch": body.keep_branch, "way": body.way} if body else {"unseen": unseen}
     await _decide_kept(merge, decision, request, session, said)
     as_seen(after=True)
-    if decision == "approve":
-        request.app.state.runner.put_in(merge_id)
+    request.app.state.runner.card_decided(merge_id)
     return merge_out(merge)
 
 

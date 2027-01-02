@@ -147,7 +147,7 @@ MAY = (
 # its branch): take_in never puts it in. (1 Jan 2027, live: "the checks start once it is in the
 # project" - the user clicked, and nothing did. {why}: the card's reason - the answer only said that
 # it waits for their approval. Their click starts the Orchestrator again now, where its list has
-# steps left: `PlanWaitMixin.put_in`.)
+# steps left: `PlanWaitMixin.card_decided`.)
 WAITS_FOR_USER = (
     "It waits for the user on its card, for this reason: {why}. take_in cannot put it in this "
     "turn. Ask for their yes in your answer, with the reason in plain words, and say what goes on "

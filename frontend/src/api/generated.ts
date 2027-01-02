@@ -11800,7 +11800,7 @@ export interface components {
          * StepsAfterOut
          * @description What goes on by itself once the user puts a waiting card's work in
          *     (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
-         *     does), and how many other cards of the chat have to be put in first.
+         *     does), and how many other cards of that work have to be put in too.
          */
         StepsAfterOut: {
             /** Others */

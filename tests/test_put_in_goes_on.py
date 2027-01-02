@@ -1,5 +1,5 @@
 """The user puts finished work in while steps of the Orchestrator's list are left: the steps go on in
-one new answer, no message needed (`PlanWaitMixin.put_in`). No CLI, no network."""
+one new answer, no message needed (`PlanWaitMixin.card_decided`). No CLI, no network."""
 
 from datetime import timedelta
 
@@ -7,10 +7,11 @@ import pytest
 
 from app.db.models import Agent, Merge, Run
 from app.told.orchestrator import WORK_PUT_IN
+from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import edit, needs_git
-from tests.test_take_in_tool import CODER, LONG, again, model_of, start
+from tests.test_take_in_tool import CODER, LONG, again, model_of, start, started
 from tests.test_wake_scenarios import settled
 
 pytestmark = [pytest.mark.no_po, needs_git]
@@ -122,22 +123,25 @@ def test_a_question_between_does_not_end_the_work(work):
     assert woken["woken_by"] == one.run_id
 
 
-@pytest.mark.parametrize("first", [0, 1])
-def test_an_older_requests_card_is_waited_for_in_any_order(work, project_dir, first):
+@pytest.mark.parametrize("older", [None, "approve", "reject"])
+def test_an_older_requests_card_holds_nothing_back_and_starts_nothing(work, older):
     opens = call("spawn_agent", {"role": "Coder", "task": "more"}, "s9")
     newer = [step(opens), step(listed("completed", "pending", id="p9")), text("It waits.")]
     one = work(shown=None, more=[*newer, text("gone on"), text("never")])
     one.model.by_agent["Coder"] += [step(edit("a", "A", path="b.txt")), text("done")]
     snap = again(one.client, one.cid, "now b.txt", one.wait_run)
     one.cards += [card["id"] for card in snap["merges"] if card["id"] not in one.cards]
-    assert (one.after(0), one.after(1)) == ((0, 0), (1, 1))
-    one.press(first)
-    assert one.woken() == []
-    assert one.after(1 - first) == (1, 0)
-    one.press(1 - first)
+    assert (one.after(0), one.after(1)) == ((0, 0), (1, 0))
+    if older:
+        one.press(0, older)
+        assert one.woken() == [] and one.after(1) == (1, 0)
+    one.press(1)
     (woken,) = one.woken()
     assert woken["woken_by"] == snap["runs"][-1]["id"]
     assert "You put Coder's work in, so the step left goes on." in one.lines()
+    if older is None:
+        one.press(0, "reject")  # (after it: the chat says nothing of it)
+        assert len(one.woken()) == 1 and not [o for o in one.lines() if "threw" in o]
 
 
 @pytest.mark.parametrize(
@@ -182,7 +186,7 @@ def test_what_the_user_stopped_or_refused_does_not_go_on(work, how):
     if how == "pr":  # (sent, not in the project)
         commit = {"state": "pull_request", "message": "m", "url": "https://github.com/o/r/pull/1"}
         one.change(Merge, one.cards[0], status="applied", commit=commit)
-        one.client.app.state.runner.put_in(one.cards[0])
+        one.client.app.state.runner.card_decided(one.cards[0])
     else:
         assert one.after() == (0, 0)
         one.press()
@@ -192,7 +196,22 @@ def test_what_the_user_stopped_or_refused_does_not_go_on(work, how):
 def test_thrown_away_it_starts_nothing(work):
     one = work()
     one.press(decision="reject")
+    assert one.woken() == [] and not [said for said in one.lines() if "threw" in said]
+
+
+@pytest.mark.parametrize("first", ["approve", "reject"])
+def test_part_of_the_work_thrown_away_the_chat_says_that_the_steps_wait(work, first):
+    one = work(many=2)
+    one.press(0, first)
+    assert not [said for said in one.lines() if "threw" in said]
+    one.press(1, "reject" if first == "approve" else "approve")
     assert one.woken() == []
+    whose = "Coder 2's" if first == "approve" else "Coder's"
+    said = (
+        f"You threw {whose} work away, so the 3 steps left did not go on by themselves. "
+        "Write “go on” and the Orchestrator does them."
+    )
+    assert one.lines().count(said) == 1
 
 
 def test_over_the_budget_nothing_starts_and_the_chat_says_why(work, monkeypatch):
@@ -212,17 +231,54 @@ def test_what_the_orchestrator_takes_in_itself_starts_nothing(work):
     assert one.woken() == []
 
 
-def test_while_something_is_at_work_it_goes_on_there(work):
-    from tests.conftest import Gate
-    from tests.test_take_in_tool import started
-
+def busy(work, *more, lists=()):
+    """A chat whose next answer is at work as the card of the one before is put in."""
     held = Gate()
-    one = work(more=[held.step(text("an answer"))])
+    one = work(more=[*lists, held.step(text("an answer")), *more])
     url = f"/api/conversations/{one.cid}/messages"
-    one.client.post(url, json={"content": "what does it change?"})
+    sent = one.client.post(url, json={"content": "what does it change?"})
+    assert sent.status_code == 201, sent.text
     started(held)
     assert one.after() == (0, 0)
     one.press()
+    return one, held
+
+
+def test_put_in_while_an_answer_is_at_work_they_go_on_once_it_ends(work):
+    one, held = busy(work, text("gone on"), text("never"))
+    held.release()
+    (woken,) = one.woken()
+    assert woken["status"] == "completed"
+    assert one.lines().count("You put Coder's work in, so the 3 steps left go on.") == 1
+
+
+def test_put_in_before_the_answer_that_did_the_work_ends(make_client, wait_run, project_dir):
+    """The card can be pressed as soon as its agent ends: "may I put it in?" is still written."""
+    held = Gate()
+    opens = call("spawn_agent", {"role": "Coder", "task": "part"}, "s0")
+    lead = [step(opens), step(OPEN), held.step(text("Your yes?")), text("gone on"), text("never")]
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=lead)
+    started(held)
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    held.release()
+    snap = settled(client, cid, LONG)
+    (woken,) = [one for one in snap["runs"] if one["woken"]]
+    assert (woken["status"], woken["woken_by"]) == ("completed", run_id)
+
+
+@pytest.mark.parametrize("how", ["stopped", "done", "wrote"])
+def test_put_in_while_an_answer_is_at_work_they_do_not_go_on_after(work, how):
+    """Not after Stop, nor where that answer did the steps, nor where they wrote since."""
+    done = [step(listed(*["completed"] * 4, id="p2"))] if how == "done" else []
+    one, held = busy(work, text("to their word"), text("never"), lists=done)
+    url = f"/api/conversations/{one.cid}"
+    if how == "wrote":
+        sent = one.client.post(f"{url}/messages", json={"content": "leave the rest"})
+        assert sent.status_code == 201, sent.text
+    if how == "stopped":
+        (at_work,) = [r for r in one.client.get(url).json()["runs"] if r["status"] == "running"]
+        assert one.client.post(f"/api/runs/{at_work['id']}/cancel").status_code in (200, 202)
     held.release()
     assert one.woken() == []
 

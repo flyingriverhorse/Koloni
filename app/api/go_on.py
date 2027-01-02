@@ -152,8 +152,8 @@ def after(
     merge = session.get(Merge, merge_id)
     if merge is None or session.get_one(Run, merge.run_id).conversation_id != conversation_id:
         raise HTTPException(404, "merge not found")
-    left = request.app.state.runner.steps_after(session, merge)
-    if left is None or left.why:
+    left = request.app.state.runner.steps_after(session, conversation_id, merge)
+    if left is None or left.why or left.thrown:
         return {"steps": 0, "others": 0}
     return {"steps": left.steps, "others": left.others}
 
