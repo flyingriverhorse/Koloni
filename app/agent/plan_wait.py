@@ -229,18 +229,24 @@ class PlanWaitMixin:
             await self.look_at_waits()
 
     async def look_at_waits(self: "AgentRunner") -> None:
-        """What waits for a plan that is back by now goes on."""
+        """What waits for a plan that is back by now goes on - not one back long ago, as this
+        computer slept: what the user wanted may have changed (`MOST`)."""
+        self.check_waits()
         for cid, wait in list(self._limit_waits.items()):
             try:
-                self.check_waits()
-                if wait.resets is not None and now() >= wait.resets + AFTER:
+                if wait.resets is None or now() < wait.resets + AFTER:
+                    continue
+                if now() > wait.resets + MOST:
+                    self._set_wait(cid, None)
+                else:
                     await self._plan_due(cid, wait)
             except Exception:
                 log.exception("chat %s: what waits for its plan was not looked at", cid)
 
     async def _plan_due(self: "AgentRunner", cid: str, wait: Wait) -> None:
         """The plan is asked again, no model called: still full, its new time is waited for; with
-        room - or no answer: one try - the work goes on. Never on the account's credits."""
+        room - or no answer: one try - the work goes on. Never on the account's credits: with some,
+        a plan that does not answer is not tried."""
         limits = self.providers.limits
         with self._factory() as session:
             plan = session.get_one(Provider, wait.provider_id)
@@ -254,7 +260,11 @@ class PlanWaitMixin:
                 return self._set_wait(cid, None)
             would = lead_now(session, session.get_one(Conversation, cid))
         model, told = would.model_id if would else None, limits.last(plan)
-        if told.get("read_at") != had and at_limit(told, model):
+        if told.get("read_at") == had:
+            credits = told.get("credits") or {}
+            if credits.get("has_credits") or credits.get("unlimited"):
+                return self._set_wait(cid, None)
+        elif at_limit(told, model):
             resets = in_time(back_at(told, model))
             return self._set_wait(cid, replace(wait, resets=resets) if resets else None)
         said = IS_BACK.format(name=shown_name(plan.name))

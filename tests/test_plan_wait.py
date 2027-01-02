@@ -219,6 +219,26 @@ def test_a_plan_that_does_not_say_is_tried_once(plan, monkeypatch):
     assert len(one.runs()) == 2
 
 
+def test_with_credits_a_plan_that_does_not_say_is_not_tried(plan, monkeypatch):
+    """(It might be full still: the try would be paid from them.)"""
+    one = plan([*WORKED, text("all written")], before=lambda one: setattr(one, "credits", True))
+    assert one.wait() is not None
+    one.used = None
+    one.look(2.2, monkeypatch)
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False)]
+    assert one.wait() is None
+
+
+def test_a_computer_that_slept_for_days_starts_nothing(plan, monkeypatch):
+    one = plan([*WORKED, text("all written")])
+    one.used = 3
+    one.look(80, monkeypatch)
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False)]
+    assert one.wait() is None
+
+
 def test_one_that_did_some_work_first_waits_again(plan, monkeypatch):
     one = plan([*WORKED, *WORKED])
     one.used, one.then, one.hours = 10, 100, 5.0
