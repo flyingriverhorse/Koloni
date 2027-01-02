@@ -546,6 +546,9 @@ class Agent(Base):
     # before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
     failure_resets_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The plan it left for another model, refused for its limit before its first word (`_moved_on`):
+    # {"provider", "resets_at"} (null: not known). None: it left none.
+    left_full: Mapped[dict | None] = mapped_column(JSON, default=None)
     # What its last step sent (the size of its context), and all it wrote.
     input_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     output_tokens: Mapped[int | None] = mapped_column(Integer, default=None)

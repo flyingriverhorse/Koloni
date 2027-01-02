@@ -16,8 +16,9 @@ import { continuesFrom } from '../topics/topics'
 import { AT_WORK, titleOf } from './agentStatus'
 import { stepsOf } from './AgentSteps'
 import { WentOn } from './EarlierWork'
-import { failureText, nextStep, planConsole } from './failure'
+import { atLimit, failureText, nextStep, planConsole } from './failure'
 import { Found } from './Found'
+import { LimitNote } from './LimitNote'
 import { homeOf, LET_THROUGH, letThrough, NOT_WATCHED, notWatched } from './ownWork'
 import { phaseLine, phasesOf } from './phases'
 
@@ -109,7 +110,7 @@ export function ChangeRow({
   )
 }
 
-/** Its failure, on top in red, with the one thing to do about it on a line of its own. */
+/** Its failure, on top in red - its plan's limit in a plain note -, with the one thing to do about it on a line of its own. */
 export function ErrorAlert({ state, agent, providers }: { state: ConvState; agent: Agent; providers: Provider[] }) {
   const run = state.runs.find(r => r.id === agent.run_id)
   const error = agent.error ?? (agent.depth === 0 ? (run?.error ?? null) : null)
@@ -118,6 +119,8 @@ export function ErrorAlert({ state, agent, providers }: { state: ConvState; agen
   const provider = providers.find(p => p.name === agent.provider_name)
   const step = nextStep({ ...agent, error }, provider)
   const planLink = planConsole({ ...agent, error }, provider)
+  if (atLimit(agent))
+    return <LimitNote said={`${failureText(agent)}.`} {...{ step, planLink }} raw={error} who={agent.provider_name} />
   return (
     <div role="alert" className="alert">
       {failureText(agent) && <strong>{failureText(agent)}. </strong>}

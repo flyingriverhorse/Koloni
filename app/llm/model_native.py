@@ -27,7 +27,8 @@ from typing import Any
 
 from app.checked.ledger import TESTS
 from app.llm import claude_skills, codex_listing, codex_own, copilot_own, mcp_bridge, own_check
-from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
+from app.llm.at_work import AtWork
+from app.llm.claude_shells import goes_on, in_background, output_file, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.claude_words import phase_of, words_of
 from app.llm.codex_logins import CODEX_LOGINS
@@ -2287,10 +2288,6 @@ class CodexSessionClient(CodexNativeClient):
 CLAUDE_WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # (Monitor runs a command and reads what it prints: its init `tools` on 2.1.310.)
 CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
-# Those whose background command holds its answer open (`_task_started`; Bash: measured, 2.1.358).
-# shortcut: Monitor's events and a command it moves to the background by itself are not measured:
-# they end with the answer, as before; hold them too once their events are recorded.
-CLAUDE_SHELL = ("Bash", "PowerShell")
 # What only reads or ends a command it was let run in the background (Task…: 2.1.358's names).
 CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash", "TaskOutput", "TaskStop")
 # What a role without the run tool is not given at all (Task…: for a sub-agent of its own too).
@@ -3099,10 +3096,11 @@ class ClaudeNativeClient(CodexNativeClient):
             # The limit is on silence, as for `_work`; not a word before it took the hook is
             # a Claude Code that could not be asked first.
             gone = Exited(process, job)
+            at_work = AtWork(process.pid, job, self._timeout / 15)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
-                if resting and printing and await asyncio.to_thread(printed_more, printing):
-                    heard = time.monotonic()  # (what it runs in the background is not silent)
+                if resting and await asyncio.to_thread(at_work, printing):
+                    heard = time.monotonic()  # (what works in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
@@ -3337,7 +3335,8 @@ class ClaudeNativeClient(CodexNativeClient):
                     )
                 ]
             if kind == "system" and event.get("subtype") == "task_started":
-                return _task_started(event, using, subs, inside, shells)
+                in_background(event, using.get(str(event.get("tool_use_id")), {}), ended, shells)
+                return _task_started(event, using, subs, inside)
             if kind == "system" and event.get("subtype") == "task_notification":
                 over = shell_over(event, using, ended, shells)
                 turn["owed"] |= bool(over) and not turn["over"]
@@ -3500,21 +3499,11 @@ def _tool_done(
 
 
 def _task_started(
-    event: dict,
-    using: dict[str, dict],
-    subs: dict[str, dict],
-    inside: dict[str, str],
-    shells: dict[str, dict],
+    event: dict, using: dict[str, dict], subs: dict[str, dict], inside: dict[str, str]
 ) -> list[dict]:
     # Leave was given and its sub-agent is at work; it says whether in the
     # background. (Measured 6 Oct 2026: tool_use_id, is_backgrounded.)
     named = str(event.get("tool_use_id") or "")
-    use = using.get(named, {})
-    given = _dict(use.get("input"))
-    # (One in the foreground says it started too, once it ran some 3 s.)
-    asked = use.get("name") in CLAUDE_SHELL and given.get("run_in_background") is True
-    if asked and event.get("is_backgrounded") is True:
-        shells[named] = {"command": given.get("command"), "task": event.get("task_id")}
     if named not in subs:
         return []
     if isinstance(event.get("is_backgrounded"), bool):
@@ -3605,6 +3594,7 @@ def _tool_results(
         if isinstance(block, dict) and block.get("type") == "tool_result":
             use = using.pop(str(block.get("tool_use_id")), None)
             if use is not None:
+                in_background(event, use, ended, shells)
                 told += _tool_done(use, block, subs, inside, ended, shells)
     return told
 
@@ -4226,14 +4216,14 @@ class CopilotNativeClient(CodexNativeClient):
         self,
         asked: set[str] | frozenset[str] = frozenset(),
         ours: dict[str, str] | None = None,
+        moved: dict[str, str] | None = None,
     ) -> Callable[[dict], list[dict]]:
         """Its events as `-p` printed them, as the events read by `_heard`.
         `asked`: the tool calls it asked KOLONİ about; one of the rest that ran is `unasked`.
         `ours`: its calls of KOLONİ's own tools, by id, under the name their start said
-        (`_kolonis`)."""
+        (`_kolonis`). `moved`: its shell id -> the call of a command it has in the background."""
         using: dict[str, dict] = {}  # tool call id -> what was started
-        moved: dict[str, str] = {}  # its shell id -> the call of the command moved aside (MOVED)
-        ours = {} if ours is None else ours
+        ours, moved = {} if ours is None else ours, {} if moved is None else moved
 
         def translate(event: dict) -> list[dict]:
             kind, data = event.get("type"), _dict(event.get("data"))
@@ -4353,7 +4343,8 @@ class CopilotNativeClient(CodexNativeClient):
         own = OwnAgents(asked)  # (its own sub-agents, KOLONİ's roles)
         answered: set[tuple[str, str]] = set()  # (tool call, kind) already answered
         ours: dict[str, str] = {}  # its calls of KOLONİ's own tools, by id (`_kolonis`)
-        translate = own.translator(self._translator(asked, ours), ours)
+        aside: dict[str, str] = {}  # its commands in the background, not yet said to have ended
+        translate = own.translator(self._translator(asked, ours, aside), ours)
         names: dict[str, str] = {}  # its tool calls' names, by id
         rooted: set[str] = set()  # its commands KOLONİ's hook put in the project
         session: str | None = None
@@ -4758,8 +4749,11 @@ class CopilotNativeClient(CodexNativeClient):
             # The limit is on silence, as for Codex; not a word before its session is made
             # is a Copilot that could not be asked first.
             gone = Exited(process, job)
+            at_work = AtWork(process.pid, job, self._timeout / 15)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
+                if aside and not busy and await asyncio.to_thread(at_work, {}):
+                    heard = time.monotonic()  # (what works in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
@@ -5052,25 +5046,22 @@ class CopilotNativeClient(CodexNativeClient):
         `_permit` to read. None: one of a tool that only says what it is about to do, or reads or
         ends a shell it started. Any other stays a hook's request: declined, on record."""
         name, args = request.get("toolName"), request.get("toolArgs")
-        call = str(request.get("toolCallId") or "")
         if name in COPILOT_QUIET:
             return None
-        given = _dict(args)
+        given, call = _dict(args), str(request.get("toolCallId") or "")
         command = given.get("command")
         if name in ("powershell", "bash") and isinstance(command, str):
             return {"kind": "shell", "toolCallId": call, "fullCommandText": command}
         if name == COPILOT_PATCH and isinstance(args, str):
             return {"kind": "patch", "toolCallId": call, "patch": args}
-        named = given.get("path")
-        if name == "view" and "path" not in given:
-            named = given.get("file")  # (as its cheapest model sends it, live, 2 Jan 2027)
-        path = _tool_path(named, root, folder=name == "view")
+        view = name == "view"  # (its cheapest model says "file" for its path: live, 2 Jan 2027)
+        path = _tool_path(given.get("path", given.get("file") if view else None), root, folder=view)
         text, old, new = given.get("file_text"), given.get("old_str"), given.get("new_str", "")
         if old is None and type(given.get("insert_line")) is int and "new_str" in given:
             old = ""  # (its edit that puts lines in at one: nothing goes)
         if path is None:
             return request
-        if name == "view":
+        if view:
             return {"kind": "read", "toolCallId": call, "path": path}
         if name == "create" and isinstance(text, str):
             return {

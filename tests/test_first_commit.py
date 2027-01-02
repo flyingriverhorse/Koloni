@@ -285,7 +285,13 @@ def test_a_gitignore_koloni_cannot_add_to_is_left_as_it_is(tmp_path, hostile, ho
         at.write_bytes("*.log\n".encode("utf-16"))
     was = at.read_bytes() if how in ("token", "utf-16") else None
 
-    said = first(folder, hostile)
+    try:
+        said = first(folder, hostile)
+    except git.Refused as exc:
+        # (git itself opens no linked .gitignore where a file can be opened without following one)
+        assert how in ("link", "dangling") and ".gitignore" in str(exc)
+        assert at.is_symlink() and not (folder / ".git").exists()
+        return
 
     assert said and git.OWN_IGNORED not in said and ".koloni/ (KOLONİ's own folder" in said, said
     assert elsewhere.read_bytes() == b"*.log\n" and not (tmp_path / "nowhere").exists()

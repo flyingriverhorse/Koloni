@@ -41,7 +41,7 @@ def _stay(stopped: int) -> str | None:
     )
 
 
-def _state(session: Session) -> dict:
+def _state(session: Session, request: Request) -> dict:
     """The hold as the page shows it: whether it is on and since when, the turns running, the
     turns it stopped (the newest `SHOWN`) and how many it stopped that have not ended yet."""
     flag = session.get(Flag, backlog.HOLD)
@@ -83,13 +83,14 @@ def _state(session: Session) -> dict:
         "stopped": stopped,
         "stopping": stopping,
         "stays_stopped": _stay(len(stopped)),
+        "awake": request.app.state.awake.holds,
     }
 
 
 @router.get("/hold", response_model=HoldOut)
-async def read_hold(session: Session = Depends(get_session)):
+async def read_hold(request: Request, session: Session = Depends(get_session)):
     """Whether Stop everything holds now, and what it stopped."""
-    return _state(session)
+    return _state(session, request)
 
 
 @router.post("/hold", response_model=HoldOut, dependencies=OWN)
@@ -116,7 +117,7 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
     with contextlib.suppress(TimeoutError):
         await asyncio.wait_for(asyncio.shield(waits), WAIT_SECONDS)
     runner.settle_left()  # (one on record at work that nothing works any more: ended)
-    return _state(session)
+    return _state(session, request)
 
 
 @router.post("/hold/resume", response_model=HoldOut, dependencies=OWN)
@@ -125,9 +126,9 @@ async def resume(request: Request, session: Session = Depends(get_session)):
     and the answer says so (`stays_stopped`, read before
     the hold that lists them goes)."""
     flag = session.get(Flag, backlog.HOLD)
-    stays = _state(session)["stays_stopped"]
+    stays = _state(session, request)["stays_stopped"]
     if flag is not None:
         session.delete(flag)
         session.commit()
         request.app.state.runner.wake_held()  # (a report that waited for the hold wakes now)
-    return {**_state(session), "stays_stopped": stays}
+    return {**_state(session, request), "stays_stopped": stays}

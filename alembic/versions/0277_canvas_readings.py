@@ -3,15 +3,15 @@
 A chart is of a file KOLONİ reads as it grows; the last reading is kept, so that the chart stands
 after the file is gone. Going back, the readings go; the file is read again.
 
-Revision ID: 0276
-Revises: 0275
+Revision ID: 0277
+Revises: 0276
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0276"
-down_revision = "0275"
+revision = "0277"
+down_revision = "0276"
 branch_labels = None
 depends_on = None
 

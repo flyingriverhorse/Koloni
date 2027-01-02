@@ -245,6 +245,20 @@ GONES = (
 )
 
 
+class KeepAwake(BaseModel):
+    """Whether this computer is kept awake while agents work (`app.awake`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep_awake: bool
+
+
+class KeepAwakeOut(KeepAwake):
+    """And whether this system lets KOLONİ do it."""
+
+    can: bool
+
+
 class KeptCopyOut(BaseModel):
     """A working copy kept on disk for the user's word: its card (Discard there is
     `POST /api/merges/{merge_id}/reject`), its chat, the agent whose work it holds and when it

@@ -25,10 +25,12 @@ from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_git import MergeBranchOut
 from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_notes import (
+    AgentSkills,
     ChannelMessageOut,
     CiWatchOut,
     FindingOut,
     LearningOut,
+    LeftFull,
     QuestionNoteOut,
     TriedOut,
 )
@@ -1173,11 +1175,6 @@ class AskedModel(BaseModel):
     kept_in: Literal["project", "all"] | None = None
 
 
-class AgentSkills(BaseModel):
-    given: list[str]
-    left_out: dict[str, str]
-
-
 class AgentOut(Out):
     id: str
     run_id: str
@@ -1214,6 +1211,7 @@ class AgentOut(Out):
     # Why its model failed, as the provider itself said, and when that limit resets.
     failure: Failure | None
     failure_resets_at: datetime | None
+    left_full: LeftFull | None = None  # the plan it left at its limit, for another model
     input_tokens: int | None
     output_tokens: int | None
     # Of all it sent: read again from its provider's cache, and written to it. None: not said.
@@ -2991,8 +2989,8 @@ class HoldOut(BaseModel):
     since: datetime | None
     running: int
     stopped: list[HoldStopped]
-    # Of the turns it stopped, those that have not ended yet.
-    stopping: int
+    stopping: int  # of the turns it stopped, those that have not ended yet
+    awake: bool  # KOLONİ keeps this computer awake now (`app.awake`)
     # That the turns it stopped stay stopped after Resume, in a sentence - while it holds,
     # and in Resume's answer; None where it stopped none.
     stays_stopped: str | None = None

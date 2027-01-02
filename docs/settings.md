@@ -63,6 +63,23 @@ leave the field. Text you are still typing when the browser window closes is not
 | Setting | What it does | At first |
 |---|---|---|
 | **Answer in** | The language agents write in, in every chat, the ones made before too. Pick one or type another. Empty is the language you write in; if a cheap model still answers in another one, pick yours here. KOLONİ's own screens stay in English. | The language you write in |
+| **Keep this computer awake while agents work** | This computer does not fall asleep by itself while an answer or an agent is at work. The screen may go dark. | On |
+
+??? note "Keep this computer awake: what it does not do"
+
+    - It cannot help when you close the lid, put the computer to sleep yourself, or the battery runs out. On battery, some
+      laptops fall asleep all the same.
+    - A long command an agent left running counts as work until it ends: a development server it started keeps the
+      computer awake until you stop it.
+    - Work that only waits for your answer does not keep the computer awake, nor does a preview left on or a wait for
+      GitHub's checks.
+    - Nothing is held once the last work ends, you turn the switch off, or KOLONİ closes or crashes. Your power settings are not
+      changed.
+    - On Linux it needs `systemd-inhibit`, and your desktop may refuse its own **Suspend** while agents work. Where the
+      system does not let KOLONİ do this, the switch cannot be used and says so.
+
+    While it holds the computer awake, the panel of [the state](use/chat-and-canvas.md#the-top-bar) in the top bar says "Keeping
+    this computer awake".
 
 Whether the Orchestrator changes files itself is not set here: its role's Tools tiles say it. With **Run commands** still
 ticked, a command of its own can change files ([Roles](agents/roles.md#a-roles-panel)).

@@ -246,7 +246,10 @@ test('a failed turn says the one thing to do about it under why it failed; where
   )
   unmount()
   failed('model server returned 429', agent('r', 'failed', { failure: 'rate_limited' }))
-  expect(screen.getByRole('alert')).toHaveTextContent(/Wait a while, or pick another model\.$/)
+  expect(screen.queryByRole('alert')).toBeNull() // (a limit is no failure: `planLimits`)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Local has reached its limit. The Orchestrator stopped there.Wait a while, or pick another model. Then write “go on”: the work carries on where it stopped.',
+  )
   cleanup()
   // Alibaba's plan key with its quota used up: when it comes back, and where to see what is left.
   const usedUp = 'model server returned 429: Your token-plan quota has been exhausted.'
@@ -264,7 +267,7 @@ test('a failed turn says the one thing to do about it under why it failed; where
       })}
     />,
   )
-  expect(screen.getByRole('alert')).toHaveTextContent(
+  expect(screen.getByRole('status')).toHaveTextContent(
     /Plan quota used up – it comes back at the start of its next subscription month, or with a usage bundle\./,
   )
   expect(screen.getByRole('link', { name: "See what is left in Alibaba's console" })).toHaveAttribute(
@@ -274,21 +277,6 @@ test('a failed turn says the one thing to do about it under why it failed; where
   cleanup()
   failed('something nobody knows')
   expect(screen.getByRole('alert')).toHaveTextContent(/^Run failedsomething nobody knows$/)
-})
-
-test('a turn whose lead ran out of credit says so in plain words, before the provider’s own', () => {
-  const error = 'model server returned 400: Your credit balance is too low'
-  render(
-    <MessageList
-      {...handlers}
-      state={convState({
-        runs: [run('r', 'failed', { error })],
-        agents: [agent('r', 'failed', { provider_name: 'Paid', failure: 'credits_exhausted', error })],
-        messages: [userMessage('r', 'do it')],
-      })}
-    />,
-  )
-  expect(screen.getByText(`Paid: out of credits. ${error}`)).toBeInTheDocument()
 })
 
 test('tool calls sit under the step that made them; a step with only tools shows no empty bubble', () => {

@@ -96,7 +96,8 @@ A thin bar over every page. From the left:
   open chat's own state, how many other chats wait for you, with the same button; the
   answer's tokens, how many of them were only the chat read again from the cache, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
-  shows what was read last.
+  shows what was read last. "Keeping this computer awake" there means that the computer does not fall asleep by itself while the
+  work goes on ([the switch](../settings.md#how-agents-work)).
 - **Stop**, while anything runs; **Resume**, while everything is held.
 - **[The bell](#the-bell)**, from the first note on, and **Help**.
 
@@ -379,7 +380,8 @@ starts does not move the canvas away from what you look at.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged stays as far from the Orchestrator's box as you put it, either way.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files. It stays there, as far from the
-  Orchestrator's box as you put it, also after a reload; **Undo** at the top right puts it back. A box that would come to stand on it moves aside.
+  Orchestrator's box as you put it, also after a reload; **Undo** at the top right puts it back. A box that would come to stand on it moves aside,
+  and so does a group, with what is in it, or a note.
 - **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
   zoomed the view, it stays where you put it.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
@@ -519,7 +521,7 @@ again, so a long job costs nothing more for it, and no model writes the numbers.
 
 #### The work's own boxes { #arrange-the-work }
 
-"Arrange the work by how it stands": the Orchestrator makes groups that fill themselves, such as **Waiting**, **Working** and
+Say "On Canvas, group the work by how it stands": the Orchestrator makes groups that fill themselves, such as **Waiting**, **Working** and
 **Done**. Each step, or each agent where a request has no list of steps, stands in the group of its state, and moves to the
 next by itself as it begins and ends. In **Done** is also what failed or was stopped; the box says so. A step left out stays on the map.
 

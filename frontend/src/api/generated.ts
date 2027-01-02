@@ -1575,6 +1575,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/keep-awake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keep Awake
+         * @description Whether this computer is kept awake while agents work, and whether it can be.
+         */
+        get: operations["keep_awake_api_keep_awake_get"];
+        /**
+         * Set Keep Awake
+         * @description Turn that on or off, at once.
+         */
+        put: operations["set_keep_awake_api_keep_awake_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge-learner": {
         parameters: {
             query?: never;
@@ -5445,6 +5469,7 @@ export interface components {
             job?: string | null;
             /** Last Event At */
             last_event_at: string | null;
+            left_full?: components["schemas"]["LeftFull"] | null;
             /** List Cost */
             list_cost: number | null;
             /** Mcp */
@@ -8161,6 +8186,8 @@ export interface components {
          *     chat have not ended - and, while it holds, the turns it stopped.
          */
         HoldOut: {
+            /** Awake */
+            awake: boolean;
             /** Held */
             held: boolean;
             /** Running */
@@ -8339,6 +8366,24 @@ export interface components {
              * @default
              */
             why: string;
+        };
+        /**
+         * KeepAwake
+         * @description Whether this computer is kept awake while agents work (`app.awake`).
+         */
+        KeepAwake: {
+            /** Keep Awake */
+            keep_awake: boolean;
+        };
+        /**
+         * KeepAwakeOut
+         * @description And whether this system lets KOLONİ do it.
+         */
+        KeepAwakeOut: {
+            /** Can */
+            can: boolean;
+            /** Keep Awake */
+            keep_awake: boolean;
         };
         /**
          * KeptCopyOut
@@ -8638,6 +8683,16 @@ export interface components {
             topic: string;
             /** Undo */
             undo: boolean;
+        };
+        /**
+         * LeftFull
+         * @description The plan an agent left at its limit, and when it is back (None: not known).
+         */
+        LeftFull: {
+            /** Provider */
+            provider: string;
+            /** Resets At */
+            resets_at: string | null;
         };
         /** LimitCredits */
         LimitCredits: {
@@ -14945,6 +15000,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JudgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_awake_api_keep_awake_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepAwakeOut"];
+                };
+            };
+        };
+    };
+    set_keep_awake_api_keep_awake_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepAwake"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepAwakeOut"];
                 };
             };
             /** @description Validation Error */

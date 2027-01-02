@@ -204,6 +204,25 @@ test('with all its steps in groups the map is the message, the Orchestrator and 
   expect(boxSize(step, {}, true)).toEqual(mapSize(step))
 })
 
+test('with all the steps of a group folded away the rest of the map stands where it stood', () => {
+  const ship = (fold: boolean): CanvasThing[] => [
+    group('ship', { fold }),
+    ...[1, 2, 3].map(n => ({ id: `step:w:${n}`, in: 'ship' })),
+  ]
+  const steps = [row(1, 'completed'), row(2, 'completed'), row(3, 'completed')]
+  for (const points of [[{ point: 'It runs', met: true }], undefined]) {
+    const state = planWork([shows(steps, points)])
+    const graph = mapOf(state)
+    const laid = (fold: boolean) => {
+      const boxes = boxesIn(graph.nodes, ship(fold), state.agents, NONE)
+      const { nodes, edges } = onMap(asPut(graph, ship(fold).slice(1), boxes, NONE), boxes)
+      return layoutGraph(nodes, edges, 'down').positions
+    }
+    expect(Object.keys(laid(true))).toHaveLength(points ? 3 : 2)
+    expect(laid(true)).toEqual(laid(false))
+  }
+})
+
 test('what is kept of a box let go of: a place on the map, one in a group, or none', () => {
   const [step] = mapOf(work([row(1), row(2), row(3)])).nodes.filter(node => node.kind === 'step')
   const drop = (to: [number, number], more: Partial<Parameters<typeof letGo>[2]> = {}) =>

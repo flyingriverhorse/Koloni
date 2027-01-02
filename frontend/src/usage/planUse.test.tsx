@@ -170,6 +170,24 @@ test('a window at 90% or more is told as near its limit; a stale one, or one of 
   )
 })
 
+test('a window told of near its limit is told of again once it is used up', async () => {
+  const five = { name: null, minutes: 300, resets_at: '2026-10-25T18:10:00Z', stale: false }
+  const keys = new Set<string>()
+  for (const used_percent of [90, 100]) {
+    const { unmount } = render(
+      <PlanUse
+        providers={providers}
+        onLimits={() => Promise.resolve(reading([{ ...five, used_percent }]))}
+        every={60000}
+        onOpen={() => {}}
+        onNear={near => near.slice(0, 1).forEach(one => keys.add(one.key))}
+      />,
+    )
+    await waitFor(() => expect(keys.size).toBe(used_percent === 90 ? 1 : 2))
+    unmount()
+  }
+})
+
 test('a window used up is at its limit, no longer near it', () => {
   const week = { name: null, minutes: 10080, used_percent: 100, resets_at: null, stale: false }
   expect(nearWords('Codex', week)).toBe('Codex is at its limit: 0% left of the week')

@@ -47,6 +47,7 @@ export function OpenedSettings({
 /** What a new KOLONİ's server answers for what Settings reads beside `/settings`. */
 const NEW: Record<string, unknown> = {
   '/answer-in': { answer_in: null },
+  '/keep-awake': { keep_awake: true, can: true },
   '/compaction': { compact_at: 75 },
   '/advisor': { provider_id: null, model_id: null, choices: [] },
   '/advisor/asks': { asks_most: 3 },

@@ -18,7 +18,8 @@ from app.workspace.views import made_here
 def as_on_disk(session: Session, run_id: str, went: dict) -> dict:
     """`went` - a turn's files in the project as its records count them (`merge._went_in`) -
     without each that is now, on disk, as it was before the turn: a command put it back, on no
-    record, and nothing of the turn stands there (the line where its work is says so)."""
+    record, and nothing of the turn stands there (the line where its work is says so). One that a
+    command deleted after the turn changed it is "deleted"."""
     run = session.get(Run, run_id)
     conversation = session.get(Conversation, run.conversation_id) if run is not None else None
     project = project_of(session, conversation) if conversation is not None else None
@@ -31,15 +32,16 @@ def as_on_disk(session: Session, run_id: str, went: dict) -> dict:
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
         first.setdefault(one.path, one)
-    root = project.root_path
-    return {
-        path: how
-        for path, how in went.items()
-        if path not in first
-        or first[path].after_from
-        or _text(root, path)
-        != (None if first[path].kind == "create" else first[path].before_content)
-    }
+    now = {}
+    for path, how in went.items():
+        one = first.get(path)
+        if one is not None and not one.after_from:
+            text = _text(project.root_path, path)
+            if text == (None if one.kind == "create" else one.before_content):
+                continue
+            how = "deleted" if text is None else how
+        now[path] = how
+    return now
 
 
 def made_on_disk(session: Session, run_id: str, named: Collection[str]) -> list[str]:
