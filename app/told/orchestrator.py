@@ -121,6 +121,11 @@ STEPS_SO_FAR = (
     "First bring it up to date with update_plan, by what the reports show: the same list, the done "
     "ones marked completed. Keep it so while you go on."
 )
+# ...and in one that goes on after a plan's limit, beside `LIMIT_OVER`.
+STEPS_LEFT = (
+    "Your own list of steps for this request, as it stood:\n{steps}\n"
+    "Keep to it: send the same list with update_plan, the done ones marked completed."
+)
 # ...and in an answer to what the user wrote while that request's agents work on (`work_joined`).
 STEPS_GO_ON = (
     "The user wrote while the work on your list of steps was going on:\n{steps}\n"
@@ -408,6 +413,19 @@ WOKEN = (
     "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
     "Say plainly what came back and what waits for the user."
 )
+
+# ...and where no report did: a plan's limit had cut the last answer short (`PlanWaitMixin`), and it
+# is back or the user pressed "Go on", maybe with another model. At most 350 characters each.
+_TAKE_UP = (
+    " First look at what is already there, so that nothing is done twice, then take the work up "
+    "where it stopped. What the user asked for is earlier in this chat: write in their language."
+)
+LIMIT_OVER = {
+    "back": "Nobody wrote to you now: your plan's limit cut your last answer short, and there is "
+    "room again." + _TAKE_UP,
+    "pressed": "The user wrote nothing new: they pressed Go on, as a plan's limit had cut the last "
+    "answer short. It may have been another model's." + _TAKE_UP,
+}
 
 # ...and where they turned down a plan of its request, or of the message after it.
 PLAN_REFUSED = (

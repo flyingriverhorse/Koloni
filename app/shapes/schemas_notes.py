@@ -52,6 +52,16 @@ class CiWatchOut(BaseModel):
     created_at: datetime
 
 
+class PlanWaitOut(BaseModel):
+    """What of a chat waits for its Orchestrator's plan, which starts by itself `at` its reset: the
+    answer `run_id` its limit cut short (`cut`), else reports for it."""
+
+    run_id: str
+    plan: str
+    at: datetime
+    cut: bool
+
+
 class MeasuredOut(BaseModel):
     """One thing measured of a way: its name, and the last line its command printed on the project
     before this round and on the way's branch - as it is, masked and cut; None: not measured."""

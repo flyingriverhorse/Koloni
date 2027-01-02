@@ -1,0 +1,418 @@
+"""An answer its Orchestrator's own plan cut short goes on by itself when the plan is back, or at
+the user's press (`app.agent.plan_wait`, `app.api.go_on`). No CLI, no network; the clock is moved."""
+
+import asyncio
+import json
+import time
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+import app.llm.limits
+from app.agent import plan_wait
+from app.db.models import Message, Run, now
+from app.llm.model_client import ModelUnavailable
+from app.told import orchestrator as told
+from tests.conftest import Gate
+from tests.fakes import ScriptedModel
+from tests.test_chat_flow import text
+from tests.test_claude_native import start
+from tests.test_limits import REJECTED, native_claude  # noqa: F401
+from tests.test_limits_scenarios import told_by_codex
+from tests.test_outlive_scenarios import until_true
+from tests.test_provider_limits_picks import reading
+from tests.test_spawn import begin, call, step
+from tests.test_take_in_scenarios import ready
+from tests.test_team import team  # noqa: F401  (a fixture)
+from tests.test_wake_scenarios import bg, settled
+
+pytestmark = pytest.mark.no_po
+LIMIT = ModelUnavailable("Codex reported an error: You've hit your usage limit.")
+PAGE = {"Origin": "http://127.0.0.1:8790"}
+LIST = {
+    "steps": [
+        {"step": "Read the letters", "status": "completed"},
+        {"step": "Write the answers", "status": "in_progress"},
+    ]
+}
+
+
+class Plan:
+    """A chat whose Orchestrator runs on Codex: what its plan says when asked, and the clock."""
+
+    def __init__(self, client, model, ids):
+        self.client, self.model, self.ids = client, model, ids
+        self.used, self.then, self.hours, self.credits = 100, None, 2.0, False
+        self.cid = self.run_id = ""
+
+    def says(self):
+        if self.used is None:
+            raise RuntimeError("it does not say")
+        used = self.used
+        if self.then is not None:  # (what it says from its next question on)
+            self.used = self.then
+        return told_by_codex(int(time.time() + self.hours * 3600), used, self.credits)
+
+    def snap(self):
+        return self.client.get(f"/api/conversations/{self.cid}").json()
+
+    def wait(self):
+        return self.snap()["plan_wait"]
+
+    def look(self, hours=0.0, monkeypatch=None):
+        """The wall clock's look, so many hours on."""
+        runner = self.client.app.state.runner
+        if monkeypatch is not None:
+            monkeypatch.setattr(plan_wait, "now", lambda: now() + timedelta(hours=hours))
+        self.client.portal.call(runner.look_at_waits)
+
+    def go_on(self, **body):
+        return self.client.post(f"{self.url}", json=body, headers=PAGE)
+
+    @property
+    def url(self):
+        return f"/api/conversations/{self.cid}/go-on"
+
+    def offers(self):
+        return self.client.get(self.url).json()
+
+    def lines(self):
+        return [one["content"] for one in self.snap()["messages"] if one["role"] == "koloni"]
+
+    def runs(self):
+        return [(one["status"], one["woken"]) for one in self.snap()["runs"]]
+
+
+@pytest.fixture
+def plan(team, monkeypatch, wait_run, project_dir):  # noqa: F811
+    def make(steps, used=100, hours=2.0, before=None, **chat):
+        client, local, _fast = team([])
+        ids = {name: one["id"] for name, one in team.providers.items()}
+        client.headers["Origin"] = PAGE["Origin"]
+        rows = {"models": [{"name": "astra", "tier": "strongest"}]}
+        assert client.patch(f"/api/providers/{ids['Codex']}", json=rows).status_code == 200
+        reading(client, ids["Codex"], 90)
+        model = ScriptedModel(steps, model_id="astra")
+        client.app.state.providers.named["Codex"] = model
+        one = Plan(client, model, ids)
+        one.used, one.hours, one.local = used, hours, local
+
+        async def app_server(executable, timeout, home=None):
+            return one.says()
+
+        monkeypatch.setattr(app.llm.limits, "app_server", app_server)
+        if before is not None:
+            before(one)
+        one.cid, one.run_id = begin(
+            client, project_dir, provider_id=ids["Codex"], model_id="astra", **chat
+        )
+        wait_run(client, one.cid, one.run_id)
+        settled(client, one.cid)
+        return one
+
+    return make
+
+
+def strong(one, name, kind="copilot_cli", **more):
+    """Another provider of the user's, with a model of their "Strongest"."""
+    body = {"name": name, "kind": kind, "for_agents": True, **more}
+    body["models"] = [{"name": f"{name.lower()}-best", "tier": "strongest"}]
+    made = one.client.post("/api/providers", json=body)
+    assert made.status_code == 201, made.text
+    return made.json()["id"]
+
+
+def full(one, used):
+    """Codex's plan: so much used, as last read and as it says when asked."""
+    one.used = used
+    reading(one.client, one.ids["Codex"], used, resets_in=timedelta(hours=2))
+    one.client.app.state.providers.limits._kept.clear()
+
+
+WORKED = [step(call("update_plan", LIST, "p1")), LIMIT]
+
+
+def test_the_cut_work_goes_on_once_when_the_plan_is_back(plan, monkeypatch):
+    one = plan([*WORKED, text("all written")])
+    wait = one.wait()
+    assert (wait["cut"], wait["run_id"], wait["plan"]) == (True, one.run_id, "Codex")
+    at = datetime.fromisoformat(wait["at"])
+    assert abs(at - datetime.now(UTC) - timedelta(hours=2)) < timedelta(minutes=5)
+    one.look()
+    assert len(one.runs()) == 1  # (not yet)
+    one.used = 3
+    one.look(2.2, monkeypatch)
+    one.look(2.3, monkeypatch)
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False), ("completed", True)]
+    snap = one.snap()
+    assert snap["plan_wait"] is None
+    assert snap["runs"][1]["woken_by"] == one.run_id
+    assert "Codex's plan is back, so the work goes on." in one.lines()
+    given = str(one.model.calls[-1])
+    assert "there is room again" in given
+    assert "Write the answers" in given
+    # Nobody's words: no message of the user's is in it.
+    with one.client.app.state.session_factory() as session:
+        rows = session.query(Message).filter(Message.run_id == snap["runs"][1]["id"]).all()
+        assert [row for row in rows if row.role == "user"] == []
+
+
+def test_still_full_it_waits_for_the_new_time(plan, monkeypatch):
+    one = plan(WORKED)
+    one.hours = 5.0
+    one.look(2.2, monkeypatch)
+    assert one.runs() == [("failed", False)]
+    later = datetime.fromisoformat(one.wait()["at"]) - datetime.now(UTC)
+    assert later > timedelta(hours=4)
+
+
+def test_still_full_for_more_than_a_day_it_waits_no_more(plan, monkeypatch):
+    one = plan(WORKED)
+    one.hours = 60.0
+    one.look(2.2, monkeypatch)
+    assert (one.wait(), one.runs()) == (None, [("failed", False)])
+
+
+def test_credits_are_no_room(plan, monkeypatch):
+    one = plan(WORKED)
+    one.hours, one.credits = 4.0, True
+    one.look(2.2, monkeypatch)
+    assert one.runs() == [("failed", False)]
+    assert one.wait() is not None
+
+
+def test_a_plan_that_does_not_say_is_tried_once(plan, monkeypatch):
+    one = plan([*WORKED, LIMIT])
+    one.used = None
+    one.look(2.2, monkeypatch)
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False), ("failed", True)]
+    assert one.wait() is None  # (it met the limit before any step: none more by itself)
+    one.look(9, monkeypatch)
+    assert len(one.runs()) == 2
+
+
+def test_one_that_did_some_work_first_waits_again(plan, monkeypatch):
+    one = plan([*WORKED, *WORKED])
+    one.used, one.then, one.hours = 10, 100, 5.0
+    one.look(2.2, monkeypatch)
+    until_true(lambda: one.runs() == [("failed", False), ("failed", True)], 10)
+    until_true(lambda: one.wait() is not None)
+    assert one.wait()["run_id"] == one.snap()["runs"][1]["id"]
+
+
+@pytest.mark.parametrize("hours", [30.0, None])
+def test_no_time_near_enough_none_is_waited_for(plan, hours, monkeypatch):
+    def unknown(one):
+        if hours is None:
+            one.used = None
+
+    one = plan(WORKED, hours=hours or 2.0, before=unknown)
+    if hours is not None:
+        assert one.wait() is None
+        assert one.offers()["same"] is False  # (it would only meet the limit again)
+        assert one.go_on().status_code == 409
+    else:  # (what was read before is all there is: 90% of it used)
+        assert one.wait() is None
+        assert one.offers()["same"] is True
+
+
+@pytest.mark.parametrize("how", ["cancel", "message", "stop", "archive", "model"])
+def test_what_ends_the_wait(plan, how, monkeypatch):
+    one = plan([*WORKED, text("to your message")])
+    assert one.wait() is not None
+    one.used = 3
+    if how == "cancel":
+        assert one.client.delete(one.url).status_code == 204
+    elif how == "message":
+        said = {"content": "how far is it?"}
+        one.client.post(f"/api/conversations/{one.cid}/messages", json=said)
+        settled(one.client, one.cid)
+    elif how == "stop":
+        assert one.client.post("/api/hold").status_code == 200
+    else:
+        body = {"archived": True} if how == "archive" else {"provider_id": one.ids["Fast"]}
+        assert one.client.patch(f"/api/conversations/{one.cid}", json=body).status_code == 200
+    before = one.runs()
+    assert one.wait() is None
+    one.look(3, monkeypatch)
+    assert one.runs() == before
+    assert not any(woken for _status, woken in before)
+
+
+def test_a_restart_forgets_the_wait_and_go_on_is_there(plan, monkeypatch):
+    one = plan([*WORKED, text("all written")])
+    one.client.app.state.runner._limit_waits.clear()  # (in memory alone)
+    one.look(3, monkeypatch)
+    assert one.runs() == [("failed", False)]
+    full(one, 3)
+    assert one.offers()["same"] is True
+    assert one.go_on().status_code == 204
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False), ("completed", True)]
+    assert "You pressed Go on." in one.lines()
+    assert "they pressed Go on" in str(one.model.calls[-1])
+
+
+def test_go_on_while_it_is_still_full_waits_again(plan):
+    one = plan(WORKED)
+    one.client.delete(one.url)
+    assert one.wait() is None
+    assert one.go_on().status_code == 204
+    assert one.wait()["cut"] is True
+    assert one.runs() == [("failed", False)]
+
+
+def test_go_on_with_another_model_changes_the_chats(plan):
+    one = plan(WORKED, before=lambda one: one.ids.update(Pilot=strong(one, "Pilot")))
+    pilot = ScriptedModel([text("taken up")], model_id="pilot-best")
+    one.client.app.state.providers.named["Pilot"] = pilot
+    first = one.offers()["first"]
+    assert first == {"provider_id": one.ids["Pilot"], "provider": "Pilot", "model": "pilot-best"}
+    refused = one.go_on(provider_id=one.ids["Pilot"], model="pilot-best", shown_level="full_auto")
+    assert refused.status_code == 204, refused.text
+    settled(one.client, one.cid)
+    snap = one.snap()
+    assert snap["conversation"]["provider_id"] == one.ids["Pilot"]
+    assert snap["conversation"]["model_id"] == "pilot-best"
+    assert (one.runs(), snap["plan_wait"]) == ([("failed", False), ("completed", True)], None)
+    assert "You went on with Pilot · pilot-best." in one.lines()
+    assert "Write the answers" in str(pilot.calls[0])
+
+
+def test_what_is_never_offered(plan):
+    def others(one):
+        one.ids["Codex two"] = strong(one, "Codex two", "codex_cli", sign_in="koloni")
+        one.ids["Full"] = strong(one, "Full")
+        reading(one.client, one.ids["Full"], 100, credits={"has_credits": True})
+        paid = {"base_url": "https://api.example.com/v1", "api_key": "sk-x"}
+        one.ids["Dear"] = strong(one, "Dear", "openai_compat", **paid)
+        tiers = [{"name": "haiku", "tier": "fast"}]
+        body = {"name": "Small", "kind": "claude_cli", "models": tiers}
+        one.ids["Small"] = one.client.post("/api/providers", json=body).json()["id"]
+
+    one = plan(WORKED, before=others)
+    offers = one.offers()
+    assert offers["first"] is None  # (no cheap one is put forward)
+    given = {row["provider_id"] for row in offers["more"]}
+    assert one.ids["Small"] in given
+    for name in ("Codex", "Codex two", "Full", "Dear", "Fast", "Paid Api"):
+        assert one.ids[name] not in given, name
+    for name in ("Codex two", "Full", "Dear"):
+        sent = one.go_on(provider_id=one.ids[name], model=f"{name.lower()}-best")
+        assert sent.status_code == 409, name
+    assert one.runs() == [("failed", False)]
+
+
+def test_a_press_is_the_pages_and_at_the_level_it_showed(plan):
+    one = plan(WORKED, mode="full_access")
+    for send in (one.client.post, one.client.delete):
+        extra = {"json": {}} if send == one.client.post else {}
+        assert send(one.url, headers={"Origin": "http://evil.example"}, **extra).status_code == 403
+    assert one.go_on(shown_level="full_auto").status_code == 409
+    assert one.runs() == [("failed", False)]
+
+
+def test_a_press_gives_no_leave(plan):
+    one = plan([*WORKED, text("all written")])
+    full(one, 3)
+    assert one.go_on().status_code == 204
+    settled(one.client, one.cid)
+    with one.client.app.state.session_factory() as session:
+        woken = session.get_one(Run, one.snap()["runs"][1]["id"])
+        assert (woken.by_user, woken.users_click, woken.woken) == (False, False, True)
+
+
+def test_another_failure_waits_for_nothing(plan):
+    one = plan([step(call("update_plan", LIST, "p1")), ModelUnavailable("Codex exited: boom")])
+    assert one.wait() is None
+    assert one.offers() == {"same": False, "first": None, "more": []}
+    assert one.go_on().status_code == 409
+
+
+def test_over_the_token_limit_it_does_not_go_on_and_says_so(plan, monkeypatch):
+    one = plan(WORKED)
+    one.used = 3
+    monkeypatch.setattr(one.client.app.state.runner, "_wake_bound", lambda *_: "its token limit")
+    one.look(2.2, monkeypatch)
+    assert one.runs() == [("failed", False)]
+    assert "The work did not go on by itself: it is over its token limit." in one.lines()
+
+
+def test_reports_that_found_the_plan_full_wake_it_then(plan, monkeypatch, wait_run, project_dir):
+    ready(project_dir)  # (a repository: its agent has a branch, and is not waited for)
+    gate = Gate()
+    one = plan([text("hello")])
+    # (an agent outlives the answer of an API model; then the chat goes to Codex, which is full)
+    lead = [step(bg("Coder", "do A", "s1")), text("at work")]
+    one.local.by_agent = {"Lead": lead, "Coder": [gate.step(text("A is fine"))]}
+    listed = one.client.get("/api/providers").json()
+    (local,) = [row["id"] for row in listed if row["name"] == "Local"]
+    chat = f"/api/conversations/{one.cid}"
+    one.client.patch(chat, json={"provider_id": local})
+    sent = one.client.post(f"{chat}/messages", json={"content": "do A"}).json()
+    wait_run(one.client, one.cid, sent["run"]["id"])
+    until_true(lambda: sent["run"]["id"] in one.client.app.state.runner._answer_over)
+    one.client.patch(chat, json={"provider_id": one.ids["Codex"], "model_id": "astra"})
+    full(one, 100)
+    one.model.steps = [text("read it")]
+    gate.release()
+    until_true(lambda: one.wait() is not None)
+    assert one.wait()["cut"] is False
+    assert any("They are read when it is back" in line for line in one.lines())
+    one.used = 3
+    one.look(2.2, monkeypatch)
+    until_true(lambda: one.runs()[2:] == [("completed", True)], 10)
+    assert "Codex's plan is back, so the work goes on." in one.lines()
+    assert "Message from Coder (" in str(one.model.calls[-1])
+    assert "there is room again" not in str(one.model.calls[-1])
+
+
+def test_it_is_looked_at_again_and_again(client, monkeypatch):
+    runner, looked = client.app.state.runner, []
+
+    async def look():
+        looked.append(1)
+
+    async def watch():
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(runner.watch_plans(), 0.3)
+
+    monkeypatch.setattr(plan_wait, "LOOK_SECONDS", 0.01)
+    monkeypatch.setattr(runner, "look_at_waits", look)
+    asyncio.run(watch())
+    assert len(looked) >= 2
+
+
+def test_what_is_told_stays_short():
+    assert all(len(one) <= 350 for one in told.LIMIT_OVER.values())
+
+
+def test_claude_code_natively_goes_on_after_its_limit(
+    native_claude,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    event = {"type": "rate_limit_event", "rate_limit_info": REJECTED}
+    client, claude = native_claude([{"emit": event}, {"fail": "You have hit your limit"}])
+
+    async def no_word(*_args, **_more):
+        raise RuntimeError("it does not say")
+
+    monkeypatch.setattr(app.llm.limits, "claude_usage", no_word)
+    cid, run_id = start(client, project_dir, claude, "full_auto")
+    wait_run(client, cid, run_id, timeout=30)
+    until_true(lambda: client.get(f"/api/conversations/{cid}").json()["plan_wait"])
+    script = {"record": str(tmp_path / "r2.json"), "script": [{"say": "all written"}]}
+    (tmp_path / "plan.json").write_text(json.dumps(script), encoding="utf-8")
+    monkeypatch.setattr(plan_wait, "now", lambda: now() + timedelta(hours=1, minutes=2))
+    client.portal.call(client.app.state.runner.look_at_waits)
+    snap = settled(client, cid, 30)
+    assert [(r["status"], r["woken"]) for r in snap["runs"]] == [
+        ("failed", False),
+        ("completed", True),
+    ]
+    assert "there is room again" in (tmp_path / "r2.json").read_text(encoding="utf-8")

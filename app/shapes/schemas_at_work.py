@@ -1,5 +1,5 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
-what is asked of its spoken answer) and a word to one agent (`TellIn`)."""
+what is asked of its spoken answer), a word to one agent (`TellIn`) and "Go on" (`GoOnIn`)."""
 
 from typing import Annotated, Any
 
@@ -92,6 +92,34 @@ class TellIn(BaseModel):
     # To the Orchestrator instead, about the agent - one whose CLI hears nothing while it
     # works (an agy that only reads).
     to_lead: bool = False
+
+
+class GoOnModel(BaseModel):
+    """A model that can take up work a plan's limit cut short."""
+
+    provider_id: str
+    provider: str
+    model: str
+
+
+class GoOnOut(BaseModel):
+    """What can take up the chat's newest answer, which its Orchestrator's plan cut short: the model
+    it has (`same`; still full, it is waited for), and others with room that cost nothing by what
+    they write - the `first` of the user's "Strongest", and `more`."""
+
+    same: bool
+    first: GoOnModel | None
+    more: list[GoOnModel]
+
+
+class GoOnIn(BaseModel):
+    """The user's "Go on": on that model, or with none named on the one the chat has."""
+
+    model_config = ConfigDict(extra="forbid")
+    provider_id: str | None = None
+    model: str | None = None
+    # The level the page's box showed (`MessageIn.shown_level`).
+    shown_level: PermissionMode | None = None
 
 
 class RunSpentOut(BaseModel):

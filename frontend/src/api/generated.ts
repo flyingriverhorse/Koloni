@@ -1098,6 +1098,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/go-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Offered
+         * @description What can take up the chat's newest answer, which its Orchestrator's plan cut short.
+         */
+        get: operations["offered_api_conversations__conversation_id__go_on_get"];
+        put?: never;
+        /**
+         * Go On
+         * @description The user's press: the work goes on now, on `provider_id`'s `model` - the chat's from then
+         *     on - or on the chat's own; where that one's plan is still full, the work waits for it again. No
+         *     words of theirs: it gives leave for nothing (`Run.woken`).
+         */
+        post: operations["go_on_api_conversations__conversation_id__go_on_post"];
+        /**
+         * Cancel
+         * @description The user's Cancel: nothing of the chat starts by itself when the plan is back.
+         */
+        delete: operations["cancel_api_conversations__conversation_id__go_on_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/looking": {
         parameters: {
             query?: never;
@@ -7948,6 +7978,43 @@ export interface components {
             /** Path */
             path: string;
         };
+        /**
+         * GoOnIn
+         * @description The user's "Go on": on that model, or with none named on the one the chat has.
+         */
+        GoOnIn: {
+            /** Model */
+            model?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
+            /** Shown Level */
+            shown_level?: ("full_auto" | "full_access") | null;
+        };
+        /**
+         * GoOnModel
+         * @description A model that can take up work a plan's limit cut short.
+         */
+        GoOnModel: {
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * GoOnOut
+         * @description What can take up the chat's newest answer, which its Orchestrator's plan cut short: the model
+         *     it has (`same`; still full, it is waited for), and others with room that cost nothing by what
+         *     they write - the `first` of the user's "Strongest", and `more`.
+         */
+        GoOnOut: {
+            first: components["schemas"]["GoOnModel"] | null;
+            /** More */
+            more: components["schemas"]["GoOnModel"][];
+            /** Same */
+            same: boolean;
+        };
         /** GoalIn */
         GoalIn: {
             /** Title */
@@ -10038,6 +10105,24 @@ export interface components {
             why?: string | null;
         };
         /**
+         * PlanWaitOut
+         * @description What of a chat waits for its Orchestrator's plan, which starts by itself `at` its reset: the
+         *     answer `run_id` its limit cut short (`cut`), else reports for it.
+         */
+        PlanWaitOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Cut */
+            cut: boolean;
+            /** Plan */
+            plan: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
          * PostMessageOut
          * @description What posting a message gives back: the stored `message` and the `run` it started or joined -
          *     `message` None where the words answered the Orchestrator's question of that run -, and
@@ -11515,6 +11600,7 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
+            plan_wait?: components["schemas"]["PlanWaitOut"] | null;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
             /** Runs */
@@ -14201,6 +14287,99 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offered_api_conversations__conversation_id__go_on_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoOnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_on_api_conversations__conversation_id__go_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_conversations__conversation_id__go_on_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
