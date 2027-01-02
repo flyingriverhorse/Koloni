@@ -128,7 +128,8 @@ def test_what_goes_takes_its_arrows_and_a_group_leaves_its_things_where_they_sto
         {"id": "a", "text": "x", "at": [True, 1]},
         {"id": "a", "text": "x", "at": [1, 10**9]},
         {"id": "a", "text": "x", "at": [1, 10**400]},
-        {"id": "a", "text": "x", "size": [10, 10]},
+        {"id": "a", "text": "x", "size": [10, 10**9]},
+        {"id": "a", "text": "x", "size": [math.nan, 90]},
         {"id": "a", "text": "x", "html": "<b>"},
     ],
 )
@@ -137,6 +138,59 @@ def test_one_bad_thing_refuses_all_of_a_change(drawn, bad):
     with pytest.raises(NotTaken):
         apply(drawn, put({"id": "good", "text": "x"}, bad, remove=["choice"]), "model")
     assert drawn == before
+
+
+def test_all_that_is_wrong_is_told_at_once_and_nothing_twice(drawn):
+    chart = {"file": "a.txt", "as": "pie", "y": "loss"}
+    with pytest.raises(NotTaken) as told:
+        apply(
+            drawn,
+            put(
+                {"id": "a", "text": 3, "html": "<b>", "at": [1]},
+                {"id": "c", "chart": chart},
+                {"id": "step:run1:3", "title": "Done", "mark": "yes"},
+                {"id": "line", "to": "gone"},
+                {"id": "b", "text": "x", "near": "a"},  # (`a` is refused itself: no second fault)
+                remove=["nobody"],
+            ),
+            "model",
+        )
+    faults = str(told.value).split("; ")
+    assert sorted(one.split(":")[0] for one in faults) == sorted(
+        ["a"] * 3 + ["c"] * 3 + ["step"] * 2 + ["line", "remove"]
+    ), faults
+
+
+def test_a_size_under_the_least_is_the_least():
+    now = apply({}, put({"id": "a", "text": "x", "size": [300, 20]}), "model")
+    assert now["a"]["size"] == [300, 80]
+
+
+def test_what_lies_over_another_is_known_where_both_have_a_place():
+    things = [
+        {"id": "story", "text": "x", "at": [0, 0], "size": [400, 300]},
+        {"id": "late", "text": "x", "at": [390, 290]},
+        {"id": "ship", "title": "S", "at": [300, 100], "size": [200, 200]},
+        {"id": "within", "text": "x", "in": "ship", "at": [20, 50]},
+        {"id": "beside", "text": "x", "near": "story"},
+        {"id": "clear", "text": "x", "at": [900, 0]},
+        {"id": "step:run1:3", "at": [0, 0]},
+    ]
+    now = apply({}, put(*things), "model")
+    assert canvas.over_each_other(now, [*now]) == [
+        ("ship", "story"),  # (a group under the rest, whichever was put first)
+        ("ship", "late"),
+        ("story", "late"),
+    ]
+    assert canvas.over_each_other(now, ["clear", "within", "beside"]) == []
+    # What it holds makes a group bigger; folded it is its title, and what is in it is not seen.
+    grown = apply(now, put({"id": "within", "at": [700, 50]}), "user")
+    assert canvas.over_each_other(grown, ["clear"]) == []
+    assert ("ship", "clear") in canvas.over_each_other(
+        apply(grown, put({"id": "clear", "at": [1000, 200]}), "user"), ["clear"]
+    )
+    shut = apply(now, put({"id": "ship", "fold": True, "at": [300, 310]}), "model")
+    assert canvas.over_each_other(shut, ["ship"]) == [("ship", "late")]
 
 
 @pytest.mark.parametrize("bad", [{"remove": ["nobody"]}, {"remove": "ship"}, {"remove": [["x"]]}])

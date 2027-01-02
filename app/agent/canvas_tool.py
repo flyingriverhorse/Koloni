@@ -76,6 +76,7 @@ FILLS = "fills itself with what is"
 READ_WHOLE = 40_000  # characters of texts a read gives whole; the rest by their first words
 FIRST_WORDS = 60
 MOST_PLACES = 12  # of one `show`
+MOST_PAIRS = 6  # that lie over each other, named in one answer
 MOST_SAID = 300  # characters of the sentence beside a place
 TAKEN = "The user is taken there; one who is busy has a button that goes there."
 NOBODY = "Nobody has the chat open, so nobody was taken there: say in your answer where to look."
@@ -83,18 +84,18 @@ NOBODY = "Nobody has the chat open, so nobody was taken there: say in your answe
 
 async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> str:
     """The tool. What it puts is kept in the call as it was taken: its secrets masked."""
+    faults = drawn.Faults()
     if other := args.keys() - {"put", "remove", "show"}:
-        other = ", ".join(sorted(other))
-        raise ToolError(f"canvas takes put, remove and show, not {other}.\n{WRITTEN}")
-    args = _headed(args)
+        faults.append(f"canvas takes put, remove and show, not {', '.join(sorted(other))}")
+    args = _headed({key: value for key, value in args.items() if key not in other})
     patch = {key: value for key, value in args.items() if value and key != "show"}
     show, seq, stops = args.get("show") or [], None, []
     with runner._factory() as session:
         was, boxes = drawn.standing(session, ctx.cid), _boxes(session, ctx.cid)
         before = _called(was.things if was else {}, boxes)
         left = _called(drawn.model_left(session, ctx.cid), boxes)
-        if patch or show:
-            seq, stops = _done(session, ctx, patch, show, boxes)
+        if patch or show or faults:
+            seq, stops = _done(session, ctx, patch, show, boxes, faults)
         row = drawn.standing(session, ctx.cid)
         things = _called(row.things if row else {}, boxes)
         things = {own: drawn.masked(one) for own, one in things.items()}
@@ -107,6 +108,7 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
             runner._set_call(ctx.cid, call_id, arguments=json.dumps(args, ensure_ascii=False))
             return _take(runner, ctx.cid, stops)
     put = [one["id"] for one in patch.get("put", ())]
+    facts = _facts(patch, things, put)
     reads = await asyncio.to_thread(_reads, runner, ctx.cid, put or [*things])
     things |= {own: things[own] | {"read": said} for own, said in reads.items()}
     if not patch:
@@ -125,7 +127,22 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         _offer(runner, ctx.cid, {own: things[own] for own in put if own not in before})
     taken_there = [_take(runner, ctx.cid, stops)] if show else []
     parts = ["Done; the user sees it." if seq else "That is how it stood already.", *taken_there]
-    return "\n".join([*parts, *_touched(things, before, left, put)])
+    return "\n".join([*parts, *facts, *_touched(things, before, left, put)])
+
+
+def _facts(patch: dict, things: dict[str, dict], put: list[str]) -> list[str]:
+    """What the call may not have meant, measured, and no refusal: a size made the least there is,
+    and what lies over what."""
+    facts = [
+        f"{one['id']}: its size is {things[one['id']]['size']}, {drawn.SIZES[0]} is the least."
+        for one in patch.get("put", ())
+        if one.get("size") and min(one["size"]) < drawn.SIZES[0]
+    ]
+    if pairs := drawn.over_each_other(things, put):
+        said = "; ".join(f"{low} lies under {top}" for low, top in pairs[:MOST_PAIRS])
+        more = len(pairs) - MOST_PAIRS
+        facts.append(f"Measured: {said}{f'; and {more} more such pairs' if more > 0 else ''}.")
+    return facts
 
 
 def _headed(args: dict) -> dict:
@@ -148,21 +165,41 @@ def _headed(args: dict) -> dict:
 
 
 def _done(
-    session: Session, ctx: Ctx, patch: dict, show: list, boxes: dict[str, str]
+    session: Session,
+    ctx: Ctx,
+    patch: dict,
+    show: list,
+    boxes: dict[str, str],
+    faults: drawn.Faults,
 ) -> tuple[int | None, list[dict]]:
     """The change saved - its number, None where it changes nothing - and the places to show. Each
-    place is looked at before anything is saved: where one is wrong, nothing is done."""
+    place is looked at before anything is saved: where one is wrong, nothing is done, and all that
+    is wrong (`faults`: known already) is told at once."""
     was = drawn.standing(session, ctx.cid)
+    then, stops = was.things if was else {}, []
     try:
-        meant = _meant(patch, boxes, ctx.root)
-        then = drawn.apply(was.things if was else {}, meant, "model")
-        stops = _stops(show, then, boxes, ctx.root)
+        meant = _meant(patch, boxes, ctx.root, faults)
+        before = len(faults)
+        with faults:
+            then = drawn.apply(then, meant, "model")
+        if len(faults) > before:  # (a place it would have put is no second fault)
+            then = then | _as_if(meant)
+        with faults:
+            stops = _stops(show, then, boxes, ctx.root)
+        faults.tell()
         return drawn.change(session, ctx.cid, meant, "model"), stops
     except drawn.NotTaken as exc:
         why = str(exc)
         for called, own in boxes.items():
             why = why.replace(own, called)
         raise ToolError(f"nothing was changed: {why}.\n{WRITTEN}") from None
+
+
+def _as_if(meant: dict) -> dict[str, dict]:
+    """What a refused change would have put, for the places it shows."""
+    put = meant.get("put")
+    named = [one for one in put if isinstance(one, dict)] if isinstance(put, list) else []
+    return {str(one.get("id")): {"from": ""} if "from" in one else {"text": ""} for one in named}
 
 
 def _touched(things: dict, before: dict, left: dict, put: list[str]) -> list[str]:
@@ -210,16 +247,20 @@ def _stops(
     in the chat - its Canvas, its agents and steps, its project's files."""
     if not isinstance(show, list) or len(show) > MOST_PLACES:
         raise drawn.NotTaken(f"show is a list of {MOST_PLACES} places at most")
-    stops = []
+    stops, faults = [], drawn.Faults()
     for one in show:
         own = one.get("id") if isinstance(one, dict) else None
         if not isinstance(own, str) or one.keys() - {"id", "say"}:
-            raise drawn.NotTaken("show: each place is an object with its id, and say")
+            faults.append("show: each place is an object with its id, and say")
+            continue
         say = one.get("say") or ""
         if not isinstance(say, str) or len(say) > MOST_SAID:
-            raise drawn.NotTaken(f"{own:.60}: say is one sentence, {MOST_SAID} characters at most")
-        place, name = _stop(own, things, boxes, root)
-        stops.append({"id": place, "say": masking.masked(" ".join(say.split())) or name})
+            faults.append(f"{own:.60}: say is one sentence, {MOST_SAID} characters at most")
+            say = ""
+        with faults:
+            place, name = _stop(own, things, boxes, root)
+            stops.append({"id": place, "say": masking.masked(" ".join(say.split())) or name})
+    faults.tell()
     return stops
 
 
@@ -353,8 +394,9 @@ def _in_project(own: str, chart: dict, root: str | None) -> dict:
     return chart | {"file": rel}
 
 
-def _meant(patch: dict, boxes: dict[str, str], root: str | None) -> dict:
-    """The change with the boxes of the work by their nodes' ids, a chart's file by its path."""
+def _meant(patch: dict, boxes: dict[str, str], root: str | None, faults: drawn.Faults) -> dict:
+    """The change with the boxes of the work by their nodes' ids, a chart's file by its path; what
+    has none of these goes on as it is, for its other faults."""
     if not isinstance(patch.get("put"), list):
         return patch
     put = []
@@ -363,11 +405,12 @@ def _meant(patch: dict, boxes: dict[str, str], root: str | None) -> dict:
         if isinstance(own, str) and ":" in own:
             if own not in boxes:
                 there = ", ".join(boxes) or "none yet"
-                raise drawn.NotTaken(f"the work has no box {own!r:.60}. Its boxes: {there}")
-            one = one | {"id": boxes[own]}
+                faults.append(f"the work has no box {own!r:.60}. Its boxes: {there}")
+            one = one | {"id": boxes.get(own) or re.sub(r"[^\w:.-]", "-", own)}
         chart = one.get("chart") if isinstance(one, dict) else None
         if isinstance(chart, dict) and isinstance(chart.get("file"), str):
-            one = one | {"chart": _in_project(str(own), chart, root)}
+            with faults:
+                one = one | {"chart": _in_project(str(own), chart, root)}
         put.append(one)
     return patch | {"put": put}
 
