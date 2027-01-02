@@ -513,7 +513,13 @@ def create_app(
         seed_providers(session, settings, which)
     # No docs or schema served: they are outside /api, where no key is asked.
     app = FastAPI(
-        title="KOLONİ", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+        title="KOLONİ",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # No request is reported to a collector, whatever OTEL_ variables the environment has.
+        telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
     )
     app.state.page_key = settings.page_key or page_keys.at_start(settings.runtime_root)
     # Innermost of the three: its refusal has NoFrame's headers; a wrong host is told so first.
