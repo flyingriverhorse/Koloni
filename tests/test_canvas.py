@@ -159,7 +159,7 @@ def test_a_secret_is_masked_and_a_table_keeps_its_lines():
     table = (
         f"| Key | Of |\n|---|---|\n| {KEY} | the shop |\n\n```mermaid\nflowchart LR\n  A --> B\n```"
     )
-    now = apply({}, put({"id": "a", "text": table}, {"id": "b", "title": f"x\n{KEY}"}), "user")
+    now = apply({}, put({"id": "a", "text": table}, {"id": "b", "title": f"x\n{KEY}"}), "model")
     assert KEY not in str(now) and now["a"]["text"] == table.replace(KEY, "***")
     assert now["b"]["title"] == "x ***"
 
@@ -169,13 +169,13 @@ def test_a_secret_is_masked_and_a_table_keeps_its_lines():
 )
 @pytest.mark.parametrize("line", ["\n", "\r\n", "\n  "])
 def test_a_secret_on_the_line_after_its_name_is_masked_too(before, line):
-    now = apply({}, put({"id": "a", "text": f"{before}{line}tr0ub4dorandthree\nmore"}), "user")
+    now = apply({}, put({"id": "a", "text": f"{before}{line}tr0ub4dorandthree\nmore"}), "model")
     assert now["a"]["text"] == f"{before}{line}***\nmore"
 
 
 def test_what_follows_a_name_is_left_where_it_is_no_value():
     for text in ("| Name | Secret:\n|------|-------|\n| a | b |", "The password:\n\nAnything goes"):
-        assert apply({}, put({"id": "a", "text": text}), "user")["a"]["text"] == text
+        assert apply({}, put({"id": "a", "text": text}), "model")["a"]["text"] == text
 
 
 def test_the_users_words_over_the_models_say_so_until_it_writes_them_anew():

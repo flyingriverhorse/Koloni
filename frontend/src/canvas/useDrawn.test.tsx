@@ -163,6 +163,7 @@ test('by the keys: picked, moved a little at a time, its words opened, taken off
   fireEvent.keyDown(box, { key: 'Backspace' })
   fireEvent.keyDown(box, { key: 'Escape' })
   expect(sent('PATCH')).toHaveLength(1)
+  await waitFor(() => expect(pick).toHaveFocus())
   fireEvent.keyDown(pick, { key: 'Delete' })
   await waitFor(() => expect(node('drawn:pick')).toBeNull())
   expect(sent('PATCH')[1].body).toMatchObject({ remove: ['pick'] })

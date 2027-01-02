@@ -97,6 +97,8 @@ def _put(now: dict[str, dict], given: object, by: str) -> None:
     was = now.get(own, {})
     one = {key: value for key, value in was.items() if key not in said}
     one |= {key: _value(own, key, value) for key, value in said.items() if value is not None}
+    if by == "model":  # (the user's own words stay as typed; the model is shown them `masked`)
+        one = masked(one)
     # The newest word on where it stands holds: beside another or in a group, or a place.
     if said.keys() & {"in", "near"} and "at" not in said:
         one.pop("at", None)
@@ -126,7 +128,7 @@ def _is_one_kind(own: str, one: dict) -> None:
 
 
 def _value(own: str, key: str, value: object):
-    """A field's value as it is kept: words with their secrets masked."""
+    """A field's value as it is kept."""
     if key == "at":
         return _pair(own, key, value, -FARTHEST, FARTHEST)
     if key == "size":
@@ -136,9 +138,13 @@ def _value(own: str, key: str, value: object):
     most = {"text": MOST_TEXT, "title": MOST_TITLE}.get(key, MOST_TITLE)
     if len(value) > most:
         raise NotTaken(f"{own}: {key} has {len(value):,} characters, {most:,} at most")
-    if key == "text":
-        return masking.masked_lines(value).strip("\r\n") or "***"
-    return masking.masked(value) or "***" if key == "title" else value
+    return value.strip("\r\n") if key == "text" else value
+
+
+def masked(one: dict) -> dict:
+    """A thing with the secrets in its words masked."""
+    how = {"text": masking.masked_lines, "title": masking.masked}
+    return one | {key: how[key](one[key]) or "***" for key in how.keys() & one.keys()}
 
 
 def _pair(own: str, key: str, value: object, least: int, most: int) -> list[int]:

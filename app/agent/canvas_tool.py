@@ -47,7 +47,7 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
             except drawn.NotTaken as exc:
                 raise ToolError(f"nothing was changed: {exc}.\n{WRITTEN}") from None
         row = drawn.standing(session, ctx.cid)
-        things = row.things if row else {}
+        things = {own: drawn.masked(one) for own, one in (row.things if row else {}).items()}
     if not patch:
         return f"{said(things, READ_WHOLE)}\n\n{WRITTEN}"
     put = [one["id"] for one in patch.get("put", ())]

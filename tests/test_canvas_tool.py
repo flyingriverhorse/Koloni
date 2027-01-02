@@ -89,9 +89,14 @@ def test_the_orchestrator_draws_and_reads_what_the_user_did(drawn, wait_run):
     assert events.count("event: canvas.changed") == 1
 
     # The user writes one and moves another; the next answer is told that things are there, and
-    # reads whose they are.
-    moved = change(client, cid, put=[{"id": "mine", "text": "a\nb"}, {"id": "pick", "at": [9, 9]}])
+    # reads whose they are. What the user typed stays so, and the model alone is shown it masked.
+    moved = change(
+        client,
+        cid,
+        put=[{"id": "mine", "text": "a\nsecret: patience"}, {"id": "pick", "at": [9, 9]}],
+    )
     assert moved.status_code == 200 and moved.json()["seq"] == 2
+    assert "secret: patience" in json.dumps(read(client, cid))
     model.by_agent["Lead"][:0] = [draws("again")]
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"}).json()
     wait_run(client, cid, run["run"]["id"])
@@ -99,7 +104,7 @@ def test_the_orchestrator_draws_and_reads_what_the_user_did(drawn, wait_run):
     assert canvas_tool.HOLDS in first[0]["content"]
     assert all(canvas_tool.HOLDS not in sent[0]["content"] for sent in lead[:4])
     told = tool_result(last, "again")
-    assert "- mine: text (the user's):\n    a\n    b" in told
+    assert "- mine: text (the user's):\n    a\n    secret: ***" in told
     assert "- pick: text (the user placed it), at [9, 9]:\n" in told
 
 
