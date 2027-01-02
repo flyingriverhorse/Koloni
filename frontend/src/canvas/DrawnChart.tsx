@@ -69,10 +69,11 @@ function Lines({ chart, rows }: Drawn) {
             <svg width="22" height="8" aria-hidden>
               <line x1="0" y1="4" x2="22" y2="4" strokeDasharray={DASHES[n]} />
             </svg>
-            {name} <b>{asSaid((at === null ? newest(rows, n) : row)?.[n + 1])}</b>
+            <span className="chart-name">{name}</span>{' '}
+            <b>{asSaid((at === null ? newest(rows, n) : row)?.[n + 1] ?? '–')}</b>
           </span>
         ))}
-        {at !== null && <span className="muted">{rowName(chart, row)}</span>}
+        <span className="chart-row muted">{at === null ? 'Newest numbers' : rowName(chart, row)}</span>
       </div>
       <div
         role="slider"

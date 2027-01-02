@@ -44,16 +44,34 @@
   --line: var(--line-4);
 }
 
+/* (As high whatever row is read: the chart would jump under the pointer.) */
 .chart-key {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 2px 14px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
-.chart-key svg {
-  margin-right: 4px;
-  vertical-align: middle;
+.chart-key > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.chart-key :is(svg, b) {
+  flex: none;
+}
+
+.chart-name,
+.chart-key > .chart-row {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-key > .chart-row {
+  display: block;
+  grid-column: 1 / -1;
 }
 
 .chart-key b,

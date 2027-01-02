@@ -35,7 +35,8 @@ yourself. The file is the job's own: its program adds a row each round and flush
 cell where it has no number), CSV or TSV with the columns' names first, or JSONL, 5 MB at most. \
 Give its path in the project: the working copies of your agents are looked in too, so tell the \
 agent that path. "as": "line", at most 4 of y; "bars", one y, a bar for each of the last 24 rows, \
-named by x; "numbers", the last of each y; "table", the last 12 rows. With no x, rows are numbered.
+named by x (for counts that change, its program writes the whole file anew); "numbers", the \
+last of each y; "table", the last 12 rows. With no x, rows are numbered.
 - a group: {"id": "shipping", "title": "Shipping"}. A text goes in it with "in": "shipping".
 - an arrow: {"id": "a1", "from": "offers", "to": "choice"}.
 - a group that fills itself: {"id": "over", "title": "Done", "holds": "done"}. KOLONİ puts the \

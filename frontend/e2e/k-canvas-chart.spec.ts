@@ -42,6 +42,7 @@ test('a chart draws its file as it grows: not there yet, a gap, a line half writ
   const stood = await box.boundingBox()
   await rows.locator('svg').hover({ position: { x: 60, y: 60 } })
   await expect(box.locator('.chart-key')).toContainText('round 1')
+  expect(await box.boundingBox()).toEqual(stood)
   await page.mouse.move(5, 5)
   await rows.focus()
   await rows.press('ArrowLeft')

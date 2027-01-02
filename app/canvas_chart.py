@@ -95,7 +95,9 @@ def look(
 
 def last_look(runner: "AgentRunner", cid: str, owner: str) -> None:
     """The chat's charts read once more, before this agent's working copy goes. (On the event loop:
-    nothing is read where no chart is, or no file is newer.)"""
+    nothing is read where no chart is, or no file is newer.)
+    shortcut: a file near 5 MB holds every turn up for the second it takes; hand it to a thread if
+    that is felt."""
     try:
         with runner._factory() as session:
             row = canvas.standing(session, cid)

@@ -79,7 +79,7 @@ test('a line chart says each point, its gaps and where it is from, to eyes and t
   expect(slider(node)).toHaveAttribute('aria-valuetext', 'epoch 2: train 0.5, held_out 0.7')
   fireEvent.keyDown(slider(node), { key: 'Home' })
   expect(slider(node)).toHaveAttribute('aria-valuetext', 'epoch 1: train 0.9, held_out no number')
-  expect(node.querySelector('.chart-key')).toHaveTextContent('held_out no numberepoch 1')
+  expect(node.querySelector('.chart-key')).toHaveTextContent('held_out –epoch 1')
   // It has no words to write in.
   fireEvent.doubleClick(node.querySelector('.drawn-chart')!)
   fireEvent.keyDown(node, { key: 'F2' })
