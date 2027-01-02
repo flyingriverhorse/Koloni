@@ -27,7 +27,7 @@ def _tell_windows(state: int) -> int:
     thread's own: always called on the event loop's."""
     if sys.platform != "win32":
         return 0
-    return ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(state))
+    return ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(state))  # pyrefly: ignore[missing-attribute]  # (Windows only)
 
 
 _start = subprocess.Popen  # (tests stand this and `_tell_windows` in)
