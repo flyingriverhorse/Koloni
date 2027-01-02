@@ -17,7 +17,7 @@ import {
   sidesOf,
 } from './drawn'
 import type { DrawnData } from './DrawnNodes'
-import type { Size } from './viewport'
+import type { Rect, Size } from './viewport'
 
 /** What of the Canvas is shown: the work and the drawings, or one of them. */
 export type Shown = 'both' | 'work' | 'drawings'
@@ -54,6 +54,11 @@ interface Draft {
 /** The button that adds a note: where the keys go on once a thing is gone. */
 export const ADD = 'drawn-add'
 const toAdd = () => document.querySelector<HTMLElement>(`.${ADD}`)?.focus({ preventScroll: true })
+
+const BAR = 44 // px, from the canvas's top to under Undo and the switch
+/** The part of the canvas something is fitted in: under Undo and the switch, where those are there. */
+export const underBar = (part: Rect): Rect =>
+  document.querySelector('.drawn-bar') ? { ...part, y: part.y + BAR, height: part.height - BAR } : part
 
 /** The corner of the drawings' area; it stands while one writes there, though the work beside it grows. */
 export function useCorner(beside: Point, writing: boolean): Point {

@@ -478,6 +478,8 @@ There are three things: a **text** (Markdown as in the chat, so tables, lists an
 around several, and an **arrow** between two. They stand right of the work, in an area of their own, and stay for the whole chat,
 whichever request is drawn.
 
+![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, Both, Work and Drawings at the top right](../images/canvas-drawings.png)
+
 - **Add a note**, among the canvas's buttons, opens an empty note. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
   drop it. An empty one is not kept.
 - **Change one**: double-click it, or click it and press **Edit**. **Delete** takes it off, and the arrows at it with it;
@@ -491,7 +493,7 @@ whichever request is drawn.
 
 When you and the Orchestrator change things at once, both changes stay. On the same thing the later one counts, but words you
 are writing are never taken from you. The Orchestrator can read the Canvas, and is told which things are yours and which you
-changed or moved. What looks like a secret is hidden before it is kept. A Canvas holds 200 things, a text 8,000 characters.
+changed or moved. What looks like a secret in your note is hidden from it; on your screen the note stays as you wrote it. A Canvas holds 200 things, a text 8,000 characters.
 
 ### An agent's window { #an-agents-window }
 

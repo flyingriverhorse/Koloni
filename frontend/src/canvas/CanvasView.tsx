@@ -30,7 +30,7 @@ import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
 import { besideWork, isDrawn } from './drawn'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
-import { useCorner, useDrawn } from './useDrawn'
+import { underBar, useCorner, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -569,7 +569,7 @@ export function CanvasView({
     return { ...node.internals.positionAbsolute, width: node.measured.width, height: node.measured.height }
   }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
-  const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
+  const roomIn = useCallback((stage: Size): Rect => underBar(freePart(stage, lyingOver(container.current, CHAT))), [])
   /** The nodes at work, taken together: kept in view as the stage changes; null while none is. On a map its steps at work,
    *  not their Orchestrator - of those too far apart to be read together the middle one: between them none is in view. */
   const running = useCallback((): Rect | null => {

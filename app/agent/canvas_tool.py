@@ -25,8 +25,9 @@ in the chat: tables, lists, a ```mermaid block for a flow. At most 8,000 charact
 - a group: {"id": "shipping", "title": "Shipping"}. A text goes in it with "in": "shipping".
 - an arrow: {"id": "a1", "from": "offers", "to": "choice"}.
 - Places: with none, KOLONİ sets things side by side in the order you put them. "near": "offers" \
-sets one right beside that one. Only where it matters: "at": [x, y], in pixels (in a group from \
-its corner), and "size": [width, height].
+sets one right beside that one. A text is made as big as its words need. Only where KOLONİ's \
+place or size will not do: "at": [x, y], in pixels (in a group from its corner), and "size": \
+[width, height].
 - To change a thing send its id and what changes; null takes a field away. An id is letters, \
 digits, - and _. "in", "near", "from" and "to" name things drawn here, never a step or an agent."""
 READ_WHOLE = 40_000  # characters of texts a read gives whole; the rest by their first words
