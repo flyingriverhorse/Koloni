@@ -105,14 +105,13 @@ def _files_of(session: Session, merges: list[str]) -> dict[str, list[dict]]:
     stay in the database: the page reads this every few seconds.)"""
     each = func.json_each(Merge.files).table_valued("value", "type")
     found: dict[str, list[dict]] = {}
+    # (each by its name: the row's type is not known of columns passed as `*`)
+    of_state, of_path, of_additions, of_deletions = (
+        func.json_extract(each.c.value, f"$.{name}")
+        for name in ("state", "path", "additions", "deletions")
+    )
     for merge_id, state, path, additions, deletions in session.execute(
-        select(
-            Merge.id,
-            *(
-                func.json_extract(each.c.value, f"$.{name}")
-                for name in ("state", "path", "additions", "deletions")
-            ),
-        )
+        select(Merge.id, of_state, of_path, of_additions, of_deletions)
         .join(each, true())
         .where(Merge.id.in_(merges), each.c.type == "object")
     ):

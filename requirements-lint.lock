@@ -12,7 +12,7 @@ annotated-types==0.8.0
     # via
     #   -c requirements-dev.lock
     #   pydantic
-anyio==4.14.2
+anyio==4.16.0
     # via
     #   -c requirements-dev.lock
     #   httpx
@@ -34,10 +34,6 @@ fastapi==0.141.1
     # via
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)
-greenlet==3.5.6
-    # via
-    #   -c requirements-dev.lock
-    #   sqlalchemy
 h11==0.16.0
     # via
     #   -c requirements-dev.lock
@@ -143,7 +139,7 @@ sherpa-onnx-core==2.0.4
     # via
     #   -c requirements-dev.lock
     #   sherpa-onnx
-sqlalchemy==2.0.52
+sqlalchemy==2.1.10
     # via
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)
@@ -175,7 +171,7 @@ typing-inspection==0.4.4
     #   -c requirements-dev.lock
     #   fastapi
     #   pydantic
-uvicorn==0.53.0
+uvicorn==0.54.0
     # via
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)

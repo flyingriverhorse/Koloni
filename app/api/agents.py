@@ -87,7 +87,7 @@ def handed(agent_id: str, session: Session = Depends(get_session)):
             .join(Run, Run.id == Agent.run_id)
             .join(Conversation, Conversation.id == Run.conversation_id)
             .where(Agent.id.in_(ids))
-        ).tuples()
+        )
     }
     return [
         {

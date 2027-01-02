@@ -419,7 +419,9 @@ def as_one_ran(session: Session, cid: str, root: Path, files: list[str]) -> bool
         made = [datetime.fromtimestamp(_made(root / one), UTC) for one in files]
     except (OSError, ValueError):
         return False
-    spans = [(start.replace(tzinfo=UTC), end.replace(tzinfo=UTC)) for start, end in ran]
+    spans = [
+        (start.replace(tzinfo=UTC), end.replace(tzinfo=UTC)) for start, end in ran if start and end
+    ]
     return all(any(start <= at <= end for start, end in spans) for at in made)
 
 

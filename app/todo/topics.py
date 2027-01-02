@@ -17,7 +17,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import Select, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Agent, Run, Topic
@@ -126,7 +126,7 @@ def one_line(text: str) -> str:
     return " ".join(word for word in (part.strip(JOINERS) for part in kept.split()) if word)
 
 
-def _in_order(query):
+def _in_order[S: Select](query: S) -> S:
     """`query` with its turns in the order they were made, oldest first."""
     return query.order_by(Run.created_at, literal_column("runs.rowid"))
 
