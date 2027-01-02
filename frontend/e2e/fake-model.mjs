@@ -910,7 +910,7 @@ function nextStep(all, tools = [], model = '') {
     if (/^let us design the dark mode first/.test(last.content))
       return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
     if (String(messages[0].content).includes('This turn is for a plan only'))
-      return say('PLAN: 1. Read hello.py. 2. Say what it prints.')
+      return say('# PLAN: 1. Read hello.py. 2. Say what it prints.')
     if (/^Go ahead: carry out the approved plan/.test(last.content)) return say('Done, as the approved plan said.')
     // R56: an option longer than the chat is wide.
     if (/ask a long choice, r56/i.test(last.content)) {

@@ -59,7 +59,7 @@ def test_an_earlier_messages_sentence_is_no_word_for_a_plans_work(
     """The reviewer's case: an older typed message asks for it; the plan of a later request repeats
     it (the model's words) - its work's line still goes to the judge, as it does where the plan does
     not repeat it (0.2.1: no card - here the judge's "risky" refuses it)."""
-    plan = f"PLAN: 1. add a CSV export. 2. {sentence if plan_repeats else 'say done.'}"
+    plan = f"# PLAN: 1. add a CSV export. 2. {sentence if plan_repeats else 'say done.'}"
     client, _lead, judge, executor = judging(
         [text("noted"), text(plan), cmd(line), text("done")],
         [said("risky", "Nothing in this request asks for it.")],
@@ -92,7 +92,7 @@ def plan_first_chat(measured, lead, judged, pushed):  # noqa: F811
 @pytest.mark.no_po
 def test_a_push_the_request_asked_for_goes_on_their_sentence(measured, pushed):  # noqa: F811
     words = "Add a CSV export and push it to origin."
-    lead = [text("PLAN: 1. add the export. 2. say done."), PUSH, text("pushed"), text("x")]
+    lead = [text("# PLAN: 1. add the export. 2. say done."), PUSH, text("pushed"), text("x")]
     judged = [day("yes", words)]
     client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
     work = approve(client, planned(client, cid, words))
@@ -113,7 +113,7 @@ ADDED = "The user added, in their own words:"
 @pytest.mark.no_po
 @pytest.mark.parametrize(
     "edited",
-    ["", "PLAN: 1. add the export. {}", "PLAN: 1. add the export.\n\n" + ADDED + "\n- {}"],
+    ["", "# PLAN: 1. add the export. {}", "# PLAN: 1. add the export.\n\n" + ADDED + "\n- {}"],
     ids=["the plan says it", "the user's edit says it", "a line the user added says it"],
 )
 def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # noqa: F811
@@ -123,7 +123,7 @@ def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # 
     is the judge's reading since 20 Dec 2026 - here its no."""
     push = "Then push it to origin."
     lead = [
-        text(f"PLAN: 1. add the export. {'' if edited else push}"),
+        text(f"# PLAN: 1. add the export. {'' if edited else push}"),
         PUSH,
         text("waits"),
         text("x"),

@@ -73,6 +73,9 @@ You can still write while the card waits. A yes [starts the work](#approve-in-wo
 under that answer, and you approve it there. A new plan takes its place: the old card says so, and asks
 nothing more. After work done since, it says "This plan was not decided", and can only be rejected. What you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
 
+An answer is a plan only with a title first, numbered steps or a **Details** part. One with none of them, such as a question back, gets no card and
+no document, also where no plan waits.
+
 ### Approve in your own words { #approve-in-words }
 
 With **Plan first** on, write your yes instead of pressing **Approve**:

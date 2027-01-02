@@ -1,4 +1,5 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
+import { atLimit } from '../agents/failure'
 import type { Agent, MergeFile, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
@@ -58,7 +59,8 @@ export interface Worker {
   until: string | null
   /** What it does now, or came to; `look`: at work, waiting for the user, over, or over before its end. */
   line: string
-  look: 'run' | 'asks' | 'done' | 'lost'
+  /** `limit`: its plan is full, so nothing broke and it is not red (`atLimit`). */
+  look: 'run' | 'asks' | 'done' | 'limit' | 'lost'
   /** How what it found stands, where `line` says that; and all its looks, where there was more than one. */
   found?: FoundLook
   looks?: string
@@ -704,7 +706,7 @@ function asWorker(of: Reading, agent: Agent, under: number): Worker {
         whys: found.whys,
       }),
     under,
-    look: asks ? 'asks' : works ? 'run' : over ? 'done' : 'lost',
+    look: asks ? 'asks' : works ? 'run' : over ? 'done' : atLimit(agent) ? 'limit' : 'lost',
   }
 }
 

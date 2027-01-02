@@ -35,6 +35,7 @@ test.each([
   'Best way: round 2 of 3 opened by the Orchestrator - why.',
   'Best way ended after round 1 of 3.',
   'Best way did not begin: the Orchestrator answered without opening any.',
+  'KOLONİ ended the command Orchestrator had left in the background, and the answer it kept open: nothing was printed or said for 15 minutes, and next to no processor time was used here.',
 ])('KOLONİ’s line stays in sight beside the fold: %s', line => {
   const state = done()
   const said: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }

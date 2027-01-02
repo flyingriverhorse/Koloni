@@ -76,7 +76,7 @@ for (const theme of ['light', 'dark'] as const)
 
     await card.getByRole('button', { name: 'Edit' }).click()
     const plan = card.getByRole('textbox', { name: 'Plan' })
-    await expect(plan).toHaveValue('PLAN: 1. Read hello.py. 2. Say what it prints.')
+    await expect(plan).toHaveValue('# PLAN: 1. Read hello.py. 2. Say what it prints.')
     await plan.fill('PLAN: 1. Read hello.py. 2. Say it in one line.')
     await card.getByRole('button', { name: 'Approve edited plan' }).click()
     await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()

@@ -382,7 +382,7 @@ def planner(codex, tmp_path):
     which is what writes a plan; `asked` holds the ones asked for it."""
 
     def make(off, said="The '{}' model is not supported when using Codex with a ChatGPT account."):
-        client, codex_id, _ = codex([text("The chat's own plan.")])
+        client, codex_id, _ = codex([text("# The chat's own plan.")])
         asked, providers = [], client.app.state.providers
         build = providers.client
 
@@ -395,7 +395,7 @@ def planner(codex, tmp_path):
             told = (
                 {"mode": "reported_error", "message": why, "warns": "agents.enabled is old.\n"}
                 if model in off
-                else {"answer": {"text": f"The plan of {model}.", "tool_calls": []}}
+                else {"answer": {"text": f"# The plan of {model}.", "tool_calls": []}}
             )
             plan = tmp_path / f"{model}.json"
             plan.write_text(json.dumps({"record": str(tmp_path / "r.json"), **told}), "utf-8")
@@ -423,7 +423,7 @@ def test_a_plan_is_written_by_the_next_strongest_model_the_account_has(
     client, codex_id, asked = planner(OFF)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
-    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The plan of gpt-6.1-terra.", True)
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("# The plan of gpt-6.1-terra.", True)
     assert asked == [*OFF, "gpt-6.1-terra"]
     assert (lead["provider_name"], lead["model_id"]) == ("Codex", "gpt-6.1-terra")
     assert "Not on this account's plan: gpt-6.1-sol." in lead["chosen_why"]
@@ -447,7 +447,7 @@ def test_with_no_strongest_model_left_the_chats_own_writes_the_plan(planner, wai
     client, _codex_id, asked = planner(NAMES)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
-    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("# The chat's own plan.", False)
     assert asked == list(NAMES) and lead["provider_name"] != "Codex"
     assert lead["paid"] is None  # (the user's own pick)
 

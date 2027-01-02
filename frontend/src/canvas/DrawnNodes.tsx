@@ -114,7 +114,14 @@ export function Around({ data, selected }: { data: DrawnData; selected?: boolean
         </span>
       </NodeToolbar>
       {selected && !data.open && !data.thing.fold && (
-        <NodeResizeControl minWidth={80} minHeight={80} maxWidth={4000} maxHeight={4000} className="drawn-corner" />
+        <NodeResizeControl
+          // (Smaller, a chart's numbers lie over each other.)
+          minWidth={data.thing.chart ? 240 : 80}
+          minHeight={data.thing.chart ? 180 : 80}
+          maxWidth={4000}
+          maxHeight={4000}
+          className="drawn-corner"
+        />
       )}
     </>
   )
