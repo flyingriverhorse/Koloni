@@ -6,7 +6,7 @@ import { useApp } from '../state/store'
 import { agent, convState, run } from '../test-fixtures'
 import { MergeCard } from './MergeCard'
 
-/** A card that the rest of the work waits for says so: it needs your yes, and what goes on then. */
+/** A card that the rest of the work waits for says so: what goes on once you put it in. */
 
 const BRANCH = {
   name: 'koloni/coder-3f2a91',
@@ -50,11 +50,11 @@ function shown(said: StepsAfter, merge = card(), status: 'completed' | 'running'
 const note = () => screen.queryByRole('note', { name: 'What goes on' })
 
 test.each([
-  [{ steps: 3, others: 0 }, 'Needs your yes. Then the remaining 3 steps go on.'],
-  [{ steps: 1, others: 0 }, 'Needs your yes. Then the remaining step goes on.'],
-  [{ steps: 3, others: 1 }, 'Needs your yes. Once the other card is put in too, the remaining 3 steps go on.'],
-  [{ steps: 1, others: 2 }, 'Needs your yes. Once the other 2 cards are put in too, the remaining step goes on.'],
-])('a card steps wait for asks for your yes: %o', async (said, words) => {
+  [{ steps: 3, others: 0 }, 'Put it in, and the remaining 3 steps go on.'],
+  [{ steps: 1, others: 0 }, 'Put it in, and the remaining step goes on.'],
+  [{ steps: 3, others: 1 }, 'Put this and the other card in, and the remaining 3 steps go on.'],
+  [{ steps: 1, others: 2 }, 'Put this and the other 2 cards in, and the remaining step goes on.'],
+])('a card steps wait for says what goes on: %o', async (said, words) => {
   const { get } = shown(said)
   await waitFor(() => expect(note()).toHaveTextContent(words))
   expect(get).toHaveBeenCalledWith('/conversations/c/go-on/after/g1')
@@ -67,7 +67,7 @@ test('on Work too, of a chat that is not open', async () => {
   useApp.setState({ conv: null, readyChats: { c: chat } })
   vi.spyOn(api, 'get').mockResolvedValue({ steps: 2, others: 0 })
   render(<MergeCard merge={merge} name="Coder" onDecide={vi.fn()} />)
-  await waitFor(() => expect(note()).toHaveTextContent('Needs your yes. Then the remaining 2 steps go on.'))
+  await waitFor(() => expect(note()).toHaveTextContent('Put it in, and the remaining 2 steps go on.'))
 })
 
 test('at the end of the work the card says nothing more', async () => {
@@ -87,7 +87,7 @@ test('nothing is asked while the work goes on, and it is once it rests', async (
   expect(note()).toBeNull()
 })
 
-test('a card that cannot go in yet does not ask for your yes', () => {
+test('a card that cannot go in yet does not say it', () => {
   const { get } = shown({ steps: 2, others: 0 }, card({ branch: { ...BRANCH, dirty: ['a.txt'] } }))
   expect(get).not.toHaveBeenCalled()
   expect(note()).toBeNull()

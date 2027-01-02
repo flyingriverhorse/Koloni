@@ -243,15 +243,18 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 The Orchestrator takes finished work in and goes on with its next steps by itself. So a card mostly stands at the end of
 the work. In the middle it comes only where the work needs you, such as when you said you want to look first. Then the
-card says it: "Needs your yes. Then the remaining 3 steps go on."
+card says it: "Put it in, and the remaining 3 steps go on."
 
 Press **Put it in** and the Orchestrator goes on by itself. You need not write. The chat says "You put Coder's work in"
-over its answer. Where several cards wait, it starts once, after you put in the last one.
+over its answer. Where several cards of that work wait, it starts once, after you put in the last one. The card counts
+them: "Put this and the other card in, and the remaining 3 steps go on." A card left from an older request holds nothing
+back. If an answer or an agent is still at work as you press, the steps go on once the chat is quiet.
 
 Nothing starts by itself where:
 
 - no step is left, or the Orchestrator showed no list of steps,
-- you stopped the work, or threw another card of it away,
+- you stopped the work, or wrote something else after your press,
+- you threw another card of it away. The chat says so, and how many steps are left,
 - you pressed **Open pull request**: that work is not in your folder yet,
 - the chat is archived, or **Stop everything** holds,
 - the token limit, the month's budget or the model's plan is used up. The chat says which.

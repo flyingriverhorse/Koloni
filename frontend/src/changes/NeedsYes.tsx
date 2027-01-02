@@ -31,15 +31,15 @@ function useStepsAfter(id: string): StepsAfter | null {
   return after && after.of === rests && after.said.steps > 0 ? after.said : null
 }
 
-/** On a card that the rest of the work waits for: that it needs your yes, and what goes on then. */
+/** On a card that the rest of the work waits for: what goes on once you put it in. */
 export function NeedsYes({ merge }: { merge: Merge }) {
   const after = useStepsAfter(merge.id)
   if (!after || !isKept(merge)) return null
   const { steps, others } = after
-  const first = others > 1 ? `Once the other ${others} cards are` : 'Once the other card is'
+  const rest = others > 1 ? `the other ${others} cards` : 'the other card'
   return (
     <div className="cmd-approval-note merge-note" role="note" aria-label="What goes on">
-      Needs your yes. {others > 0 ? `${first} put in too, the` : 'Then the'} remaining{' '}
+      Put {others > 0 ? `this and ${rest}` : 'it'} in, and the remaining{' '}
       {steps === 1 ? 'step goes' : `${steps} steps go`} on.
     </div>
   )
