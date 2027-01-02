@@ -40,7 +40,8 @@ router = APIRouter(prefix="/api", tags=["board"])
 _COUNTED: dict[str, tuple[tuple, dict]] = {}
 MOST_COUNTED = 200
 MOST_ASKED = 100  # a question's words as the bell and the chat list have them
-# Work cut short longer ago than a plan's longest window no longer counts as waiting for the user.
+# What is older - a question, work a plan's limit cut short - no longer waits for the user: the
+# longest window a plan has.
 STANDS = timedelta(days=7)
 
 
@@ -123,7 +124,7 @@ def _in_short(said: str) -> str:
 def _asked(session: Session, mine) -> dict[str, dict]:
     """By chat, the newest question its Orchestrator wrote in a message (tell_user) that the user
     has not answered: they wrote nothing there since, nor answered a card, nor stopped that answer.
-    Not of a chat put away."""
+    Not of a chat put away, nor an older one than `STANDS`."""
     later, its_run = aliased(Message), aliased(Run)
     wrote = select(later.id).where(
         later.conversation_id == Message.conversation_id,
@@ -146,6 +147,7 @@ def _asked(session: Session, mine) -> dict[str, dict]:
         .where(
             mine,
             Message.id.between(ASKED_USER, ASKED_USER + "~"),  # (by the key: no LIKE, no scan)
+            Message.created_at > now() - STANDS,
             Conversation.archived_at.is_(None),
             Run.status != "cancelled",
             ~wrote.exists(),
