@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Point, besideWork } from './drawn'
 import { type Layout, NODE_H, NODE_W } from './layout'
 import { REST_MS, useCorner, type useDrawn } from './useDrawn'
 import type { Rect, Size } from './viewport'
-import { anchorOf, isMovable, letGo, madeWay, putOnMap, saidOf } from './work'
+import { anchorOf, inWay, isMovable, letGo, madeWay, putOnMap, saidOf } from './work'
 
 /** A box of the work being moved: where it is now, as React Flow counts it; `rests`: it was let go of. */
 interface Moved {
@@ -26,19 +26,27 @@ interface Props {
 
 /** The user's hands on the boxes of the work: moved, each stays where it was put, or is in the group it was dropped on. */
 export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
-  const { records, spot, groupOver, keep } = drawings
+  const { records, boxes, spot, groupOver, keep } = drawings
   const [moved, setMoved] = useState<Moved | null>(null)
-  const kept = useMemo(
-    () => putOnMap(base, auto, records, id => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }),
-    [base, auto, records, sizes],
+  const sizeBy = useCallback(
+    (id: string): Size => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H },
+    [auto, sizes],
   )
+  const kept = useMemo(() => putOnMap(base, auto, records, sizeBy), [base, auto, records, sizeBy])
   // (Under the work nothing the user put on the map is counted: the groups do not stir as a box is taken out of one.)
   const counted = drawings.takesAll
     ? base.nodes.filter(node => !isMovable(node, state?.agents ?? []) || !saidOf(node, records)?.at)
     : base.nodes
   const way = madeWay(base.nodes, auto, records, kept)
   const corner = useCorner(besideWork(counted, way, sizes, drawings.takesAll), drawings.writing)
-  const inGroup = (id: string) => drawings.boxes.some(box => box.id === id)
+  // (For what is kept, not for what is being dragged: nothing jumps under the user's hand.)
+  drawings.makeWay(
+    useMemo(
+      () => inWay(base, auto, kept, { boxes, corner, sizeOf: sizeBy }),
+      [base, auto, kept, boxes, corner, sizeBy],
+    ),
+  )
+  const inGroup = (id: string) => boxes.some(box => box.id === id)
   /** Where a box that stands in a group is on the canvas, and how big; of any other nothing. */
   const rectOf = (id: string): Rect | undefined => {
     const rect = spot(id, corner)
@@ -50,7 +58,7 @@ export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
     const stood = spot(now.id, corner) ?? kept[now.id] ?? auto.positions[now.id]
     if (node && stood) {
       const own = saidOf(node, records)
-      const size = spot(now.id, corner) ?? auto.sizes[now.id] ?? sizes[now.id] ?? { width: NODE_W, height: NODE_H }
+      const size = spot(now.id, corner) ?? sizeBy(now.id)
       const over = { width: size.width, height: size.height, ...now.at }
       const group = isMovable(node, state?.agents ?? []) ? groupOver(over, corner) : undefined
       const put = letGo(node, now.at, { own, stood, group, anchor: anchorOf(base.nodes, auto) })
@@ -69,7 +77,7 @@ export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
   const puts = { ...kept }
   if (moved && !inGroup(moved.id)) puts[moved.id] = moved.at
   // (In a group, and the map keeps its place: its lines lead to where it is.)
-  for (const { id } of drawings.boxes) {
+  for (const { id } of boxes) {
     const rect = auto.positions[id] && rectOf(id)
     if (rect) puts[id] = { x: rect.x, y: rect.y }
   }

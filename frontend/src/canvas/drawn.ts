@@ -55,16 +55,20 @@ export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: num
 /** Somebody put it where it is - not only the page, which keeps the place of what was let stand (`laidNow`). */
 const isPut = (thing: CanvasThing) => !!thing.placed_by && !thing.near
 
-/** Those that share one corner: first where each was put, what only the page had there making way, then each `near` another right beside it, the rest in rows of at
- *  most `wide`. */
+/** Those that share one corner: first where each was put, what only the page had there making way, then each `near` another
+ *  right beside it, the rest in rows of at most `wide`. For what of the work stands among them (`work`) all make way. */
 function lay(
   things: CanvasThing[],
   sizeOf: (thing: CanvasThing) => Size,
   corner: Point,
   wide = ROW,
+  work: Rect[] = [],
 ): Map<string, Rect> {
   const placed = new Map<string, Rect>()
   const put = (thing: CanvasThing, at: Rect) => void placed.set(thing.id, at)
+  const taken = () => [...work, ...placed.values()]
+  // (And what was put, for what made way.)
+  const firm = [...work]
   // (A group that fills itself grows by itself: what the page had beside it goes aside, not the group.)
   const rank = (thing: CanvasThing) => (isPut(thing) ? 0 : thing.holds ? 1 : 2)
   for (const thing of things.filter(one => one.at).sort((a, b) => rank(a) - rank(b))) {
@@ -75,8 +79,10 @@ function lay(
       y: Math.max(thing.at![1], corner.y || -Infinity),
       ...size,
     }
-    const taken = [...placed.values()]
-    put(thing, !isPut(thing) && taken.some(one => overlap(one, at)) ? past(taken, at, size).at : at)
+    const makesWay = (isPut(thing) ? firm : taken()).some(one => overlap(one, at))
+    const stands = makesWay ? past(taken(), at, size).at : at
+    if (makesWay) firm.push(stands)
+    put(thing, stands)
   }
   let row = corner.y
   const begun = new Set<string>()
@@ -87,12 +93,11 @@ function lay(
     const target = things.find(one => one.id === thing.near)
     if (target) place(target)
     const beside = target && placed.get(target.id)
-    if (beside)
-      return put(thing, past([...placed.values()], { x: beside.x + beside.width + GAP, y: beside.y }, size).at)
-    let free = past([...placed.values()], { x: corner.x, y: row }, size)
+    if (beside) return put(thing, past(taken(), { x: beside.x + beside.width + GAP, y: beside.y }, size).at)
+    let free = past(taken(), { x: corner.x, y: row }, size)
     while (free.at.x > corner.x && free.at.x + size.width > corner.x + wide) {
       row = free.low
-      free = past([...placed.values()], { x: corner.x, y: row }, size)
+      free = past(taken(), { x: corner.x, y: row }, size)
     }
     put(thing, free.at)
   }
@@ -100,8 +105,13 @@ function lay(
   return placed
 }
 
-/** Where each text and group stands, and how big it is: a group at least as big as what it holds. */
-export function arrange(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size): Map<string, Rect> {
+/** Where each text and group stands, and how big it is: a group at least as big as what it holds. `work`: the boxes of the
+ *  work that were put among them. */
+export function arrange(
+  things: CanvasThing[],
+  sizeOf: (thing: CanvasThing) => Size,
+  work: Rect[] = [],
+): Map<string, Rect> {
   const boxes = things.filter(thing => !isArrow(thing))
   const groups = new Set(boxes.filter(isGroupOf).map(group => group.id))
   const inside = new Map<string, Rect>()
@@ -124,7 +134,7 @@ export function arrange(things: CanvasThing[], sizeOf: (thing: CanvasThing) => S
     })
   }
   const top = boxes.filter(thing => !groups.has(thing.in ?? ''))
-  return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }), ...inside])
+  return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }, ROW, work), ...inside])
 }
 
 /** Whether groups that fill themselves take in all the work, whatever it stands at: little is left on the map then. */
