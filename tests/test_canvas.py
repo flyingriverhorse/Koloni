@@ -145,6 +145,46 @@ def test_what_is_not_there_cannot_go(drawn, bad):
         apply(drawn, bad, "user")
 
 
+def test_a_box_of_the_work_is_placed_and_never_rewritten(drawn):
+    box = "step:run1:3"
+    now = apply(drawn, put({"id": box, "in": "ship", "at": [20, 200], "mark": True}), "model")
+    assert now[box] == {"in": "ship", "at": [20, 200], "mark": True, "placed_by": "model"}
+    # Out of the group by the user's hand: what was not said of it stays.
+    now = apply(now, put({"id": box, "in": None, "at": [5, 5]}), "user")
+    assert now[box] == {"at": [5, 5], "mark": True, "placed_by": "user"}
+    # A group that goes leaves the work's boxes to the map, not where the group stood.
+    held = apply(drawn, put({"id": box, "in": "ship", "at": [20, 200]}), "model")
+    assert box not in apply(held, {"remove": ["ship"]}, "user")
+    # Nothing said of it any more: no entry.
+    assert box not in apply(now, put({"id": box, "at": None, "mark": False}), "user")
+    for bad in (
+        {"id": box, "text": "done"},
+        {"id": box, "title": "Done"},
+        {"id": box, "near": "offers"},
+        {"id": box, "holds": "done"},
+        {"id": box, "mark": "yes"},
+        {"id": box, "in": "choice"},
+        {"id": "choice", "near": box},
+        {"id": "choice", "fold": True},
+        {"id": "ship", "holds": "broken"},
+        {"id": "a b:c", "at": [1, 1]},
+    ):
+        with pytest.raises(NotTaken):
+            apply(now, put(bad), "model")
+    with pytest.raises(NotTaken):
+        apply(now, {"remove": [box]}, "model")
+
+
+def test_a_group_that_fills_itself_takes_no_box_put_in_it(drawn):
+    now = apply(drawn, put({"id": "ship", "holds": "done", "fold": True}), "model")
+    assert (now["ship"]["holds"], now["ship"]["fold"]) == ("done", True)
+    with pytest.raises(NotTaken, match="takes in by itself what is done"):
+        apply(now, put({"id": "agent:a1", "in": "ship"}), "user")
+    now = apply(now, put({"id": "ship", "holds": None, "fold": False}), "user")
+    assert not now["ship"].keys() & {"holds", "fold"}
+    assert apply(now, put({"id": "agent:a1", "in": "ship"}), "user")["agent:a1"]["in"] == "ship"
+
+
 def test_the_canvas_has_an_end():
     many = [{"id": f"n{at}", "text": "x"} for at in range(200)]
     now = apply({}, put(*many), "model")

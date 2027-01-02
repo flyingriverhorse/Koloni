@@ -3,13 +3,14 @@
 import json
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app import canvas as drawn
+from app.agent.chain import answers_of
 from app.agent.ctx import Ctx
 from app.db.canvas_models import CanvasRevision
-from app.db.models import Run
+from app.db.models import Agent, Run, ToolCall
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -24,12 +25,25 @@ WRITTEN = """How a thing is written in `put`:
 in the chat: tables, lists, a ```mermaid block for a flow. At most 8,000 characters.
 - a group: {"id": "shipping", "title": "Shipping"}. A text goes in it with "in": "shipping".
 - an arrow: {"id": "a1", "from": "offers", "to": "choice"}.
+- a group that fills itself: {"id": "over", "title": "Done", "holds": "done"}. KOLONİ puts the \
+box of every step and agent that stands so in it, and moves it on as that changes: send it once, \
+and put no box in it. holds is "waiting" (not begun, or waits for the user), "working" or "done" \
+(one that failed or was stopped too: its box says so). To show the work by how it stands, one of \
+each.
+- a box of the work: {"id": "step:3", "in": "shipping"}; an agent's is "agent:Coder 2", but one \
+that works on a step stands in that step's box: name the step. Yours are only "in", "at" ([x, y] \
+from the Orchestrator's box, in a group from its corner), "fold": true and "mark": true. "in" and \
+"at" null: it goes back to its own place.
+- "fold": true on a group shows only its title, and of its boxes those at work or waiting for \
+the user.
 - Places: with none, KOLONİ sets things side by side in the order you put them. "near": "offers" \
 sets one right beside that one. A text is made as big as its words need. Only where KOLONİ's \
 place or size will not do: "at": [x, y], in pixels (in a group from its corner), and "size": \
 [width, height].
 - To change a thing send its id and what changes; null takes a field away. An id is letters, \
 digits, - and _. "in", "near", "from" and "to" name things drawn here, never a step or an agent."""
+# Of a group that fills itself, in its line.
+FILLS = "fills itself with what is"
 READ_WHOLE = 40_000  # characters of texts a read gives whole; the rest by their first words
 FIRST_WORDS = 60
 
@@ -39,22 +53,26 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
     if other := args.keys() - {"put", "remove"}:
         raise ToolError(f"canvas takes put and remove, not {', '.join(sorted(other))}.\n{WRITTEN}")
     with runner._factory() as session:
-        was, seq = drawn.standing(session, ctx.cid), None
-        before = was.things if was else {}
-        left = drawn.model_left(session, ctx.cid)
+        was, seq, boxes = drawn.standing(session, ctx.cid), None, _boxes(session, ctx.cid)
+        before = _called(was.things if was else {}, boxes)
+        left = _called(drawn.model_left(session, ctx.cid), boxes)
         if patch := {key: value for key, value in args.items() if value}:
             try:
-                seq = drawn.change(session, ctx.cid, patch, "model")
+                seq = drawn.change(session, ctx.cid, _meant(patch, boxes), "model")
             except drawn.NotTaken as exc:
-                raise ToolError(f"nothing was changed: {exc}.\n{WRITTEN}") from None
+                why = str(exc)
+                for called, own in boxes.items():
+                    why = why.replace(own, called)
+                raise ToolError(f"nothing was changed: {why}.\n{WRITTEN}") from None
         row = drawn.standing(session, ctx.cid)
-        things = {own: drawn.masked(one) for own, one in (row.things if row else {}).items()}
+        things = _called(row.things if row else {}, boxes)
+        things = {own: drawn.masked(one) for own, one in things.items()}
     if not patch:
         return f"{said(things, READ_WHOLE)}\n\n{WRITTEN}"
     put = [one["id"] for one in patch.get("put", ())]
     if put:
         taken = [
-            {key: things[one["id"]].get(key, value) for key, value in one.items()}
+            {key: things.get(one["id"], {}).get(key, value) for key, value in one.items()}
             for one in patch["put"]
         ]
         kept = json.dumps({**patch, "put": taken}, ensure_ascii=False)
@@ -76,6 +94,63 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         if gone:
             parts.append(f"{what}: {', '.join(sorted(gone))}.")
     return "\n".join(parts)
+
+
+def _boxes(session: Session, cid: str) -> dict[str, str]:
+    """What the Orchestrator calls each box of the work, and the id of its node on the page: the
+    steps of the chat's newest list (planMap.ts `stepId`) and its agents, of those of one name the
+    newest."""
+    rowid = literal_column("agents.rowid")
+    agents = select(Agent.name, Agent.role_name, Agent.id).join(Run, Run.id == Agent.run_id)
+    of_chat = agents.where(Run.conversation_id == cid, Agent.depth > 0).order_by(rowid)
+    boxes = {
+        f"agent:{name or role}": f"agent:{own}" for name, role, own in session.execute(of_chat)
+    }
+    lists = session.execute(
+        select(Run, ToolCall.arguments)
+        .join(ToolCall, ToolCall.run_id == Run.id)
+        .join(Agent, Agent.id == ToolCall.agent_id)
+        .where(
+            Run.conversation_id == cid,
+            Agent.depth == 0,
+            ToolCall.name == "update_plan",
+            ToolCall.status == "succeeded",
+        )
+        .order_by(literal_column("tool_calls.rowid").desc())
+    )
+    # (A plan that waits has its steps on its card.)
+    shown = next((one for one in lists if not (one[0].plan or one[0].plan_turn)), None)
+    steps = json.loads(shown[1])["steps"] if shown else []
+    # shortcut: an approved plan of one or two steps is drawn too (planMap.ts `drawn`), and its
+    # boxes have no name here; read the plan if that is missed.
+    if shown and len(steps) > 2:
+        head = answers_of(session, shown[0].id)[0]
+        boxes |= {f"step:{one['id']}": f"step:{head}:{one['id']}" for one in steps if "id" in one}
+    return boxes
+
+
+def _meant(patch: dict, boxes: dict[str, str]) -> dict:
+    """The change with the boxes of the work by their nodes' ids."""
+    if not isinstance(patch.get("put"), list):
+        return patch
+    put = []
+    for one in patch["put"]:
+        own = one.get("id") if isinstance(one, dict) else None
+        if isinstance(own, str) and ":" in own:
+            if own not in boxes:
+                there = ", ".join(boxes) or "none yet"
+                raise drawn.NotTaken(f"the work has no box {own!r:.60}. Its boxes: {there}")
+            one = one | {"id": boxes[own]}
+        put.append(one)
+    return patch | {"put": put}
+
+
+def _called(things: dict[str, dict], boxes: dict[str, str]) -> dict[str, dict]:
+    """The things as the Orchestrator calls them; of the work's boxes those it can name."""
+    names = {own: called for called, own in boxes.items()}
+    return {
+        names.get(own, own): one for own, one in things.items() if ":" not in own or own in names
+    }
 
 
 def _users(one: dict) -> dict:
@@ -108,10 +183,13 @@ def _line(own: str, one: dict, full: bool = False) -> str:
         )
         if one.get(key) == "user"
     ]
-    line = f"- {own}: {drawn.kind_of(one)}" + (f" ({'; '.join(theirs)})" if theirs else "")
+    kind = {"box": "box of the work"}.get(drawn.kind_of(one), drawn.kind_of(one))
+    line = f"- {own}: {kind}" + (f" ({'; '.join(theirs)})" if theirs else "")
     if "from" in one:
         line += f" {one['from']} → {one['to']}"
     line += "".join(f", {key} {one[key]}" for key in ("in", "near", "at", "size") if key in one)
+    line += f", {FILLS} {one['holds']}" if "holds" in one else ""
+    line += "".join(f", {key}ed" for key in ("fold", "mark") if key in one)
     first = " ".join((one.get("text") or one.get("title", "")).split())
     if full or not first:
         return line + (":" if full else "")

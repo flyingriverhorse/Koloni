@@ -1,5 +1,6 @@
 """What the Orchestrator and the user put on a chat's Canvas: text, groups and arrows between them,
-beside the map of the work, which KOLONİ draws from its records and nothing here touches.
+beside the map of the work, which KOLONİ draws from its records. Of a box of the work only where it
+stands is kept here, and whether it is folded or marked: what it says is the record's.
 
 `apply` is the one way anything of it changes, the tool's calls (`app.agent.canvas_tool`) and the
 page's (`app.api.canvas`) alike; each change is a row (`CanvasRevision`), and Undo and Redo are rows
@@ -25,6 +26,12 @@ SIZES = (80, 4_000)  # pixels
 KINDS = {"text": {"text"}, "group": {"title"}, "arrow": {"from", "to"}}
 _CONTENT = {"text", "title", "from", "to"}
 _PLACE = {"in", "near", "at", "size"}
+# What of a group is its alone: whose boxes it takes in by itself, as they stand; folded or not.
+_GROUP = {"holds", "fold"}
+HOLDS = ("waiting", "working", "done")
+# What can be said of a box of the work; its id is its node's on the page: "step:<turn>:3".
+_BOX = {"in", "at", "fold", "mark"}
+_BOX_ID = re.compile(r"[a-z]+(:[\w.-]{1,80}){1,4}")
 _OWN = {"by", "placed_by", "changed"}  # KOLONİ's alone: let go of wherever they come in
 _ID = re.compile(r"[\w-]{1,40}")
 
@@ -34,8 +41,8 @@ class NotTaken(ValueError):
 
 
 def kind_of(thing: dict) -> str:
-    """text, group or arrow."""
-    return next(kind for kind, fields in KINDS.items() if fields & thing.keys())
+    """text, group or arrow; box: one of the work's, of which nothing but its place is here."""
+    return next((kind for kind, fields in KINDS.items() if fields & thing.keys()), "box")
 
 
 def apply(things: dict[str, dict], patch: dict, by: str) -> dict[str, dict]:
@@ -52,7 +59,7 @@ def apply(things: dict[str, dict], patch: dict, by: str) -> dict[str, dict]:
     for one in _list(patch, "put"):
         _put(now, one, by)
     _holds_together(now)
-    if len(now) > MOST_THINGS:
+    if sum(kind_of(one) != "box" for one in now.values()) > MOST_THINGS:
         raise NotTaken(f"the Canvas holds {MOST_THINGS} things at most: remove what is over")
     if len(json.dumps(now, ensure_ascii=False)) > MOST_OF_ALL:
         raise NotTaken(f"the Canvas holds {MOST_OF_ALL:,} characters at most: remove what is over")
@@ -69,6 +76,8 @@ def _list(patch: dict, key: str) -> list:
 def _remove(now: dict[str, dict], gone: list) -> None:
     """Takes things off, and the arrows at them; what was in a group stays where it stood."""
     for own in gone:
+        if isinstance(own, str) and ":" in own:
+            raise NotTaken(f"{own} is of KOLONİ's record and stays: null gives up its place")
         if not isinstance(own, str) or own not in now:
             raise NotTaken(f"remove: nothing on the Canvas has the id {own!r}")
     for own in gone:
@@ -81,7 +90,9 @@ def _remove(now: dict[str, dict], gone: list) -> None:
             if one.get("in") == own:
                 del one["in"]
                 at = one.pop("at", None)
-                if at and "at" in was:
+                if kind_of(one) == "box":
+                    _keep_box(now, other, one)  # (back where the map has it)
+                elif at and "at" in was:
                     one["at"] = [at[0] + was["at"][0], at[1] + was["at"][1]]
 
 
@@ -89,14 +100,15 @@ def _put(now: dict[str, dict], given: object, by: str) -> None:
     if not isinstance(given, dict):
         raise NotTaken("put: each thing is an object with its id")
     own = given.get("id")
+    said = {key: value for key, value in given.items() if key not in {"id", *_OWN}}
+    if isinstance(own, str) and _BOX_ID.fullmatch(own):
+        return _put_box(now, own, said, by)
     if not isinstance(own, str) or not _ID.fullmatch(own):
         raise NotTaken(f"an id is 1 to 40 letters, digits, - or _, not {own!r:.60}")
-    said = {key: value for key, value in given.items() if key not in {"id", *_OWN}}
-    if other := said.keys() - _CONTENT - _PLACE:
+    if other := said.keys() - _CONTENT - _PLACE - _GROUP:
         raise NotTaken(f"{own}: there is no {', '.join(sorted(other))} here")
     was = now.get(own, {})
-    one = {key: value for key, value in was.items() if key not in said}
-    one |= {key: _value(own, key, value) for key, value in said.items() if value is not None}
+    one = _with(own, was, said)
     if by == "model":  # (the user's own words stay as typed; the model is shown them `masked`)
         one = masked(one)
     # The newest word on where it stands holds: beside another or in a group, or a place.
@@ -117,6 +129,38 @@ def _put(now: dict[str, dict], given: object, by: str) -> None:
     now[own] = one
 
 
+def _with(own: str, was: dict, said: dict) -> dict:
+    """What was, with what is said of it now: a field that is null, or no longer so, goes."""
+    now = {key: _value(own, key, value) for key, value in said.items() if value is not None}
+    kept = {key: value for key, value in was.items() if key not in said}
+    return kept | {key: value for key, value in now.items() if value is not False}
+
+
+def _put_box(now: dict[str, dict], own: str, said: dict, by: str) -> None:
+    """Where a box of the work stands, or how: nothing of what it says."""
+    if other := said.keys() - _BOX:
+        raise NotTaken(
+            f"{own}: what it says is KOLONİ's record, which nobody rewrites. Only "
+            f"{', '.join(sorted(_BOX))} can be set, not {', '.join(sorted(other))}"
+        )
+    was = now.get(own, {})
+    one = _with(own, was, said)
+    if "in" in said and "at" not in said:
+        one.pop("at", None)
+    if any(one.get(key) != was.get(key) for key in ("in", "at")):
+        one["placed_by"] = by
+    _keep_box(now, own, one)
+
+
+def _keep_box(now: dict[str, dict], own: str, one: dict) -> None:
+    """A box of which nothing is said any more is no entry."""
+    if not one.keys() & {"in", "at"}:
+        one.pop("placed_by", None)
+    now[own] = one
+    if not one:
+        del now[own]
+
+
 def _is_one_kind(own: str, one: dict) -> None:
     kinds = [kind for kind, fields in KINDS.items() if fields & one.keys()]
     if len(kinds) != 1:
@@ -125,6 +169,8 @@ def _is_one_kind(own: str, one: dict) -> None:
         raise NotTaken(f"{own}: an arrow has from and to")
     if kinds == ["arrow"] and one.keys() & _PLACE:
         raise NotTaken(f"{own}: an arrow has no place of its own")
+    if kinds != ["group"] and (other := one.keys() & _GROUP):
+        raise NotTaken(f"{own}: only a group, or a box of the work, has {min(other)}")
 
 
 def _value(own: str, key: str, value: object):
@@ -133,6 +179,12 @@ def _value(own: str, key: str, value: object):
         return _pair(own, key, value, -FARTHEST, FARTHEST)
     if key == "size":
         return _pair(own, key, value, *SIZES)
+    if key in ("fold", "mark"):
+        if not isinstance(value, bool):
+            raise NotTaken(f"{own}: {key} is true or false")
+        return value
+    if key == "holds" and value not in HOLDS:
+        raise NotTaken(f"{own}: holds is {', '.join(HOLDS[:-1])} or {HOLDS[-1]}")
     if not isinstance(value, str) or not value.strip():
         raise NotTaken(f"{own}: {key} is words")
     most = {"text": MOST_TEXT, "title": MOST_TITLE}.get(key, MOST_TITLE)
@@ -163,11 +215,15 @@ def _holds_together(now: dict[str, dict]) -> None:
             other = one.get(key)
             if other is None:
                 continue
-            if other == own or other not in now or kind_of(now[other]) == "arrow":
+            if other == own or kind_of(now.get(other, {})) in ("arrow", "box"):
                 raise NotTaken(f"{own}: {key} names another thing drawn here, which {other} is not")
         group = one.get("in")
         if group is not None and (group not in now or kind_of(now[group]) != "group"):
             raise NotTaken(f"{own}: in names a group drawn here, which {group} is not")
+        if group is not None and kind_of(one) == "box" and "holds" in now[group]:
+            raise NotTaken(
+                f"{own}: {group} takes in by itself what is {now[group]['holds']}: put no box in it"
+            )
         if group is not None and kind_of(one) == "group":
             raise NotTaken(f"{own}: a group is in no other group")
         if "from" in one and one["from"] == one["to"]:
