@@ -68,13 +68,17 @@ export const onCanvas = ({ tour }: TourState) => {
   return id && tabOf(id) === onCanvasTab() ? id : null
 }
 
+/** The user writes on the Canvas: nothing comes in front of it, though there are no words yet - what they type is lost. */
+export const writesOnCanvas = () => !!document.activeElement?.closest('.drawn-edit, .drawn-do')
+
 /** The user writes, has something marked, walks a tour, drags a box or answers a window. */
 function handsFull(): boolean {
   const on = document.activeElement
   const words = on instanceof HTMLInputElement || on instanceof HTMLTextAreaElement ? on.value : ''
   return Boolean(
     words.trim() ||
-    on?.closest('.drawn-edit, .tour, [contenteditable="true"]') ||
+    writesOnCanvas() ||
+    on?.closest('.tour, [contenteditable="true"]') ||
     window.getSelection()?.toString().trim() ||
     document.querySelector('.react-flow__node.dragging, [aria-modal="true"]'),
   )

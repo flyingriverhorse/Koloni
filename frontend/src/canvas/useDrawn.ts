@@ -12,30 +12,50 @@ import {
   across,
   arrange,
   firstWords,
+  freeIn,
   groupAt,
   isArrow,
   isDrawn,
   isGroupOf,
   isOfWork,
   laidNow,
+  leastOf,
+  MOST,
   sidesOf,
   takesAll,
 } from './drawn'
 import type { DrawnData } from './DrawnNodes'
+import { sketchOf } from './sketch'
 import type { Rect, Size } from './viewport'
 import { type CanvasPut, boxSize, boxesIn } from './work'
 
 /** What of the Canvas is shown: the work and the drawings, or one of them. */
 export type Shown = 'both' | 'work' | 'drawings'
 
+const NONE: ReadonlySet<string> = new Set()
 const NOTHING: CanvasDrawn = { seq: 0, things: [], undo: false, redo: false }
 /** About a note's size, until it is measured. */
 const ABOUT: Size = { width: 240, height: 88 }
 const CHART: Size = { width: 322, height: 280 }
+/** A box to draw with: a note made this big, which the user resizes. */
+const BOX: [number, number] = [200, 120]
+/** How big a new one is while its words are written: the box, or a note's field (canvas.css). */
+export const newSize = (box?: 'box'): Size => (box ? { width: BOX[0], height: BOX[1] } : { width: 360, height: 156 })
 /** Arrow keys move a thing a little each: kept once they rest. */
 export const REST_MS = 300
+/** With Alt they make it wider, narrower, higher, lower. */
+const STEP = 20
+const SIZES: Record<string, [number, number]> = {
+  ArrowRight: [STEP, 0],
+  ArrowLeft: [-STEP, 0],
+  ArrowDown: [0, STEP],
+  ArrowUp: [0, -STEP],
+}
 /** A group lies under the work's lines and boxes: those in it are drawn on it. Picked, React Flow lifts it by 1,000. */
 const UNDER = -2000
+/** Of two notes that were given a size the bigger lies under the other - between a group and the rest -, picked too: small
+ *  boxes stay in sight on the big one they were drawn on. */
+const depth = ({ width, height }: Size, picked: boolean) => -Math.ceil((width * height) / 20_000) - (picked ? 1000 : 0)
 
 /** What a screen reader calls it. */
 function calledOf(thing: CanvasThing): string {
@@ -62,6 +82,7 @@ interface Draft {
 
 /** The button that adds a note: where the keys go on once a thing is gone. */
 export const ADD = 'drawn-add'
+const newId = (kind: string) => `${kind}-${Math.random().toString(36).slice(2, 10)}`
 const toAdd = () => document.querySelector<HTMLElement>(`.${ADD}`)?.focus({ preventScroll: true })
 
 const BAR = 44 // px, from the canvas's top to under Undo and the switch
@@ -99,12 +120,15 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const [held, setHeld] = useState(NOTHING)
   const [error, setError] = useState<string | null>(null)
   const [shown, setShown] = useState<Shown>('both')
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(NONE)
+  // An arrow being drawn by the keys or a tap: from this thing to the next one picked. And "Do this", open, and for what.
+  const [linking, setLinking] = useState<string | null>(null)
+  const [making, make] = useState<'picked' | 'all' | null>(null)
   const [measured, setMeasured] = useState<Record<string, Size>>({})
   // On their way: what the user drags or moves, by its node's place; what they resize; the words they write, which
   // nothing that comes meanwhile takes from them.
   const [moved, setMoved] = useState<{ at: Record<string, Point>; rests: boolean } | null>(null)
-  const [resized, setResized] = useState<{ id: string; size: Size; from: Size } | null>(null)
+  const [resized, setResized] = useState<{ id: string; size: Size; from: Size; rests?: boolean } | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   // What of the work was put where these are (useWork.ts), from the corner of their area.
   const [inWay, setInWay] = useState<Rect[]>([])
@@ -170,7 +194,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const [other, setOther] = useState(work.picked)
   if (other !== work.picked) {
     setOther(work.picked)
-    if (work.picked) setPicked(null)
+    if (work.picked) setPicked(NONE)
   }
   // Folded away with its group: a text all the same while one writes in it.
   const isAway = (one: CanvasThing) => !drafts[one.id]?.open && !!held.things.find(box => box.id === one.in)?.fold
@@ -179,15 +203,12 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const nodeBy = new Map(own.map(node => [node.id, node]))
   const sized = (one: CanvasThing): CanvasThing =>
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
-  const places = arrange(
-    seen.map(sized),
-    ({ id, size, chart }) => {
-      const node = nodeBy.get(id)
-      if (node) return boxSize(node, work.sizes, work.down)
-      return size ? { width: size[0], height: size[1] } : (measured[id] ?? (chart ? CHART : ABOUT))
-    },
-    inWay,
-  )
+  const sizeOf = ({ id, size, chart }: CanvasThing): Size => {
+    const node = nodeBy.get(id)
+    if (node) return boxSize(node, work.sizes, work.down)
+    return size ? { width: size[0], height: size[1] } : (measured[id] ?? (chart ? CHART : ABOUT))
+  }
+  const places = arrange(seen.map(sized), sizeOf, inWay)
   const laid = (but: string[] = []) => laidNow(seen, places, but)
   const thingOf = (id: string) => things.find(one => one.id === id)
 
@@ -232,6 +253,34 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     setResized(was => (was === now ? null : was))
   }
 
+  useEffect(() => {
+    if (!resized?.rests) return
+    const rest = window.setTimeout(() => void keepSize(resized.id, resized.size), REST_MS)
+    return () => window.clearTimeout(rest)
+    // (As a move that rests, above.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resized])
+  /** Made wider or higher by the keys. */
+  const grow = (id: string, [wider, higher]: [number, number]) => {
+    const [thing, place] = [thingOf(id), places.get(id)]
+    if (!thing || !place || thing.fold) return
+    const least = leastOf(thing)
+    const size = {
+      width: Math.min(MOST, Math.max(least.width, place.width + wider)),
+      height: Math.min(MOST, Math.max(least.height, place.height + higher)),
+    }
+    setResized(was => ({ id, size, from: was?.id === id ? was.from : place, rests: true }))
+  }
+
+  /** An arrow of the user's, from one drawn thing to another; the one that is there already stands. */
+  const connect = (from: string, to: string) => {
+    setLinking(null)
+    const isThere = things.some(one => one.from === from && one.to === to)
+    const [source, target] = [thingOf(from), thingOf(to)]
+    if (from === to || isThere || !source || !target || isArrow(source) || isArrow(target)) return
+    void save({ put: [{ id: newId('arrow'), from, to }], laid: laid() })
+  }
+
   const edit = (id: string) => {
     const thing = thingOf(id)
     // (A chart has no words of its own: what it is of is the Orchestrator's to change.)
@@ -248,13 +297,14 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
       return next ? { ...others, [id]: next } : others
     })
   /** Taken off, the rest where it stands: what was in a group too. */
-  const takeOff = (id: string) => {
-    if (moved) arrived({ [id]: moved.at[id] })
-    return save({ remove: [id], laid: laid() })
+  const takeOff = (ids: string[]) => {
+    if (moved) arrived(Object.fromEntries(ids.map(id => [id, moved.at[id]])))
+    return save({ remove: ids, laid: laid() })
   }
+  /** Of several picked, all of them. */
   const remove = (id: string) => {
     toAdd()
-    void takeOff(id)
+    void takeOff(picked.has(id) ? [...picked].filter(stands) : [id])
   }
   /** The words written, let go of: kept, or the thing taken off where none are left. Refused, they stay open. */
   const write = async (id: string, said: string) => {
@@ -265,23 +315,36 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     if (said === thing[key] && stands(id)) return redraft(id, null)
     if (!said.trim()) {
       redraft(id, null)
-      if (stands(id)) await takeOff(id)
+      if (stands(id)) await takeOff([id])
       return
     }
     const kept = { thing, said, open: false }
     redraft(id, kept)
-    const taken = await save({ put: [{ id, [key]: said }] })
+    const { at, size } = stands(id) ? {} : thing // (new: where it was opened, and a box's size)
+    const taken = await save({
+      put: [{ id, [key]: said, ...(size && { size }), ...(at && { at }) }],
+      ...(at && { laid: laid([id]) }),
+    })
     redraft(id, taken ? null : { ...kept, open: true }, kept)
   }
 
-  /** A note of the user's own, its words open to be written; its node's id. It is kept once it has some. */
-  const add = () => {
-    const id = `note-${Math.random().toString(36).slice(2, 10)}`
+  /** A note of the user's own, or a box to draw with, its words open to be written. It is kept once it has some.
+   *  `seen`: what the user sees, and the work there, from the area's corner: it goes where that is free (`freeIn`). */
+  const add = (box?: 'box', seen?: { part: Rect; work: Rect[]; left?: number }) => {
+    const id = newId('note')
     setShown(was => (was === 'work' ? 'both' : was))
-    setPicked(id)
+    setPicked(new Set([id]))
     touched()
-    redraft(id, { thing: { id, text: '', by: 'user' }, open: true })
-    return DRAWN + id
+    const drawn = [...places].flatMap(([own, at]) => (places.has(thingOf(own)?.in ?? '') ? [] : [at]))
+    const at = seen && freeIn(seen.part, [...seen.work, ...drawn], newSize(box), seen.left)
+    const put = at && { at: whole([at.x, at.y]), placed_by: 'user' as const }
+    redraft(id, { thing: { id, text: '', by: 'user', ...(box && { size: BOX }), ...put }, open: true })
+  }
+
+  /** The next thing picked gets an arrow from this one; asked again, none does. */
+  const link = (id: string) => {
+    setLinking(was => (was === id ? null : id))
+    document.querySelector<HTMLElement>(`.react-flow__node[data-id="${DRAWN + id}"]`)?.focus({ preventScroll: true })
   }
 
   /** How big a thing is made: a group always, a text only where it was given a size. */
@@ -304,14 +367,18 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
       ...size,
       // (One being written is on the page at once: what is hidden until it is measured takes no focus.)
       measured: size ?? measured[id] ?? (open ? ABOUT : undefined),
-      selected: picked === id,
+      selected: picked.has(id),
       ariaLabel: calledOf(thing),
-      ...(isGroupOf(thing) && { zIndex: UNDER }),
+      ...(isGroupOf(thing) ? { zIndex: UNDER } : size && { zIndex: depth(size, picked.has(id)) }),
       data: {
         thing,
         reading: `${path}/${id}/reading`,
         open,
         sized: !!size,
+        alone: picked.size === 1,
+        linking: linking === id,
+        link: () => link(id),
+        make: () => make('picked'),
         edit: () => edit(id),
         remove: () => remove(id),
         away: away.filter(one => one.in === id).length,
@@ -376,13 +443,18 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     else if (resizing === false) void keepSize(id, size)
     else setMeasured(was => ({ ...was, [id]: size }))
   }
+  const select = (id: string, isOn: boolean) => {
+    setPicked(was => new Set(isOn ? [...was, id] : [...was].filter(one => one !== id)))
+    if (!isOn) return
+    if (linking) connect(linking, id)
+    touched()
+  }
   /** What React Flow says of a node, where it is one of these; false: it is not. */
   const changed = (change: NodeChange, corner: Point): boolean => {
     if (!('id' in change) || !isDrawn(change.id)) return false
     const id = change.id.slice(DRAWN.length)
     if (change.type === 'select') {
-      setPicked(was => (change.selected ? id : was === id ? null : was))
-      if (change.selected) touched()
+      select(id, change.selected)
     } else if (change.type === 'position' && change.position) {
       const thing = thingOf(id)
       const base = thing?.in && places.has(thing.in) ? { x: 0, y: 0 } : corner
@@ -394,17 +466,34 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     return true
   }
 
-  /** A key on a drawn thing or arrow: Delete takes it off, Enter (once it is picked) or F2 opens its words. Whether it was one. */
+  /** What a key does on a drawn thing or arrow; null: nothing. (Ctrl+Enter picks one more: React Flow's.) */
+  const doneBy = (event: KeyboardEvent, id: string): (() => void) | null => {
+    const { key } = event
+    if (event.altKey) return SIZES[key] ? () => grow(id, SIZES[key]) : null
+    if (key === 'Delete' || key === 'Backspace') return () => remove(id)
+    if (key === 'F2') return () => edit(id)
+    if (event.ctrlKey || event.metaKey || !picked.has(id)) return null
+    return { Enter: () => edit(id), c: () => link(id) }[key] ?? null
+  }
+  /** A key on a drawn thing or arrow: Delete takes it off, Enter (once it is picked) or F2 opens its words, C begins an
+   *  arrow (Esc leaves it), Alt and an arrow key make it bigger or smaller. Whether it was one. */
   const key = (event: KeyboardEvent): boolean => {
     const target = event.target as Element
-    // (In the words themselves every key is theirs.)
-    if (target.closest('.drawn-edit')) return true
-    const on = target.matches('.react-flow__node, .react-flow__edge') && target.getAttribute('data-id')
-    if (!on || !isDrawn(on)) return false
-    const id = on.slice(DRAWN.length)
-    if (event.key === 'Delete' || event.key === 'Backspace') remove(id)
-    else if (event.key === 'F2' || (event.key === 'Enter' && picked === id)) edit(id)
-    else return false
+    // (In the words themselves every key is theirs; in "Do this" too.)
+    if (target.closest('.drawn-edit, .drawn-do')) return true
+    if (event.key === 'Escape' && linking) {
+      setLinking(null)
+      event.stopPropagation()
+      return true
+    }
+    // (Several picked by a drag lie under one frame, which has the keys: its Delete is theirs.)
+    const [one] = picked
+    const on = target.matches('.react-flow__nodesselection-rect')
+      ? one && DRAWN + one
+      : target.matches('.react-flow__node, .react-flow__edge') && target.getAttribute('data-id')
+    const does = on && isDrawn(on) ? doneBy(event, on.slice(DRAWN.length)) : null
+    if (!does) return false
+    does()
     event.preventDefault()
     event.stopPropagation()
     return true
@@ -417,6 +506,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     show: setShown,
     /** Something was drawn here once: there is a switch, and an Undo. */
     used: held.seq > 0,
+    /** Nothing is drawn now. */
+    none: places.size === 0,
     undo: held.undo ? () => go('undo') : null,
     redo: held.redo ? () => go('redo') : null,
     error,
@@ -435,6 +526,22 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>
       save({ put: [{ ...one, id }], laid: laid(moved) }),
     add,
+    connect,
+    /** An arrow waits for the thing it goes to: picked next. */
+    linking: linking !== null && stands(linking),
+    unlink: () => setLinking(null),
+    /** "Do this": what of the drawing it is open for, and what goes of it. */
+    making,
+    make,
+    /** What is picked is a drawing of its own: several things, or a group. One box is the last touched, no more. */
+    isPart: picked.size > 1 || [...picked].some(id => things.some(one => one.id === id && isGroupOf(one))),
+    sketch: (which: 'picked' | 'all') =>
+      sketchOf(
+        [...held.things.filter(one => !isOfWork(one)), ...boxes],
+        which === 'all' ? null : picked,
+        sizeOf,
+        inWay,
+      ),
     /** Whether a node of these, and each beside it, is as big as it will be: only then is its place the one it stays at. */
     hasSize: (node: string) =>
       places.has(node.slice(DRAWN.length)) &&

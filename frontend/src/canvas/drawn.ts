@@ -16,10 +16,23 @@ export type Point = Pick<Rect, 'x' | 'y'>
 /** Before a drawn thing's id, where it is a node or a line of the canvas: no agent, step or file is called so. */
 export const DRAWN = 'drawn:'
 export const isDrawn = (id: string) => id.startsWith(DRAWN)
+export const idOf = (node: string) => node.slice(DRAWN.length)
+
+/** The node an arrow is let go of on, anywhere on it: no need to hit a side. */
+export function underPointer(event: MouseEvent | TouchEvent): string | undefined {
+  const { clientX, clientY } = 'changedTouches' in event ? event.changedTouches[0] : event
+  const on = document.elementFromPoint(clientX, clientY)?.closest('.react-flow__node')
+  return on?.getAttribute('data-id') ?? undefined
+}
 export const isGroupOf = (thing: CanvasThing) => thing.title != null
 /** What is said of a box of the work (work.ts), not a thing drawn: by its node's id, which has a colon as no drawn thing's. */
 export const isOfWork = (thing: CanvasThing) => thing.id.includes(':')
 export const isArrow = (thing: CanvasThing) => thing.from != null
+
+/** How small a thing can be made (app/canvas.py `SIZES`): smaller, a chart's numbers lie over each other. */
+export const leastOf = (thing: CanvasThing): Size =>
+  thing.chart ? { width: 240, height: 180 } : { width: 80, height: 80 }
+export const MOST = 4000
 
 /** Clear of the work, and of the lines that run beside it. */
 const AREA_GAP = 160
@@ -50,6 +63,38 @@ export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: num
     low = Math.max(low, hit.y + hit.height + GAP)
   }
   return { at: here, low }
+}
+
+/** Where a new thing of this size goes in `seen`: as near its middle as nothing of `taken` is in the way, else where it
+ *  covers the least; left of `left` only where nothing else is free. (The nearest free place has each side at the middle,
+ *  at the edge of `seen` or beside something.) */
+export function freeIn(seen: Rect, taken: Rect[], size: Size, left = -Infinity): Point {
+  // (A pixel more than `touch` asks: on whole pixels it still pushes nothing aside.)
+  const gap = GAP + 1
+  const near = taken.filter(one => overlap(one, seen))
+  const middle = { x: seen.x + (seen.width - size.width) / 2, y: seen.y + (seen.height - size.height) / 2 }
+  const along = (at: 'x' | 'y', by: 'width' | 'height') => {
+    const last = seen[at] + seen[by] - size[by]
+    const sides = near.flatMap(one => [one[at] + one[by] + gap, one[at] - size[by] - gap])
+    const edges = at === 'x' ? [left, seen.x, last] : [seen.y, last]
+    return [middle[at], ...[...sides, ...edges].filter(one => one >= seen[at] && one <= last)]
+  }
+  const shared = (from: number, far: number, other: number, its: number) =>
+    Math.max(0, Math.min(from + far, other + its + gap) - Math.max(from, other - gap))
+  const covered = (at: Point) =>
+    near.reduce(
+      (sum, one) => sum + shared(at.x, size.width, one.x, one.width) * shared(at.y, size.height, one.y, one.height),
+      0,
+    )
+  const far = (at: Point) => Math.hypot(at.x - middle.x, at.y - middle.y)
+  // (`left` is a whole pixel, the middle may be a part of one before it.)
+  const isLeft = (at: Point) => Number(at.x < left - 1)
+  const ys = along('y', 'height')
+  const [best] = along('x', 'width')
+    .flatMap(x => ys.map(y => ({ x, y })))
+    .map(at => ({ at, covers: Math.round(covered(at)), far: far(at) }))
+    .sort((a, b) => a.covers - b.covers || isLeft(a.at) - isLeft(b.at) || a.far - b.far)
+  return best.at
 }
 
 /** Somebody put it where it is - not only the page, which keeps the place of what was let stand (`laidNow`). */
@@ -141,6 +186,8 @@ export function arrange(
 export const takesAll = (things: CanvasThing[]) =>
   (['waiting', 'working', 'done'] as const).every(how => things.some(thing => thing.holds === how))
 
+/** Where that area begins with no work drawn. */
+export const NOWHERE: Point = { x: 0, y: 0 }
 /** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top; `under`: below
  *  it, from its left - groups that hold all the work are then seen with what is left of the map. */
 export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>, under = false): Point {
@@ -148,7 +195,7 @@ export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<str
     const at = parent ? undefined : layout.positions[id]
     return at ? [{ ...at, ...(layout.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }) }] : []
   })
-  if (boxes.length === 0) return { x: 0, y: 0 }
+  if (boxes.length === 0) return NOWHERE
   const lines = isMap(nodes) ? farthest(nodes, layout) : { x: 0, y: 0 }
   const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))]
   if (under) return { x: left, y: Math.max(lines.y, ...boxes.map(b => b.y + b.height)) + UNDER_GAP }

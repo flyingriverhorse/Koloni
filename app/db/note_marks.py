@@ -52,6 +52,12 @@ class NoteMarks:
         return self.role == "user" and bool((self.blocks or {}).get("by_voice"))
 
     @property
+    def from_canvas(self) -> str | None:
+        """On a message the user sent from the Canvas: what was drawn there, as the Orchestrator is
+        given it (`canvas_sent.drawing`) - data, whoever wrote the words in it. None else."""
+        return (self.blocks or {}).get("canvas") if self.role == "user" else None
+
+    @property
     def again(self) -> str | None:
         """On the user's message in its chat's new folder (`conversations.said_again`): the message
         it is, sent before the chat moved there. None for every other."""

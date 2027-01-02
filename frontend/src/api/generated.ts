@@ -7360,6 +7360,25 @@ export interface components {
             title: string;
         };
         /**
+         * DrawnBox
+         * @description A thing of the chat's Canvas that is sent with a message: which one, and where it stands as
+         *     the page draws it. What it says is on the server's record. Unknown fields are refused.
+         */
+        DrawnBox: {
+            /** At */
+            at: [
+                number,
+                number
+            ];
+            /** Id */
+            id: string;
+            /** Size */
+            size: [
+                number,
+                number
+            ];
+        };
+        /**
          * FileChangeDiffOut
          * @description A change's diff with the whole file around it: read when a fold is opened.
          */
@@ -9548,6 +9567,8 @@ export interface components {
             by_voice: boolean;
             /** Content */
             content: string;
+            /** Drawing */
+            drawing?: components["schemas"]["DrawnBox"][] | null;
             /**
              * Goes On
              * @default false
@@ -9615,6 +9636,8 @@ export interface components {
             discussion_id: string | null;
             /** From Agent Id */
             from_agent_id: string | null;
+            /** From Canvas */
+            from_canvas?: string | null;
             /** Id */
             id: string;
             learning?: components["schemas"]["LearningOut"] | null;

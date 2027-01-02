@@ -46,6 +46,7 @@ from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
+from app.told.canvas import DRAWN
 from app.told.everyone import SAID_AGAIN
 from app.told.orchestrator import (
     ANSWERED_BY_VOICE,
@@ -445,13 +446,14 @@ class QuestionsMixin:
 
     @staticmethod
     def _said_how(word: Message, into: bool) -> str:
-        """What goes after words of the user's that a speech model wrote down, or that are said
-        again in the folder their chat moved to; "" for others.
+        """What goes after words of the user's that a speech model wrote down, that are said again
+        in the folder their chat moved to, or that came with a drawing; "" for others.
         `into`: they came into a turn at work, they did not start it."""
         goes_on = GOES_ON_HERE if into else GOES_ON
         notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
         notes += [goes_on] if word.goes_on else []
         notes += [SAID_AGAIN] if word.again else []
+        notes += [DRAWN.format(data=word.from_canvas)] if word.from_canvas else []
         return "".join(f"\n\n{note}" for note in notes)
 
     @staticmethod

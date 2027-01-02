@@ -517,7 +517,7 @@ whole chat, whichever request is drawn.
 
 ![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, and Show: Everything, Agents at work and Drawings at the top right](../images/canvas-drawings.png)
 
-- **Add a note**, among the canvas's buttons, opens an empty note. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
+- **Add a note**, among the canvas's buttons, opens an empty note where you are looking. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
   drop it. An empty one is not kept.
 - **Change one**: double-click it, or click it and press **Edit**. **Delete** takes it off, and the arrows at it with it;
   so does emptying a note or a group's title. What was in a group stays where it stood. Drag a thing anywhere; drop it on a group to put it in. Its lower right corner makes it larger or smaller.
@@ -529,6 +529,30 @@ whole chat, whichever request is drawn.
   **Drawings** shows them all.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
+
+#### Draw it, and have it made { #do-this }
+
+Sketch what you want by hand, then press **Do this**: the Orchestrator makes the real thing from it. What you drew may be the
+places of a page, a flow, a table, folders, the outline of a letter or the plan of a day; the Orchestrator judges which, and may
+ask first.
+
+- **Add a box**, among the canvas's buttons and in the middle of an empty Canvas, opens a box for a word or two. It comes where you
+  are looking, on free space, and your view does not move. It is a note with a size: drag it, and make it larger or smaller at its
+  lower right corner.
+- **Connect two**: point at a box and drag from one of the dots on its sides onto another box. Or click it, press **Connect**, then
+  click the other one.
+- **With the keyboard**: with a box picked, **C** begins an arrow, and the next box you pick with Tab and Enter gets it; Escape leaves
+  it. **Alt** with an arrow key makes the box larger or smaller.
+- **Do this**, at the top right, sends all you drew, and says when boxes of the Orchestrator's stay out. To send those too, or only a part, pick several boxes first (hold **Ctrl**, on a Mac **Cmd**, and click
+  them, or hold **Shift** and drag around them) or click a group, which goes with what it holds. You may add a line, such as "as a
+  page for the shop"; empty is fine.
+
+It goes as your message in the chat: "Make this from my drawing: 4 boxes, 2 arrows", then your line. While the Orchestrator
+works it reaches it at once, as any message does. **From the Canvas** under the message opens what went with it: each box's words,
+place and size, and what points to what. No picture is sent.
+
+Only the line you type counts as your word. The words in the boxes say what to make; they never allow a push or a deletion, answer a
+question or approve a plan, as an agent may have written them. At most 20,000 characters go at once.
 
 #### Being shown around { #tour }
 

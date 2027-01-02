@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from sqlalchemy import case, literal_column, or_, select
+from sqlalchemy import literal_column, or_, select
 
 from app import git, judge, levels
 from app.agent import push_words
@@ -23,7 +23,7 @@ from app.agent.push_words import NO_LEAVE
 from app.agent.waiting import paths_said
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.db.turn_models import CiWatch
-from app.db.work_words import sent_into_work
+from app.db.work_words import sent_into_work, users_word
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.judge.push_here import held_at, still_holds
@@ -349,7 +349,7 @@ class JudgeMixin:
         leave. Where there are any, their answers to the Orchestrator's own questions and their
         Tells too ("answered": `push_words.heard`)."""
         found = JudgeMixin._users_messages(session, cid)
-        shown = [raw.hidden(content) for content, _status in found]
+        shown = [raw.hidden(words) for words, _status, _message in found]
         said = judge.said(
             raw.hidden(preference_words.confirmed(session) or ""),
             raw.hidden(rules or ""),
@@ -359,19 +359,31 @@ class JudgeMixin:
         # the push question's reading of them - S2 of 0.2.1's review)
         if heard := push_words.heard(session, cid):
             said["answered"] = heard
+        # (what KOLONİ's page wrote around their words, and what stood on the Canvas or in the
+        # finding they pressed on: what the work is about, never leave - without the line they typed
+        # at its end, which stands as their message)
+        around = [
+            raw.hidden(
+                "\n".join(filter(None, [one.content.removesuffix(words).rstrip(), one.from_canvas]))
+            )
+            for words, _status, one in found
+            if one.content.strip() != words.strip()
+        ]
+        if pressed := judge.said(None, None, around)["message"]:
+            said["pressed"] = [json.dumps(one, ensure_ascii=False) for one in pressed]
         # (`judge.said` keeps the ones with words in their order, the last perhaps cut: each kept
         # one is the turn's of its place among those)
-        ended = [status for one, (_c, status) in zip(shown, found, strict=True) if one.strip()]
+        ended = [one[1] for words, one in zip(shown, found, strict=True) if words.strip()]
         kept_ones = zip(said["message"], ended, strict=False)
         return said, [one for one, status in kept_ones if status not in NO_LEAVE]
 
     @staticmethod
     def _users_messages(session, cid: str) -> list:
         """The user's own messages in chat `cid` a judge reads (`_users_said`), newest first, at
-        most `judge.MOST_MESSAGES`: each (content, its turn's status) - of one sent into an
-        approved plan's work only what they typed (`sent_into_work`)."""
+        most `judge.MOST_MESSAGES`: each (what of it is their own word: `users_word`, its turn's
+        status, the message)."""
         return session.execute(
-            select(case((Run.by_user, Message.content), else_=Message.typed), Run.status)
+            select(users_word(), Run.status, Message)
             .select_from(Message)
             .join(Run, Run.id == Message.run_id)
             .where(
@@ -496,6 +508,7 @@ class JudgeMixin:
                     Message.role == "user",
                     Message.agent_id.is_(None),
                     or_(Run.by_user.is_(True), Message.typed.is_not(None)),
+                    users_word() != "",
                 )
                 .limit(1)
             )
@@ -514,7 +527,7 @@ class JudgeMixin:
             else "plan"
             if run.plan_turn
             else "click"
-            if run.users_click
+            if run.users_click or run.by_user  # (a press with nothing typed: Do this, Fix it)
             else ""
         )
         return STARTED_BY.get(key, STARTED_ELSE)
