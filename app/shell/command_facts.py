@@ -351,7 +351,7 @@ def searched(command: str, root: Path, cwd: str) -> list[tuple[str, str]]:
     )
     if said := search_reason(_by_name(line), root, cwd):
         return [context_fact("secret", SEARCHED, said)]
-    none = [("outside", NOT_FOUND.format(what="search of the whole folder"))]
+    none: list[tuple[str, str]] = [("outside", NOT_FOUND.format(what="search of the whole folder"))]
     if not (reads := search_reason(line, root, cwd)):
         return none
     known = {name.casefold() for name, text in _GIVEN_NAME.findall(line) if "$" not in text}
