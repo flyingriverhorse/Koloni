@@ -842,6 +842,14 @@ export function CanvasView({
       requestAnimationFrame(() => requestAnimationFrame(() => (windowResized.current = false)))
     }
     let left: number | null = null
+    /** The stage's left edge moved (it reaches under the chat, or ends beside it): in a view of the user's own the boxes stay. */
+    const holdPlace = () => {
+      const was = left
+      left = el.getBoundingClientRect().left
+      const view = flow.current?.getViewport()
+      if (view && was !== null && was !== left && userMoved.current)
+        void flow.current?.setViewport({ ...view, x: view.x + was - left })
+    }
     let still = 0
     const widthSettled = () => {
       window.clearTimeout(still)
@@ -863,15 +871,7 @@ export function CanvasView({
         else settle()
         return
       }
-      // The stage's left edge moved (it reaches under the chat, or ends beside it): in a view of the user's own the boxes stay.
-      const now = el.getBoundingClientRect().left
-      const slid = left === null ? 0 : left - now
-      left = now
-      const instance = flow.current
-      if (slid && userMoved.current && instance) {
-        const view = instance.getViewport()
-        void instance.setViewport({ ...view, x: view.x + slid })
-      }
+      holdPlace()
       const anew = windowResized.current || stage.width > full.current
       full.current = windowResized.current ? stage.width : Math.max(full.current, stage.width)
       windowResized.current = false
