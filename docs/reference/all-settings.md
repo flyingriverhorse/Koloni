@@ -9,7 +9,7 @@ The same in every project and chat. See [Settings](../settings.md).
 | Section | Settings |
 |---|---|
 | **How agents work** | Permission level · Before the work starts · Model · Answer in |
-| **When you're asked** | A judge looks at commands · Judge model · When you do not answer · It goes on after · Show a desktop notification |
+| **When you're asked** | A judge looks at commands · Judge model · Ask it even if closed to agents · When you do not answer · It goes on after · Show a desktop notification |
 | **Limits and money** | Monthly budget · Tokens one message's work may take · Agents at the same time · Sub-agents per request · Sub-agent levels |
 | **Memory and web** | Your own search (SearXNG) · Otherwise search with · Let agy search too |
 | **Voice** | What is read · Voice · Rate · Microphone · When you pause, it waits · Let me interrupt while it reads |

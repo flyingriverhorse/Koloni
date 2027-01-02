@@ -24,6 +24,11 @@ How to write an entry (every release looks the same):
 ### Added
 
 - **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](docs/use/chat-and-canvas.md#drawings)).
+- **Settings** › When you're asked: **Ask it even if closed to agents**, a switch under the Judge model. On, the Judge model you chose is asked also where it, or its provider, is closed to agents; agents still may not use it. It is off at first, and the page now says when your choice is passed over for that reason ([docs](docs/use/permissions-judge.md#which-model)).
+
+### Fixed
+
+- **Permissions**: on a new install where KOLONİ added Claude Code or Codex by itself, Full auto's judge had no model to ask, and commands ran on the agent's own reading. With no model in the Fast tier it now asks the CLI's fast model, one request on your plan for each command it looks at ([docs](docs/use/permissions-judge.md#which-model)).
 
 ## [0.2.5] - 2027-01-02
 

@@ -33,6 +33,8 @@ const JUDGE: JudgeOut = {
   provider_id: null,
   model_id: null,
   now: { ...LOCAL, model_id: 'quick' },
+  first: { ...LOCAL, model_id: 'quick' },
+  closed_too: false,
   choices: [
     { ...LOCAL, model_id: 'quick', tier: 'fast' },
     { provider_id: 'p2', provider_name: 'Claude Code', model_id: 'haiku', cli: true, tier: 'fast' },
@@ -234,17 +236,44 @@ test('a chosen Judge or Advisor model that cannot be asked now stays chosen and 
   expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('old (cannot be asked now)')
   expect(
     screen.getByText(
-      'Your choice, old, cannot be asked now - its provider is gone, closed to agents or down - so the Fast tier’s first is asked.',
+      'Your choice, old, cannot be asked now - its provider is gone, off or down - so the Fast tier’s first is asked.',
     ),
   ).toBeVisible()
   unmount()
   vi.restoreAllMocks()
-  await openSettings({}, { rows: { '/judge': { ...JUDGE, now: null, choices: [] } } })
+  await openSettings({}, { rows: { '/judge': { ...JUDGE, now: null, first: null, choices: [] } } })
   await nav('When you’re asked')
   expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('The Fast tier’s first (now none)')
   expect(screen.getByText(/^No model can be asked: each command Full auto’s judge would look at runs/)).toBeVisible()
   expect(within(picture()).getByRole('button', { name: /^No model to ask/ })).toBeVisible()
 })
+
+test.each([
+  ['its provider', false, true],
+  ['the model', true, false],
+])(
+  'a chosen Judge model is passed over, %s closed to agents: it is said, with the switch that has it asked',
+  async (_what, for_agents, agents) => {
+    useApp.setState({
+      providers: [{ id: 'p3', for_agents, models: [{ name: 'deep', agents }] } as unknown as Provider],
+    })
+    const chosen = { ...JUDGE, provider_id: 'p3', model_id: 'deep' }
+    const { sent, kept } = await openSettings({}, { rows: { '/judge': chosen } })
+    await nav('When you’re asked')
+    const passed =
+      /^Your choice, deep, is closed to agents, so the Fast tier’s first is asked\. To have yours asked, turn on/
+    expect(screen.getByText(passed)).toBeVisible()
+    const deep = { provider_id: 'p3', provider_name: 'Big', model_id: 'deep', cli: false }
+    kept['/judge'] = { ...chosen, now: deep, choices: [...JUDGE.choices, { ...deep, tier: 'balanced' }] }
+    const closedToo = screen.getByRole('switch', { name: 'Ask it even if closed to agents' })
+    expect(closedToo).not.toBeChecked()
+    await userEvent.click(closedToo)
+    expect(sent).toEqual([['/judge', { closed_too: true }]])
+    expect(screen.queryByText(passed)).toBeNull()
+    expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('Big · deep (balanced)')
+    expect(within(picture()).getByRole('button', { name: /^deep looks at it/ })).toBeVisible()
+  },
+)
 
 test('the Advisor model is another provider’s until one is chosen; New preferences from your words is Add them, tell me until you choose Ask me first', async () => {
   const { sent } = await openSettings(
