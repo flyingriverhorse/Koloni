@@ -58,6 +58,12 @@ def apply(things: dict[str, dict], patch: dict, by: str) -> dict[str, dict]:
     _remove(now, _list(patch, "remove"))  # (after it: what was in a group stays where that stood)
     for one in _list(patch, "put"):
         _put(now, one, by)
+    for own, one in [*now.items()]:
+        # A group that fills itself takes no box by name: it has each that stands so.
+        if kind_of(one) == "box" and "holds" in now.get(one.get("in", ""), {}):
+            del one["in"]
+            one.pop("at", None)
+            _keep_box(now, own, one)
     _holds_together(now)
     if sum(kind_of(one) != "box" for one in now.values()) > MOST_THINGS:
         raise NotTaken(f"the Canvas holds {MOST_THINGS} things at most: remove what is over")
@@ -220,10 +226,6 @@ def _holds_together(now: dict[str, dict]) -> None:
         group = one.get("in")
         if group is not None and (group not in now or kind_of(now[group]) != "group"):
             raise NotTaken(f"{own}: in names a group drawn here, which {group} is not")
-        if group is not None and kind_of(one) == "box" and "holds" in now[group]:
-            raise NotTaken(
-                f"{own}: {group} takes in by itself what is {now[group]['holds']}: put no box in it"
-            )
         if group is not None and kind_of(one) == "group":
             raise NotTaken(f"{own}: a group is in no other group")
         if "from" in one and one["from"] == one["to"]:

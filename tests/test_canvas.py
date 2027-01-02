@@ -176,10 +176,14 @@ def test_a_box_of_the_work_is_placed_and_never_rewritten(drawn):
 
 
 def test_a_group_that_fills_itself_takes_no_box_put_in_it(drawn):
-    now = apply(drawn, put({"id": "ship", "holds": "done", "fold": True}), "model")
+    boxes = [{"id": "agent:a1", "in": "ship"}, {"id": "step:r:3", "in": "ship", "mark": True}]
+    now = apply(drawn, put(*boxes), "user")
+    now = apply(now, put({"id": "ship", "holds": "done", "fold": True}), "model")
     assert (now["ship"]["holds"], now["ship"]["fold"]) == ("done", True)
-    with pytest.raises(NotTaken, match="takes in by itself what is done"):
-        apply(now, put({"id": "agent:a1", "in": "ship"}), "user")
+    # What was put in it by name goes back to standing as it stands; a text stays.
+    assert "agent:a1" not in now and now["step:r:3"] == {"mark": True}
+    assert now["offers"]["in"] == "ship"
+    assert apply(now, put({"id": "agent:a1", "in": "ship"}), "user") == now
     now = apply(now, put({"id": "ship", "holds": None, "fold": False}), "user")
     assert not now["ship"].keys() & {"holds", "fold"}
     assert apply(now, put({"id": "agent:a1", "in": "ship"}), "user")["agent:a1"]["in"] == "ship"

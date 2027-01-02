@@ -186,7 +186,8 @@ def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
                 ),
                 draws("words", put=[{"id": "step:3", "text": "done already"}]),
                 draws("none", put=[{"id": "step:9", "in": "ship"}]),
-                draws("full", put=[{"id": "step:2", "in": "over"}]),
+                draws("back", put=[{"id": "agent:Coder", "at": None}]),
+                draws("there", put=[{"id": "agent:Coder", "at": [300, 0]}]),
                 text("It is arranged."),
                 text("I see."),
                 text("Going on."),
@@ -197,12 +198,12 @@ def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
     snap = wait_run(client, cid, run_id)
     lead = model.calls_of["Lead"]
     told = {one: tool_result(lead[3 + i], one) for i, one in enumerate(["put", "words", "none"])}
-    told["full"] = tool_result(lead[6], "full")
+    told["back"] = tool_result(lead[6], "back")
     assert "- step:3: box of the work, in ship, marked" in told["put"]
     assert f"- over: group, {canvas_tool.FILLS} done" in told["put"]
     assert told["words"].startswith("error: nothing was changed: step:3: what it says is KOLONİ's")
     assert "no box 'step:9'. Its boxes: agent:Coder, step:1, step:2, step:3" in told["none"]
-    assert "step:2: over takes in by itself what is done" in told["full"]
+    assert told["back"] == "Done; the user sees it."  # (it is on the map: not off the Canvas)
     # Kept by the ids their nodes have on the page: the request's first answer, the agent.
     coder = next(one["id"] for one in snap["agents"] if one["depth"])
     boxes = [one for one in read(client, cid)["things"] if ":" in one["id"]]
@@ -237,6 +238,37 @@ def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
     wait_run(client, cid, run["run"]["id"])
     assert canvas_tool.HOLDS not in model.calls_of["Lead"][-1][0]["content"]
+
+
+def test_a_new_list_of_steps_takes_over_no_mark_of_the_old_one(make_client, wait_run, project_dir):
+    def lists(words, id):
+        rows = [
+            {"id": n, "step": f"{words} {n}", "status": "inProgress" if n == 1 else "pending"}
+            for n in (1, 2, 3)
+        ]
+        return step(call("update_plan", {"steps": rows}, id))
+
+    marks = [{"id": "step:3", "mark": True}, {"id": "note", "text": "x"}]
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                lists("part", "p1"),
+                draws("mark", put=marks),
+                lists("part", "p2"),
+                draws("still"),
+                lists("other", "p3"),
+                draws("gone"),
+                text("done"),
+            ]
+        },
+    )
+    wait_run(client, cid, run_id)
+    lead = model.calls_of["Lead"]
+    assert "- step:3: box of the work, marked" in tool_result(lead[4], "still")
+    assert "- step:" not in tool_result(lead[6], "gone").split("\n\n")[0]
+    assert [one["id"] for one in read(client, cid)["things"]] == ["note"]
 
 
 @WAYS

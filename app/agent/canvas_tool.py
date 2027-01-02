@@ -92,8 +92,9 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         ("Off the Canvas now", before.keys() - things.keys()),
         ("The user had taken off", left.keys() - before.keys() - things.keys()),
     ):
-        if gone:
-            parts.append(f"{what}: {', '.join(sorted(gone))}.")
+        # (A box of the work given its own place back is on the map still.)
+        if ids := sorted(own for own in gone if ":" not in own):
+            parts.append(f"{what}: {', '.join(ids)}.")
     return "\n".join(parts)
 
 
@@ -128,6 +129,19 @@ def _boxes(session: Session, cid: str) -> dict[str, str]:
         head = answers_of(session, shown[0].id)[0]
         boxes |= {f"step:{one['id']}": f"step:{head}:{one['id']}" for one in steps if "id" in one}
     return boxes
+
+
+def forget_steps(runner: "AgentRunner", ctx: Ctx) -> None:
+    """The request has a new list of steps (`plan_list.begun_anew`): its numbers are other steps'
+    now, and what was said of the old ones' boxes goes."""
+    with runner._factory() as session:
+        row = drawn.standing(session, ctx.cid)
+        old = f"step:{answers_of(session, ctx.run_id)[0]}:"
+        none = {"in": None, "at": None, "fold": None, "mark": None}
+        gone = [{"id": own} | none for own in (row.things if row else {}) if own.startswith(old)]
+        seq = drawn.change(session, ctx.cid, {"put": gone}, "koloni") if gone else None
+    if seq is not None:
+        runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
 
 
 def _meant(patch: dict, boxes: dict[str, str]) -> dict:
