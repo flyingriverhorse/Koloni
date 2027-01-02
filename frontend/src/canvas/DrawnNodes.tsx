@@ -169,10 +169,10 @@ export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: () => voi
     </ControlButton>
   )
 
-const SHOWN: [Shown, string][] = [
-  ['both', 'Both'],
-  ['work', 'Work'],
-  ['drawings', 'Drawings'],
+const SHOWN: [Shown, string, string][] = [
+  ['both', 'Everything', 'Shows the agents’ work and all that was drawn.'],
+  ['work', 'Agents at work', 'Shows only the steps and the agents, and what each does now.'],
+  ['drawings', 'Drawings', 'Shows only what the Orchestrator and you drew: notes, charts and groups.'],
 ]
 
 /** Undo, Redo and what is shown: on the Canvas once something was drawn there. */
@@ -202,11 +202,15 @@ export function DrawnBar({ drawn, onShow }: { drawn: ReturnType<typeof useDrawn>
         <ArrowUUpRight aria-hidden />
       </button>
       <span role="group" aria-label="Show on the Canvas" className="drawn-switch">
-        {SHOWN.map(([shown, label]) => (
+        <span className="drawn-show muted" aria-hidden>
+          Show:
+        </span>
+        {SHOWN.map(([shown, label, title]) => (
           <button
             key={shown}
             type="button"
             className="ag-pill"
+            title={title}
             aria-pressed={drawn.shown === shown}
             onClick={() => onShow(shown)}
           >
