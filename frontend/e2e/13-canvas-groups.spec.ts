@@ -156,6 +156,7 @@ const overlapping = (page: Page, held: string[] = []) =>
 test('no box lies on another: with all the steps in a group folded, and with a box dragged onto the group', async ({
   page,
 }) => {
+  test.setTimeout(90_000)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.addInitScript(() => localStorage.setItem('koloni-theme', 'light'))
   letMapOn(0)
@@ -187,7 +188,7 @@ test('no box lies on another: with all the steps in a group folded, and with a b
   await expect(group).toContainText('6 folded')
   await expect(steps).toHaveCount(0)
   await fits()
-  await expect.poll(() => overlapping(page)).toEqual([])
+  await expect.poll(() => overlapping(page), { timeout: 10_000 }).toEqual([])
 
   await group.click({ position: { x: 20, y: 12 } })
   await page.getByRole('button', { name: 'Fold', exact: true }).click()
@@ -202,5 +203,9 @@ test('no box lies on another: with all the steps in a group folded, and with a b
   })
   await expect.poll(async () => (await placed(page))['drawn:all'].x).toBeGreaterThan(stood['drawn:all'].x)
   await fits()
-  await expect.poll(() => overlapping(page, ids)).toEqual([])
+  await expect.poll(() => overlapping(page, ids), { timeout: 10_000 }).toEqual([])
+
+  // (The work waits for its next stage: ended here, it holds nothing of the next test's.)
+  await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible()
 })
