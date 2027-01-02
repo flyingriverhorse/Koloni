@@ -65,6 +65,10 @@ test('boxes and an arrow drawn by hand go to the chat as one message, with the l
   const said = page.getByRole('region', { name: 'Chat' }).locator('.msg-user')
   await expect(said).toContainText('Make this from my drawing: 3 boxes, 1 arrow.')
   await expect(said).toContainText('As a page for the shop')
+  // (What the model answers with: the drawing reached it.)
+  await expect(
+    page.getByRole('region', { name: 'Chat' }).getByText('I was given the drawing. Arrows: 2 to 3'),
+  ).toBeVisible()
   await said.getByText('From the Canvas').click()
   await expect(said.locator('pre')).toContainText('1. box, at 0, 0,')
   await expect(said.locator('pre')).toContainText('Arrows: 2 to 3')

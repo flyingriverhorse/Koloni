@@ -479,8 +479,9 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
       return true
     }
     // (Several picked by a drag lie under one frame, which has the keys: its Delete is theirs.)
+    const [one] = picked
     const on = target.matches('.react-flow__nodesselection-rect')
-      ? DRAWN + [...picked][0]
+      ? one && DRAWN + one
       : target.matches('.react-flow__node, .react-flow__edge') && target.getAttribute('data-id')
     const does = on && isDrawn(on) ? doneBy(event, on.slice(DRAWN.length)) : null
     if (!does) return false

@@ -42,7 +42,7 @@ class DrawnBox(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(max_length=40)
     at: tuple[Pixels, Pixels]
-    size: tuple[Pixels, Pixels]
+    size: tuple[Annotated[Pixels, Field(ge=0)], Annotated[Pixels, Field(ge=0)]]
 
 
 class MessageIn(BaseModel):

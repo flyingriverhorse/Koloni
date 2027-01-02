@@ -24,6 +24,12 @@ from tests.test_chat_flow import text
 from tests.test_message_origin import FROM_NO_PAGE, chat_at
 from tests.test_question_typed_answer import waiting
 from tests.test_questions import ask
+from tests.test_session_resume import (
+    EVERY,
+    chat,  # noqa: F401  (a fixture)
+    native,  # noqa: F401  (a fixture)
+    users_home,  # noqa: F401  (a fixture)
+)
 from tests.test_spawn import begin, step
 from tests.test_start_plan import first_plan, start, started
 from tests.test_suggest_preference import memory, suggest
@@ -97,6 +103,22 @@ def test_with_nothing_typed_the_message_holds_only_kolonis_line(chat_of, wait_ru
         kept = session.query(Message).filter_by(conversation_id=cid, role="user").one()
         assert kept.content == "Make this from my drawing: 1 box."
         assert (kept.typed, kept.pasted) == ("", [])
+
+
+@EVERY
+@pytest.mark.parametrize("native", [False, True])
+def test_a_cli_is_given_the_drawing_and_again_where_it_starts_anew(chat, wait_run, kind, native):  # noqa: F811
+    client, cid = chat.client, chat.cid
+    put(client, cid, {"id": "a", "text": "Head"}, {"id": "b", "text": "Foot"})
+    put(client, cid, {"id": "line", "from": "a", "to": "b"})
+    run = do_this(client, cid, box("a"), box("b", 0, 300)).json()["run"]["id"]
+    wait_run(client, cid, run, 30.0)
+    told = chat.stand.record()["stdin"]
+    assert "Head" in told and "Arrows: 1 to 2" in told and "no leave" in told, told
+    # (its session gone: what was said before is told again, the drawing with it)
+    chat.stand.lose()
+    chat("and now?")
+    assert "Arrows: 1 to 2" in chat.stand.record()["stdin"]
 
 
 def test_boxes_of_the_same_row_go_from_left_to_right():

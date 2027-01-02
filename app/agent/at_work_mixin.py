@@ -1024,7 +1024,9 @@ class AtWorkMixin:
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             )
-            rows = [(one.id, one.content + self._said_how(one, True)) for one in found]
+            rows = [
+                (one.id, one.content + self._said_how(one, one.id in (sent or ()))) for one in found
+            ]
         told = self._read_first.setdefault(ctx.agent_id, set())
         told.update(self._seen_by.get(ctx.agent_id, ()))  # (what its run began with)
         unread = [(id_, content) for id_, content in rows if id_ not in told]
