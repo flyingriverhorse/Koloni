@@ -29,7 +29,7 @@ from app.agent import (
     waiting,
 )
 from app.agent.cards import _answer
-from app.agent.chain import cut_short, plan_work, request_of, work_message
+from app.agent.chain import plan_work, request_of, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
@@ -53,6 +53,7 @@ from app.db.models import (
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
 from app.llm import model_notes
+from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
@@ -159,6 +160,12 @@ def _lists_shown(session, runs: list[str]) -> list[tuple[str, str]]:
         .order_by(literal_column("tool_calls.rowid"))
     )
     return [(said, made) for said, made in rows]
+
+
+def _all_done(steps: list[dict], points: list[dict]) -> bool:
+    """Whether a list is there, its steps all done and every point of `done_when` met."""
+    over = all(one["status"] in plan_list.OVER for one in steps)
+    return bool(steps) and over and all(one["met"] for one in points)
 
 
 def _steps_of(plan: str, whole: bool = False) -> list[dict]:
@@ -435,11 +442,35 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         words = {one["id"]: one["step"] for one in approved}
         return last["steps"], last.get("done_when") or [], words
 
-    def _steps_over(self: "AgentRunner", session, answers: list[str]) -> bool:
-        """Whether the steps those answers showed last are all done, and every point met."""
+    def _cut_why(self: "AgentRunner", session, run_id: str, answers: list[str], at) -> str:
+        """Why the work of the request `answers` stopped before it was done, as it stood at `at`, by
+        its newest answer `run_id` (a key of `CUT_BY`): that did not end well, or an agent was cut
+        off after it had ended. One that ended well and showed no steps of its own (a question's)
+        leaves the work as the answer it went into did. "": none of it, something of it was at work
+        then, its steps are all done, or it showed none and is no approved plan's."""
         steps, points, _approved = self._list_so_far(session, answers)
-        over = all(one["status"] in plan_list.OVER for one in steps)
-        return bool(steps) and over and all(one["met"] for one in points)
+        if _all_done(steps, points) or len(steps) < 2 and not plan_work(session, run_id):
+            return ""
+        runs = {one.id: one for one in session.scalars(select(Run).where(Run.id.in_(answers)))}
+        agents = session.scalars(select(Agent).where(Agent.run_id.in_(answers))).all()
+        below = [one for one in agents if one.depth]
+        if any(x.ended_at > at if x.ended_at else x.status not in AGENT_TERMINAL for x in below):
+            return ""
+        spent = {x.id for x in agents if x.status == "failed" and x.failure in ACCOUNT_LIMITS}
+        cut = [one for one in below if one.status == "interrupted" or one.id in spent]
+        showed = select(ToolCall.run_id).where(ToolCall.run_id.in_(answers))
+        done = ToolCall.name == "update_plan", ToolCall.status == "succeeded"
+        listed = set(session.scalars(showed.where(*done)))
+        run = runs.get(run_id)
+        while run and run.status == "completed":
+            if late := [one for one in cut if one.ended_at > run.ended_at]:
+                return "limit" if late[0].id in spent else "interrupted"
+            if run.woken or not listed or run.id in listed:
+                return ""
+            run = runs.get(run.woken_by or "")
+        if run and any(one.run_id == run.id and one.id in spent for one in agents if not one.depth):
+            return "limit"
+        return run.status if run and run.status in CUT_BY else ""
 
     def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
         """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
@@ -527,13 +558,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         earlier = [one for one in request_of(session, ctx.run_id) if one != ctx.run_id]
         steps, points, _approved = self._list_so_far(session, earlier)
         run, listed = session.get_one(Run, ctx.run_id), plan_list.told(steps, points)
-        goes_on = len(steps) > 1 and not self._steps_over(session, earlier)
-        why = cut_short(session, run.woken_by, run.started_at) if not run.woken else ""
-        if why and (goes_on or plan_work(session, run.id)):
-            first = session.get_one(Conversation, ctx.cid).plan_first != "off"
-            other = OTHER_WORK[first]
+        if not run.woken and (why := self._cut_why(session, run.woken_by, earlier, run.started_at)):
+            other = OTHER_WORK[session.get_one(Conversation, ctx.cid).plan_first != "off"]
             return STEPS_CUT.format(why=CUT_BY[why], other=other, steps=listed or "(none shown)")
-        if not goes_on:
+        if len(steps) < 2 or _all_done(steps, points):
             return ""
         return (STEPS_SO_FAR if run.woken else STEPS_GO_ON).format(steps=listed)
 

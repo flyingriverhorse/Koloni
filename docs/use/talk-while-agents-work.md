@@ -60,15 +60,17 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 ### Work that was cut short: write "go on" { #go-on }
 
 Your next message goes into the work in the same way when the newest answer did not come to its end: KOLONİ closed, the model's
-plan reached its limit, the answer failed, or you pressed **Stop** on it. It also does when the answer had ended but KOLONİ closed, or a plan's limit
-came, while an agent of it was at work. So does a "Not sent" message, once you press **Send**.
+plan reached its limit, the answer failed, or you pressed **Stop** on it. It also does when KOLONİ closed, or a plan's limit came,
+after the answer had ended and while an agent of it was at work. So does a "Not sent" message, once you press **Send**.
 
 - Write "go on". The Orchestrator is told why the work stopped and how its steps stood. It looks at what is already there, goes on
   at the step where it stopped, and can open agents again. Nothing starts before you write.
 - With Plan first on, work you approved gets no new plan. If you ask for **something else**, the Orchestrator is told that your yes does not
   cover it and that it should say first what it would do. That is its judgement, not a lock: for a plan on a card write `/plan` and the job.
-- This holds until every step is done or left out, so you can ask "where were we?" first and then write "go on". Work that showed no
-  steps is over with the next answer that ends well. After that your next message is a job of its own again.
+- You can ask "where were we?" first and then write "go on": an answer that shows no steps of its own leaves the work as it was.
+- It ends once an answer that showed steps of its own ends well, or all the steps are done or left out. Your next message is
+  a job of its own then.
+- It holds for work with a list of steps, or of a plan you approved. Where an approved plan had no list, one answer that ends well ends it.
 
 ### With a CLI as the Orchestrator
 

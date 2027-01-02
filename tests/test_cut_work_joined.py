@@ -1,15 +1,16 @@
 """Work that was cut short - KOLONİ closed, its plan's limit, Stop, a failure - is gone on with by
-what the user writes next (`LivingMixin.work_joined`, `chain.cut_short`): no new plan, the same
+what the user writes next (`LivingMixin.work_joined`, `_cut_why`): no new plan, the same
 list, agents to open. An answer that had ended well counts as cut where an agent of it was."""
 
 import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import event
 
-from app.agent.chain import cut_short, request_of
+from app.agent.chain import request_of
 from app.config import load_settings
-from app.db.models import Agent, Run, ToolCall
+from app.db.models import Agent, Conversation, Message, Run, ToolCall
 from app.llm.model_native import ClaudeNativeClient
 from app.main import create_app
 from app.told.orchestrator import CUT_BY, OTHER_WORK, STEPS_CUT, STEPS_GO_ON
@@ -137,7 +138,7 @@ def test_work_the_user_stopped_is_gone_on_with(make_client, wait_run, project_di
     assert cut_told("cancelled") in system(model, -1)
 
 
-def test_with_no_plan_first_a_cut_answer_is_joined_and_told_of_only_with_a_list(
+def test_with_no_plan_first_a_cut_answer_is_joined_only_with_a_list(
     make_client, wait_run, project_dir
 ):
     one, two = Gate(), Gate()
@@ -146,20 +147,43 @@ def test_with_no_plan_first_a_cut_answer_is_joined_and_told_of_only_with_a_list(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations", headers=OWN).json()["id"]
     for gate, listed in ((one, False), (two, True)):
-        job = now(client, cid, "a job").json()["run"]
-        assert job["woken_by"] is None  # (with no list, one answer that ended well ends it)
-        first = job["id"]
+        first = now(client, cid, "a job").json()["run"]["id"]
         gate.wait_partial()
         assert client.post(f"/api/runs/{first}/cancel").status_code == 202
         gate.release()
         wait_run(client, cid, first)
         run = now(client, cid, "and now?").json()["run"]
-        assert run["woken_by"] == first
+        assert run["woken_by"] == (first if listed else None)  # (their tokens are not shared)
         wait_run(client, cid, run["id"])
         assert (cut_told("cancelled", first=False) in system(model, -1)) is listed
 
 
 T = datetime(2027, 1, 2, tzinfo=UTC)
+
+
+def at(minutes):
+    return T + timedelta(minutes=minutes)
+
+
+def work_of(session, cid, *turns):
+    """Turns of the user's, a minute each, every one into the one before; a turn: its status and
+    the steps it showed, None for none."""
+    ids = _turns(session, cid, ["you"] * len(turns))
+    for n, (run_id, (status, steps)) in enumerate(zip(ids, turns, strict=True)):
+        run = session.get_one(Run, run_id)
+        run.status, run.woken_by = status, ids[n - 1] if n else None
+        run.created_at = run.started_at = at(n)
+        run.ended_at = at(n + 0.5)
+        if steps:
+            said = Message(conversation_id=cid, run_id=run_id, role="assistant", content="")
+            session.add(said)
+            session.flush()
+            call_ = {"name": "update_plan", "arguments": json.dumps({"steps": steps})}
+            lead = _agent(session, run_id, depth=0).id
+            more = {"message_id": said.id, "agent_id": lead, "status": "succeeded", "seq": 1}
+            session.add(ToolCall(run_id=run_id, provider_call_id=f"c{n}", **more, **call_))
+    session.flush()
+    return ids
 
 
 @pytest.mark.parametrize(
@@ -168,9 +192,9 @@ T = datetime(2027, 1, 2, tzinfo=UTC)
         ("completed", None, None, ""),
         ("completed", None, ("completed", None, 5), ""),
         ("completed", None, ("interrupted", None, 5), "interrupted"),
-        ("completed", None, ("interrupted", None, 0), ""),  # (before the answer that went on)
         ("completed", None, ("failed", "rate_limited", 5), "limit"),
         ("completed", None, ("failed", "credits_exhausted", 5), "limit"),
+        ("completed", None, ("failed", "rate_limited", 0.2), ""),  # (the answer finished for it)
         ("completed", None, ("failed", "other", 5), ""),  # (its opener was told, and decided)
         ("completed", None, ("cancelled", None, 5), ""),
         ("cancelled", None, None, "cancelled"),
@@ -183,34 +207,70 @@ T = datetime(2027, 1, 2, tzinfo=UTC)
     ],
 )
 def test_why_work_was_cut_short(client, status, failure, agent, why):
-    at = lambda minutes: T + timedelta(minutes=minutes)  # noqa: E731
     with client.app.state.session_factory() as session:
-        (run_id,) = _turns(session, _chat(session), ["you"])
-        run = session.get_one(Run, run_id)
-        run.status, run.started_at = status, at(1)
-        lead = _agent(session, run_id, depth=0)
-        lead.created_at, lead.failure = at(1), failure
+        (run_id,) = work_of(session, _chat(session), (status, BEGUN))
+        lead = session.query(Agent).filter_by(run_id=run_id).one()
+        lead.failure, lead.status = failure, "failed" if failure else "completed"
         if agent:
             one: Agent = _agent(session, run_id)
-            one.created_at, one.status, one.failure = at(-1), agent[0], agent[1]
+            one.status, one.failure = agent[0], agent[1]
             one.ended_at = None if agent[2] is None else at(agent[2])
         session.flush()
-        assert cut_short(session, run_id, at(10)) == why
+        assert client.app.state.runner._cut_why(session, run_id, [run_id], at(10)) == why
 
 
-def test_work_another_finished_for_a_cut_agent_is_over(make_client, wait_run, project_dir):
-    client, _model, cid, work, coder, tester = working(make_client, wait_run, project_dir, PLAN)
-    client, _model = restarted(make_client, client, {"Lead": [PLAN]})
+@pytest.mark.parametrize(
+    ("turns", "joined"),
+    [
+        ([("cancelled", BEGUN), ("completed", None), ("completed", None)], True),  # (questions)
+        ([("cancelled", BEGUN), ("completed", BEGUN)], False),  # (it took up work, and ended well)
+        ([("cancelled", BEGUN), ("completed", BEGUN), ("completed", None)], False),
+        ([("cancelled", B_IN)], False),  # (Stop during its closing words)
+        ([("cancelled", BEGUN), ("completed", B_IN)], False),
+        ([("cancelled", None)], False),  # (no list, no plan)
+    ],
+)
+def test_what_ends_work_that_was_cut(client, turns, joined):
     with client.app.state.session_factory() as session:
-        runner, topic = client.app.state.runner, session.get_one(Run, work).topic_id
-        assert runner.work_joined(session, cid, topic) == work
-        assert runner.work_joined(session, cid, "another") is None
-        for one in session.query(ToolCall).filter_by(run_id=work, name="update_plan"):
-            steps = json.loads(one.arguments)["steps"]
-            one.arguments = json.dumps({"steps": [x | {"status": "completed"} for x in steps]})
-        session.flush()
-        assert runner.work_joined(session, cid, topic) is None
-        session.rollback()
+        cid = _chat(session)
+        session.get_one(Conversation, cid).plan_first = "off"
+        ids = work_of(session, cid, *turns)
+        found = client.app.state.runner.work_joined(session, cid, None)
+        assert found == (ids[-1] if joined else None)
+
+
+def test_a_long_row_of_questions_costs_no_more_to_look_back_over(client):
+    """Read answer by answer, 400 took 2029 queries, and 1100 failed the message."""
+    with client.app.state.session_factory() as session:
+        asked: list[str] = []
+        event.listen(session.get_bind(), "before_cursor_execute", lambda *one: asked.append(one[2]))
+        counts = []
+        for many in (3, 1100):
+            cid = _chat(session)
+            session.get_one(Conversation, cid).plan_first = "off"
+            ids = work_of(session, cid, ("cancelled", BEGUN), *[("completed", None)] * many)
+            session.expire_all()
+            asked.clear()
+            assert client.app.state.runner.work_joined(session, cid, None) == ids[-1]
+            counts.append(len(asked))
+        assert counts[0] == counts[1] < 40
+
+
+def test_a_second_unread_word_is_not_told_that_finished_work_was_cut(
+    make_client, wait_run, project_dir
+):
+    held = Gate()
+    lead = [text(STEPS), held.step(text("never")), update("p1", *B_IN), text("all in"), text("ok")]
+    client, model, cid, work = at_work(make_client, project_dir, lead)
+    held.wait_partial()
+    for words in ("and D", "thanks"):
+        assert now(client, cid, words).json()["run"]["id"] == work
+    assert client.post(f"/api/runs/{work}/cancel").status_code == 202
+    held.release()
+    over = lambda s: len(s["runs"]) == 4 and s["runs"][-1]["status"] == "completed"  # noqa: E731
+    until(client, cid, over, 30)
+    assert cut_told("cancelled") in system(model, 2)
+    assert "stopped before it was done" not in system(model, -1)
 
 
 def test_what_is_told_stays_short():

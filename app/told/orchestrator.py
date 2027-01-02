@@ -129,7 +129,7 @@ STEPS_GO_ON = (
     "want is left_out, with why, and you stop the agent at work on it (stop_agent). Ask for no "
     "new approval. A question changes nothing in the list: answer it."
 )
-# ...and where nothing of that work is going on any more: it was cut short (`cut_short`, whose
+# ...and where nothing of that work is going on any more: it was cut short (`_cut_why`, whose
 # word `CUT_BY` says). Going on stands last: a model obeys the last order of a text.
 STEPS_CUT = (
     "The user writes after your work stopped before it was done: {why}. Do what their message "
