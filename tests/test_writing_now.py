@@ -2,14 +2,14 @@
 so far, out of the pieces a CLI streams, and nothing else of them."""
 
 import json
-import time
 
 import pytest
 
-from app.llm import raw, writing_now
+from app.llm import raw
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from app.llm.writing_now import WritingNow
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, plan, record
+from tests.test_backlog_auto import until
 from tests.test_cli_live import lived
 from tests.test_session_agent import session_app, start  # noqa: F401  (a fixture)
 
@@ -42,9 +42,8 @@ def called(name: str, arguments: dict, size: int = 3) -> list[dict]:
 
 
 @pytest.fixture
-def told(monkeypatch):
+def told():
     """What is told of a list of events, every count of it."""
-    monkeypatch.setattr(writing_now, "EVERY", 0)
 
     async def tell(events: list[dict]) -> list[dict | None]:
         said = []
@@ -87,6 +86,9 @@ async def test_a_command_is_told_by_its_description_and_kolonis_own_tool_as_it_i
         "arguments": '{"path": "b.md"}',
         "lines": 2,
     }
+    # (A description of any other tool's may be what it writes.)
+    said = await told(called("mcp__notes__add", {"description": "all of a letter"}))
+    assert said == [{"tool": "claude__mcp__notes__add", "origin": "cli", "arguments": "{}"}]
     # (Of an edit the old lines would be counted too.)
     said = await told(called("Edit", {"file_path": "b.md", "old_string": "x\ny\n"}))
     assert "lines" not in said[-1]
@@ -115,23 +117,6 @@ async def test_any_other_line_is_left_to_who_reads_it():
     reads = WritingNow(None)  # ty: ignore[invalid-argument-type]
     for line in (b'{"type": "assistant", "text": "\\"stream_event\\""}', b'"stream_event" {', b""):
         assert not await reads.claude(line)
-
-
-@pytest.mark.anyio
-async def test_lines_are_told_at_most_every_half_second(monkeypatch):
-    now, said = [100.0], []
-    monkeypatch.setattr(writing_now.time, "monotonic", lambda: now[0])
-
-    async def keep(_kind, item):
-        said.append(item["now"])
-
-    reads = WritingNow(keep)
-    for one in [begins("Write"), piece('{"file_path": "a.md", "content": "')]:
-        await reads.claude(json.dumps(one).encode())
-    for _ in range(100):
-        now[0] += 0.02
-        await reads.claude(json.dumps(piece("x\\n")).encode())
-    assert len([one for one in said if "lines" in one]) in (3, 4)
 
 
 @pytest.mark.anyio
@@ -203,13 +188,10 @@ def test_a_page_hears_it_while_it_is_written_and_no_record_has_it(
 
     client.app.state.bus.emit_transient = watch
     cid, run_id = start(client, project_dir, provider)
-    for _ in range(400):
-        if any(one.get("now") for one in sent):
-            break
-        time.sleep(0.05)
+    until(lambda: any(one.get("now") for one in sent))
     go.touch()
     snap = wait_run(client, cid, run_id)
-    (now, *_) = [one["now"] for one in sent if one.get("now")]
+    now = next(one["now"] for one in sent if one.get("now"))
     assert (now["tool"], json.loads(now["arguments"])) == ("write_file", {"path": "nobet.html"})
     assert not sent[-1].get("now")
     (agent,) = snap["agents"]

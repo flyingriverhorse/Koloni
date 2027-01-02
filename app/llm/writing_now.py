@@ -14,7 +14,6 @@ an event of a call being written is seen. Nor is a model asked step by step, or 
 
 import json
 import re
-import time
 from collections.abc import Awaitable, Callable
 from pathlib import PurePosixPath
 
@@ -23,12 +22,13 @@ from app.llm.model_cli import ClaudeCliClient, _dict
 
 Tell = Callable[[str, dict], Awaitable[None]]  # (`OnItem`)
 PIECES = "--include-partial-messages"
-EVERY = 0.5  # seconds between two counts of a file's lines
 HEAD = 4_000  # characters of a call, its first, in which its name is looked for
 SHOWN = 120  # characters of a name or a description
 OURS = "mcp__koloni__"  # (`model_session.PREFIX`, which reads this file)
 # Whose lines are a new file's; an edit's are the old ones too.
 WHOLE_FILES = ("Write", f"{OURS}write_file")
+# Whose `description` is a few words for a person; another tool's may be anything.
+DESCRIBED = ("Bash", "PowerShell", "Monitor", "Agent", "Task")
 # What names a call, where its value is there to its end. (Quoted within another value it has a
 # backslash before its quotes.)
 NAMES = re.compile(r'"(file_path|notebook_path|path|description)"\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -41,9 +41,11 @@ def _short(key: str, value: str) -> str:
     return masked(value)[:SHOWN]
 
 
-def _named(head: str) -> dict[str, str]:
+def _named(tool: str, head: str) -> dict[str, str]:
     found = {}
     for key, quoted in NAMES.findall(head):
+        if key == "description" and tool not in DESCRIBED:
+            continue
         try:
             found.setdefault(key, _short(key, json.loads(quoted)))
         except ValueError:
@@ -56,7 +58,7 @@ class WritingNow:
 
     def __init__(self, tell: Tell) -> None:
         self._tell, self._said = tell, None
-        self._tool, self._head, self._cut, self._lines, self._at = "", "", "", 0, 0.0
+        self._tool, self._head, self._cut, self._lines = "", "", "", 0
         self._names: dict[str, str] = {}
 
     async def _now(self, now: dict | None) -> None:
@@ -88,7 +90,7 @@ class WritingNow:
             name = str(block.get("name") or "")
             if name and name != ClaudeCliClient.OWN_TOOL:
                 self._tool, self._head, self._cut = name, "", ""
-                self._lines, self._at, self._names = 0, 0.0, {}
+                self._lines, self._names = 0, {}
                 await self._now(self._call())
             else:
                 await self._now({"does": "thinks" if "thinking" in what else "says"})
@@ -103,13 +105,10 @@ class WritingNow:
         self._cut = "\\" if (len(text) - len(text.rstrip("\\"))) % 2 else ""
         whole = text.removesuffix(self._cut).replace("\\\\", "")
         self._lines += whole.count("\\n") if self._tool in WHOLE_FILES else 0
-        fresh = not self._names
-        if fresh and len(self._head) < HEAD:
+        if not self._names and len(self._head) < HEAD:
             self._head += piece[:HEAD]
-            self._names = _named(self._head)
-        if fresh and self._names or time.monotonic() - self._at >= EVERY:
-            self._at = time.monotonic()
-            await self._now(self._call())
+            self._names = _named(self._tool, self._head)
+        await self._now(self._call())  # (how often a page hears it: `_show_live`)
 
     def _call(self) -> dict:
         ours = self._tool.startswith(OURS)

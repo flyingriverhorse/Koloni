@@ -15,12 +15,12 @@ const lowContrast = async (page: Page, selector: string) =>
   (await page.locator(selector).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 
 const piece = (event: object) => ({ emit: { type: 'stream_event', event, parent_tool_use_id: null } })
-const more = (partial_json: string) =>
-  piece({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json } })
 /** A call being written, as the pieces Claude Code streams of it (`--include-partial-messages`). */
 const written = (name: string, ...json: string[]) => [
   piece({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 't', name, input: {} } }),
-  ...json.map(more),
+  ...json.map(partial_json =>
+    piece({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json } }),
+  ),
 ]
 
 async function removeIt(request: APIRequestContext) {
@@ -49,10 +49,8 @@ for (const theme of ['light', 'dark'] as const) {
           ...written(
             'Write',
             '{"file_path": "C:/shop/opening-hours.html", "content": "',
-            '<li>Monday</li>\\n'.repeat(30),
+            '<li>Monday</li>\\n'.repeat(40),
           ),
-          { sleep: 1 },
-          more('<li>Tuesday</li>\\n'.repeat(10)),
           { sleep: 8 },
           piece({ type: 'content_block_stop', index: 0 }),
           { say: 'It prints hi.' },
