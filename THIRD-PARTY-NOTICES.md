@@ -2,14 +2,14 @@
 
 This file lists the third-party software and assets that KOLONİ ships or runs for the user, with each one's licence, its copyright lines and the licence texts. KOLONİ's own licence, AGPL-3.0-or-later, is in [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
-Generated on 24 December 2026 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
+Generated on 2 January 2027 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
 
 - **Frontend (bundled)**: the `dependencies` of `frontend/package.json` and everything they bring in at run time, from `frontend/package-lock.json`. This is a superset of the bundle: a few Node-only parts are listed although the browser build does not use them (for example `@antfu/install-pkg`, `package-manager-detector`, `tinyexec`, `import-meta-resolve`, and d3-dsv's command-line `commander`, `iconv-lite`, `safer-buffer`, `rw`). Type-only packages (`@types/*`, `csstype`) and the dev tools are not listed, except `vite` and `rolldown`: the build puts their small runtime helpers (the module-preload helper, `rolldown-runtime-*.js`) into the bundle. `elkjs` is not shipped (see Check).
 - **Backend (Python)**: the `[project] dependencies` of `pyproject.toml` (with `uvicorn[standard]`) and what they require on this machine, from each package's `Requires-Dist`. The dev extra (`pytest`, `ruff`, `ty`, ...) is not listed.
 - A package that appears twice is installed in two versions; each is listed.
 - Each licence text is printed once, under **Licence texts**, without its copyright lines; each package names the text it uses and shows its own copyright lines.
 
-Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 34, Assets in the repository 6.
+Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 33, Assets in the repository 6.
 
 ## Frontend (bundled)
 
@@ -839,7 +839,7 @@ Licence file `license`: text [L5](#l5).
 Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
 ```
 
-### highlight.js 11.12.0
+### highlight.js 11.13.0
 
 - Licence: `BSD-3-Clause` (package.json)
 
@@ -1566,7 +1566,7 @@ Licence file `license`: text [L5](#l5).
 Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>
 ```
 
-### react 19.3.0
+### react 19.3.1
 
 - Licence: `MIT` (package.json)
 
@@ -1576,7 +1576,7 @@ Licence file `LICENSE`: text [L1](#l1).
 Copyright (c) Meta Platforms, Inc. and affiliates.
 ```
 
-### react-dom 19.3.0
+### react-dom 19.3.1
 
 - Licence: `MIT` (package.json)
 
@@ -1644,7 +1644,7 @@ Licence file `LICENSE`: text [L22](#l22).
 
 _No copyright line in the licence file._
 
-### rolldown 1.2.19
+### rolldown 1.5.1
 
 - Licence: `MIT` (package.json)
 - In the bundle: the `rolldown-runtime-*.js` helper.
@@ -1885,7 +1885,7 @@ Licence file `license`: text [L5](#l5).
 Copyright (c) Titus Wormer <tituswormer@gmail.com>
 ```
 
-### vite 8.3.8
+### vite 8.4.5
 
 - Licence: `MIT` (package.json)
 - In the bundle: the module-preload helper. Its `LICENSE.md` is cut to the first section, "Vite core license"; the rest lists its Node build's own dependencies.
@@ -1906,7 +1906,7 @@ Licence file `LICENSE`: text [L1](#l1).
 Copyright (c) 2019 Paul Henschel
 ```
 
-### zustand 5.0.15
+### zustand 5.1.1
 
 - Licence: `MIT` (package.json)
 
@@ -1930,7 +1930,7 @@ Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
 
 IBM Plex Sans (400, 500, 600) and IBM Plex Mono (400, 500) are shipped as the `.woff` / `.woff2` files of the `@fontsource` packages: `frontend/src/main.tsx` imports their CSS and the build copies the fonts into `dist/assets`. Nothing is loaded from a font service. The SIL Open Font License asks that its text goes with the fonts.
 
-### @fontsource/ibm-plex-mono 5.3.0
+### @fontsource/ibm-plex-mono 5.3.2
 
 - Licence: `OFL-1.1` (package.json)
 
@@ -1940,7 +1940,7 @@ Licence file `LICENSE`: text [L27](#l27).
 Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ThinItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLight.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Light.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-LightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Regular.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Italic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Medium.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-MediumItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Bold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-BoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved.
 ```
 
-### @fontsource/ibm-plex-sans 5.3.0
+### @fontsource/ibm-plex-sans 5.3.1
 
 - Licence: `OFL-1.1` (package.json)
 
@@ -1982,7 +1982,7 @@ Licence file `licenses/LICENSE`: text [L3](#l3).
 Copyright (c) 2022 the contributors
 ```
 
-### anyio 4.14.2
+### anyio 4.16.0
 
 - Licence: `MIT` (METADATA License-Expression)
 
@@ -2032,20 +2032,6 @@ Licence file `licenses/LICENSE`: text [L3](#l3).
 Copyright (c) 2018 Sebastián Ramírez
 ```
 
-### greenlet 3.5.6
-
-- Licence: `MIT AND PSF-2.0` (METADATA License-Expression)
-
-Licence file `licenses/LICENSE`: text [L31](#l31).
-
-```text
-Copyright (c) Armin Rigo, Christian Tismer and contributors
-```
-
-Licence file `licenses/LICENSE.PSF`: text [L32](#l32).
-
-_No copyright line in the licence file._
-
 ### h11 0.16.0
 
 - Licence: `MIT` (METADATA License)
@@ -2060,7 +2046,7 @@ Copyright (c) 2016 Nathaniel J. Smith <njs@pobox.com> and other contributors
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
@@ -2070,7 +2056,7 @@ Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2026 to present Pydantic Services Inc. and individual contributors.
@@ -2081,7 +2067,7 @@ Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `MIT` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L34](#l34).
+Licence file `licenses/LICENSE`: text [L32](#l32).
 
 ```text
 Copyright (c) 2015 MagicStack Inc.  http://magic.io
@@ -2103,7 +2089,7 @@ Copyright © 2018 Fedor Indutny
 
 - Licence: `BSD-3-Clause` (METADATA License)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
@@ -2113,7 +2099,7 @@ Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2026 to present Pydantic Services Inc. and individual contributors.
@@ -2124,7 +2110,7 @@ Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L35](#l35).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright (c) 2013-2026, Kim Davies and contributors.
@@ -2154,7 +2140,7 @@ Copyright 2010 Pallets
 
 - Licence: `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.txt`: text [L36](#l36).
+Licence file `licenses/LICENSE.txt`: text [L34](#l34).
 
 ```text
 Copyright (c) 2005-2025, NumPy Developers.
@@ -2169,50 +2155,50 @@ copyright on the Program, and are irrevocable provided the stated
 Copyright (C) <year>  <name of author>
 ```
 
-Licence file `licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt`: text [L37](#l37).
+Licence file `licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt`: text [L35](#l35).
 
 ```text
 Copyright (C) 2010 - 2019 ridiculous_fish, <libdivide@ridiculousfish.com>
 Copyright (C) 2016 - 2019 Kim Walisch, <kim.walisch@gmail.com>
 ```
 
-Licence file `licenses/numpy/_core/src/common/pythoncapi-compat/COPYING`: text [L38](#l38).
+Licence file `licenses/numpy/_core/src/common/pythoncapi-compat/COPYING`: text [L36](#l36).
 
 ```text
 Copyright Contributors to the pythoncapi_compat project.
 ```
 
-Licence file `licenses/numpy/_core/src/highway/LICENSE`: text [L39](#l39).
+Licence file `licenses/numpy/_core/src/highway/LICENSE`: text [L37](#l37).
 
 ```text
 Copyright (c) The Highway Project Authors. All rights reserved.
 ```
 
-Licence file `licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt`: text [L40](#l40).
+Licence file `licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt`: text [L38](#l38).
 
 ```text
 Copyright (c) 2014 Ryan Juckett
 ```
 
-Licence file `licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md`: text [L41](#l41).
+Licence file `licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md`: text [L39](#l39).
 
 ```text
 Copyright (c) 2022, Intel. All rights reserved.
 ```
 
-Licence file `licenses/numpy/_core/src/umath/svml/LICENSE`: text [L42](#l42).
+Licence file `licenses/numpy/_core/src/umath/svml/LICENSE`: text [L40](#l40).
 
 ```text
 Copyright (c) 2005-2021, NumPy Developers.
 ```
 
-Licence file `licenses/numpy/fft/pocketfft/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/numpy/fft/pocketfft/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright (C) 2010-2018 Max-Planck-Society
 ```
 
-Licence file `licenses/numpy/linalg/lapack_lite/LICENSE.txt`: text [L43](#l43).
+Licence file `licenses/numpy/linalg/lapack_lite/LICENSE.txt`: text [L41](#l41).
 
 ```text
 Copyright (c) 1992-2013 The University of Tennessee and The University
@@ -2220,47 +2206,47 @@ Copyright (c) 2000-2013 The University of California Berkeley. All
 Copyright (c) 2006-2013 The University of Colorado Denver.  All rights
 ```
 
-Licence file `licenses/numpy/ma/LICENSE`: text [L44](#l44).
+Licence file `licenses/numpy/ma/LICENSE`: text [L42](#l42).
 
 _No copyright line in the licence file._
 
-Licence file `licenses/numpy/random/LICENSE.md`: text [L45](#l45).
+Licence file `licenses/numpy/random/LICENSE.md`: text [L43](#l43).
 
 _No copyright line in the licence file._
 
-Licence file `licenses/numpy/random/src/distributions/LICENSE.md`: text [L46](#l46).
+Licence file `licenses/numpy/random/src/distributions/LICENSE.md`: text [L44](#l44).
 
 ```text
 Copyright (c) 2005-2017, NumPy Developers.
 Copyright (c) 2009-2019: Jeff Bezanson, Stefan Karpinski, Viral B. Shah,
 ```
 
-Licence file `licenses/numpy/random/src/mt19937/LICENSE.md`: text [L47](#l47).
+Licence file `licenses/numpy/random/src/mt19937/LICENSE.md`: text [L45](#l45).
 
 ```text
 Copyright (c) 2003-2005, Jean-Sebastien Roy (js@jeannot.org)
 Copyright (C) 1997 - 2002, Makoto Matsumoto and Takuji Nishimura,
 ```
 
-Licence file `licenses/numpy/random/src/pcg64/LICENSE.md`: text [L48](#l48).
+Licence file `licenses/numpy/random/src/pcg64/LICENSE.md`: text [L46](#l46).
 
 ```text
 Copyright 2014 Melissa O'Neill <oneill@pcg-random.org>
 ```
 
-Licence file `licenses/numpy/random/src/philox/LICENSE.md`: text [L49](#l49).
+Licence file `licenses/numpy/random/src/philox/LICENSE.md`: text [L47](#l47).
 
 ```text
 Copyright 2010-2012, D. E. Shaw Research.
 ```
 
-Licence file `licenses/numpy/random/src/sfc64/LICENSE.md`: text [L50](#l50).
+Licence file `licenses/numpy/random/src/sfc64/LICENSE.md`: text [L48](#l48).
 
 ```text
 Copyright (c) 2018 Melissa E. O'Neill
 ```
 
-Licence file `licenses/numpy/random/src/splitmix64/LICENSE.md`: text [L51](#l51).
+Licence file `licenses/numpy/random/src/splitmix64/LICENSE.md`: text [L49](#l49).
 
 _No copyright line in the licence file._
 
@@ -2392,7 +2378,7 @@ zmij 1.0.6  MIT
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L52](#l52).
+Licence file `licenses/LICENSE`: text [L50](#l50).
 
 ```text
 Copyright (c) 2006-2008, Mathieu Fenniak
@@ -2404,7 +2390,7 @@ Some contributions copyright (c) 2014, Steve Witham <switham_github@mac-guyver.c
 
 - Licence: `BSD-3-Clause` (METADATA License)
 
-Licence file `licenses/LICENSE`: text [L53](#l53).
+Licence file `licenses/LICENSE`: text [L51](#l51).
 
 ```text
 Copyright (c) 2014, Saurabh Kumar (python-dotenv), 2013, Ted Tieken (django-dotenv-rw), 2013, Jacob Kaplan-Moss (django-dotenv)
@@ -2435,9 +2421,13 @@ Licence file `licenses/LICENSE`: text [L2](#l2).
 
 _No copyright line in the licence file._
 
-### SQLAlchemy 2.0.52
+### SQLAlchemy 2.1.10
 
-- Licence: `MIT` (METADATA License)
+- Licence: `MIT` (METADATA License-Expression)
+
+Licence file `licenses/AUTHORS`: text [L52](#l52).
+
+_No copyright line in the licence file._
 
 Licence file `licenses/LICENSE`: text [L18](#l18).
 
@@ -2449,7 +2439,7 @@ Copyright 2005-2026 SQLAlchemy authors and contributors <see AUTHORS file>.
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2018, [Encode OSS Ltd](https://www.encode.io/).
@@ -2479,17 +2469,17 @@ Copyright (c) Pydantic Services Inc. 2025 to present
 
 - Licence: `PSF-2.0` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L54](#l54).
+Licence file `licenses/LICENSE`: text [L53](#l53).
 
 ```text
 Copyright (c) 1991 - 1995, Stichting Mathematisch Centrum Amsterdam,
 ```
 
-### uvicorn 0.53.0
+### uvicorn 0.54.0
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L33](#l33).
+Licence file `licenses/LICENSE.md`: text [L31](#l31).
 
 ```text
 Copyright © 2017-present, [Encode OSS Ltd](https://www.encode.io/).
@@ -2542,7 +2532,7 @@ windows_x86_64_msvc 0.52.6  MIT OR Apache-2.0
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L55](#l55).
+Licence file `licenses/LICENSE`: text [L54](#l54).
 
 ```text
 Copyright (c) Aymeric Augustin and contributors
@@ -2581,7 +2571,7 @@ _No copyright line in the licence file._
 - Licence: `MIT` (pages/assets/three/LICENSE)
 - `pages/assets/three/three.js` is the part of three.js (github.com/mrdoob/three.js) that draws the website's scene and the hive on the app's Memory page, bundled by `scripts/brand/three.mjs`.
 
-Licence file `pages/assets/three/LICENSE`: text [L34](#l34).
+Licence file `pages/assets/three/LICENSE`: text [L32](#l32).
 
 ```text
 Copyright © 2010-2026 three.js authors
@@ -2608,7 +2598,7 @@ Copyright (c) 2023-2026 The ggml authors
 
 ### L1
 
-Used by 36 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.53.1, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.0, react-dom 19.3.0, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, whisper.cpp 1.9.6, zustand 4.5.7, zustand 5.0.15.
+Used by 36 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.53.1, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.1, react-dom 19.3.1, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, whisper.cpp 1.9.6, zustand 4.5.7, zustand 5.1.1.
 
 ```text
 MIT License
@@ -2842,7 +2832,7 @@ Apache License
 
 ### L3
 
-Used by 20 (declared: MIT, none declared): @mermaid-js/parser 2.0.1, annotated-doc 0.0.5, annotated-types 0.8.0, anyio 4.14.2, dequal 2.0.3, extend 3.0.2, fastapi 0.141.1, h11 0.16.0, katex 0.18.10, khroma 2.1.0, mermaid 12.2.0, ms 2.1.3, pydantic 2.14.1, pydantic_core 2.50.1, react-markdown 10.1.0, style-to-js 1.1.21, style-to-object 1.0.14, truststore 0.10.4, uuid 14.0.3, watchfiles 1.2.0.
+Used by 20 (declared: MIT, none declared): @mermaid-js/parser 2.0.1, annotated-doc 0.0.5, annotated-types 0.8.0, anyio 4.16.0, dequal 2.0.3, extend 3.0.2, fastapi 0.141.1, h11 0.16.0, katex 0.18.10, khroma 2.1.0, mermaid 12.2.0, ms 2.1.3, pydantic 2.14.1, pydantic_core 2.50.1, react-markdown 10.1.0, style-to-js 1.1.21, style-to-object 1.0.14, truststore 0.10.4, uuid 14.0.3, watchfiles 1.2.0.
 
 ```text
 The MIT License (MIT)
@@ -3561,7 +3551,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### L16
 
-Used by 1 (declared: BSD-3-Clause): highlight.js 11.12.0.
+Used by 1 (declared: BSD-3-Clause): highlight.js 11.13.0.
 
 ```text
 BSD 3-Clause License
@@ -3622,7 +3612,7 @@ THE SOFTWARE.
 
 ### L18
 
-Used by 6 (declared: MIT): alembic 1.20.0, httptools 0.8.0, iconv-lite 0.6.3, Mako 1.4.1, PyYAML 6.0.3, SQLAlchemy 2.0.52.
+Used by 6 (declared: MIT): alembic 1.20.0, httptools 0.8.0, iconv-lite 0.6.3, Mako 1.4.1, PyYAML 6.0.3, SQLAlchemy 2.1.10.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining
@@ -3854,7 +3844,7 @@ For more information, please refer to <http://unlicense.org>
 
 ### L23
 
-Used by 1 (declared: MIT): rolldown 1.2.19.
+Used by 1 (declared: MIT): rolldown 1.5.1.
 
 ```text
 MIT License
@@ -3943,7 +3933,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### L26
 
-Used by 1 (declared: MIT): vite 8.3.8.
+Used by 1 (declared: MIT): vite 8.4.5.
 
 ```text
 # Vite core license
@@ -3972,7 +3962,7 @@ SOFTWARE.
 
 ### L27
 
-Used by 2 (declared: OFL-1.1): @fontsource/ibm-plex-mono 5.3.0, @fontsource/ibm-plex-sans 5.3.0.
+Used by 2 (declared: OFL-1.1): @fontsource/ibm-plex-mono 5.3.2, @fontsource/ibm-plex-sans 5.3.1.
 
 ```text
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -4158,96 +4148,7 @@ THE SOFTWARE.
 
 ### L31
 
-Used by 1 (declared: MIT AND PSF-2.0): greenlet 3.5.6.
-
-```text
-The following files are derived from Stackless Python and are subject to the
-same license as Stackless Python:
-
-	src/greenlet/slp_platformselect.h
-	files in src/greenlet/platform/ directory
-
-See LICENSE.PSF and http://www.stackless.com/ for details.
-
-Unless otherwise noted, the files in greenlet have been released under the
-following MIT license:
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-### L32
-
-Used by 1 (declared: MIT AND PSF-2.0): greenlet 3.5.6.
-
-```text
-PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
---------------------------------------------
-
-1. This LICENSE AGREEMENT is between the Python Software Foundation
-("PSF"), and the Individual or Organization ("Licensee") accessing and
-otherwise using this software ("Python") in source or binary form and
-its associated documentation.
-
-2. Subject to the terms and conditions of this License Agreement, PSF hereby
-grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,
-analyze, test, perform and/or display publicly, prepare derivative works,
-distribute, and otherwise use Python alone or in any derivative version,
-provided, however, that PSF's License Agreement and PSF's notice of copyright,
-i.e., "Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,
-2011 Python Software Foundation; All Rights Reserved" are retained in Python
-alone or in any derivative version prepared by Licensee.
-
-3. In the event Licensee prepares a derivative work that is based on
-or incorporates Python or any part thereof, and wants to make
-the derivative work available to others as provided herein, then
-Licensee hereby agrees to include in any such work a brief summary of
-the changes made to Python.
-
-4. PSF is making Python available to Licensee on an "AS IS"
-basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
-IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND
-DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS
-FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT
-INFRINGE ANY THIRD PARTY RIGHTS.
-
-5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON
-FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS
-A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,
-OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
-
-6. This License Agreement will automatically terminate upon a material
-breach of its terms and conditions.
-
-7. Nothing in this License Agreement shall be deemed to create any
-relationship of agency, partnership, or joint venture between PSF and
-Licensee.  This License Agreement does not grant permission to use PSF
-trademarks or trade name in a trademark sense to endorse or promote
-products or services of Licensee, or any third party.
-
-8. By copying, installing or otherwise using Python, Licensee
-agrees to be bound by the terms and conditions of this License
-Agreement.
-```
-
-### L33
-
-Used by 7 (declared: BSD-3-Clause, BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): httpcore 1.0.9, httpcore2 2.13.0, httpx 0.28.1, httpx2 2.13.0, numpy 2.5.5, starlette 1.6.0, uvicorn 0.53.0.
+Used by 7 (declared: BSD-3-Clause, BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): httpcore 1.0.9, httpcore2 2.13.0, httpx 0.28.1, httpx2 2.13.0, numpy 2.5.5, starlette 1.6.0, uvicorn 0.54.0.
 
 ```text
 All rights reserved.
@@ -4278,7 +4179,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L34
+### L32
 
 Used by 2 (declared: MIT): httptools 0.8.0, three.js (a part of it) 0.186.1.
 
@@ -4304,7 +4205,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### L35
+### L33
 
 Used by 1 (declared: BSD-3-Clause): idna 3.20.
 
@@ -4341,7 +4242,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L36
+### L34
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5246,7 +5147,7 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 ```
 
-### L37
+### L35
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5271,7 +5172,7 @@ zlib License
   3. This notice may not be removed or altered from any source distribution.
 ```
 
-### L38
+### L36
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5290,7 +5191,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### L39
+### L37
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5666,7 +5567,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 ```
 
-### L40
+### L38
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5698,7 +5599,7 @@ Ryan Juckett's original code was under the Zlib license; he gave numpy
 permission to include it under the MIT license instead.
 ```
 
-### L41
+### L39
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5731,7 +5632,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L42
+### L40
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5767,7 +5668,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L43
+### L41
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5819,7 +5720,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L44
+### L42
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5850,7 +5751,7 @@ Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 
 * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L45
+### L43
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5927,7 +5828,7 @@ often the algorithm's designer. Component licenses are located with
 the component code.
 ```
 
-### L46
+### L44
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -5992,7 +5893,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### L47
+### L45
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -6057,7 +5958,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### L48
+### L46
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -6084,7 +5985,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### L49
+### L47
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -6121,7 +6022,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L50
+### L48
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -6153,7 +6054,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### L51
+### L49
 
 Used by 1 (declared: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0): numpy 2.5.5.
 
@@ -6169,7 +6070,7 @@ worldwide. This software is distributed without any warranty.
 See <http://creativecommons.org/publicdomain/zero/1.0/>.
 ```
 
-### L52
+### L50
 
 Used by 1 (declared: BSD-3-Clause): pypdf 7.4.2.
 
@@ -6201,7 +6102,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L53
+### L51
 
 Used by 1 (declared: BSD-3-Clause): python-dotenv 1.2.4.
 
@@ -6233,7 +6134,44 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L54
+### L52
+
+Used by 1 (declared: MIT): SQLAlchemy 2.1.10.
+
+```text
+SQLAlchemy was created by Michael Bayer.
+
+Major contributing authors include:
+
+- Mike Bayer
+- Jason Kirtland
+- Michael Trier
+- Diana Clarke
+- Gaetan de Menten
+- Lele Gaifax
+- Jonathan Ellis
+- Gord Thompson
+- Federico Caselli
+- Philip Jenvey
+- Rick Morrison
+- Chris Withers
+- Ants Aasma
+- Sheila Allen
+- Paul Johnston
+- Tony Locke
+- Hajime Nakagami
+- Vraj Mohan
+- Robert Leftwich
+- Taavi Burns
+- Jonathan Vanasco
+- Jeff Widman
+- Scott Dugas
+- Dobes Vandermeer
+- Ville Skytta
+- Rodrigo Menezes
+```
+
+### L53
 
 Used by 1 (declared: PSF-2.0): typing_extensions 4.16.0.
 
@@ -6513,7 +6451,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### L55
+### L54
 
 Used by 1 (declared: BSD-3-Clause): websockets 17.1.
 
