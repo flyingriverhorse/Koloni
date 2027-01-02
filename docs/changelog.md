@@ -9,6 +9,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](use/chat-and-canvas.md#drawings)).
+- **Canvas**: say "arrange the work by how it stands" and the Orchestrator makes groups that fill themselves with what waits, is at work or is done; a step or an agent that ends moves to its group by itself. You can also drag a box into a group, mark it, or fold it or the group: one at work, or one that waits for you, is still shown. What a box says stays KOLONİ's record ([docs](use/chat-and-canvas.md#arrange-the-work)).
+
+### Changed
+
+- **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
 
 ## [0.2.5] - 2027-01-02
 

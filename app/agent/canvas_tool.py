@@ -33,7 +33,8 @@ each.
 - a box of the work: {"id": "step:3", "in": "shipping"}; an agent's is "agent:Coder 2", but one \
 that works on a step stands in that step's box: name the step. Yours are only "in", "at" ([x, y] \
 from the Orchestrator's box, in a group from its corner), "fold": true and "mark": true. "in" and \
-"at" null: it goes back to its own place.
+"at" null: it goes back to its own place, or into the group that takes in what stands as it does; \
+with a place of its own, by you or the user, it stays there.
 - "fold": true on a group shows only its title, and of its boxes those at work or waiting for \
 the user.
 - Places: with none, KOLONİ sets things side by side in the order you put them. "near": "offers" \

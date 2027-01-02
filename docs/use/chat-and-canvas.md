@@ -378,7 +378,8 @@ starts does not move the canvas away from what you look at.
   the looks.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
-- **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
+- **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files. It stays there, as far from the
+  Orchestrator's box as you put it, also after a reload; **Undo** at the top right puts it back. A box that would come to stand on it moves aside.
 - **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
   zoomed the view, it stays where you put it.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
@@ -490,6 +491,23 @@ whichever request is drawn.
   view stays at the newest work, so a new drawing may be out of sight: press **Drawings**.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
+
+#### The work's own boxes { #arrange-the-work }
+
+"Arrange the work by how it stands": the Orchestrator makes groups that fill themselves, such as **Waiting**, **Working** and
+**Done**. Each step, or each agent where a request has no list of steps, stands in the group of its state, and moves to the
+next by itself as it begins and ends. In **Done** is also what failed or was stopped; the box says so. A step left out stays on the map.
+
+- **Put one in a group**: drag it there, or ask the Orchestrator for it. An agent that works on a step stands in that step's box, so it
+  is the step that moves. The Orchestrator's own box is in no group. Dropped on a group that fills itself, a box goes where its
+  state puts it.
+- **Click a step or an agent** for three buttons over it. **Mark** makes it stand out. **Fold** leaves a step only its name, and puts
+  an agent's cards away. **Put back** gives a box you placed its own place again.
+- **Fold a group**: click it and press **Fold**; its title says how many it holds. A box at work, or one that waits for you, is
+  shown all the same.
+- Lines to a box in a group are drawn while you have it picked.
+
+Neither you nor the Orchestrator can change what such a box says: that is KOLONİ's record of the work.
 
 When you and the Orchestrator change things at once, both changes stay. On the same thing the later one counts, but words you
 are writing are never taken from you. The Orchestrator can read the Canvas, and is told which things are yours and which you
