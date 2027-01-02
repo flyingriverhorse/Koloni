@@ -69,6 +69,7 @@ import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { COMMAND_ENDED, answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
+import { askedId } from './talk'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
 import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
@@ -714,6 +715,9 @@ function turnsOf(
   return out
 }
 
+/** A question of its lead's in a message is a place the bell and the chat list lead to (`ASKED_USER`, app/checked/proof.py). */
+const placeOf = ({ id }: Message) => (id.startsWith('toldq') ? { id: askedId(id), tabIndex: -1 } : {})
+
 /** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
 const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
   state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
@@ -1089,7 +1093,10 @@ export function MessageList({
     waitsForRest(message, ordered) ? (
       <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
     ) : run?.plan_turn && !planWords(message, run) ? null : (
-      <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
+      <div
+        {...placeOf(message)}
+        className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}
+      >
         {run?.plan_turn ? (
           <PlanText written={message.status === 'complete'} waits={run.plan?.status === 'proposed'}>
             {planWords(message, run)}

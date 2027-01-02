@@ -20,6 +20,7 @@ import { DiffView } from './changes/DiffView'
 import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
 import { startOf } from './chat/levels'
+import { askedId } from './chat/talk'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
 import { GitStartSaid } from './shell/GitStartSaid'
@@ -104,6 +105,17 @@ async function builtAnew(): Promise<boolean> {
 }
 // The events of the project's other conversations do not come here: what waits there is read again this often.
 const BOARD_POLL_MS = 5000
+/** Where in a chat the question of a message stands that waits for your answer; none: undefined. */
+const questionIn = (id: string) => {
+  const asked = useApp.getState().everywhere?.conversations.find(c => c.conversation_id === id)?.asked
+  return asked ? askedId(asked.message_id) : undefined
+}
+/** A chat opened, at that question where it has one. */
+async function openAtQuestion(id: string) {
+  await useApp.getState().openConversation(id)
+  const at = questionIn(id)
+  if (at) useApp.getState().showChatTab('Chat', true, at)
+}
 /** The clicks on a Project page button on Chats: only the last one's page opens, once its chat is open. */
 let pageAsks = 0
 /** The chats those clicks are opening: a later open drops an earlier one's late answer (`openConversation`). */
@@ -290,7 +302,7 @@ export function App() {
   // "Open chat" on the Work page: the chat on the canvas, open.
   const openChat = async (id: string) => {
     await useApp.getState().openConversation(id)
-    useApp.getState().showChatTab('Chat', true)
+    useApp.getState().showChatTab('Chat', true, questionIn(id))
     show('canvas')
   }
   const openWorkOf = async (id: string, at?: { runId: string; agentId?: string }) => {
@@ -670,7 +682,7 @@ export function App() {
         chatId={conv?.conversation.id ?? null}
         title={conv?.conversation.title ?? 'New conversation'}
         onOpen={tab => void useApp.getState().openTab(tab)}
-        onOpenChat={id => void useApp.getState().openConversation(id)}
+        onOpenChat={id => void openAtQuestion(id)}
         onClose={tab => void useApp.getState().closeTab(tab)}
         onOpenFolder={useApp.getState().openFolder}
         onBrowse={useApp.getState().browseFolders}
@@ -1031,7 +1043,7 @@ export function App() {
       readChats={[...(conv ? [conv.conversation.id] : []), ...Object.keys(readyChats)]}
       onReady={() => openWork()}
       onOpen={id => {
-        void useApp.getState().openConversation(id)
+        void openAtQuestion(id)
         setView('canvas')
       }}
       // (The Project page is the open chat's project's: a chat of that folder first - the last click's, not where another
@@ -1223,7 +1235,7 @@ export function App() {
       onUsage={() => go('usage', 'all')}
       shownId={onScreen(view, [settingsOpen, gitPage], conv?.conversation.id)}
       onOpen={id => {
-        void useApp.getState().openConversation(id)
+        void openAtQuestion(id)
         show('canvas')
       }}
     />

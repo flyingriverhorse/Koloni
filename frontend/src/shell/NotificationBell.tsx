@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import type { Board, Budget } from '../api/types'
-import { toTakeIn, waitCount } from '../board/waiting'
+import { limitSaid, toTakeIn, waitCount } from '../board/waiting'
 import { TERMINAL } from '../state/applyEvent'
 import { budgetWarning } from '../usage/budgetText'
 import type { Near } from '../usage/limitsText'
+import { ASKS_YOU } from './chatStands'
 import { usePanel } from './usePanel'
 
 const NONE: Near[] = []
@@ -18,6 +19,8 @@ interface Said {
   conversationId: string | null
   /** When it was said. */
   at: number
+  /** The message whose question it tells of: the note goes once that is answered. */
+  asked?: string
 }
 
 /** A note as the list keeps it: `id`, this page's count of notes, keys it in the list and in the live region. */
@@ -32,11 +35,25 @@ const asks = (agent: Agents[number]) =>
 
 type Talk = Board['conversations'][number]
 
+/** What waits in a chat where no card does, in few words; null: a card does. */
+function uncardedWait(c: Talk) {
+  if (waitCount(c) > 0) return null
+  if (c.asked) return ASKS_YOU
+  return c.at_limit ? limitSaid(c.at_limit)[1] : null
+}
+
+/** Whether its turn ended since it was read as `old`. */
+const endedSince = ({ turn }: Talk, old: Talk | undefined) =>
+  !!turn && TERMINAL.has(turn.status) && (old?.turn?.id !== turn.id || !TERMINAL.has(old.turn.status))
+
 /**
  * What began to wait in a conversation since it was read as `old`: "Coder asks you" (a question of its own), "Coder waits
- * for you" (anything else, KOLONİ's own card about it too), "A plan waits for you", "Changes wait for you".
+ * for you" (anything else, KOLONİ's own card about it too), "A plan waits for you", "Changes wait for you"; with no card,
+ * a question in a message or work at its plan's limit.
  */
 export function whatWaits(c: Talk, old: Talk | undefined) {
+  const bare = uncardedWait(c)
+  if (bare) return bare
   // Said of what is new: an agent that began to ask, or else changes put before you, or a plan.
   const asked = new Set(old?.agents.filter(asks).map(a => a.id))
   const merged = toTakeIn(c) > (old ? toTakeIn(old) : 0)
@@ -46,17 +63,30 @@ export function whatWaits(c: Talk, old: Talk | undefined) {
   return planned && !merged ? 'A plan waits for you' : 'Changes wait for you'
 }
 
+/** What no card says, and is new since `old`: a question in a message, a plan's limit that holds the work up. */
+function uncarded(c: Talk, old: Talk | undefined, at: number): Said[] {
+  const notes: Said[] = []
+  const said = (text: string, asked?: string) =>
+    notes.push({ conversationId: c.conversation_id, text: `${text} · ${c.title}`, at, asked })
+  if (c.asked && c.asked.message_id !== old?.asked?.message_id)
+    said(`${ASKS_YOU}: “${c.asked.words}”`, c.asked.message_id)
+  if (c.at_limit && !(old?.at_limit && old.at_limit.at === c.at_limit.at))
+    said(limitSaid(c.at_limit).reverse().join('. '))
+  return notes
+}
+
 /** What changed for the user between two readings of the Board: something began to wait, or a turn ended. */
 function news(before: Board, after: Board, at: number): Said[] {
   const was = new Map(before.conversations.map(c => [c.conversation_id, c]))
   return after.conversations.flatMap(c => {
     const old = was.get(c.conversation_id)
-    const notes: Said[] = []
+    const notes = uncarded(c, old, at)
     if (waitCount(c) > (old ? waitCount(old) : 0))
       notes.push({ conversationId: c.conversation_id, text: `${whatWaits(c, old)} · ${c.title}`, at })
     const turn = c.turn
-    const ended = turn && TERMINAL.has(turn.status) && (old?.turn?.id !== turn.id || !TERMINAL.has(old.turn.status))
-    if (ended) {
+    const ended = endedSince(c, old)
+    // (Cut short by its plan's limit: said as that.)
+    if (ended && turn && !(turn.status === 'failed' && c.at_limit)) {
       notes.push({
         conversationId: c.conversation_id,
         text: `${AGENT_STATUS[turn.status][0].replace(/^./, first => first.toUpperCase())} · ${c.title}`,
@@ -91,7 +121,8 @@ interface Props {
  * The top bar's bell, for what happens out of sight: something in another conversation, or on another page, begins to
  * wait for you, a turn ends, a queued message starts, the budget reaches 80%, a plan's window nears its limit. Every
  * note goes on its list, newest first, with Open; the bell counts the notes that came since the list was last opened,
- * and a screen reader hears each once (a polite live region, not drawn). Nothing pops up (the user's, 15 Dec 2026).
+ * - one of a question in a message goes once you answered it -, and a screen reader hears each once (a polite live
+ * region, not drawn). Nothing pops up (the user's, 15 Dec 2026).
  */
 export function NotificationBell({
   board,
@@ -109,13 +140,16 @@ export function NotificationBell({
   // The notes said last, for the live region: each new one is a new element there, so it is read even if its words repeat.
   // shortcut: two sayings in one render (a Board reading and the budget at once) keep only the second; append if missed.
   const [last, setLast] = useState<Note[]>([])
-  const [unseen, setUnseen] = useState(0)
-  const seen = useCallback(() => setUnseen(0), [])
+  // The last note that came before the list was last opened.
+  const [seenTo, setSeenTo] = useState(0)
+  const seen = useCallback(() => setSeenTo(counted.current), [])
+  const waiting = new Set(board?.conversations.map(c => c.asked?.message_id))
+  const shown = kept.filter(note => !note.asked || waiting.has(note.asked))
+  const unseen = shown.filter(note => note.id > seenTo).length
   const say = useCallback((said: Said[]) => {
     const notes = said.map(note => ({ ...note, id: ++counted.current }))
     setLast(notes)
     setKept(was => [...[...notes].reverse(), ...was].slice(0, KEPT))
-    setUnseen(n => Math.min(n + notes.length, KEPT))
   }, [])
 
   useEffect(() => {
@@ -161,9 +195,9 @@ export function NotificationBell({
           <div key={note.id}>{note.text}</div>
         ))}
       </div>
-      {kept.length > 0 &&
+      {shown.length > 0 &&
         bellIn &&
-        createPortal(<Recent kept={kept} unseen={unseen} onSeen={seen} onOpen={open} />, bellIn)}
+        createPortal(<Recent kept={shown} unseen={unseen} onSeen={seen} onOpen={open} />, bellIn)}
     </>
   )
 }

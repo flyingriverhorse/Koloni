@@ -1,7 +1,7 @@
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import type { Board, ListedConversation } from '../api/types'
 import { count } from '../board/columns'
-import { standingOf } from '../board/waiting'
+import { limitSaid, standingOf, waitsUncarded } from '../board/waiting'
 import { TERMINAL } from '../state/applyEvent'
 import type { Stands } from '../ready/cells'
 import { type ReadyItem, kindWord } from '../ready/ready'
@@ -24,6 +24,9 @@ export const CHAT_WORD: Record<ChatStands, string> = {
 /** How a chat stands: its cell, its line's first words, the rest of the line, and the few words a cell of the comb has
  *  room for. */
 export type ChatSaid = [stands: ChatStands, lead: string, rest: string, word: string]
+
+/** A question its Orchestrator wrote in a message, which has no card. */
+export const ASKS_YOU = `${titleOf('Lead')} asks you`
 
 /** What its last turn ran with: its agents, its model, its tokens where they are known. */
 const ranOf = (turn: BoardConversation['turn']) =>
@@ -64,15 +67,22 @@ const goingOn = (on: BoardConversation) =>
   on.agents.length > 0 || (on.turn && !TERMINAL.has(on.turn.status)) ? 'working' : (on.turn?.status ?? null)
 
 /** How it stands as the Board says it (`standingOf`) - for a chat whose cards are read (`read`), what waits left out:
- *  the Work page lists that. A row's line and the filter under the comb both go by it. */
+ *  the Work page lists that, but not what no card says. A row's line and the filter under the comb both go by it. */
 export function standingFor(on: BoardConversation | undefined, read: boolean) {
   const board = standingOf(on)
-  return board === 'waits' && read && on ? goingOn(on) : board
+  return board === 'waits' && read && on && !waitsUncarded(on) ? goingOn(on) : board
 }
 
 /** What waits, in a cell's words: an agent's work to take in is finished work. */
 const waitWord = (item: ReadyItem) =>
   item.row.kind === 'ready' || item.row.what === 'merge' ? 'Finished work' : kindWord(item)
+
+/** What the Board alone says waits: the question of a message in its words, work at a plan's limit, or that it does. */
+function waitsSaid({ asked, at_limit }: BoardConversation): ChatSaid {
+  if (asked) return ['yours', ASKS_YOU, `“${asked.words}”`, ASKS_YOU]
+  if (at_limit && !at_limit.at) return ['yours', ...limitSaid(at_limit), 'At its plan’s limit']
+  return ['yours', 'Waits for your word', '', 'Waits for you']
+}
 
 const joined = (words: string[]) => [...new Set(words)].join(', ')
 
@@ -95,8 +105,12 @@ export function chatStands(
   }
   if (!on) return null
   const standing = standingFor(on, read)
-  if (standing === 'waits') return ['yours', 'Waits for your word', '', 'Waits for you']
+  if (standing === 'waits') return waitsSaid(on)
   if (standing === 'working') return atWork(on)
+  if (on.at_limit?.at) {
+    const [lead, why] = limitSaid(on.at_limit)
+    return ['queued', lead, why, lead]
+  }
   const ended = standing ? ENDED[standing] : undefined
   const ran = line(...ranOf(on.turn))
   if (task?.status === 'blocked' && ended?.[0] !== 'stuck')

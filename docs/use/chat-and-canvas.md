@@ -109,7 +109,18 @@ said at every width, and **Stop** or **Resume** keeps its place: at the narrowes
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
 queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. The bell
 shows from the first note on, holds the last 50, and is gone again after a reload. Nothing is said of the chat you have
-on screen. Desktop notices are switched on in Settings › When you're asked.
+on screen.
+
+Two things are told there, and on [Chats](chats.md#now), though no card waits:
+
+- **A question in a message.** The Orchestrator may ask you something in its message and go on with the rest. The bell says
+  "Orchestrator asks you", with the first words. **Open** brings you to that message. Once you have written in that chat
+  the note is gone.
+- **Work that a plan's limit cut short.** The bell says when [it goes on by itself](talk-while-agents-work.md#when-the-plan-is-back),
+  or "Waits for you to go on" where nothing starts by itself. Only the second counts among the chats that wait for you, and
+  for a week at most.
+
+Desktop notices are switched on in Settings › When you're asked.
 
 ### What the chat shows
 

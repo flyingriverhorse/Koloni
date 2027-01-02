@@ -162,6 +162,29 @@ def test_the_cut_work_goes_on_once_when_the_plan_is_back(plan, monkeypatch):
         assert [row for row in rows if row.role == "user"] == []
 
 
+def test_the_board_says_what_waits_for_the_plan_and_what_for_the_user(plan):
+    one = plan([*WORKED, text("to your message")])
+
+    def at_limit():
+        (row,) = one.client.get("/api/board").json()["conversations"]
+        return row["at_limit"]
+
+    assert at_limit() == {"plan": "Codex", "at": one.wait()["at"]}
+    one.client.delete(one.url)
+    assert at_limit() == {"plan": "Codex", "at": None}
+    for days, said in ((8, None), (6, {"plan": "Codex", "at": None})):  # (not for good)
+        with one.client.app.state.session_factory() as session:
+            session.get_one(Run, one.run_id).ended_at = now() - timedelta(days=days)
+            session.commit()
+        assert at_limit() == said
+    one.client.patch(f"/api/conversations/{one.cid}", json={"archived": True})
+    assert at_limit() is None
+    one.client.patch(f"/api/conversations/{one.cid}", json={"archived": False})
+    one.client.post(f"/api/conversations/{one.cid}/messages", json={"content": "how far?"})
+    settled(one.client, one.cid)
+    assert at_limit() is None
+
+
 def test_still_full_it_waits_for_the_new_time(plan, monkeypatch):
     one = plan(WORKED)
     one.hours = 5.0

@@ -6102,6 +6102,16 @@ export interface components {
             waiting_for: components["schemas"]["WaitingForOut"] | null;
         };
         /**
+         * BoardAsked
+         * @description A question an Orchestrator wrote in a message: its words on one line, cut short.
+         */
+        BoardAsked: {
+            /** Message Id */
+            message_id: string;
+            /** Words */
+            words: string;
+        };
+        /**
          * BoardConflict
          * @description A file an agent of one conversation holds and agents of another wait for.
          */
@@ -6116,6 +6126,8 @@ export interface components {
         BoardConversation: {
             /** Agents */
             agents: components["schemas"]["BoardAgent"][];
+            asked?: components["schemas"]["BoardAsked"] | null;
+            at_limit?: components["schemas"]["BoardLimit"] | null;
             /** Conversation Id */
             conversation_id: string;
             /** Merges Pending */
@@ -6130,6 +6142,17 @@ export interface components {
              * @default false
              */
             unseen: boolean;
+        };
+        /**
+         * BoardLimit
+         * @description The plan whose limit holds a chat's work up, and when that goes on by itself; None: it waits
+         *     for the user's word.
+         */
+        BoardLimit: {
+            /** At */
+            at: string | null;
+            /** Plan */
+            plan: string;
         };
         /**
          * BoardOut

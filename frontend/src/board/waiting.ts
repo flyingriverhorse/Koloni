@@ -1,4 +1,5 @@
 import type { Board, Run } from '../api/types'
+import { when } from '../chat/planLimits'
 import { TERMINAL } from '../state/applyEvent'
 
 type BoardConversation = Board['conversations'][number]
@@ -22,10 +23,22 @@ export function waitCount(conversation: Row): number {
   return toTakeIn(conversation) + asking + (conversation.turn?.plan_waits ? 1 : 0)
 }
 
+/** Its work stands at its plan's limit, and nothing starts it by itself: it waits for your "Go on". */
+const stands = (row: BoardConversation) => !!row.at_limit && !row.at_limit.at
+
+/** It waits for what no card says (`waitCount` counts cards): a question in a message, or your "Go on". */
+export const waitsUncarded = (row: BoardConversation) => !!row.asked || stands(row)
+
+/** What a plan's limit does to a chat's work, in two parts: when it goes on, or that it waits for you. */
+export const limitSaid = ({ plan, at }: NonNullable<BoardConversation['at_limit']>): [stands: string, why: string] => [
+  at ? `Goes on ${when(at)}` : 'Waits for you to go on',
+  `${plan}’s limit is reached`,
+]
+
 /** It waits for you, works, or how its last turn ended; null before its first turn or before the Board is read. */
 export function standingOf(on?: BoardConversation): 'waits' | 'working' | Run['status'] | null {
   if (!on) return null
-  if (waitCount(on) > 0) return 'waits'
+  if (waitCount(on) > 0 || waitsUncarded(on)) return 'waits'
   const turn = on.turn
   if (on.agents.length > 0 || (turn && !TERMINAL.has(turn.status))) return 'working'
   return turn?.status ?? null

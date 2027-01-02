@@ -76,6 +76,31 @@ test('a chat stands as its cell says: at work with who and on which branch; stuc
   expect(chatStands(undefined, [])).toBeNull()
 })
 
+test('a question in a message and work at its plan’s limit are said though no card is', () => {
+  const asked = { message_id: 'toldq1', words: 'Formal letters?' }
+  const works = onBoard({ agents: [agent('Lead', 'running')], asked })
+  // (Its cards read or not: Work lists none of it.)
+  for (const read of [true, false])
+    expect(chatStands(works, [], null, read)).toEqual([
+      'yours',
+      'Orchestrator asks you',
+      '“Formal letters?”',
+      'Orchestrator asks you',
+    ])
+  const at = new Date()
+  at.setHours(11, 4)
+  const goesOn = chatStands({ ...ended('failed'), at_limit: { plan: 'Claude Code', at: at.toISOString() } }, [])
+  expect(goesOn?.[0]).toBe('queued') // (not yours to answer)
+  expect(goesOn?.[1]).toMatch(/^Goes on at 11.04/)
+  expect(goesOn?.[2]).toBe('Claude Code’s limit is reached')
+  const stands = { ...ended('failed'), at_limit: { plan: 'Claude Code', at: null } }
+  expect(chatStands(stands, [], null, true)?.slice(0, 3)).toEqual([
+    'yours',
+    'Waits for you to go on',
+    'Claude Code’s limit is reached',
+  ])
+})
+
 test('a cell has room for a few words: how its answer ended, what waits, who is at work', () => {
   const word = (...args: Parameters<typeof chatStands>) => chatStands(...args)?.[3]
   expect(word(ended('failed'), [])).toBe('Last answer failed')

@@ -8,7 +8,16 @@ import { OPEN_TODO } from './chat/TodoCards'
 import { OPEN_CANVAS } from './git/scm'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
-import { agent, appSettings, command, conversation, question, run } from './test-fixtures'
+import {
+  agent,
+  appSettings,
+  assistantMessage,
+  command,
+  conversation,
+  question,
+  run,
+  userMessage,
+} from './test-fixtures'
 
 const project = {
   id: 'p',
@@ -527,6 +536,40 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('Orchestrator waits for you · Tidy the docs')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Notifications, 1 new' })).toBeInTheDocument()
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
+})
+
+test('Open on a question’s note opens its chat at that message', async () => {
+  const talk = (asked: object | null) => ({
+    conversation_id: 'x',
+    title: 'Mail',
+    merges_pending: 0,
+    turn: null,
+    agents: [],
+    asked,
+  })
+  const everywhere = { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: [talk(null)] }
+  const mail = {
+    ...snapshot,
+    conversation: { ...conversation, id: 'x', project_id: 'p' },
+    runs: [run('rx', 'running')],
+    messages: [userMessage('rx', 'Write them'), assistantMessage('toldq1', 'rx', 'Formal letters?')],
+  }
+  const fetch = async (url: string) => answer(url, { '/api/board': everywhere, '/api/conversations/x': mail })
+  vi.stubGlobal('fetch', vi.fn(fetch))
+  render(<App />)
+  await screen.findByRole('tab', { name: 'demo' })
+  await act(() => useApp.getState().loadBoard())
+  everywhere.conversations = [talk({ message_id: 'toldq1', words: 'Formal letters?' })]
+  await act(() => useApp.getState().loadBoard())
+  await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 new' }))
+  const was = Element.prototype.scrollIntoView // (jsdom has none)
+  Element.prototype.scrollIntoView = vi.fn()
+  try {
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await vi.waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'asked-toldq1'))
+  } finally {
+    Element.prototype.scrollIntoView = was
+  }
 })
 
 test('in a project’s chat the rail counts that project’s waiting chats, and on Work only they are read; All projects picked reads the rest at once', async () => {

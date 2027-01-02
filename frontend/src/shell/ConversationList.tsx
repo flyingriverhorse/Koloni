@@ -5,6 +5,7 @@ import type { Board, ConversationsDeleted, ListedConversation, Project } from '.
 import { CELL } from '../ready/cells'
 import { ProjectsChoice } from '../ready/ProjectsChoice'
 import { type ReadyItem, inScope } from '../ready/ready'
+import { waitingIn } from '../board/waiting'
 import { Cell } from './Cell'
 import { ChatComb } from './ChatComb'
 import {
@@ -145,6 +146,10 @@ function RefreshButton({
     </button>
   )
 }
+
+/** Whether Work has what waits: a card, not a question in a message, nor work at its plan's limit. */
+const onCards = (waiting: ReadyItem[], now: ListedConversation[], board: Board | null = null) =>
+  waiting.length > 0 || now.some(c => waitingIn(board, c.id))
 
 /** How each chat stands (`chatStands`), by its id: what of the waiting cards is its own, and its row on the Board. */
 function saidOf(conversations: ListedConversation[], on: OnBoard, waiting: ReadyItem[], read: string[]): SaidOf {
@@ -570,7 +575,7 @@ export function ConversationList({
         onOpen={onOpen}
         onNew={onNew}
         onMore={toMore}
-        onWork={now.some(c => stands(c) === 'yours') ? onReady : undefined}
+        onWork={onCards(waiting, now, board) ? onReady : undefined}
       />
       {conversations.length > 0 && otherChats()}
     </div>
