@@ -26,6 +26,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box or a group that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](use/source-control.md#a-folder-with-no-git)).
 - **Chat**: a plan at its limit is one plain line, not a red failure for each agent: "Codex's plan is used up; it is back at 14:00. 3 agents went on with Claude Code." It also says who did not finish. The Orchestrator's own limit reads the same, with the CLI's words folded under it and how to go on. On the Canvas, in the top bar and in an agent's window it is no longer red either ([docs](troubleshooting.md#when-a-turn-fails)).
+- **Workspace**: a file that a command of an agent made, such as a half-done `.docx`, no longer comes in front of the Canvas while you watch or write there. It waits in its tab, with a mark. What an agent shows you, and the page of a server it starts, still come to the front, but not while you write on the Canvas ([docs](use/workspace.md#the-workspace)).
 
 ### Fixed
 

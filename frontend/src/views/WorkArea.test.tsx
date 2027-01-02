@@ -345,10 +345,11 @@ test('a file asked for from outside has the middle to itself; one picked in the 
   expect(tabs()).toEqual(['hello.py', 'README.md'])
 })
 
-/** An agent shows a file: the views listed again with it on top. */
-function shows(conv: ReturnType<typeof opened>, path: string, n: number, status: View['status'] = 'shown') {
-  viewsListed = [view(`v${n}`, path, { status }), ...viewsListed]
-  const show = toolCall(`t${n}`, 'r1', 'show', 'succeeded')
+/** An agent shows a file: the views listed again with it on top. Or only wrote it, or a command of its made it. */
+function shows(conv: ReturnType<typeof opened>, path: string, n: number, how: 'show' | 'write' | 'command' = 'show') {
+  viewsListed = [view(`v${n}`, path, { status: how === 'write' ? 'applied' : 'shown' }), ...viewsListed]
+  const result = how === 'show' ? `shown: ${path} is in the view beside the chat` : null
+  const show = { ...toolCall(`t${n}`, 'r1', 'show', 'succeeded'), result }
   act(() => useApp.setState({ conv: { ...conv, toolCalls: [...(useApp.getState().conv?.toolCalls ?? []), show] } }))
 }
 
@@ -377,7 +378,7 @@ test('what an agent shows opens on its tab in front of the Canvas, the focus lef
     { timeout: 3000 },
   )
   // written, not shown: no tab, new in the Workspace and dotted in its list
-  shows(conv, 'four.html', 4, 'applied')
+  shows(conv, 'four.html', 4, 'write')
   await waitFor(() => expect(workspace()).toHaveAccessibleName('Workspace new'), { timeout: 3000 })
   expect(tabs()).toEqual(['one.html', 'two.html', 'three.html'])
   await userEvent.click(workspace())
@@ -415,15 +416,17 @@ test('a file that was there before comes on its tab as an agent shows it, and ag
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
 }, 15_000)
 
-// K346: a chat opened while its checker works: each picture it takes to look is a new tab, never the one in front.
-test.each(['.koloni/browser/shots/a.png', '.koloni/images/a1-t1/a.png'])(
-  'a picture an agent took to look (%s) comes on a tab, marked, behind the one left in front, till it is shown',
+// Only what is put there on purpose comes in front: a half-done .docx of a sub-agent's took the Canvas away, and the line
+// being written on it. K346: nor does a picture a checker takes to look.
+test.each(['report.docx', '.koloni/browser/shots/a.png', '.koloni/images/a1-t1/a.png'])(
+  'what a command made, or an agent took to look (%s), comes on a tab, marked, behind the one in front, till it is shown',
   async path => {
     const conv = opened()
     render(<Page />)
     await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
-    shows(conv, path, 1)
-    const tab = await screen.findByRole('tab', { name: 'a.png new' }, { timeout: 3000 })
+    shows(conv, path, 1, 'command')
+    const name = path.split('/').pop()!
+    const tab = await screen.findByRole('tab', { name: `${name} new` }, { timeout: 3000 })
     expect(screen.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
     const show = { ...toolCall('t9', 'r1', 'show', 'succeeded'), result: `shown: ${path} is in the view` }
     act(() => useApp.setState({ conv: { ...conv, toolCalls: [show] } }))
@@ -547,6 +550,26 @@ test('no Preview button: a server opens Workspace by itself once its address is 
   expect(tabs()).toEqual(['localhost:5173'])
   await userEvent.click(workspace())
   expect(treeItems()[0]).toBe('Previews')
+})
+
+test('what is shown while the user writes on the Canvas is marked on its tab, and the Canvas stays', async () => {
+  const conv = opened()
+  render(
+    <>
+      <form className="drawn-do">
+        <input aria-label="Anything to add?" />
+      </form>
+      <Page />
+    </>,
+  )
+  await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
+  screen.getByLabelText('Anything to add?').focus()
+  act(() => useApp.setState({ conv: { ...conv, commands: [server('k1')] } }))
+  expect(await within(row()).findByRole('tab', { name: /^localhost:5173/ })).toHaveAttribute('aria-selected', 'false')
+  expect(screen.getByLabelText('Anything to add?')).toHaveFocus()
+  // (Nor does it come in front by itself once they are done.)
+  act(() => screen.getByLabelText('Anything to add?').blur())
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('K-dallar: the project switched to another branch, the Workspace reads its folders again - not what it read on the one before', async () => {
