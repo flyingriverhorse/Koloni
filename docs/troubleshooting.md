@@ -116,13 +116,18 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 | Reason | What to do |
 |---|---|
-| limit reached, resets {time} | Wait until it resets, or pick another model. |
-| out of credits | Add credits to that account, or pick another model. |
 | not signed in, or its key was refused | Sign in again, or pick another model. For a CLI on your plan, **Open Setup** opens its [Setup box](models/setup-cli.md#the-setup-box). |
 | not installed on this machine | Install it, or check its path in the provider. **Open Setup** shows the command. |
 | the CLI stopped without finishing, or it ended without an answer | Send the message again. The programs the CLI started ended with it. |
 | model server unreachable | Check that the model server is running, or pick another model. |
 | no model provider is set up | Add one on the Models page. |
+
+**"Codex's plan is used up; it is back at 14:00."**
+: A plan at its limit, or an account out of credits, is no failure, so nothing is red. One line says it for each plan
+  and answer: which agents went on with another model, which did not finish, and whether any was opened since. No time
+  stands there where the provider named none. Where the Orchestrator itself stopped, wait until the plan is back or pick
+  another model, then write "go on": [the work carries on where it stopped](use/talk-while-agents-work.md#go-on). The CLI's own
+  words are folded under the line, and an agent's are in its window.
 
 **"model server did not start answering within {seconds} seconds"**
 : A large local model can be slow to load. Raise `KOLONI_MODEL_FIRST_TOKEN_SECONDS` (900) before you start KOLONİ.

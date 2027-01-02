@@ -1,4 +1,4 @@
-import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
+import { standsAs, titleOf } from '../agents/agentStatus'
 import type { Agent, FileChange, Merge, MergeFile } from '../api/types'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
@@ -30,7 +30,7 @@ export function soFar(state: ConvState, step: StepDetails) {
     const name = nameOf(agent)
     if (agent.started_at) events.push({ at: agent.started_at, words: `${name} started` })
     if (agent.ended_at) {
-      const end = agent.status === 'completed' ? 'finished' : AGENT_STATUS[agent.status][0]
+      const end = agent.status === 'completed' ? 'finished' : standsAs(agent)[0]
       events.push({ at: agent.ended_at, words: `${name} ${end}` })
     }
     for (const card of state.merges) {

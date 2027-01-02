@@ -1,6 +1,6 @@
 """What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator,
 GitHub's checks it watches, and its measure of a way; and what agents write to each other, KOLONİ's
-part of it apart."""
+part of it apart. An agent's skills and the plan it left are here too, out of `AgentOut`'s file."""
 
 from datetime import datetime
 from typing import Literal
@@ -120,3 +120,15 @@ class ChannelMessageOut(BaseModel):
     koloni_added: AddedOut | None = None
     findings: list[FindingOut] | None = None  # what this look found; null: it said nothing of it
     created_at: datetime
+
+
+class AgentSkills(BaseModel):
+    given: list[str]
+    left_out: dict[str, str]
+
+
+class LeftFull(BaseModel):
+    """The plan an agent left at its limit, and when it is back (None: not known)."""
+
+    provider: str
+    resets_at: datetime | None

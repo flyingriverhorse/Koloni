@@ -4,6 +4,10 @@ import type { Agent, Provider } from '../api/types'
 export const dayAndTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 
+/** Its model was turned away for its plan's limit, or its account's credit is out: nothing broke, so it is not red. */
+export const atLimit = (agent: { failure?: Agent['failure'] }) =>
+  agent.failure === 'rate_limited' || agent.failure === 'credits_exhausted'
+
 /**
  * Why an agent's model failed, in plain words, where its provider itself said why:
  * "Codex: limit reached, resets Tue 14:00". Null where it did not - the error is then all there is.

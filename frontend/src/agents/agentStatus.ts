@@ -1,4 +1,5 @@
 import type { Agent } from '../api/types'
+import { atLimit } from './failure'
 
 /** K-isimler: what the screen calls the chat's top agent; its role and record stay "Lead" (roles.py `title_of`). */
 export const ORCHESTRATOR = 'Orchestrator'
@@ -33,6 +34,12 @@ export const AGENT_STATUS: Record<Agent['status'] | 'waiting_approval', [label: 
   rejected: ['rejected', 'var(--warn)'],
   interrupted: ['interrupted', 'var(--warn)'],
 }
+
+/** How an agent stands, as `AGENT_STATUS` has it - one stopped at its plan's limit apart from one that failed. */
+export const standsAs = (agent: { status: keyof typeof AGENT_STATUS; failure?: Agent['failure'] }) =>
+  agent.status === 'failed' && atLimit(agent) ? LIMITED : AGENT_STATUS[agent.status]
+// (muted, as one stopped: the warning colour reads as a failure's red)
+const LIMITED: [label: string, color: string] = ['stopped at its limit', 'var(--muted)']
 
 export const AT_WORK: ReadonlySet<Agent['status']> = new Set(['proposed', 'queued', 'running', 'waiting', 'blocked'])
 

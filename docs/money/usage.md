@@ -103,7 +103,8 @@ each CLI last reported: of its windows, the one with the least left. At 20% or l
 for each plan in words, when it fills again, how old the reading is, and **Open Usage**. When the monthly budget is near its
 end it is there too, with **Open the budget**. A plan that was never read is not there. At 10% left KOLONİ tells you.
 
-- **By itself**: while a page shows them, KOLONİ asks each of the four again, at most every ten minutes. No model is
+- **By itself**: while a page shows them, KOLONİ asks each of the four again, at most every ten minutes. It also asks when
+  a model is refused for its plan's limit, and before it opens an agent on a plan last read longer ago than that. No model is
   called and it costs nothing of your plan.
 - **Check now**, above the jars on Usage, asks all four now, without calling a model either.
 - **Read now** on a provider's frame on the Models page reads that one.

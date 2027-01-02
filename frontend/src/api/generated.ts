@@ -5425,6 +5425,7 @@ export interface components {
             job?: string | null;
             /** Last Event At */
             last_event_at: string | null;
+            left_full?: components["schemas"]["LeftFull"] | null;
             /** List Cost */
             list_cost: number | null;
             /** Mcp */
@@ -8569,6 +8570,16 @@ export interface components {
             topic: string;
             /** Undo */
             undo: boolean;
+        };
+        /**
+         * LeftFull
+         * @description The plan an agent left at its limit, and when it is back (None: not known).
+         */
+        LeftFull: {
+            /** Provider */
+            provider: string;
+            /** Resets At */
+            resets_at: string | null;
         };
         /** LimitCredits */
         LimitCredits: {

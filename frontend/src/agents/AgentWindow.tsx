@@ -8,7 +8,7 @@ import { placed } from '../shell/move'
 import { StatusLabel } from '../shell/StatusLabel'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { AGENT_STATUS, AT_WORK, hearsNothing, titleOf } from './agentStatus'
+import { AT_WORK, hearsNothing, standsAs, titleOf } from './agentStatus'
 import { AgentDetails } from './AgentDetails'
 import {
   type AgentAsks,
@@ -37,9 +37,8 @@ export { CompactNow, when } from './AgentDetails'
 export function agentState(state: ConvState, agent: Agent): [label: string, color: string] {
   const run = state.runs.find(r => r.id === agent.run_id)
   // The lead carries its turn: how the turn ended is how it ended.
-  return AGENT_STATUS[
-    run && agent.depth === 0 && agent.status !== 'waiting' && agent.status !== 'blocked' ? run.status : agent.status
-  ]
+  const turns = run && agent.depth === 0 && agent.status !== 'waiting' && agent.status !== 'blocked'
+  return standsAs({ status: turns ? run.status : agent.status, failure: agent.failure })
 }
 
 /** What it runs on, as its header says it: a lead with no model of its own on record has its turn's. */

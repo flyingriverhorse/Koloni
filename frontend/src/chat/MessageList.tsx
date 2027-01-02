@@ -16,6 +16,7 @@ import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { Found } from '../agents/Found'
 import { FoundList } from '../agents/FoundList'
+import { LimitNote } from '../agents/LimitNote'
 import { SpawnRow } from '../agents/SpawnRow'
 import type {
   Agent,
@@ -56,6 +57,7 @@ import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
 import { NotSent } from './NotSent'
 import { PlanCard } from './PlanCard'
+import { leadAtLimit, planLimits } from './planLimits'
 import { questionPiece } from './questionNote'
 import { TalkRow, talkOf } from './TalkRow'
 import { ToolRow } from './ToolRow'
@@ -219,6 +221,40 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
     default:
       return null
   }
+}
+
+/**
+ * What a turn's end leaves to say: the plans whose limit its agents met, a line each - under the Orchestrator's own, in the
+ * newest turn, how to go on - or how it ended without completing.
+ */
+function endNotes(
+  state: ConvState,
+  run: Run,
+  providers: Provider[],
+  latest: boolean,
+  onSetup: Props['onSetup'],
+): [string, ReactNode][] {
+  const limits = planLimits(state, run, providers)
+  const notes = limits.map(({ plan, said, lead, back }): [string, ReactNode] => {
+    if (!lead) return [`limit:${plan}`, <LimitNote key={plan} said={said} who={plan} />]
+    const provider = providers.find(p => p.name === plan)
+    const failed = { ...lead, error: run.error }
+    const write = back ? 'Write' : `${nextStep(failed, provider)} Then write`
+    return [
+      `limit:${plan}`,
+      <LimitNote
+        key={plan}
+        said={said}
+        step={latest ? `${write} “go on”: the work carries on where it stopped.` : null}
+        planLink={planConsole(failed, provider)}
+        raw={run.error}
+        who={plan}
+      />,
+    ]
+  })
+  const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
+  const notice = limits.some(one => one.lead) ? null : runNotice(run, lead, providers)
+  return notice ? [...notes, ['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />]] : notes
 }
 
 interface ChangeLineProps {
@@ -938,7 +974,7 @@ export function MessageList({
       <TurnSteps
         key="steps"
         refocus={focusedRun === run.id}
-        ended={run.status}
+        ended={run.status === 'failed' && leadAtLimit(state, run) ? 'cancelled' : run.status}
         count={split.count}
         took={spent}
         calls={split.calls}
@@ -1154,13 +1190,6 @@ export function MessageList({
       draw: (one: T) => ReactNode,
     ): [string, ReactNode][] =>
       list.filter(one => one.run_id === message.run_id).map(one => [String(one.id), draw(one)])
-    const notice =
-      run &&
-      runNotice(
-        run,
-        state.agents.find(a => a.run_id === run.id && a.depth === 0),
-        providers,
-      )
     const cards: [string, ReactNode][] = [
       // KOLONİ's own card of a turn that hangs off no call (its Orchestrator's model is slow to answer) - while it asks:
       // answered or closed, it says nothing more (its model spoke; a Stop has KOLONİ's line).
@@ -1191,7 +1220,7 @@ export function MessageList({
         ),
       ])
     }
-    if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />])
+    if (run) cards.push(...endNotes(state, run, providers, state.runs.at(-1)?.id === run.id, onSetup))
     // 0.1.8: a To-do task's Done?, Stuck or its story's Story done?, under its turn here.
     if (run?.task_id) cards.push(['todo', <TodoTurnCards key="todo" runs={state.runs} runId={run.id} />])
     return cards.map(([key, node]) => ({ key, node, folds: false }))

@@ -1,5 +1,5 @@
 import { SUMMARISING, titleOf } from '../agents/agentStatus'
-import { failureText } from '../agents/failure'
+import { atLimit, failureText } from '../agents/failure'
 import { isAnswered, looksOf } from '../agents/foundLooks'
 import { type FoundLook, foundState } from '../agents/foundWords'
 import { isOwnSubAgent } from '../agents/ownWork'
@@ -94,6 +94,8 @@ export interface AgentData extends GroupData {
   modelFrom: string | null
   /** The lead agent shows how its turn ended; otherwise an agent shows its own state. */
   status: Run['status'] | Agent['status']
+  /** Why its model failed: at its plan's limit it is not drawn as a failure (`standsAs`). */
+  failure?: Agent['failure']
   activity: string
   /** While it is at work: when it began (its line says for how long); null otherwise. */
   since: string | null
@@ -254,12 +256,13 @@ export function statusWords({
   activity,
   findings,
   left,
-}: Pick<AgentData, 'status' | 'activity' | 'findings' | 'left'>): string {
+  failure,
+}: Pick<AgentData, 'status' | 'activity' | 'findings' | 'left' | 'failure'>): string {
   if (left) return left.charAt(0).toUpperCase() + left.slice(1)
   if (status === 'running') return `Working · ${activity.charAt(0).toLowerCase()}${activity.slice(1)}`
   if (activity === 'Waits for your approval') return 'Waits for your OK'
   if (status === 'completed') return findings && findings.line !== NONE ? `Done · ${findings.line}` : 'Done ✓'
-  if (status === 'failed' && !/^(Failed|Stopped)/.test(activity)) return `Failed: ${activity}`
+  if (status === 'failed' && !atLimit({ failure }) && !/^(Failed|Stopped)/.test(activity)) return `Failed: ${activity}`
   return activity
 }
 
@@ -677,6 +680,7 @@ function agentNodes(
     modelId: agent.model_id ?? (agent.depth === 0 ? run.model_id : null),
     modelFrom: agent.model_from ?? null,
     status,
+    failure: agent.failure,
     activity: activityOf(agent, run, state),
     left: leftOf(agent, run, status, state),
     asks: askedLine(agent, state),

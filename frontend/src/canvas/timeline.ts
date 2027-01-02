@@ -1,4 +1,5 @@
-import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
+import { AGENT_STATUS, AT_WORK, standsAs, titleOf } from '../agents/agentStatus'
+import { atLimit } from '../agents/failure'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
 import type { Agent, Merge, Run, ToolCall } from '../api/types'
 import { isKept } from '../changes/copies'
@@ -236,7 +237,7 @@ function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' |
     from: time(a.started_at),
     to: a.started_at ? turn.until(a.ended_at, at) : null,
     atWork: at,
-    status: AGENT_STATUS[a.status],
+    status: standsAs(a),
   })
 }
 
@@ -398,8 +399,7 @@ function marksOf({ state, runs, agents, here }: Turn, lane: Map<string, Lane>): 
     mark(d.agent_id, time(d.ended_at), 'discussion ended')
   }
   for (const a of agents) {
-    const limited = a.failure === 'rate_limited' || a.failure === 'credits_exhausted'
-    if (a.status === 'failed') mark(a.id, time(a.ended_at), limited ? 'limit reached' : 'failed')
+    if (a.status === 'failed') mark(a.id, time(a.ended_at), atLimit(a) ? 'limit reached' : 'failed')
     if (a.status === 'cancelled') mark(a.id, time(a.ended_at), 'stopped')
   }
   for (const run of runs) if ((run.error ?? '').startsWith('budget:')) mark(null, time(run.ended_at), 'limit reached')

@@ -1,6 +1,6 @@
 import { CaretDown, CaretRight } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
-import { AGENT_STATUS } from '../agents/agentStatus'
+import { standsAs } from '../agents/agentStatus'
 import type { Agent, Message } from '../api/types'
 import { DidBlock } from './DidBlock'
 import { recordOf } from './didLine'
@@ -123,7 +123,7 @@ export function AgentSaid({ message, from, agent }: { message: Message; from: st
       </div>
     )
   }
-  const status = agent ? AGENT_STATUS[agent.status][0] : ''
+  const status = agent ? standsAs(agent)[0] : ''
   const said = [status, firstSaid(own)].filter(Boolean).join(' · ')
   return (
     <div className="msg msg-from">

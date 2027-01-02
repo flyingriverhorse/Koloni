@@ -21,8 +21,8 @@ from app.agent.words import MAX_WHY
 from app.api.usage import month_spend, over_month, past_its_limit
 from app.db.models import Agent, Conversation, Message, Project, Provider, Run
 from app.db.settings_models import app_settings
-from app.llm import not_on_plan
-from app.llm.limits import another_account, has_room
+from app.llm import not_on_plan, plan_fresh
+from app.llm.limits import ACCOUNT_LIMITS, another_account, classify, has_room
 from app.llm.model_client import ModelClient, ModelUnavailable, NotInstalled, OwnStop
 from app.llm.plan_left import plans_left
 from app.llm.providers import (
@@ -378,6 +378,17 @@ class TiersMixin:
         # role as the screen names it (the Lead's is the Orchestrator).
         return f"{title_of(ctx.role)}: {exc}" if isinstance(exc, NotListed) else str(exc)
 
+    async def _plan_met(self: "AgentRunner", ctx: Ctx, exc: Exception) -> None:
+        """A model's failure, before what it says is kept (`_why`): at its plan's limit, the plan is
+        read again first (`plan_fresh.met`) - no model is called."""
+        if not isinstance(exc, ModelUnavailable) or isinstance(exc, OwnStop):
+            return
+        if classify(exc)[0] in ACCOUNT_LIMITS:
+            with self._factory() as session:
+                provider = session.get(Provider, ctx.provider_id or "")
+            if provider is not None:
+                await plan_fresh.met(self.providers.limits, provider)
+
     def _plans_told(self: "AgentRunner", session: Session, ctx: Ctx) -> str:
         """What is left of the plans an Orchestrator's sub-agents may run on, as it stood at its
         answer's first step: the same at every step. It goes after the user's message, not in the
@@ -486,7 +497,7 @@ class TiersMixin:
             agent = session.get_one(Agent, child.agent_id)
             role = find_role(session, child.role)
             provider = session.get(Provider, child.provider_id) if child.provider_id else None
-            said, failure, _resets, refused = self._failed[child.agent_id]
+            said, failure, resets, refused = self._failed[child.agent_id]
             if (
                 role is None
                 or provider is None
@@ -606,6 +617,11 @@ class TiersMixin:
                 session, ctx, role, conversation, to, list(child.tools), None if listed else tier
             ) or self._paid_switch(role, provider, to)
             had = agent.chosen_why
+            left = {"provider": provider.name, "resets_at": resets and resets.isoformat()}
+        if await plan_fresh.fresh(
+            self.providers.limits, to
+        ):  # (as `_spawn_one`: picked by what it says now)
+            return await self._moved_on(ctx, child, tried)
         self._set_agent(
             # (model_from: none - not auto's pick any more.)
             ctx.cid,
@@ -618,6 +634,7 @@ class TiersMixin:
             cli_context_window=None,
             chosen_why=_with_last(had or "", note),
             paid=paid,
+            **({"left_full": left} if failure in ACCOUNT_LIMITS else {}),
         )
         note += f" {paid}." if paid else ""
         model = _in_its_chat(ctx, self.providers.client(to, model_name))

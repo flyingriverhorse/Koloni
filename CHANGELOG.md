@@ -18,6 +18,8 @@ How to write an entry (every release looks the same):
 - Links to the docs where a feature is explained, by their path in the repository, such as
   `([docs](docs/use/ready.md))`; the release notes point them at the version's tag.
 -->
+- **Chat**: a plan at its limit is one plain line, not a red failure for each agent: "Codex's plan is used up; it is back at 14:00. 3 agents went on with Claude Code." It also says who did not finish and whether an agent was opened since. The Orchestrator's own limit reads the same, with the CLI's words folded under it and how to go on. On the Canvas, in the top bar and in an agent's window it is no longer red either ([docs](docs/troubleshooting.md#when-a-turn-fails)).
+- **Models**: agents were opened on a plan that had been used up since KOLONİ last read it, and the page went on saying "near its limit: 10% left" after the limit was reached. KOLONİ now asks the plan again before it opens an agent on one it read more than ten minutes ago, and when a model is refused for its limit. No model is called for it ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
 
 ## [Unreleased]
 

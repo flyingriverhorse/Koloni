@@ -111,7 +111,8 @@ export function PlanUse({ providers, onLimits, every, budget, onOpen, onBudget, 
         const told = read[provider.id]
         return told
           ? nearOf(told.limits, told.at).map(w => ({
-              key: `${provider.id} ${w.name ?? w.minutes}`,
+              // (near it and at it are two things to say)
+              key: `${provider.id} ${w.name ?? w.minutes}${w.used_percent! >= 100 ? ' used up' : ''}`,
               resets_at: w.resets_at,
               text: nearWords(provider.name, w),
             }))
