@@ -519,7 +519,7 @@ class LivingMixin:
         begun = its.where(Run.id.in_(request_of(session, run_id)), Run.started_at.is_not(None))
         return session.scalar(begun.limit(1))
 
-    def _cut_work(self: "AgentRunner", session, begun: Select[tuple[str]]) -> str | None:
+    def _cut_work(self: "AgentRunner", session, begun: Select[str]) -> str | None:
         """The newest answer of `begun`, where its work was cut short (`_cut_why`): no plan's own,
         which is no work yet."""
         run = session.get(Run, session.scalar(begun.limit(1)) or "")
