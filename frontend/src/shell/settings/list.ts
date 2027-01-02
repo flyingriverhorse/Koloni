@@ -98,10 +98,19 @@ const ofModel = (path: '/judge' | '/advisor') => ({
   lost: (value: string) => `${split(value)[1]} (cannot be asked now)`,
 })
 
-const judgeNote = (judge: JudgeOut | undefined, value: unknown) =>
+/** Whether a model is there but its provider, or its own row, is closed to agents (Models page). */
+const isClosed = (value: unknown, providers: Now['providers']) => {
+  const [provider_id, model_id] = split(String(value))
+  const one = providers.find(p => p.id === provider_id)
+  return !!one && !(one.for_agents && one.models.find(m => m.name === model_id)?.agents !== false)
+}
+
+const judgeNote = (judge: JudgeOut | undefined, value: unknown, providers: Now['providers']) =>
   [
     isLost(judge, value) &&
-      `Your choice, ${split(String(value))[1]}, cannot be asked now - its provider is gone, closed to agents or down - so the Fast tier’s first is asked.`,
+      (!judge?.closed_too && isClosed(value, providers)
+        ? `Your choice, ${split(String(value))[1]}, is closed to agents, so the Fast tier’s first is asked. To have yours asked, turn on “Ask it even if closed to agents”.`
+        : `Your choice, ${split(String(value))[1]}, cannot be asked now - its provider is gone, off or down - so the Fast tier’s first is asked.`),
     judge?.now === null &&
       'No model can be asked: each command Full auto’s judge would look at runs on its agent’s own reading, and its row says so. Give a model a tier on the Models page.',
     judge?.now?.cli && 'On a CLI each such command waits for it to start.',
@@ -282,14 +291,28 @@ const ASKING: Setting[] = [
     name: 'Judge model',
     find: 'checks commands',
     says: () => 'It also reads whether your words ask for a push.',
-    note: (value, { own }) => judgeNote(own['/judge'], value),
+    note: (value, { own, providers }) => judgeNote(own['/judge'], value, providers),
     more: JUDGE_MODEL_WHY,
     doc: GUIDE.fullAutoJudge,
     control: 'choose',
-    options: ({ own }) => {
-      const fast = own['/judge']?.choices?.find(one => one.tier === 'fast')
-      return [['', `The Fast tier’s first (now ${fast?.model_id ?? 'none'})`], ...listed(own['/judge'])]
-    },
+    options: ({ own }) => [
+      ['', `The Fast tier’s first (now ${own['/judge']?.first?.model_id ?? 'none'})`],
+      ...listed(own['/judge']),
+    ],
+  },
+  {
+    ...ofOwn('/judge', 'closed_too', false),
+    key: 'judge_closed_too',
+    section: 'asking',
+    group: 'Commands, at Full auto',
+    name: 'Ask it even if closed to agents',
+    find: 'judge model provider',
+    says: value =>
+      value
+        ? 'The Judge model you choose is asked, and listed above, also where it is closed to agents. Agents still may not use it.'
+        : 'A Judge model that is closed to agents is passed over, and another small model is asked.',
+    doc: GUIDE.fullAutoJudge,
+    control: 'switch',
   },
   {
     ...ofApp('when_away'),

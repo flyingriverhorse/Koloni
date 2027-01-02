@@ -222,7 +222,7 @@ test('a file of .koloni/ that is not read is said, and the folder’s rules are 
   const rules = screen.getByRole('region', { name: 'This folder’s rules' })
   expect(rules).toHaveTextContent('Use tabs.')
   expect(rules).toHaveTextContent(
-    /From \.koloni\/rules\.md, kept in git: every agent working here is given them\. You change them on the Memory page\./,
+    /From \.koloni\/rules\.md in this folder: every agent working here is given them\. You change them on the Memory page\./,
   )
   expect(within(rules).queryByRole('textbox')).toBeNull()
 })

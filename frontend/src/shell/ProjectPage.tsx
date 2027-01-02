@@ -178,7 +178,8 @@ function FolderRules({ rules }: { rules: string | null | undefined }) {
     <section aria-label="This folder’s rules" className="field">
       <h3>This folder’s rules</h3>
       <span className="choice-note">
-        From .koloni/rules.md, kept in git: every agent working here is given them. You change them on the Memory page.
+        From .koloni/rules.md in this folder: every agent working here is given them. You change them on the Memory
+        page.
       </span>
       <div className="memory-lines">
         <pre>{rules}</pre>

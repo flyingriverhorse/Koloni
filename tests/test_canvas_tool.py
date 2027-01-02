@@ -164,6 +164,113 @@ def test_a_change_answers_with_what_it_touched_and_what_the_user_did_since(drawn
     )
 
 
+def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
+    make_client, wait_run, project_dir
+):
+    steps = [{"id": n, "step": f"part {n}", "status": "pending"} for n in (1, 2, 3)]
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": steps}, "p1")),
+                step(call("spawn_agent", {"role": "Coder", "task": "t"}, "s1")),
+                draws(
+                    "put",
+                    put=[
+                        {"id": "ship", "title": "Shipping"},
+                        {"id": "over", "title": "Done", "holds": "done"},
+                        {"id": "step:3", "in": "ship", "mark": True},
+                        {"id": "agent:Coder", "at": [300, 0]},
+                    ],
+                ),
+                draws("words", put=[{"id": "step:3", "text": "done already"}]),
+                draws("none", put=[{"id": "step:9", "in": "ship"}]),
+                draws("back", put=[{"id": "agent:Coder", "at": None}]),
+                draws("there", put=[{"id": "agent:Coder", "at": [300, 0]}]),
+                text("It is arranged."),
+                text("I see."),
+                text("Going on."),
+            ],
+            "Coder": [text("done")],
+        },
+    )
+    snap = wait_run(client, cid, run_id)
+    lead = model.calls_of["Lead"]
+    told = {one: tool_result(lead[3 + i], one) for i, one in enumerate(["put", "words", "none"])}
+    told["back"] = tool_result(lead[6], "back")
+    assert "- step:3: box of the work, in ship, marked" in told["put"]
+    assert f"- over: group, {canvas_tool.FILLS} done" in told["put"]
+    assert told["words"].startswith("error: nothing was changed: step:3: what it says is KOLONİ's")
+    assert "no box 'step:9'. Its boxes: agent:Coder, step:1, step:2, step:3" in told["none"]
+    assert told["back"] == "Done; the user sees it."  # (it is on the map: not off the Canvas)
+    # Kept by the ids their nodes have on the page: the request's first answer, the agent.
+    coder = next(one["id"] for one in snap["agents"] if one["depth"])
+    boxes = [one for one in read(client, cid)["things"] if ":" in one["id"]]
+    assert boxes == [
+        {"id": f"step:{run_id}:3", "in": "ship", "mark": True, "placed_by": "model"},
+        {"id": f"agent:{coder}", "at": [300, 0], "placed_by": "model"},
+    ]
+    # The user puts one back and another elsewhere, and the next answer reads it.
+    change(
+        client,
+        cid,
+        put=[
+            {"id": f"agent:{coder}", "at": None},
+            {"id": f"step:{run_id}:1", "at": [0, 400]},
+            {"id": f"goal:{run_id}", "at": [0, 900]},
+        ],
+    )
+    model.by_agent["Lead"][:0] = [draws("again")]
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    told = tool_result(model.calls_of["Lead"][-1], "again").split("\n\n")[0]
+    assert "- step:1: box of the work (the user placed it), at [0, 400]" in told
+    assert "agent:" not in told and "goal:" not in told
+    # With boxes of the work alone nothing is drawn: no later turn is told that there is.
+    assert canvas_tool.HOLDS in model.calls_of["Lead"][-1][0]["content"]
+    gone = client.patch(
+        f"/api/conversations/{cid}/canvas", json={"remove": ["ship", "over"]}, headers=OWN
+    )
+    assert all(":" in one["id"] for one in gone.json()["things"])
+    # (Its group gone, the third is marked still.)
+    assert gone.json()["things"][0] == {"id": f"step:{run_id}:3", "mark": True}
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    assert canvas_tool.HOLDS not in model.calls_of["Lead"][-1][0]["content"]
+
+
+def test_a_new_list_of_steps_takes_over_no_mark_of_the_old_one(make_client, wait_run, project_dir):
+    def lists(words, id):
+        rows = [
+            {"id": n, "step": f"{words} {n}", "status": "inProgress" if n == 1 else "pending"}
+            for n in (1, 2, 3)
+        ]
+        return step(call("update_plan", {"steps": rows}, id))
+
+    marks = [{"id": "step:3", "mark": True}, {"id": "note", "text": "x"}]
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                lists("part", "p1"),
+                draws("mark", put=marks),
+                lists("part", "p2"),
+                draws("still"),
+                lists("other", "p3"),
+                draws("gone"),
+                text("done"),
+            ]
+        },
+    )
+    wait_run(client, cid, run_id)
+    lead = model.calls_of["Lead"]
+    assert "- step:3: box of the work, marked" in tool_result(lead[4], "still")
+    assert "- step:" not in tool_result(lead[6], "gone").split("\n\n")[0]
+    assert [one["id"] for one in read(client, cid)["things"]] == ["note"]
+
+
 @WAYS
 def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
     if (kind, native) == ("claude", True):
@@ -185,7 +292,7 @@ def test_what_it_is_told_is_short():
     # What it says of how a thing is written is so.
     rows = [line.split(": {", 1) for line in canvas_tool.WRITTEN.splitlines() if ': {"id"' in line]
     shown = [json.JSONDecoder().raw_decode("{" + rest)[0] for _what, rest in rows]
-    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 4
+    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 6
 
 
 def test_the_page_changes_undoes_and_redoes(drawn):

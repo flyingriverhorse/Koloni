@@ -2,7 +2,7 @@ import { Position } from '@xyflow/react'
 import type { CanvasThing } from '../api/types'
 import type { GraphNode } from './deriveGraph'
 import { type Layout, NODE_H, NODE_W, farthest } from './layout'
-import { isMap } from './planLayout'
+import { STEP_W, isMap } from './planLayout'
 import type { Rect, Size } from './viewport'
 
 export type Point = Pick<Rect, 'x' | 'y'>
@@ -17,23 +17,32 @@ export type Point = Pick<Rect, 'x' | 'y'>
 export const DRAWN = 'drawn:'
 export const isDrawn = (id: string) => id.startsWith(DRAWN)
 export const isGroupOf = (thing: CanvasThing) => thing.title != null
+/** What is said of a box of the work (work.ts), not a thing drawn: by its node's id, which has a colon as no drawn thing's. */
+export const isOfWork = (thing: CanvasThing) => thing.id.includes(':')
 export const isArrow = (thing: CanvasThing) => thing.from != null
 
 /** Clear of the work, and of the lines that run beside it. */
 const AREA_GAP = 160
+const UNDER_GAP = 64
 const GAP = 32
 /** Things with no place of their own stand side by side, and go on in the next row past this. */
-const ROW = 900
+const ROW = 1000
 /** Inside a group: its padding, and its title over what it holds. */
 const PAD = 16
 const HEAD = 44
 const LEAST: Size = { width: 240, height: 120 }
+/** One that fills itself is a column, from the start as wide as a step in it; a folded one its title. */
+const COLUMN: Size = { width: STEP_W + 2 * PAD, height: 120 }
+const FOLDED: Size = { width: 240, height: HEAD + PAD }
 
 const touch = (a: Rect, b: Rect) =>
   a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP
 
+export const overlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
 /** The first free place from `at` to the right, and how far down what stood in the way reaches. */
-function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: number } {
+export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: number } {
   const here = { ...at, ...size }
   let low = at.y
   for (let hit = taken.find(r => touch(here, r)); hit; hit = taken.find(r => touch(here, r))) {
@@ -43,18 +52,38 @@ function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: number } {
   return { at: here, low }
 }
 
-/** Those that share one corner: first where each was put, then each `near` another right beside it, the rest in rows. */
-function lay(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size, corner: Point): Map<string, Rect> {
+/** Somebody put it where it is - not only the page, which keeps the place of what was let stand (`laidNow`). */
+const isPut = (thing: CanvasThing) => !!thing.placed_by && !thing.near
+
+/** Those that share one corner: first where each was put, what only the page had there making way, then each `near` another
+ *  right beside it, the rest in rows of at most `wide`. For what of the work stands among them (`work`) all make way. */
+function lay(
+  things: CanvasThing[],
+  sizeOf: (thing: CanvasThing) => Size,
+  corner: Point,
+  wide = ROW,
+  work: Rect[] = [],
+): Map<string, Rect> {
   const placed = new Map<string, Rect>()
   const put = (thing: CanvasThing, at: Rect) => void placed.set(thing.id, at)
-  for (const thing of things)
-    if (thing.at)
-      // (A group's own edge holds them; the area goes on to every side.)
-      put(thing, {
-        x: Math.max(thing.at[0], corner.x || -Infinity),
-        y: Math.max(thing.at[1], corner.y || -Infinity),
-        ...sizeOf(thing),
-      })
+  const taken = () => [...work, ...placed.values()]
+  // (And what was put, for what made way.)
+  const firm = [...work]
+  // (A group that fills itself grows by itself: what the page had beside it goes aside, not the group.)
+  const rank = (thing: CanvasThing) => (isPut(thing) ? 0 : thing.holds ? 1 : 2)
+  for (const thing of things.filter(one => one.at).sort((a, b) => rank(a) - rank(b))) {
+    const size = sizeOf(thing)
+    // (A group's own edge holds them; the area goes on to every side.)
+    const at = {
+      x: Math.max(thing.at![0], corner.x || -Infinity),
+      y: Math.max(thing.at![1], corner.y || -Infinity),
+      ...size,
+    }
+    const makesWay = (isPut(thing) ? firm : taken()).some(one => overlap(one, at))
+    const stands = makesWay ? past(taken(), at, size).at : at
+    if (makesWay) firm.push(stands)
+    put(thing, stands)
+  }
   let row = corner.y
   const begun = new Set<string>()
   const place = (thing: CanvasThing) => {
@@ -64,12 +93,11 @@ function lay(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size, corner
     const target = things.find(one => one.id === thing.near)
     if (target) place(target)
     const beside = target && placed.get(target.id)
-    if (beside)
-      return put(thing, past([...placed.values()], { x: beside.x + beside.width + GAP, y: beside.y }, size).at)
-    let free = past([...placed.values()], { x: corner.x, y: row }, size)
-    while (free.at.x > corner.x && free.at.x + size.width > corner.x + ROW) {
+    if (beside) return put(thing, past(taken(), { x: beside.x + beside.width + GAP, y: beside.y }, size).at)
+    let free = past(taken(), { x: corner.x, y: row }, size)
+    while (free.at.x > corner.x && free.at.x + size.width > corner.x + wide) {
       row = free.low
-      free = past([...placed.values()], { x: corner.x, y: row }, size)
+      free = past(taken(), { x: corner.x, y: row }, size)
     }
     put(thing, free.at)
   }
@@ -77,38 +105,54 @@ function lay(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size, corner
   return placed
 }
 
-/** Where each text and group stands, and how big it is: a group at least as big as what it holds. */
-export function arrange(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size): Map<string, Rect> {
+/** Where each text and group stands, and how big it is: a group at least as big as what it holds. `work`: the boxes of the
+ *  work that were put among them. */
+export function arrange(
+  things: CanvasThing[],
+  sizeOf: (thing: CanvasThing) => Size,
+  work: Rect[] = [],
+): Map<string, Rect> {
   const boxes = things.filter(thing => !isArrow(thing))
   const groups = new Set(boxes.filter(isGroupOf).map(group => group.id))
   const inside = new Map<string, Rect>()
   const big = new Map<string, Size>()
   for (const group of boxes.filter(isGroupOf)) {
+    const its = boxes.filter(thing => thing.in === group.id)
     const held = lay(
-      boxes.filter(thing => thing.in === group.id),
+      // (Folded, what is still seen in it stands right under its title.)
+      group.fold ? its.map(thing => ({ ...thing, at: undefined, near: undefined })) : its,
       sizeOf,
       { x: PAD, y: HEAD },
+      group.fold || group.holds ? 0 : ROW,
     )
     for (const [id, at] of held) inside.set(id, at)
-    const [width, height] = group.size ?? [LEAST.width, LEAST.height]
+    const least = group.fold ? FOLDED : group.holds ? COLUMN : LEAST
+    const [width, height] = (!group.fold && group.size) || [least.width, least.height]
     big.set(group.id, {
       width: Math.max(width, ...[...held.values()].map(r => r.x + r.width + PAD)),
       height: Math.max(height, ...[...held.values()].map(r => r.y + r.height + PAD)),
     })
   }
   const top = boxes.filter(thing => !groups.has(thing.in ?? ''))
-  return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }), ...inside])
+  return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }, ROW, work), ...inside])
 }
 
-/** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top. */
-export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>): Point {
+/** Whether groups that fill themselves take in all the work, whatever it stands at: little is left on the map then. */
+export const takesAll = (things: CanvasThing[]) =>
+  (['waiting', 'working', 'done'] as const).every(how => things.some(thing => thing.holds === how))
+
+/** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top; `under`: below
+ *  it, from its left - groups that hold all the work are then seen with what is left of the map. */
+export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>, under = false): Point {
   const boxes = nodes.flatMap(({ id, parent }) => {
     const at = parent ? undefined : layout.positions[id]
     return at ? [{ ...at, ...(layout.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }) }] : []
   })
   if (boxes.length === 0) return { x: 0, y: 0 }
-  const lines = isMap(nodes) ? farthest(nodes, layout).x : 0
-  return { x: Math.max(lines, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: Math.min(...boxes.map(b => b.y)) }
+  const lines = isMap(nodes) ? farthest(nodes, layout) : { x: 0, y: 0 }
+  const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))]
+  if (under) return { x: left, y: Math.max(lines.y, ...boxes.map(b => b.y + b.height)) + UNDER_GAP }
+  return { x: Math.max(lines.x, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: top }
 }
 
 /** What a thing is called where it is not seen: its first words, without the signs of Markdown. */
@@ -136,12 +180,15 @@ export function groupAt(things: CanvasThing[], places: Map<string, Rect>, at: Re
   })?.id
 }
 
-/** The places of those that have none of their own, as they are drawn now: sent with a move, so that only what was moved moves. */
-export const laidNow = (things: CanvasThing[], places: Map<string, Rect>, but: string[]) =>
+/** The places of those that have none of their own, as they are drawn now: sent with a move, so that only what was moved
+ *  moves. Not of what stands in a folded group, or was put in one by nobody. `own`: what a box of the work is kept as. */
+export const laidNow = (things: (CanvasThing & { own?: string })[], places: Map<string, Rect>, but: string[]) =>
   Object.fromEntries(
     things.flatMap(thing => {
       const at = places.get(thing.id)
-      return at && !thing.at && !but.includes(thing.id) ? [[thing.id, [Math.round(at.x), Math.round(at.y)]]] : []
+      const group = things.find(one => one.id === thing.in)
+      const isLoose = !at || thing.at || but.includes(thing.id) || group?.fold || (group?.holds && isOfWork(thing))
+      return isLoose ? [] : [[thing.own ?? thing.id, [Math.round(at.x), Math.round(at.y)]]]
     }),
   )
 

@@ -77,9 +77,12 @@ FOLDER = "copies"
 # A branch's worktree (`make_branch`), and a git-less project's copy (`folder`), in
 # its own `.koloni/` - each runtime root's apart (`in_project`), ignored by `.git/info/exclude`.
 WORKTREES = "worktrees"
-EXCLUDED = (f"/.koloni/{WORKTREES}/", f"/.koloni/{FOLDER}/")
+# What agents tried, in the project alone (`agent.tries` brings a copy's there): never committed. In
+# `EXCLUDED` for a worktree, which does not read the project's `.koloni/.gitignore`.
+TRIES = ".koloni/tries"
+EXCLUDED = (f"/.koloni/{WORKTREES}/", f"/.koloni/{FOLDER}/", f"/{TRIES}/")
 # What of the project's `.koloni/` no copy holds or takes back (`_scan`, `_apart`), by its path.
-_LEFT_OUT = frozenset({SHARED, *(f".koloni/{name}" for name in (*OWN, *TREES))})
+_LEFT_OUT = frozenset({SHARED, TRIES, *(f".koloni/{name}" for name in (*OWN, *TREES))})
 # The projects, by runtime root (`_runtime_key`), whose `.koloni/` `folders` looks in (`register`:
 # each one a copy is made in, and at the start every one on record, `main.py`).
 _PROJECTS: dict[str, set[str]] = {}

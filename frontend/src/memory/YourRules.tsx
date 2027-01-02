@@ -58,7 +58,7 @@ export function YourRules({ memory, ...on }: Props) {
       <Part
         title="In this project"
         name="This project’s rules"
-        why="Every agent here reads them too. Kept in the folder’s .koloni/rules.md as well, so they go into git."
+        why="Every agent here reads them too. Kept in the folder’s .koloni/rules.md as well, so they go into git with it, unless your .gitignore leaves that folder out."
       >
         <RulesBox
           key={boxRules(memory) ?? ''}

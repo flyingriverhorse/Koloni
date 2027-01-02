@@ -18,7 +18,7 @@ class CanvasRevision(Base):
     __tablename__ = "canvas_revisions"
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
     seq: Mapped[int] = mapped_column(primary_key=True)
-    by: Mapped[str] = mapped_column(String(8))  # model | user
+    by: Mapped[str] = mapped_column(String(8))  # model | user | koloni (`canvas_tool.forget_steps`)
     things: Mapped[dict[str, dict]] = mapped_column(JSON)
     back_to: Mapped[int | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)

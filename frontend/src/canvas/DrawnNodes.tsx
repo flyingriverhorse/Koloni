@@ -20,6 +20,9 @@ export interface DrawnData extends Record<string, unknown> {
   open: boolean
   /** As big as it was made: longer words scroll in it. */
   sized: boolean
+  /** Of a folded group: how many of what it holds are not seen. */
+  away: number
+  fold(): void
   edit(): void
   remove(): void
   write(said: string): void
@@ -76,24 +79,37 @@ const SIDES = [Position.Left, Position.Right, Position.Top, Position.Bottom]
 
 /** What every drawn thing has: where arrows meet it, and, picked, its buttons and the corner that resizes it. */
 function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
+  const isGroup = data.thing.title != null
   return (
     <>
       {SIDES.flatMap(side => [
         <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={side} className="found-handle" />,
         <Handle key={`in-${side}`} id={`in-${side}`} type="target" position={side} className="found-handle" />,
       ])}
-      <NodeToolbar isVisible={!!selected && !data.open} align="end" offset={6} className="drawn-tools">
+      {/* (A group lies under the work: its buttons would lie under the canvas itself.) */}
+      <NodeToolbar
+        isVisible={!!selected && !data.open}
+        align="end"
+        offset={6}
+        className="drawn-tools"
+        style={{ zIndex: 1001 }}
+      >
         {/* (Drawn apart from its node, yet a click in it would count as one on the node.) */}
         <span role="presentation" onClick={event => event.stopPropagation()}>
           <button type="button" className="ag-pill" onClick={data.edit}>
             Edit
           </button>
+          {isGroup && (
+            <button type="button" className="ag-pill" aria-pressed={!!data.thing.fold} onClick={data.fold}>
+              Fold
+            </button>
+          )}
           <button type="button" className="ag-pill" onClick={data.remove}>
             Delete
           </button>
         </span>
       </NodeToolbar>
-      {selected && !data.open && (
+      {selected && !data.open && !data.thing.fold && (
         <NodeResizeControl minWidth={80} minHeight={80} maxWidth={4000} maxHeight={4000} className="drawn-corner" />
       )}
     </>
@@ -117,10 +133,18 @@ export function DrawnText({ data, selected }: NodeProps<Node<DrawnData>>) {
 }
 
 export function DrawnGroup({ data, selected }: NodeProps<Node<DrawnData>>) {
+  const { title, fold } = data.thing
   return (
     <div className="drawn-group" onDoubleClick={data.edit}>
       <Around data={data} selected={selected} />
-      {data.open ? <Words data={data} label="Title" /> : <div className="drawn-title">{data.thing.title}</div>}
+      {data.open ? (
+        <Words data={data} label="Title" />
+      ) : (
+        <div className="drawn-title">
+          {title}
+          {fold && data.away > 0 && <span className="muted"> · {data.away} folded</span>}
+        </div>
+      )}
     </div>
   )
 }

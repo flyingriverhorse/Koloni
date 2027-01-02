@@ -32,12 +32,12 @@ DESIGN = {**CARD, "details": "Why: asked.\n\nDone when\n1. It exports", "name": 
 
 
 def documents(project_dir):
-    """What `.koloni/` holds: each file's path, the day left out, and its text."""
+    """What `.koloni/` holds but its .gitignore: each file's path, the day left out, and its text."""
     top = project_dir / ".koloni"
     return {
         re.sub(DAY, "DAY", one.relative_to(top).as_posix()): one.read_text(encoding="utf-8")
         for one in top.rglob("*")
-        if one.is_file()
+        if one.is_file() and one.name != ".gitignore"
     }
 
 

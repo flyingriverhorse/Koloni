@@ -436,6 +436,18 @@ def test_a_folder_is_a_name_for_its_view_alone(path):
         assert client._from_hook(request, ROOT) == (read if tool == "view" else request)
 
 
+@pytest.mark.parametrize("tool", ["view", "create"])
+def test_a_view_that_calls_its_path_file_is_read_by_it(tool):
+    """Live (2 Jan 2027, its cheapest model): three reads refused, each with the whole path."""
+    args = {"file": "sub/a.txt", "file_text": "x"}
+    request = {"kind": "hook", "toolName": tool, "toolArgs": args, "toolCallId": "c"}
+    read = {"kind": "read", "toolCallId": "c", "path": str(ROOT / "sub/a.txt")}
+    both = {**request, "toolArgs": {**args, "path": "b\0.txt"}}  # (its own word goes first)
+    client = CopilotNativeClient()
+    assert client._from_hook(request, ROOT) == (read if tool == "view" else request)
+    assert client._from_hook(both, ROOT) == both
+
+
 # --- The review's round (k-copilot-015) -----------------------------------------------------
 
 

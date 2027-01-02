@@ -15,6 +15,7 @@ from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import approved_work
 from app.api.conversations import (
+    _asked_first,
     new_turn,
     on_its_own,
     project_of,
@@ -110,7 +111,10 @@ async def send_again(
     conversation = session.get_one(Conversation, run.conversation_id)
     refuse_above_shown(conversation, body.shown_level if body else None)
     _over(session, conversation, bool(body and body.over_budget))
-    on_its_own(session, run)  # (the work it was to go into ended with the restart)
+    on_its_own(session, run)  # (the work it was to go into ended with the restart...)
+    joined = request.app.state.runner.work_joined(session, conversation.id, run.topic_id)
+    if joined and not _asked_first(message.content):  # (...and goes on with this, if cut short)
+        run.woken_by, run.plan_turn = joined, False
     queue_or_start(session, run)
     # The newest turn: last in the chat, in what its Lead is given and in the queue.
     run.ended_at, run.created_at = None, now()

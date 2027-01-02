@@ -494,7 +494,8 @@ class LivingMixin:
     def work_joined(self: "AgentRunner", session, cid: str, topic_id: str | None) -> str | None:
         """The request a message of the user's goes on with where it starts a turn of its own: the
         newest of its topic an agent of which works on past its answer - by its newest answer begun,
-        the turn's `woken_by`. None where there is none, and where the message is about a plan:
+        the turn's `woken_by`. Where none is at work, the topic's newest answer begun, if its work
+        was cut short (`_cut_work`). None where there is neither, and where it is about a plan:
         one is written or waits for their word, or the chat agrees on work first and this is no
         approved one's. None past its token limit too: what goes on with it starts from zero."""
         living = [one for one in self._living_in(cid) if one not in self._stopped_one]
@@ -504,7 +505,9 @@ class LivingMixin:
         plans = select(Run.id).where(
             Run.conversation_id == cid, Run.plan_turn, Run.status.not_in(TERMINAL)
         )
-        run_id = session.scalar(its.where(Run.id.in_(of)).limit(1))
+        run_id = session.scalar(its.where(Run.id.in_(of)).limit(1)) or self._cut_work(
+            session, its.where(Run.conversation_id == cid, Run.started_at.is_not(None))
+        )
         if run_id is None or session.scalar(plans.limit(1)) or plan_waits(session, cid):
             return None
         first = session.get_one(Conversation, cid).plan_first
@@ -515,6 +518,15 @@ class LivingMixin:
         # (never one still queued: taken out of the queue, it is no answer to go on from)
         begun = its.where(Run.id.in_(request_of(session, run_id)), Run.started_at.is_not(None))
         return session.scalar(begun.limit(1))
+
+    def _cut_work(self: "AgentRunner", session, begun: Select[str]) -> str | None:
+        """The newest answer of `begun`, where its work was cut short (`_cut_why`): no plan's own,
+        which is no work yet."""
+        run = session.get(Run, session.scalar(begun.limit(1)) or "")
+        if run is None or run.plan_turn:
+            return None
+        why = self._cut_why(session, run.id, request_of(session, run.id), now())
+        return run.id if why else None
 
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""

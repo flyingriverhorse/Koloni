@@ -7,6 +7,7 @@ import pytest
 from app.agent import native_mixin
 from app.llm import model_native
 from app.shell import command_runner
+from app.workspace import koloni
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_on
@@ -240,7 +241,9 @@ def test_codex_in_a_copy_gets_nothing_more_to_take_in(
     # B-358: no `.koloni/tmp` nor an ignore file of it came in (the project's `.koloni/` may hold
     # KOLONİ's copies: K-koloni-alan).
     assert not (project_dir / ".koloni" / "tmp").exists()
-    assert not (project_dir / ".koloni" / ".gitignore").exists()
+    # (the ignore file there is KOLONİ's, from the answer's start)
+    ignores = (project_dir / ".koloni" / ".gitignore").read_text(encoding="utf-8")
+    assert ignores.split() == list(koloni.IGNORED)
     assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "merged")]
     assert [m["status"] for m in snap["merges"]] == ["applied"]  # (its branch, merged)
 

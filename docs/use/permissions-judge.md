@@ -119,6 +119,17 @@ If a program file was made unreadable by an agent, that is not "could not look":
 Settings › When you're asked › **Judge model**. **The Fast tier's first (now …)** stands there unless you choose one of the
 models listed. If your choice cannot be asked now, it stays chosen, the list says so, and the Fast tier's first is asked.
 
+**Ask it even if closed to agents**, the switch under it, is for a model that only the judge should use. Off, as it
+comes: if you close your Judge model or its provider to agents on the [Models page](../models/providers.md), it is passed
+over, and Settings says so. On: it is asked all the same, and the list offers closed models too. It counts for the Judge
+model you choose and nothing else: no agent may use the model, and neither the Advisor nor the Fast tier's first is ever
+a closed one.
+
+**If no model has the Fast tier**, as on a new install where KOLONİ added Claude Code or Codex by itself, the judge asks
+the fast model KOLONİ's catalogue names for the first of the two that has no list of models yet. Settings shows which.
+GitHub Copilot is not asked this way, because each look would be a premium request: give one of its models the Fast tier
+if you want it.
+
 Each command it looks at is one request on your plan or your bill, shown on [Usage](../money/usage.md). The command
 waits for it, a few seconds; on a CLI it also waits for the CLI to start.
 
