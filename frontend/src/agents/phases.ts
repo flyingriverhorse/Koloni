@@ -1,6 +1,6 @@
 import type { Agent, Command, Message, ToolCall } from '../api/types'
 import { BESIDE, isBesideCall } from '../changes/copies'
-import { commandStatus } from '../commands/commandStatus'
+import { commandStatus, isTest } from '../commands/commandStatus'
 import { skillOf, toolName, toolSummary, usedSkills } from '../chat/toolSummary'
 import type { ConvState } from '../state/applyEvent'
 import { titleOf } from './agentStatus'
@@ -176,13 +176,6 @@ function looked(calls: ToolCall[]): string {
   for (const call of calls) counts.set(LOOKS[call.name], (counts.get(LOOKS[call.name]) ?? 0) + 1)
   return [...counts].map(([[verb, one, more], n]) => `${verb} ${many(n, one, more)}`).join(', ')
 }
-
-/** A test run: it is "the tests", and it "passed".
- * shortcut: known test runners by name only; a project's own test script ("make check") is "Ran make check". */
-export const isTest = (command: string) =>
-  /\b(pytest|vitest|jest|unittest|npm (run )?test|pnpm test|yarn test|go test|cargo test|playwright test)\b/.test(
-    command,
-  )
 
 /** How one command came out, in a word or two: every state has its own, so none is lost from a count. */
 const WORDS: Partial<Record<Command['status'], string>> = {

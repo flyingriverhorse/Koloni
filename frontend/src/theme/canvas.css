@@ -628,6 +628,17 @@ button.shared-row:hover,
   gap: 8px;
 }
 
+.drawn-show {
+  font-size: var(--text-note);
+}
+
+/* (Its buttons need the room, and name themselves.) */
+@media (max-width: 560px) {
+  .drawn-show {
+    display: none;
+  }
+}
+
 .drawn-bar [role='alert'] {
   max-width: 320px;
   color: var(--del);
@@ -2068,8 +2079,8 @@ button.plan-step:hover {
   overflow-wrap: anywhere;
 }
 
-/* A step's agents, each a box under it on a line from it (planLayout.ts `crewOf`: 50 high, 8 between): what one does now
-   changes by the minute, and moves nothing. */
+/* A step's agents, each a box under it on a line from it (bestWay.ts `agentHigh`: 50 high, 67 at work, 8 between): what
+   one does now changes by the second, and moves nothing. */
 .step-crew {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2187,7 +2198,22 @@ button.plan-step:hover {
 }
 
 .step-agent-run {
+  height: 67px;
   border-color: var(--accent);
+}
+
+/* (Its name is read whole: the model gives way.) */
+.step-agent:not(.way) .step-model {
+  flex: 0 1000 auto;
+}
+
+.step-before {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .step-agent-run::before {

@@ -867,7 +867,7 @@ test('mended by the Orchestrator itself: the line goes to its box, and the finde
   expect([back(asked), says(asked)]).toEqual([[], 'Looks again at 3 findings'])
   // What it waits for goes first.
   const held = (over: object) => says(mendsItself([], { reviewer: { ...looks.reviewer, ...over } }))
-  expect(held({ status: 'queued' })).toBe('Waiting for its turn')
+  expect(held({ status: 'queued' })).toBe('Waits for its turn')
   expect(held({ status: 'blocked' })).toContain('waits for a file')
   const waits = { agent_id: 'Reviewer', status: 'proposed' as const }
   expect(says({ ...again, commands: [command('c', 'w', waits)] })).not.toContain('again')

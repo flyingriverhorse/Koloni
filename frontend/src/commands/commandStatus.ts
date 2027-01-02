@@ -99,3 +99,10 @@ export function timeLimit(command: Pick<Command, 'timeout_seconds' | 'origin'>):
 export function placeLabel(command: Pick<Command, 'location' | 'image'>): string {
   return command.location === 'docker' ? `Docker · ${command.image ?? 'no image'}` : 'This machine'
 }
+
+/** A test run: it is "the tests", and it "passed".
+ * shortcut: known test runners by name only; a project's own test script ("make check") is "Ran make check". */
+export const isTest = (command: string) =>
+  /\b(pytest|vitest|jest|unittest|npm (run )?test|pnpm test|yarn test|go test|cargo test|playwright test)\b/.test(
+    command,
+  )

@@ -1,5 +1,5 @@
 import { FEW } from '../agents/foundWords'
-import { type CrewData, placesOf } from './bestWay'
+import { type CrewData, agentTop, placesOf } from './bestWay'
 import type { Box as Stood } from './chipPlaces'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { CARD_STEP, type Direction, type Layout, blockSize } from './layout'
@@ -30,12 +30,10 @@ const IN = 28
 /** How far a line going back runs outside the boxes: what it says (74 px wide at most, half on each side of it) stands
  *  clear of them. */
 const OUT = 42
-/** From one agent's box under a step to the next (canvas.css `.step-crew`); how far right of them what one found goes back to
- *  another of them, and to a second one (PlanNodes.tsx `Back`). */
-export const CREW = 58
+/** How far right of a step's agents what one found goes back to another of them, and to a second one (PlanNodes.tsx `Back`). */
 export const BACK = 24
 export const BACK_NEXT = 10
-/** Where the middle of an agent's box is in its `CREW`; how far in it stands under its step, and each one under another; and
+/** Where the middle of an agent's box is, from where its place begins; how far in it stands under its step, and each one under another; and
  *  how much lower a line back meets it on the left, clear of the one it hangs on there (canvas.css `.step-agent`). */
 const ROW_MIDDLE = 33
 const CREW_IN = 28
@@ -105,7 +103,7 @@ export function mapSize(node: GraphNode): Size {
 }
 
 /** How high the boxes of a step's agents hang under its own (canvas.css, `.step-crew`). */
-export const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0)
+export const crewOf = (node: GraphNode) => (node.kind === 'step' ? agentTop((node.data as StepData).team) : 0)
 /** How wide the lines back beside them are. */
 export function backRoom(node: GraphNode): number {
   const to = new Set(node.kind === 'step' ? (node.data as StepData).back.map(one => one.to) : [])
@@ -194,7 +192,7 @@ export function planLayout(
     const row = down && node.kind === 'step' ? team.findIndex(one => one.id === agent) : -1
     if (row >= 0) {
       const inset = CREW_IN + Math.min(team[row].under, 3) * UNDER_IN
-      return { box: place, at: place.own + row * CREW + ROW_MIDDLE, lower: LOWER, inset }
+      return { box: place, at: place.own + agentTop(team, row) + ROW_MIDDLE, lower: LOWER, inset }
     }
     const boxes = within.get(id) ?? [place]
     const box = boxes.find(one => `agent:${one.id}` === end) ?? boxes[0]

@@ -109,19 +109,30 @@ export function crewsOf(all: Opened[]): Crew[] {
   return crews
 }
 
-/** A box, the height of two lines under its name, the gap between two ways, and from one that a way opened to the next. */
-const WAY_W = 246
+/** An agent's box - one at work has a line more, what it did before, from its start: it does not grow as that comes - and
+ *  the gap to the next one under it (canvas.css `.step-agent`, `.step-crew`). */
 const BOX_H = 50
+const BEFORE_H = 17
+const BETWEEN = 8
+export const agentHigh = ({ look }: Pick<Worker, 'look'>) => BOX_H + (look === 'run' ? BEFORE_H : 0)
+/** How far down the box of `team[at]` stands, one under the other; of as many as there are, how high they all are. */
+export const agentTop = (team: Pick<Worker, 'look'>[], at = team.length) =>
+  team.slice(0, at).reduce((sum, one) => sum + agentHigh(one) + BETWEEN, 0)
+
+/** A way's box, the height of two lines under its name, and the gap between two of them. */
+const WAY_W = 246
 const WHY_H = 18
 const GAP = 36
-const NEXT = 58
 const IN = 26
 /** How many letters of why it was taken fit on one of its two lines. */
 const WHY_LINE = 30
 
 export const saidOf = (way: WayMark) => (way.why ? `Taken: ${way.why}` : 'Taken')
-const heightOf = ({ way }: Worker) =>
-  BOX_H + (way?.what ? WHY_H : 0) + (way?.taken ? Math.min(2, Math.ceil(saidOf(way).length / WHY_LINE)) * WHY_H : 0)
+const heightOf = (one: Worker) => {
+  const { way } = one
+  const why = way?.taken ? Math.min(2, Math.ceil(saidOf(way).length / WHY_LINE)) * WHY_H : 0
+  return agentHigh(one) + (way?.what ? WHY_H : 0) + why
+}
 
 /** Where the lines to them part and join, from the frame's edges; and the room before, after and beside its boxes. */
 const FORK = 17
@@ -143,15 +154,15 @@ export function placesOf({ round, team, joins }: Pick<CrewData, 'round' | 'team'
   }
   const { before, after, side } = roomOf(round, columns.length)
   const high = Math.max(...columns.map(([way]) => heightOf(way)))
-  const deep = (column: Worker[]) => high + (column.length - 1) * NEXT
+  const deep = (column: Worker[]) => high + agentTop(column.slice(1))
   let at = side
   const boxes = columns.flatMap(column => {
     const [x, y] = down ? [at, before] : [before, at]
     at += (down ? WAY_W : deep(column)) + GAP
-    return column.map(({ id, under }, i) => {
-      const inset = Math.min(under, 3) * IN
-      const top = i ? y + high + 8 + (i - 1) * NEXT : y
-      return { id, x: x + inset, y: top, width: WAY_W - inset, height: i ? BOX_H : high }
+    return column.map((one, i) => {
+      const inset = Math.min(one.under, 3) * IN
+      const top = i ? y + high + BETWEEN + agentTop(column.slice(1), i - 1) : y
+      return { id: one.id, x: x + inset, y: top, width: WAY_W - inset, height: i ? agentHigh(one) : high }
     })
   })
   const wide = at - GAP + side

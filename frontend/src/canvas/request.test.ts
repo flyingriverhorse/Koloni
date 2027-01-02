@@ -155,7 +155,7 @@ test('an agent that waits for several says all of them', () => {
       kid('3', 'Tester', 'running'),
     ],
   })
-  expect(box(deriveGraph(state), 'r')).toBe('Waiting for Coder, Tester')
+  expect(box(deriveGraph(state), 'r')).toBe('Waits for Coder, Tester')
 })
 
 test('your words sent into a woken answer, and their files, are drawn: under the agent that woke it, joined to that answer’s Orchestrator', () => {

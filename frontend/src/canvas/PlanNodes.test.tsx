@@ -104,8 +104,8 @@ test('one an agent opened stands further in, on a line from that one’s foot; t
     ['0', '10px'],
     ['1', '10px'],
     ['2', '10px'],
-    ['1', '94px'],
-    ['0', '210px'],
+    ['1', '128px'],
+    ['0', '278px'],
   ])
 })
 

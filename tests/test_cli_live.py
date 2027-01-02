@@ -53,7 +53,8 @@ async def test_codex_says_its_last_requests_fill_and_its_plan_and_not_its_own_ag
             ],
         ),
     )
-    assert await lived(client, tmp_path) == [
+    # (that it thinks, and writes: `test_writing_now`)
+    assert [one for one in await lived(client, tmp_path) if "now" not in one] == [
         # (its `total`, nine times that, is what it spent, not what it holds)
         {"type": "live", "context": {"used": 34000, "window": 100000}},
         {
@@ -118,6 +119,7 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
         "agent_id": agent["id"],
         "context": {"used": 34000, "window": 100000},
         "plan": [{"step": "Read <b>hello.py</b>", "status": "completed"}],
+        "now": None,  # (it thought, and does no longer: `test_writing_now`)
     }
     assert sent == [shown, {"agent_id": agent["id"], "context": None, "plan": None}]
     assert "event: agent.live" in late and '"used": 34000' in late

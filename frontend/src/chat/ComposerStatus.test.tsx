@@ -33,7 +33,7 @@ test('ready, running, asking and queued, in one line over the box (0.2.0: no ☾
   expect(line()).toHaveTextContent(/^Orchestrator is ready$/)
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
   rerender(<ComposerStatus {...at} conv={atWork()} running onStop={onStop} />)
-  expect(line()).toHaveTextContent(/^pytest -q · 12s · ↓ 1\.2k tokens · Fast · 1 queued$/)
+  expect(line()).toHaveTextContent(/^Runs the tests · 12s · ↓ 1\.2k tokens · Fast · 1 queued$/)
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }), { advanceTimers: vi.advanceTimersByTime })
   expect(onStop).toHaveBeenCalled()
   const asks = convState({
@@ -58,7 +58,7 @@ test('a turn in which any agent’s tokens are not known shows no token count', 
     />,
   )
   expect(container.querySelector('.composer-status')).not.toHaveTextContent(/tokens|↓/)
-  expect(container.querySelector('.composer-status')).toHaveTextContent(/^pytest -q · 12s · Fast · 1 queued$/)
+  expect(container.querySelector('.composer-status')).toHaveTextContent(/^Runs the tests · 12s · Fast · 1 queued$/)
 })
 
 test('the status line is no live region: its clock is not read out every second', () => {

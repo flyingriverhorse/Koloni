@@ -1107,7 +1107,7 @@ class AgentRunner(
         _cid, shown = self._cli_live.setdefault(
             ctx.agent_id, (ctx.cid, {"agent_id": ctx.agent_id, "context": None, "plan": None})
         )
-        shown.update({key: item[key] for key in ("context", "plan") if key in item})
+        shown.update({key: item[key] for key in ("context", "plan", "now") if key in item})
         if ctx.agent_id not in self._live_due:
             self._live_due[ctx.agent_id] = asyncio.get_running_loop().call_later(
                 LIVE_SECONDS, self._send_live, ctx.agent_id

@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import type { Message } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, toolCall } from '../test-fixtures'
-import { firstSentence, isTest, phaseLine, phasesOf, phaseTone } from './phases'
+import { isTest } from '../commands/commandStatus'
+import { firstSentence, phaseLine, phasesOf, phaseTone } from './phases'
 
 const said = (id: string, content: string, at = '2026-10-05T10:00:01Z'): Message => ({
   ...assistantMessage(id, 'r', content),

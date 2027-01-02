@@ -13,12 +13,12 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { AGENT_STATUS, standsAs } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
-import { liveFactList } from '../agents/liveLine'
+import { begun, liveFactList } from '../agents/liveLine'
 import { FoundMark } from '../agents/FoundMark'
 import { outcomes } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { SignChip } from '../agents/signs'
-import { ranOn } from '../shell/modelName'
+import { knownModel, ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
 import { useApp } from '../state/store'
 import { StopAndMessage } from './agentStop'
@@ -330,12 +330,16 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
  * dot blinks.
  */
 function WorkingLine({ data, said, sign }: { data: AgentData; said: string; sign: ReactNode }) {
-  const facts = liveFactList(useNow(1000), data.since, data.wrote, data.kind)
+  const now = useNow(1000)
+  const facts = liveFactList(now, data.since, data.wrote, data.kind)
   return (
-    <div className="node-line mono node-now" title={data.asks || [said, ...facts].filter(Boolean).join(' · ')}>
+    <div
+      className="node-line mono node-now"
+      title={data.asks || [begun(said, now, data.since), ...facts].filter(Boolean).join(' · ')}
+    >
       {sign}
       <StatusLabel color={AGENT_STATUS[data.status][1]}>
-        <span className="node-live-what">{data.activity}</span>
+        <span className="node-live-what">{begun(data.activity, now, data.since)}</span>
         <Facts pieces={facts} />
       </StatusLabel>
     </div>
@@ -346,7 +350,7 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   const tone = toneOf(data.status)
   const name = data.name || data.role
   // Provider and model; nothing with neither on record.
-  const where = ranOn(data.provider, data.modelId, data.modelFrom)
+  const where = ranOn(data.provider, knownModel(data.modelId) && data.modelId, data.modelFrom)
   const said = statusWords(data)
   const did = didOf(data).join(' · ')
   return (

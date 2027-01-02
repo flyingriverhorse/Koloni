@@ -135,7 +135,7 @@ test('an agent waiting for a reply says whose', () => {
     toolCalls: state.toolCalls.map(t => (t.id === '4' ? { ...t, status: 'running' as const } : t)),
   }
   const lead = deriveGraph(waiting).nodes.find(n => n.id === 'agent:lead')
-  expect((lead?.data as { activity: string }).activity).toBe('Waiting for Reviewer 2')
+  expect((lead?.data as { activity: string }).activity).toBe('Waits for Reviewer 2')
 })
 
 test('the chat shows a message from a sub-agent as its own, and the Lead’s messages as one row', async () => {

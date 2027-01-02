@@ -7,13 +7,16 @@ import { EFFORTS, type Effort, type Provider, type Tier } from '../api/types'
  */
 export function modelName(id: string | null): string {
   if (!id) return 'model unknown'
-  // A CLI run without a model name uses its own default and does not always say which. (qodercli: a chat of
-  // before 0.1.8's.)
-  if (/^(claude|codex|qodercli|copilot) default$/.test(id)) return 'CLI default (model not reported)'
+  if (UNSAID.test(id)) return 'CLI default (model not reported)'
   if (!/\.gguf$/i.test(id)) return id
   const file = id.split(/[\\/]/).pop() ?? id
   return file.replace(/\.gguf$/i, '')
 }
+
+/** A CLI run without a model name uses its own default and does not always say which. (qodercli: a chat of before 0.1.8's.) */
+const UNSAID = /^(claude|codex|qodercli|copilot) default$/
+/** That name where there is room for a name only: null for one nobody knows. */
+export const knownModel = (id: string | null) => (id && !UNSAID.test(id) ? modelName(id) : null)
 
 /** Before a model Copilot's auto or fusion picked for an agent asked for it (`model_from` "auto", "fusion"); nothing before any other. */
 export const autoPicked = (modelFrom?: string | null) =>
