@@ -323,3 +323,13 @@ def test_it_is_in_no_export_and_a_restore_leaves_it(own_app, tmp_path):
         archive.writestr(PLACE.as_posix(), "x" * 43)
     with pytest.raises(backup.Refused, match=page_key.NAME):
         backup.stage(root, out)
+
+
+def test_no_request_is_reported_to_a_collector(monkeypatch, settings, caplog):
+    """FastAPI sends its traces where the environment says: KOLONİ has it do so nowhere. (Left to it,
+    it tries at the start, and warns that the exporter it needs is not installed.)"""
+    monkeypatch.setenv("FASTAPI_OTEL_AUTO_CONFIGURE", "true")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:9")
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8790"):
+        pass
+    assert "telemetry" not in caplog.text

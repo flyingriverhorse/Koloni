@@ -30,7 +30,7 @@ click==8.5.0
     #   uvicorn
 comtypes==1.5.0 ; sys_platform == 'win32'
     # via koloni-agent (pyproject.toml)
-fastapi==0.141.1
+fastapi==0.162.7
     # via
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)
@@ -78,6 +78,8 @@ numpy==2.5.5
     # via
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)
+opentelemetry-api==1.46.2
+    # via fastapi
 pydantic==2.14.1
     # via
     #   -c requirements-dev.lock

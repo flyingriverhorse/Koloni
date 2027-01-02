@@ -9,7 +9,7 @@ Generated on 2 January 2027 by `scripts/notices.py` from the installed versions:
 - A package that appears twice is installed in two versions; each is listed.
 - Each licence text is printed once, under **Licence texts**, without its copyright lines; each package names the text it uses and shows its own copyright lines.
 
-Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 33, Assets in the repository 6.
+Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 34, Assets in the repository 6.
 
 ## Frontend (bundled)
 
@@ -2022,7 +2022,7 @@ Copyright (c) 2006-2013, Thomas Heller.
 Copyright (c) 2014, Comtypes Developers.
 ```
 
-### fastapi 0.141.1
+### fastapi 0.162.7
 
 - Licence: `MIT` (METADATA License-Expression)
 
@@ -2247,6 +2247,15 @@ Copyright (c) 2018 Melissa E. O'Neill
 ```
 
 Licence file `licenses/numpy/random/src/splitmix64/LICENSE.md`: text [L49](#l49).
+
+_No copyright line in the licence file._
+
+### opentelemetry-api 1.46.2
+
+- Licence: `Apache-2.0` (METADATA License-Expression)
+- Apache-2.0: no NOTICE file in the package.
+
+Licence file `licenses/LICENSE`: text [L2](#l2).
 
 _No copyright line in the licence file._
 
@@ -2624,7 +2633,7 @@ SOFTWARE.
 
 ### L2
 
-Used by 9 (declared: (MPL-2.0 OR Apache-2.0), Apache licensed, as found in the LICENSE file, Apache-2.0): @chevrotain/cst-dts-gen 13.2.0, @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/types 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.5.1, draw.io viewer (viewer-static.min.js) 32.6.9, sherpa_onnx 2.0.4.
+Used by 10 (declared: (MPL-2.0 OR Apache-2.0), Apache licensed, as found in the LICENSE file, Apache-2.0): @chevrotain/cst-dts-gen 13.2.0, @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/types 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.5.1, draw.io viewer (viewer-static.min.js) 32.6.9, opentelemetry-api 1.46.2, sherpa_onnx 2.0.4.
 
 ```text
 Apache License
@@ -2832,7 +2841,7 @@ Apache License
 
 ### L3
 
-Used by 20 (declared: MIT, none declared): @mermaid-js/parser 2.0.1, annotated-doc 0.0.5, annotated-types 0.8.0, anyio 4.16.0, dequal 2.0.3, extend 3.0.2, fastapi 0.141.1, h11 0.16.0, katex 0.18.10, khroma 2.1.0, mermaid 12.2.0, ms 2.1.3, pydantic 2.14.1, pydantic_core 2.50.1, react-markdown 10.1.0, style-to-js 1.1.21, style-to-object 1.0.14, truststore 0.10.4, uuid 14.0.3, watchfiles 1.2.0.
+Used by 20 (declared: MIT, none declared): @mermaid-js/parser 2.0.1, annotated-doc 0.0.5, annotated-types 0.8.0, anyio 4.16.0, dequal 2.0.3, extend 3.0.2, fastapi 0.162.7, h11 0.16.0, katex 0.18.10, khroma 2.1.0, mermaid 12.2.0, ms 2.1.3, pydantic 2.14.1, pydantic_core 2.50.1, react-markdown 10.1.0, style-to-js 1.1.21, style-to-object 1.0.14, truststore 0.10.4, uuid 14.0.3, watchfiles 1.2.0.
 
 ```text
 The MIT License (MIT)
