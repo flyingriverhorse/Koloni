@@ -9,7 +9,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](use/chat-and-canvas.md#drawings)).
-- **Agents**: what an agent tried on the way to a result stays in your project, in `.koloni/tries/`: a folder for the job, in it one for each way with its files and its result, and a short `README.md` that says which was chosen, and the scores. The chosen one is in the project itself. The ways of **Best way** the Orchestrator throws away are kept there too. None of it goes into git ([docs](reference/formats.md#the-folders-koloni)).
+- **Agents**: what an agent tried on the way to a result stays in your project, in `.koloni/tries/`: a folder for the job, in it one for each way with its own files and its result, and a short `README.md` that says which was chosen, and the scores. The chosen one is in the project itself. None of it goes into git ([docs](reference/formats.md#the-folders-koloni)).
 
 ### Changed
 

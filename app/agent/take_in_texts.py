@@ -263,11 +263,6 @@ LEFT_ON_BRANCH = (
     "removed, with what git ignores there. take_in with way back puts it on its card again as it "
     "was; if you tell its agent to go on (message_agent), it works on that branch again."
 )
-# ...and of a way of /best, whose files stay to be looked at too (`tries.keep_way`).
-WAY_KEPT = (
-    " Its files are in the project's {at}/ too, out of git. Once the others are discarded, write a "
-    "short README.md in the folder above it: which way was chosen and why, and each one's scores."
-)
 # ...where its folder stays: git does not check the branch out a second time.
 LEFT_ANEW = (
     "While that folder is there, its agent told to go on (message_agent) begins on a new branch, "

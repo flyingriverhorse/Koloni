@@ -1,9 +1,8 @@
 """What agents tried stays in the project's `.koloni/tries/<job>/<way>/` (`app.agent.tries`): written
-there by one that works in the project, brought there from a working copy as its agent ends, and the
-ways of /best that were not taken. Never in a commit, never on a card, never over what is there."""
+there by one that works in the project, or brought there from a working copy as its agent ends. Never in a commit, never on a card, never over what is there."""
 
 import os
-import re
+import stat
 import subprocess
 from pathlib import Path
 
@@ -12,16 +11,12 @@ import pytest
 from app.agent import tries
 from app.shell import command_facts
 from app.workspace import copies, standing_names
-from tests.conftest import Gate, set_settings
-from tests.test_best_way import back, cards, chat, coder, measured, send
 from tests.test_chat_flow import text
 from tests.test_first_commit import linked
-from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import finished
 from tests.test_take_in_scenarios import edit, git, needs_git, repository
 from tests.test_take_in_tool import LONG, model_of, result_of, start
-from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
 SVM = ".koloni/tries/digits/svm/train.py"
@@ -71,47 +66,37 @@ def test_what_an_agent_tried_in_its_copy_is_in_the_project_and_not_on_its_card(
     assert ".koloni" not in git(project_dir, "diff", "--cached", "--name-only")
 
 
+@pytest.mark.parametrize("part", ["", "sub"])
 def test_what_the_orchestrator_tries_in_an_old_repository_is_never_committed(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, part
 ):
-    (project_dir / "lines.txt").write_text("one\n")
+    """(`sub`: the project is a folder of a bigger repository.)"""
+    folder = project_dir / part
+    folder.mkdir(exist_ok=True)
+    (folder / "lines.txt").write_text("one\n")
     repository(project_dir)
     lead = [step(write(SVM, "svm = 1\n")), text("done")]
-    client, _pid, cid, run_id = start(make_client, project_dir, [], lead=lead)
+    client, _pid, cid, run_id = start(make_client, folder, [], lead=lead)
     wait_run(client, cid, run_id, timeout=LONG)
 
-    assert (project_dir / SVM).is_file()
-    git(project_dir, "add", "-A")
-    assert ".koloni" not in git(project_dir, "diff", "--cached", "--name-only")
-    assert not (project_dir / ".gitignore").exists()  # (an old repository's files are left alone)
-
-
-def test_a_way_not_taken_is_kept_to_be_looked_at(make_client, wait_run, project_dir):
-    gates = [Gate(), Gate()]
-    takes = [
-        step(call("take_in", {"agent": "Coder 2"}, "t")),
-        step(call("take_in", {"agent": "Coder", "way": "discard"}, "d")),
-    ]
-    lead = [measured(2), text("at work"), text("one back"), *takes, text("took Coder 2")]
-    client, model = make_client(
-        {"Lead": lead, "Coder": coder(5, gates[0]), "Coder 2": coder(100, gates[1])}
-    )
-    cid = chat(client, project_dir)
-    set_settings(client, evolve_rounds=3)
-    wait_run(client, cid, send(client, cid, 2), 30)
-    for at, gate in enumerate(gates, 1):
-        gate.wait_partial()
-        back(client, cid, gate, at)
-    until_true(lambda: cards(client, cid)["Coder"].status == "discarded", 20)
-
-    told = result_of(model, "d")
-    at = re.search(r"Its files are in the project's (\.koloni/tries/\S+)/ too", told)
-    assert at, told
-    assert (project_dir / at[1] / "a.py").read_text(encoding="utf-8") == "x" * 5
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 100
-    branch = (cards(client, cid)["Coder"].branch or {})["name"]
-    assert at[1].endswith("/" + branch.removeprefix("koloni/"))
+    assert (folder / SVM).is_file()
     assert ".koloni" not in git(project_dir, "status", "--porcelain", "--untracked-files=all")
+    assert not (folder / ".gitignore").exists()  # (an old repository's files are left alone)
+
+
+def landed(snap):
+    return [one["content"] for one in snap["messages"] if one["role"] == "landed"]
+
+
+@pytest.mark.parametrize("more", [[], [write("a.py", "a = 1\n", "a")]])
+def test_where_the_work_is_does_not_count_what_was_tried(make_client, wait_run, project_dir, more):
+    lead = [step(write(SVM, "svm = 1\n"), *more), text("done")]
+    client, _pid, cid, run_id = start(make_client, project_dir, [], lead=lead)
+
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+
+    assert (project_dir / SVM).is_file()
+    assert landed(snap) == (["In the project: a.py (+1 −0)."] if more else [])
 
 
 def test_two_that_tried_the_same_are_side_by_side(copy):
@@ -138,7 +123,6 @@ def test_two_that_tried_the_same_are_side_by_side(copy):
         "v1.5/a.txt": "v",
     }
     assert not [one for one in (copy.root / copies.TRIES).rglob("*") if one.is_file()]
-    assert "tries/" in (copy.project / ".koloni" / ".gitignore").read_text().splitlines()
 
 
 def test_a_secret_and_a_link_are_not_brought(copy, tmp_path):
@@ -186,6 +170,30 @@ def test_nothing_is_brought_through_a_link(copy, tmp_path, where):
     assert os.listdir(outside) == [] and (copy.root / SVM).is_file()
 
 
+def test_a_read_only_file_comes_too_and_holds_up_no_other(copy):
+    names = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"]
+    for name in names:
+        put(copy.root, f".koloni/tries/digits/svm/{name}")
+    (copy.root / ".koloni/tries/digits/svm/c.txt").chmod(stat.S_IREAD)
+
+    tries.bring(copy)
+
+    assert sorted(os.listdir(copy.project / ".koloni/tries/digits/svm")) == names
+    assert os.listdir(copy.root / ".koloni/tries/digits/svm") == []
+
+
+@pytest.mark.parametrize("where", [".koloni", ".koloni/tries"])
+def test_a_link_to_the_copys_own_work_moves_none_of_it(copy, where):
+    put(copy.root, "src/tries/digits/a.py")
+    (copy.root / where).parent.mkdir(exist_ok=True)
+    linked(copy.root / where, copy.root / "src")
+
+    tries.bring(copy)
+
+    assert (copy.root / "src/tries/digits/a.py").is_file()
+    assert not (copy.project / copies.TRIES).exists()
+
+
 def test_no_copy_holds_the_projects_tries_and_none_gives_one_back(copy, tmp_path):
     put(copy.root, SVM)
     assert copy.changes() == []
@@ -203,10 +211,3 @@ def test_an_agent_may_write_its_tries(project_dir):
     assert standing_names(Path(SVM).parts) == []
     assert command_facts.limit(f"echo x > {SVM}", root=project_dir) == ""
     assert command_facts.limit("echo x > .koloni/copies/a", root=project_dir)
-
-
-@pytest.mark.parametrize(
-    ("title", "job"), [("Digit reader!", "digit-reader"), ("", "best-way"), ("…", "best-way")]
-)
-def test_a_ways_folder_is_named_by_the_chat_and_its_branch(title, job):
-    assert tries.way_at(title, "koloni/coder-3f2a91") == f".koloni/tries/{job}/coder-3f2a91"

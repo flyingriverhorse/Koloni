@@ -366,9 +366,9 @@ LOOK_AT_IT = (
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
     "look at. The program that worked the result out (a trained model, a forecast, a schedule) is "
     "part of it, also where only the result was asked for: keep it in the project itself, and "
-    "where you tried several ways (models, drafts), keep each with its result in "
-    ".koloni/tries/<job>/<way>/, never committed, and beside them a short README.md: which you "
-    "chose, and the scores. Name the program and its method in your answer. Of what your tries "
+    "where you tried several ways, keep each way's own files (its code, its draft) and result in "
+    ".koloni/tries/<job>/<way>/, and beside them a short README.md: which you chose, and the "
+    "scores. Name the program and its method in your answer. Of what your tries "
     "left, delete only copies of the user's records."
 )
 

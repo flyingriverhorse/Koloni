@@ -227,13 +227,11 @@ def test_kolonis_own_folder_is_left_untracked_and_said(tmp_path, hostile):
         (b"*.log", b"*.log\n.koloni/"),
         (b"*.log\r\nout/", b"*.log\r\nout/\r\n.koloni/"),
         (b"", b".koloni/\n"),
-        # (a part of it alone, or a list of what is kept: the folder is not out yet)
-        (b".koloni/tmp/\n", b".koloni/tmp/\n.koloni/\n"),
+        (b"# not .koloni\n", b"# not .koloni\n.koloni/\n"),
         (b"*\n!*/\n!.gitignore\n!*.txt\n", b"*\n!*/\n!.gitignore\n!*.txt\n.koloni/\n"),
         # (the user's own word on it stands)
         (b".koloni/\n", b".koloni/\n"),
         (b"/.koloni\n", b"/.koloni\n"),
-        (b".*\n!.gitignore\n", b".*\n!.gitignore\n"),
         (b".koloni/*\n!.koloni/rules.md\n", b".koloni/*\n!.koloni/rules.md\n"),
         (b"*.log\n!.koloni/\n", b"*.log\n!.koloni/\n"),
     ],
@@ -310,6 +308,27 @@ def test_a_gitignore_changed_since_it_was_read_is_left_to_the_user(tmp_path, hos
 
     assert (folder / ".gitignore").read_bytes() == b"*.tmp\n"
     assert run(folder, "show", "HEAD:.gitignore") == "*.log"
+
+
+@pytest.mark.parametrize("had", [None, b"*.log\r\n"])
+def test_a_commit_that_fails_leaves_the_gitignore_as_it_was(tmp_path, hostile, monkeypatch, had):
+    """(Left there, a second try took the folder for one with a .gitignore: node_modules went in.)"""
+    folder = made(tmp_path / "folder", {"a.txt": "a\n", "node_modules/a.js": "x\n"})
+    if had is not None:
+        (folder / ".gitignore").write_bytes(had)
+    with monkeypatch.context() as patched, pytest.raises(git.Refused):
+        patched.setattr(git, "KOLONI_ID", dict.fromkeys(git.KOLONI_ID, ""))  # (no name: refused)
+        first(folder, hostile)
+
+    at = folder / ".gitignore"
+    assert (at.read_bytes() if at.exists() else None) == had
+
+    (folder / ".git").rename(tmp_path / "failed")
+    first(folder, hostile)
+
+    assert ("node_modules/a.js" in tracked(folder)) == (had is not None)
+    assert at.read_bytes() == (had or b"") + (b".koloni/\r\n" if had else b".koloni/\n")
+    assert run(folder, "status", "--porcelain") == ""
 
 
 def test_a_folder_refused_gets_no_gitignore(tmp_path, hostile, monkeypatch):

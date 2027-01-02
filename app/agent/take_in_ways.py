@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app import git
-from app.agent import best_way, push_words, tries, waiting
+from app.agent import best_way, push_words, waiting
 from app.agent.chain import busy_runs, plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.on_top import UNCOMMITTED, OnTopMixin
@@ -50,12 +50,11 @@ from app.agent.take_in_texts import (
     SECRET_THEIRS,
     STAYS_LEFT,
     WAITS,
-    WAY_KEPT,
     WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Command, Conversation, FileChange, Merge, Run, ToolCall, now
+from app.db.models import Agent, Command, FileChange, Merge, Run, ToolCall, now
 from app.judge import masking
 from app.shapes.serialize import file_change_out, merge_out
 from app.teams.roles import title_of
@@ -314,9 +313,8 @@ class TakeInWaysMixin(OnTopMixin):
         own links in it are taken out) and its HEAD is the branch's tip (`_holds_work`: a commit
         on no branch is work too). A folder that holds what git does not - or any card with
         no branch: the folder is all there is - stays on disk, its links out, on its agent's record
-        as "left" (`recover_copies` keeps it at a start, with no card) until its chat goes. A way of
-        /best is copied to the project's tries first (`tries.keep_way`; "tries": where), to be
-        looked at beside the one taken. The user's own Discard is `_discard_waiting`'s."""
+        as "left" (`recover_copies` keeps it at a start, with no card) until its chat goes. The
+        user's own Discard is `_discard_waiting`'s."""
         root, name, _tree, _recorded, _part, record = kept
         runtime = self.settings.runtime_root
         with self._factory() as session:
@@ -326,22 +324,10 @@ class TakeInWaysMixin(OnTopMixin):
                 {one["path"]: dict(one) for one in merge.files},
             )
             where = session.get_one(Agent, ctx.agent_id).copy or {}
-            title = session.get_one(Conversation, ctx.cid).title
-            tried = bool((merge.taken or {}).get("tried") and record)
         async with self._way_in(root):
             with contextlib.suppress(OSError, ValueError):
                 copies.unlink(runtime, name)  # (its links are no work, and lead nowhere after)
             there = os.path.lexists(folder)
-            if there and tried:
-                copy = copies.Copy(Path(os.path.realpath(root)), folder.resolve(), {}, {}, {})
-                copy.secrets = self.given_spellings
-                made = [path for path, one in files.items() if one["state"] != "refused"]
-                at = tries.way_at(title, record["branch"])
-                if await asyncio.to_thread(tries.keep_way, copy, made, at):
-                    with self._factory() as session:
-                        merge = session.get_one(Merge, merge_id)
-                        merge.taken = {**(merge.taken or {}), "tries": at}
-                        session.commit()
             holds = (
                 ["?"]
                 if record is None
@@ -389,7 +375,6 @@ class TakeInWaysMixin(OnTopMixin):
             merge = session.get_one(Merge, merge_id)
             kept = (merge.taken or {}).get("left")  # (as `_left_waiting` decided it)
             off = (merge.taken or {}).get("left_off")
-            tried = (merge.taken or {}).get("tries")
             why = (merge.taken or {}).get("why")  # (what its card waited for: back's too)
             merge.taken = {**_by_lead(session, ctx, merge, said, []), "left": kept, "why": why}
             session.commit()
@@ -406,8 +391,7 @@ class TakeInWaysMixin(OnTopMixin):
         if not kept and folder and copies.shut_in(Path(folder)):
             said_where = LEFT_STAYS
             on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
-        also = WAY_KEPT.format(at=tried) if tried else ""
-        return DISCARDED.format(name=name, where=said_where.format(**on)) + also
+        return DISCARDED.format(name=name, where=said_where.format(**on))
 
     def _withdraw(self: "AgentRunner", owner: str, merge: Merge) -> None:
         """A waiting card withdrawn as `owner` goes on with its work - not turned down: no files, no

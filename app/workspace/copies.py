@@ -77,7 +77,8 @@ FOLDER = "copies"
 # A branch's worktree (`make_branch`), and a git-less project's copy (`folder`), in
 # its own `.koloni/` - each runtime root's apart (`in_project`), ignored by `.git/info/exclude`.
 WORKTREES = "worktrees"
-# What agents tried, in the project alone (`agent.tries` brings a copy's there): never committed.
+# What agents tried, in the project alone (`agent.tries` brings a copy's there): never committed. In
+# `EXCLUDED` for a worktree, which does not read the project's `.koloni/.gitignore`.
 TRIES = ".koloni/tries"
 EXCLUDED = (f"/.koloni/{WORKTREES}/", f"/.koloni/{FOLDER}/", f"/{TRIES}/")
 # What of the project's `.koloni/` no copy holds or takes back (`_scan`, `_apart`), by its path.

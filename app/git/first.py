@@ -13,8 +13,9 @@ folder has no .gitignore, no folder of dependencies or build output either (a co
 What is left out is said, and - but for a file left out for what it holds, one that could not be
 read, a name holding a known secret, and `.koloni/` - kept out by the repository's own
 `info/exclude`, never a file of the user's: theirs gets one line alone, `.koloni/` in the folder's
-.gitignore (`_first_ignores`), part of this commit. Everything is weighed before `git init`, in
-a git folder of KOLONİ's own: a folder refused gets no `.git`. Part of `app.git`."""
+.gitignore (`_first_line`), written once the commit that holds it is made. Everything is weighed
+before `git init`, in a git folder of KOLONİ's own: a folder refused gets no `.git`. Part of
+`app.git`."""
 
 import contextlib
 import os
@@ -50,7 +51,7 @@ LEFT_SECRET = "a secret by its name; kept out in .git/info/exclude"
 LEFT_BIG = "over 50 MB; kept out in .git/info/exclude"
 LEFT_DEPENDENCIES = "dependencies or build output; kept out in .git/info/exclude"
 LEFT_OWN = "KOLONİ's own folder: commit what you want of it (rules.md, specs, plans) yourself"
-# ...or, where KOLONİ put it into the .gitignore (`_first_ignores`), this at the end.
+# ...or, where KOLONİ put it into the .gitignore (`_first_line`), this at the end.
 OWN_IGNORED = (
     " .koloni/, KOLONİ's own folder, is in .gitignore now: take that line out to have its "
     "rules.md, specs and plans in git too."
@@ -183,71 +184,51 @@ def _first_made(project: Path, no_hooks: Path) -> str:
                 ),
             ],
         )
-        added = core._first_ignores(project, git, taken, Path(aside))
-        if added:
+        if more := core._first_line(project, taken, Path(aside)):
             left.pop(core.LEFT_OWN, None)
-        sha = core._first_committed(project, git, own, until, taken)
-    return core._first_said(len(taken), sha, left, forms) + (core.OWN_IGNORED if added else "")
+        sha = core._first_committed(project, git, own, until, taken, more)
+    return core._first_said(len(taken), sha, left, forms) + (core.OWN_IGNORED if more else "")
 
 
-def _first_covered(had: bytes, git: str, aside: Path) -> bool:
-    """Whether a .gitignore holding `had` has its word on `.koloni/` already: it leaves the folder
-    out, or one of its lines on what is in it names it (`.koloni/*` beside `!.koloni/rules.md`: a
-    line after those would undo them; `!.koloni/`). Not a line on a part of it alone
-    (`.koloni/tmp/`), nor git's settings on this computer. Asked of git in a folder of its own, with
-    the folder there: git reads `!*/` of none that is not."""
-    alone = aside / "ignores"
-    (alone / ".koloni").mkdir(parents=True)
-    (alone / ".gitignore").write_bytes(had)
-    asks = ("check-ignore", "-v", "-z", "--no-index", "--stdin")
-    place = {"GIT_DIR": str(aside / "git"), "GIT_WORK_TREE": str(alone)}
-    code, out, _said = core.run(
-        [git, "-c", "core.fsmonitor=false", *core.UNASKED, *asks],
-        alone,
-        core.SHORT_SECONDS,
-        core._nul([".koloni", ".koloni/-"]),
-        **{**core.UNASKED_ENV, **place},
-    )
-    if code not in (0, 1):
-        return True  # (not known: left as it is; 1 is none)
-    said = out.decode("utf-8", "surrogateescape").split("\0")
-    # (Of each path a line is on: the file, the line's number, the line and the path.)
-    return any(
-        source == ".gitignore"
-        and (".koloni" in line.casefold() or (path == ".koloni" and not line.startswith("!")))
-        for source, line, path in zip(said[::4], said[2::4], said[3::4], strict=False)
-    )
-
-
-def _first_ignores(
-    project: Path, git: str, taken: list[tuple[str, str, Path]], aside: Path
-) -> bool:
-    """Put the line `.koloni/` into the folder's .gitignore, and that file into `taken` as it is
-    then: made where there is none, else added after what it holds - whose bytes stay, with its line
-    ends and a last line that ends in none. False, nothing written: one that has its word on the
-    folder (`_first_covered`), one the commit does not take (a link, one holding a secret), one
-    changed since it was read or with another name elsewhere, one that is not plain text, or that
-    cannot be written."""
-    at, name = project / ".gitignore", ".gitignore"
+def _first_line(
+    project: Path, taken: list[tuple[str, str, Path]], aside: Path
+) -> tuple[bytes | None, bytes] | None:
+    """What the folder's .gitignore holds (None: there is none) and the line `.koloni/` to add to
+    it, with its line ends; the commit takes the file with it (`taken`). None: a line of it names
+    the folder already, or KOLONİ cannot add to it (`_first_ignores`), or the commit does not take
+    it (a link, one holding a secret), or it is not plain text."""
+    name = ".gitignore"
     mine = next((one for one in taken if one[0] == name), None)
-    had = mine[2].read_bytes() if mine else b""
-    ends = b"\r\n" if b"\r\n" in had else b"\n"
-    whole = not had or had.endswith(b"\n")
-    line = b".koloni/" + ends if whole else ends + b".koloni/"
+    had = mine[2].read_bytes() if mine else None
+    rules = [one for one in (had or b"").lower().splitlines() if not one.startswith(b"#")]
+    if any(b".koloni" in one for one in rules) or b"\0" in (had or b""):
+        return None
+    free = core._first_ignores(project, had, b"") if mine else not os.path.lexists(project / name)
+    if not free:
+        return None
+    ends = b"\r\n" if b"\r\n" in (had or b"") else b"\n"
+    line = ends + b".koloni/" if had and not had.endswith(b"\n") else b".koloni/" + ends
+    (kept := aside / "gitignore.blob").write_bytes((had or b"") + line)
+    taken[:] = [one for one in taken if one[0] != name]
+    taken.append((name, mine[1] if mine else "100644", kept))
+    return had, line
+
+
+def _first_ignores(project: Path, had: bytes | None, line: bytes) -> bool:
+    """Add `line` to the folder's .gitignore, which held `had` as it was read (None: made new).
+    False, nothing written: a link, one changed since or with another name elsewhere, one that
+    cannot be written. An empty `line` asks only."""
+    at = project / ".gitignore"
     flags = os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    flags |= 0 if mine else os.O_CREAT | os.O_EXCL  # (never through a link, or over one's file)
+    flags |= os.O_CREAT | os.O_EXCL if had is None else 0  # (never over one made meanwhile)
     with contextlib.suppress(OSError):
-        if b"\0" in had or at.is_symlink() or (had and core._first_covered(had, git, aside)):
+        if at.is_symlink():
             return False
         with os.fdopen(os.open(at, flags, 0o666), "r+b") as file:
             now = os.fstat(file.fileno())
-            if not stat.S_ISREG(now.st_mode) or now.st_nlink > 1 or file.read() != had:
+            if not stat.S_ISREG(now.st_mode) or now.st_nlink > 1 or file.read() != (had or b""):
                 return False
             file.write(line)
-        (kept := aside / "gitignore.blob").write_bytes(had + line)
-        taken[:] = [one for one in taken if one[0] != name] + [
-            (name, mine[1] if mine else "100644", kept)
-        ]
         return True
     return False
 
@@ -266,12 +247,19 @@ def _first_init(project: Path, git: str, own: tuple, empty: str, where: str, bar
 
 
 def _first_committed(
-    project: Path, git: str, own: tuple, until: float, taken: list[tuple[str, str, Path]]
+    project: Path,
+    git: str,
+    own: tuple,
+    until: float,
+    taken: list[tuple[str, str, Path]],
+    ignores: tuple[bytes | None, bytes] | None,
 ) -> str:
     """Commit `taken` - (path, mode, the copy of the bytes that were read) - as KOLONİ: each blob
     written from that copy (`hash-object --no-filters`), put into the new repository's index by its
     id (`--index-info`); the index is then given what the disk says of each file (no filter run), so
-    that `git status` is clean where nothing changed since. Returns the commit's short id."""
+    that `git status` is clean where nothing changed since. The user's .gitignore gets its
+    line (`ignores`) once the commit is made: one that failed leaves their files as they were.
+    Returns the commit's short id."""
     more = {**core.UNASKED_ENV, **core._no_filters(project, git, core.SHORT_SECONDS)}
     call = core._snapshot_git(project, git, until, own, more)
     if taken:
@@ -290,6 +278,8 @@ def _first_committed(
         *("commit", "-q", "--no-verify", "--allow-empty", "-m", core.FIRST_MESSAGE),
         **core.KOLONI_ID,
     )
+    if ignores:
+        core._first_ignores(project, *ignores)
     # (Exit 1 where a file changed since it was read: it shows as changed - what is in the commit
     # is what was read.)
     core._in(
