@@ -9,7 +9,7 @@ import { CANVAS, SPACE } from '../views/tabs'
 import { CanvasView } from './CanvasView'
 import { canvasServer } from './drawn.fixtures'
 import { Tour } from './TourStrip'
-import { leaveTour, onCanvas, useTour, viewMoved } from './tour'
+import { leaveTour, onCanvas, tabLeft, useTour, viewMoved } from './tour'
 import { useTaken } from './useTaken'
 
 const ROWS = { id: 'drawn:offers', say: 'Ak is cheapest.' }
@@ -21,6 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => leaveTour())
+  tabLeft(null)
   useApp.setState({ selectedNodeId: null })
   vi.restoreAllMocks()
   vi.useRealTimers()
