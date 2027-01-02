@@ -134,19 +134,25 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
 # in on its judgement and runs the project's tests itself once it is in, as his session merges
 # and then tests.
+# "Do not end your answer with steps left": live (2 Jan 2027), the first step's work was left on its
+# card, and steps 2 to 4 waited with it.
+# shortcut: that sentence is not measured with a model; do so where work still stops half way.
 MAY = (
     "You may take it in yourself when you judge it ready, unless the user said they want to look "
     "at it first or that it should not go in yet. take_in merges it, sends it as a pull request "
-    "or discards it; left alone it waits on its card."
+    "or discards it. Do not end your answer with steps left while it lies on its card: take it in "
+    "and go on, or, where it is the user's to decide, ask for their yes and say what goes on then."
 )
 # Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
 # its branch): take_in never puts it in. (1 Jan 2027, live: "the checks start once it is in the
 # project" - the user clicked, and nothing did. {why}: the card's reason - the answer only said that
-# it waits for their approval.)
+# it waits for their approval. Their click starts the Orchestrator again now, where its list has
+# steps left: `PlanWaitMixin.put_in`.)
 WAITS_FOR_USER = (
     "It waits for the user on its card, for this reason: {why}. take_in cannot put it in this "
-    "turn. Say so in your answer, with the reason in plain words. "
-    "Their click wakes nobody: where work is left after it, ask them to write to you once it is in."
+    "turn. Ask for their yes in your answer, with the reason in plain words, and say what goes on "
+    "after it: their click starts you again where your list has steps left; with no list, ask them "
+    "to write to you once it is in."
 )
 # Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github
 # (`waiting.steering`): a fact before `MAY`, nothing more - taking it in is the Orchestrator's
@@ -226,9 +232,9 @@ MERGED_NOTHING = (
 NOT_THEIRS = "(The words in `said` were not recorded: the user wrote no such words in this chat.)"
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
-    "WAITS: {why}. Nothing was done with it: it waits on its card, where the user's click wakes "
-    "nobody - say why and what can be done next: by you where its reason says so, else by the "
-    "user, who writes to you after it where work is left."
+    "WAITS: {why}. Nothing was done with it: it waits on its card, where the user's click starts "
+    "you again only if your list has steps left - say why and what can be done next: by you where "
+    "its reason says so, else by the user, who with no such list writes to you after it."
 )
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (

@@ -113,6 +113,15 @@ class GoOnOut(BaseModel):
     more: list[GoOnModel]
 
 
+class StepsAfterOut(BaseModel):
+    """What goes on by itself once the user puts a waiting card's work in
+    (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
+    does), and how many other cards of the chat have to be put in first."""
+
+    steps: int
+    others: int
+
+
 class GoOnIn(BaseModel):
     """The user's "Go on": on that model, or with none named on the one the chat has."""
 

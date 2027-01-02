@@ -765,7 +765,9 @@ def test_the_clause_is_one():
     assert texts.MAY == (
         "You may take it in yourself when you judge it ready, unless the user said they want to "
         "look at it first or that it should not go in yet. take_in merges it, sends it as a pull "
-        "request or discards it; left alone it waits on its card."
+        "request or discards it. Do not end your answer with steps left while it lies on its card: "
+        "take it in and go on, or, where it is the user's to decide, ask for their yes and say what "
+        "goes on then."
     )
     assert not hasattr(texts, "TESTS_FACT") and "although" not in str(TAKE_IN_SCHEMA)
 

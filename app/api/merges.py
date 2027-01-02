@@ -13,6 +13,7 @@ from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Merge
 from app.shapes.schemas import MergeChoices, MergeOut
+from app.shapes.schemas_at_work import StepsAfterOut
 from app.shapes.schemas_git import DiscardAllIn, DiscardedAllOut
 from app.shapes.serialize import merge_out
 
@@ -101,6 +102,8 @@ async def _decide(
     said = {"keep_branch": body.keep_branch, "way": body.way} if body else {"unseen": unseen}
     await _decide_kept(merge, decision, request, session, said)
     as_seen(after=True)
+    if decision == "approve":
+        request.app.state.runner.put_in(merge_id)
     return merge_out(merge)
 
 
@@ -133,6 +136,15 @@ async def undo(merge_id: str, request: Request, session: Session = Depends(get_s
         raise HTTPException(409, str(exc)) from None
     session.refresh(merge)
     return merge_out(merge)
+
+
+@router.get("/{merge_id}/after", response_model=StepsAfterOut)
+def after(merge_id: str, request: Request, session: Session = Depends(get_session)):
+    """What goes on by itself once the card's work is put in."""
+    left = request.app.state.runner.steps_after(session, _to_decide(session, merge_id))
+    if left is None or left.why:
+        return {"steps": 0, "others": 0}
+    return {"steps": left.steps, "others": left.others}
 
 
 @router.post("/{merge_id}/look", status_code=204)

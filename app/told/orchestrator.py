@@ -434,6 +434,14 @@ LIMIT_OVER = {
     "answer short. It may have been another model's." + _TAKE_UP,
 }
 
+# ...and where the user put the finished work in themselves, with steps of its list left
+# (`PlanWaitMixin.put_in`). {whose}: "Coder's".
+# shortcut: not measured with a model; do so where one does a step again or stops at once.
+WORK_PUT_IN = (
+    "The user wrote nothing new: they put {whose} work into the project themselves, and steps of "
+    "your list are left." + _TAKE_UP
+)
+
 # ...and where they turned down a plan of its request, or of the message after it.
 PLAN_REFUSED = (
     "The user said no to the plan put to them for their word: do not carry it out, nor any part "

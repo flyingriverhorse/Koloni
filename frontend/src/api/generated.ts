@@ -2383,6 +2383,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merges/{merge_id}/after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * After
+         * @description What goes on by itself once the card's work is put in.
+         */
+        get: operations["after_api_merges__merge_id__after_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merges/{merge_id}/approve": {
         parameters: {
             query?: never;
@@ -11777,6 +11797,18 @@ export interface components {
             unknown_agents: number;
         };
         /**
+         * StepsAfterOut
+         * @description What goes on by itself once the user puts a waiting card's work in
+         *     (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
+         *     does), and how many other cards of the chat have to be put in first.
+         */
+        StepsAfterOut: {
+            /** Others */
+            others: number;
+            /** Steps */
+            steps: number;
+        };
+        /**
          * StorageOut
          * @description What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
          *     backups (each migration's and update's, and the daily ones: counted apart from
@@ -16432,6 +16464,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscardedAllOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    after_api_merges__merge_id__after_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsAfterOut"];
                 };
             };
             /** @description Validation Error */
