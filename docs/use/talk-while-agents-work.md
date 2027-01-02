@@ -90,7 +90,7 @@ when: "Claude Code's limit is reached. It goes on at 14:01.", with **Cancel** be
 - The wait ends when you write, press **Cancel** or **Stop everything**, archive the chat or choose another model. Closing KOLONİ ends it too: nothing
   starts by itself after a restart.
 - It starts nothing past your budget or the [token limit](#what-a-wake-costs). If an answer that started so meets the limit again before it did anything, the next one is yours to start.
-- The computer may fall asleep meanwhile. The work then goes on once it is awake.
+- KOLONİ [keeps the computer awake](../settings.md#how-agents-work) meanwhile. Put to sleep all the same, it goes on with the work once it is awake.
 
 With no time known, or one further away, the chat names the day if it is known and shows the buttons.
 

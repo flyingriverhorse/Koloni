@@ -124,6 +124,11 @@ class PlanWaitMixin:
         at = (wait.resets + AFTER).isoformat()
         return {"run_id": wait.run_id, "plan": name, "at": at, "cut": wait.cut}
 
+    def stays_up(self: "AgentRunner") -> bool:
+        """Whether the computer is to stay awake (`app.awake`): something is at work, or goes on by
+        itself once its plan is back - a day at most (`MOST`)."""
+        return self.busy() or any(wait.resets for wait in self._limit_waits.values())
+
     def _set_wait(self: "AgentRunner", cid: str, wait: Wait | None) -> None:
         had = self.plan_wait(cid)
         self._limit_waits.pop(cid, None)
