@@ -83,6 +83,8 @@ interface Work {
   sizes: Record<string, Size>
   down: boolean
   picked: string | null
+  /** The place the user is taken to (tour.ts): a box of the work among the drawings is unfolded, as one picked. */
+  taken: string | null
 }
 
 /**
@@ -153,7 +155,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const things = [...held.things.filter(one => !isOfWork(one)), ...gone].map(worded)
   const records = useMemo(() => held.things.filter(isOfWork), [held.things])
   const { nodes: own } = work
-  const at = work.picked && agentOf(state, work.picked)
+  const at = work.picked ? agentOf(state, work.picked) : work.taken
   const agents = state?.agents
   const asking = useMemo(
     () => new Set(state?.agents.filter(one => asksNow(state, one)).map(one => `agent:${one.id}`)),
@@ -432,8 +434,15 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>
       save({ put: [{ ...one, id }], laid: laid(moved) }),
     add,
-    /** Whether a node of these was measured: only then is its place the one it stays at. */
-    hasSize: (node: string) => node.slice(DRAWN.length) in measured,
+    /** Whether a node of these, and each beside it, is as big as it will be: only then is its place the one it stays at. */
+    hasSize: (node: string) =>
+      places.has(node.slice(DRAWN.length)) &&
+      things.every(one => !places.has(one.id) || one.id in measured || !!madeBig(one)),
+    /** The node a thing is seen as: its own, or the group's it is folded away in; null: it is not there. */
+    standsAs: (node: string | null): string | null => {
+      const one = node && isDrawn(node) && thingOf(node.slice(DRAWN.length))
+      return one ? DRAWN + (isAway(one) ? one.in : one.id) : null
+    },
     from,
     changed,
     key,

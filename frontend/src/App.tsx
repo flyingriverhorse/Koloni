@@ -22,6 +22,7 @@ import { ChatPanel } from './chat/ChatPanel'
 import { startOf } from './chat/levels'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
+import { Tour } from './canvas/TourStrip'
 import { GitStartSaid } from './shell/GitStartSaid'
 import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
@@ -1291,6 +1292,7 @@ export function App() {
             from before slice 65 does not say, and is other code too. */}
         {banner()}
         <GitStartSaid />
+        <Tour onCanvas={onCanvas} />
         {openChats()}
         {conflicts()}
         {canvasRow()}

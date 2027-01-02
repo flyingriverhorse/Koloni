@@ -700,6 +700,10 @@ function nextStep(all, tools = [], model = '') {
   // what an earlier turn's search finds).
   const told = last.role === 'user' ? /^Answer only: (.+)$/s.exec(String(last.content)) : null
   if (told) return say(told[1])
+  // "canvas: {...}": its Canvas tool is called with what the line gives, and it says so.
+  const draws = last.role === 'user' ? /^canvas: (\{.+\})$/s.exec(String(last.content)) : null
+  if (draws) return toolCall(`cv${messages.length}`, 'canvas', JSON.parse(draws[1]))
+  if (String(last.tool_call_id).startsWith('cv')) return say(`The Canvas said: ${last.content}`)
   // K-tarayici-disari: given outside sites (names of a test's own, served on loopback), the Lead opens each in turn;
   // told to order, it then clicks the page's Send order, a form's button.
   const sites = messages.find(m => m.role === 'user' && /^k-tarayici-disari (open|order) /.test(String(m.content)))

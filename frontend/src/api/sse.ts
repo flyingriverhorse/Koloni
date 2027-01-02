@@ -61,6 +61,8 @@ export const EVENT_TYPES = [
   'view.shown',
   // What is drawn on the Canvas changed, by the Orchestrator or the user: its number, by which it is read again.
   'canvas.changed',
+  // Where the Orchestrator takes the user, or what it drew anew (canvas/tour.ts).
+  'canvas.show',
   // The app's settings changed (0.1.11): every chat's page takes them, as they are now.
   'settings.changed',
 ] as const
@@ -78,6 +80,7 @@ const TRANSIENT: ReadonlySet<string> = new Set([
   'agent.live',
   'backlog.changed',
   'claims.changed',
+  'canvas.show',
   // (As claims: with an id for the chat's own, without for a site changed in another chat of the project or on its settings.)
   'allowed_web.updated',
   'settings.changed',

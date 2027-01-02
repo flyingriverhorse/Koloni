@@ -490,9 +490,24 @@ whole chat, whichever request is drawn.
 - **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
   opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
 - **Both**, **Work** and **Drawings**, at the top right once something was drawn, choose what you see. In a long request the
-  view stays at the newest work, so a new drawing may be out of sight: press **Drawings**.
+  view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
+
+#### Being shown around { #tour }
+
+Say "show me what you did", "open the plan", "show me the Coder" or "open what changed", and the Orchestrator takes your view there: to a
+drawing, a chart or a group on the Canvas, to the box of a step or an agent, to a file of the project on its tab, or to **What changed**
+in the Workspace. A strip over the page says in one sentence what to see there, and on the Canvas the place has a ring round
+it. Where there are several places, **Back** and **Next** walk through them.
+
+![A strip over the page: "1 / 3 The night ferry costs less, and you sleep on board.", with Back, Next and a cross at the right. Under it three drawings on the Canvas; the first, a table of two ferries, has a ring round it](../images/canvas-tour.png)
+
+- **Your hands come first.** If you have moved the view since you asked, read a file, look at an agent, write or have words marked, nothing moves. The strip
+  says what there is to see, and **Show me** goes there. On a phone it always waits for that press while you are in the chat.
+- **With the keyboard**: F6 goes to the strip, the left and right arrow keys walk, Escape leaves it, and the focus goes back where it was.
+- Nothing opens again by itself: after a reload, or in another chat, the strip is gone. Ask to be shown again.
+- It goes to places of this chat only: never to an address on the web, a program, a secret, or a file outside the project.
 
 #### Charts that follow a file { #charts }
 

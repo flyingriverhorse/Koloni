@@ -369,6 +369,7 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     thinkingAgents: [],
     summarisingAgents: [],
     live: {},
+    show: null,
     shown: 0,
     older: 0,
     olderFrom: null,

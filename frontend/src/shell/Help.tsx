@@ -12,6 +12,7 @@ const SHORTCUTS: [keys: string, what: string][] = [
     'Commands, at the start of the message box: /new, /stop, /model, /mode, a role and its task - /coder fix the tests, or one of your own (Settings › How agents work, under Rarely needed)',
   ],
   ['C', 'Open the chat, where it is closed'],
+  ['F6', 'What the Orchestrator shows you, where it does: ← and → walk through it, Esc leaves it'],
   ['Enter', 'Send the message; Shift+Enter starts a new line'],
   ['Esc', 'Close the panel, window or chat the focus is in; the focus goes back where it was'],
 ]

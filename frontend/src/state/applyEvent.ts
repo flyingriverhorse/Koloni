@@ -1,3 +1,4 @@
+import type { Shown } from '../canvas/tour'
 import type {
   Agent,
   AllowedWeb,
@@ -64,6 +65,8 @@ export interface ConvState {
   ciWatches: CiWatch[]
   /** The newest change of what is drawn on its Canvas (canvas/useDrawn.ts reads it); 0: nothing ever was. */
   canvasSeq: number
+  /** Where the Orchestrator took the user last (canvas/tour.ts hears of each as it comes); on no record. */
+  show: Shown | null
   lastEventId: number
   thinkingRunId: string | null
   thinkingAgentId: string | null
@@ -123,6 +126,7 @@ export function fromSnapshot(s: Snapshot): ConvState {
     thinkingAgents: [],
     summarisingAgents: [],
     live: {},
+    show: null,
     shown: 0,
     older: s.older ?? 0,
     olderFrom: s.older_from ?? null,
@@ -391,13 +395,15 @@ function commandEvent(state: ConvState, type: string, payload: unknown): ConvSta
   }
 }
 
-/** The chat itself: what it runs and asks the web for without asking you, its settings, its topics. */
+/** The chat itself: what it runs and asks the web for without asking you, its settings, its topics, where it takes you. */
 function chatEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
     case 'allowed_web.updated':
       return { ...state, allowedWeb: (payload as { rules: AllowedWeb[] }).rules }
     case 'conversation.updated':
       return { ...state, conversation: payload as Conversation }
+    case 'canvas.show':
+      return { ...state, show: payload as Shown }
     case 'topic.created':
     case 'topic.updated':
       return { ...state, topics: upsert(state.topics, payload as Topic) }

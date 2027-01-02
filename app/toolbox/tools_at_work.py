@@ -399,14 +399,14 @@ TELL_USER_SCHEMA = _fn(
 # What it puts on the user's Canvas (`app.agent.canvas_tool`).
 CANVAS_SCHEMA = _fn(
     "canvas",
-    "Put things of your own on the user's Canvas, in an area beside the map of the work: text "
-    "(Markdown: a table, a list, a ```mermaid drawing), a chart of a file KOLONİ reads again as "
-    "it grows, a group with a title, an arrow between two. They stay for the whole chat; the user "
-    "writes, moves and deletes there too. `put` adds a thing, or changes only what you send of "
-    "the one with that id; `remove` takes things off. Called with neither it reads: what is "
-    "there, whose, and how each kind is written - call it so first. Send what belongs together in "
-    "one call. Steps and agents KOLONİ draws itself: never draw those, but put their boxes in "
-    "groups, which can fill by how each stands. It changes no file.",
+    "Draw on the user's Canvas, beside the map of the work, or take them to a place. `put` "
+    "adds a thing, or changes only what you send of the one with that id: text (Markdown: a table, "
+    "a list, ```mermaid), a chart of a file KOLONİ rereads as it grows, a titled group, an arrow; "
+    "`remove` takes it off. They stay for the whole chat; the user changes them too. `show` opens "
+    "what the user asks to see or is to look at now: one place, or several in the order you "
+    "explain them. Called with none it reads: what is there, whose, how each is written - call it "
+    "so first. Related things go in one call. Steps and agents KOLONİ draws itself: "
+    "never draw those, but group or show their boxes. It changes no file.",
     {
         "put": {
             "type": "array",
@@ -441,6 +441,21 @@ CANVAS_SCHEMA = _fn(
             },
         },
         "remove": {"type": "array", "items": {"type": "string"}, "description": "Their ids."},
+        "show": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Of a thing drawn here, or step:2, agent:Coder, file:<path "
+                        "in the project>, changes (all that changed in the project).",
+                    },
+                    "say": {"type": "string", "description": "One sentence: what to see there."},
+                },
+                "required": ["id", "say"],
+            },
+        },
     },
     [],
 )

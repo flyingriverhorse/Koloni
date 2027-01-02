@@ -1,0 +1,35 @@
+/* Where the Orchestrator takes the user (Tour.tsx): a strip over the page, always in the same place, so that Next stays
+   under the pointer; and the place on the Canvas, ringed. */
+.tour {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-body);
+}
+
+.tour p {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.tour-count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.react-flow__node.canvas-taken {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 10px;
+}

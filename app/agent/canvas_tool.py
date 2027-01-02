@@ -1,7 +1,9 @@
-"""canvas: what the Orchestrator puts on the user's Canvas, and reads there (`app.canvas`)."""
+"""canvas: what the Orchestrator puts on the user's Canvas and reads there (`app.canvas`), and the
+places it takes the user's view to."""
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,7 +18,14 @@ from app.db.canvas_models import CanvasRevision
 from app.db.models import Agent, Run, ToolCall
 from app.judge import masking
 from app.toolbox.tools import ToolError
-from app.workspace import Workspace, WorkspaceError, is_secret, stray_in_koloni
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    is_secret,
+    project_files,
+    stray_in_koloni,
+    views,
+)
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -56,32 +65,45 @@ sets one right beside that one. A text is made as big as its words need. Only wh
 place or size will not do: "at": [x, y], in pixels (in a group from its corner), and "size": \
 [width, height].
 - To change a thing send its id and what changes; null takes a field away. An id is letters, \
-digits, - and _. "in", "near", "from" and "to" name things drawn here, never a step or an agent."""
+digits, - and _. "in", "near", "from" and "to" name things drawn here, never a step or an agent.
+How a place is written in `show`: [{"id": "offers", "say": "Ak is cheapest, but slow."}]. The id \
+is of a thing drawn here, "step:2", "agent:Coder", "file:" and a path in the project, or \
+"changes": all that changed in the project. say is one plain sentence on what to see there. The \
+user walks several with Back and Next, 12 at most."""
 # Of a group that fills itself, in its line.
 FILLS = "fills itself with what is"
 READ_WHOLE = 40_000  # characters of texts a read gives whole; the rest by their first words
 FIRST_WORDS = 60
+MOST_PLACES = 12  # of one `show`
+MOST_SAID = 300  # characters of the sentence beside a place
+TAKEN = "The user is taken there; one who is busy has a button that goes there."
+NOBODY = "Nobody has the chat open, so nobody was taken there: say in your answer where to look."
 
 
 async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> str:
     """The tool. What it puts is kept in the call as it was taken: its secrets masked."""
-    if other := args.keys() - {"put", "remove"}:
-        raise ToolError(f"canvas takes put and remove, not {', '.join(sorted(other))}.\n{WRITTEN}")
+    if other := args.keys() - {"put", "remove", "show"}:
+        other = ", ".join(sorted(other))
+        raise ToolError(f"canvas takes put, remove and show, not {other}.\n{WRITTEN}")
+    patch = {key: value for key, value in args.items() if value and key != "show"}
+    show, seq, stops = args.get("show") or [], None, []
     with runner._factory() as session:
-        was, seq, boxes = drawn.standing(session, ctx.cid), None, _boxes(session, ctx.cid)
+        was, boxes = drawn.standing(session, ctx.cid), _boxes(session, ctx.cid)
         before = _called(was.things if was else {}, boxes)
         left = _called(drawn.model_left(session, ctx.cid), boxes)
-        if patch := {key: value for key, value in args.items() if value}:
-            try:
-                seq = drawn.change(session, ctx.cid, _meant(patch, boxes, ctx.root), "model")
-            except drawn.NotTaken as exc:
-                why = str(exc)
-                for called, own in boxes.items():
-                    why = why.replace(own, called)
-                raise ToolError(f"nothing was changed: {why}.\n{WRITTEN}") from None
+        if patch or show:
+            seq, stops = _done(session, ctx, patch, show, boxes)
         row = drawn.standing(session, ctx.cid)
         things = _called(row.things if row else {}, boxes)
         things = {own: drawn.masked(one) for own, one in things.items()}
+    if show:
+        kept = [
+            {"id": one["id"], "say": stop["say"]} for one, stop in zip(show, stops, strict=True)
+        ]
+        args = args | {"show": kept}
+        if not patch:
+            runner._set_call(ctx.cid, call_id, arguments=json.dumps(args, ensure_ascii=False))
+            return _take(runner, ctx.cid, stops)
     put = [one["id"] for one in patch.get("put", ())]
     reads = await asyncio.to_thread(_reads, runner, ctx.cid, put or [*things])
     things |= {own: things[own] | {"read": said} for own, said in reads.items()}
@@ -92,11 +114,39 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
             {key: things.get(one["id"], {}).get(key, value) for key, value in one.items()}
             for one in patch["put"]
         ]
-        kept = json.dumps({**patch, "put": taken}, ensure_ascii=False)
-        runner._set_call(ctx.cid, call_id, arguments=kept)
+        args = args | {"put": taken}
+    if put or show:
+        runner._set_call(ctx.cid, call_id, arguments=json.dumps(args, ensure_ascii=False))
     if seq is not None:
         runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
-    parts = ["Done; the user sees it." if seq else "That is how it stood already."]
+    if not show:
+        _offer(runner, ctx.cid, {own: things[own] for own in put if own not in before})
+    taken_there = [_take(runner, ctx.cid, stops)] if show else []
+    parts = ["Done; the user sees it." if seq else "That is how it stood already.", *taken_there]
+    return "\n".join([*parts, *_touched(things, before, left, put)])
+
+
+def _done(
+    session: Session, ctx: Ctx, patch: dict, show: list, boxes: dict[str, str]
+) -> tuple[int | None, list[dict]]:
+    """The change saved - its number, None where it changes nothing - and the places to show. Each
+    place is looked at before anything is saved: where one is wrong, nothing is done."""
+    was = drawn.standing(session, ctx.cid)
+    try:
+        meant = _meant(patch, boxes, ctx.root)
+        then = drawn.apply(was.things if was else {}, meant, "model")
+        stops = _stops(show, then, boxes, ctx.root)
+        return drawn.change(session, ctx.cid, meant, "model"), stops
+    except drawn.NotTaken as exc:
+        why = str(exc)
+        for called, own in boxes.items():
+            why = why.replace(own, called)
+        raise ToolError(f"nothing was changed: {why}.\n{WRITTEN}") from None
+
+
+def _touched(things: dict, before: dict, left: dict, put: list[str]) -> list[str]:
+    """What a change touched, and what the user had done since the one before it."""
+    parts = []
     theirs = [own for own, one in before.items() if _users(one) != _users(left.get(own, {}))]
     for what, ids in (
         ("You put", put),
@@ -111,7 +161,83 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         # (A box of the work given its own place back is on the map still.)
         if ids := sorted(own for own in gone if ":" not in own):
             parts.append(f"{what}: {', '.join(ids)}.")
-    return "\n".join(parts)
+    return parts
+
+
+def _offer(runner: "AgentRunner", cid: str, new: dict[str, dict]) -> None:
+    """New drawings nobody is taken to: one may lie out of the user's sight, and the page then says
+    so, with a button."""
+    places = [{"id": f"drawn:{own}", "say": _name(one)} for own, one in new.items() if _stands(one)]
+    if places:
+        payload = {"places": places[:MOST_PLACES], "drawn": True}
+        runner.bus.emit_transient(cid, "canvas.show", payload)
+
+
+def _take(runner: "AgentRunner", cid: str, stops: list[dict]) -> str:
+    """Hands the places to the pages that have the chat open, which know whether their user is busy.
+    It is kept nowhere: nothing opens by itself after a reload, or for an old message."""
+    if not runner.bus.watching(cid):
+        return NOBODY
+    runner.bus.emit_transient(cid, "canvas.show", {"places": stops})
+    return TAKEN
+
+
+def _stops(
+    show: object, things: dict[str, dict], boxes: dict[str, str], root: str | None
+) -> list[dict]:
+    """The places of a `show` as the page knows them, each with its sentence: nothing but what is
+    in the chat - its Canvas, its agents and steps, its project's files."""
+    if not isinstance(show, list) or len(show) > MOST_PLACES:
+        raise drawn.NotTaken(f"show is a list of {MOST_PLACES} places at most")
+    stops = []
+    for one in show:
+        own = one.get("id") if isinstance(one, dict) else None
+        if not isinstance(own, str) or one.keys() - {"id", "say"}:
+            raise drawn.NotTaken("show: each place is an object with its id, and say")
+        say = one.get("say") or ""
+        if not isinstance(say, str) or len(say) > MOST_SAID:
+            raise drawn.NotTaken(f"{own:.60}: say is one sentence, {MOST_SAID} characters at most")
+        place, name = _stop(own, things, boxes, root)
+        stops.append({"id": place, "say": masking.masked(" ".join(say.split())) or name})
+    return stops
+
+
+def _stop(own: str, things: dict, boxes: dict[str, str], root: str | None) -> tuple[str, str]:
+    """One place's id on the page, and its name."""
+    if own in things and ":" not in own:
+        if not _stands(things[own]):
+            raise drawn.NotTaken(f"show: {own} is an arrow: show what it is between")
+        return f"drawn:{own}", _name(drawn.masked(things[own]))
+    if own != "changes" and not own.startswith("file:"):
+        if own in boxes:
+            return boxes[own], own
+        there = ", ".join([*(each for each in things if ":" not in each), *boxes]) or "none yet"
+        raise drawn.NotTaken(
+            f"show: there is no {own!r:.60}. There are: {there}; and file:<its path in the "
+            "project>, and changes"
+        )
+    if root is None:
+        raise drawn.NotTaken(f"{own:.60}: this chat has no folder, so no files or changes")
+    if own == "changes":
+        return own, "What changed"
+    try:
+        rel = views.check_shown(Workspace(root), own.removeprefix("file:"))
+        project_files._where(Path(root).resolve(), rel)  # (and what the Workspace itself reads)
+    except (WorkspaceError, project_files.Refused, OSError, ValueError) as exc:
+        raise drawn.NotTaken(f"show: {exc}") from None
+    return f"file:{rel}", rel
+
+
+def _stands(one: dict) -> bool:
+    """Whether it has a place of its own to go to: an arrow has none."""
+    return drawn.kind_of(one) in ("text", "chart", "group")
+
+
+def _name(one: dict) -> str:
+    """What a drawn thing is called where it is not seen: its title, or its first words."""
+    name = one.get("title") or one.get("chart", {}).get("title") or one.get("text") or ""
+    name = " ".join(re.sub(r"```\w*|[|#*`>]+|-{2,}", " ", name).split())
+    return name[:FIRST_WORDS] or one.get("chart", {}).get("file", "A drawing")
 
 
 def _boxes(session: Session, cid: str) -> dict[str, str]:
