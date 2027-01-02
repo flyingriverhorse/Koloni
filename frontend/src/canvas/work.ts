@@ -2,9 +2,9 @@ import { AT_WORK } from '../agents/agentStatus'
 import type { Agent, CanvasThing } from '../api/types'
 import { placesOf, type CrewData } from './bestWay'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
-import { type Point, isGroupOf, isOfWork, past } from './drawn'
+import { type Point, isGroupOf, isOfWork, overlap, past } from './drawn'
 import { type Layout, NODE_H, NODE_W, PUT, withPut } from './layout'
-import { mapSize } from './planLayout'
+import { isMap, mapSize } from './planLayout'
 import type { StepData, StepLook } from './planMap'
 import type { Rect, Size } from './viewport'
 
@@ -54,9 +54,11 @@ export function standsAs({ kind, data }: GraphNode): Stands | null {
   return looks.includes('asks') ? 'waiting' : looks.includes('run') ? 'working' : 'done'
 }
 
-/** At work, or waiting for the user: always seen, whatever is folded. */
-function isLive({ kind, data }: GraphNode): boolean {
-  if (kind === 'step') return (data as StepData).running
+/** At work, or waiting for the user: always seen, whatever is folded. `asking`: the nodes of the agents whose changes or
+ *  question wait for the user, over or not. */
+function isLive({ id, kind, data, holds = [] }: GraphNode, asking: Set<string>): boolean {
+  if ([id, ...holds].some(one => asking.has(one))) return true
+  if (kind === 'step') return (data as StepData).running || (data as StepData).look === 'begun'
   if (kind === 'crew') return (data as CrewData).team.some(one => one.look === 'run' || one.look === 'asks')
   const { status } = data as AgentData
   return status === 'waiting_approval' || AT_WORK.has(status as Agent['status'])
@@ -78,6 +80,7 @@ export function boxesIn(
   nodes: GraphNode[],
   things: CanvasThing[],
   agents: Agent[],
+  asking: Set<string>,
   picked: string | null = null,
 ): Box[] {
   const groups = things.filter(isGroupOf)
@@ -90,7 +93,7 @@ export function boxesIn(
     const group = named ?? (own?.at ? undefined : groups.find(one => one.holds && one.holds === standsAs(node)))
     if (!group) return []
     const isPicked = picked !== null && (node.id === picked || !!node.holds?.includes(picked))
-    const hidden = !!group.fold && !isLive(node) && !isPicked
+    const hidden = !!group.fold && !isLive(node, asking) && !isPicked
     return [
       { id: node.id, in: group.id, hidden, ...(named && { own: own!.id, at: own!.at, placed_by: own!.placed_by }) },
     ]
@@ -105,8 +108,8 @@ export function boxSize(node: GraphNode, sizes: Record<string, Size>, down: bool
 }
 
 /** A folded step: its name alone - not while it is at work, or waits for the user. */
-function shut(node: GraphNode): GraphNode {
-  if (node.kind !== 'step' || isLive(node)) return node
+function shut(node: GraphNode, asking: Set<string>): GraphNode {
+  if (node.kind !== 'step' || isLive(node, asking)) return node
   return { ...node, data: { ...(node.data as StepData), team: [], back: [], gone: [], said: '', more: 0 } }
 }
 
@@ -116,27 +119,26 @@ const joined = (nodes: GraphNode[], edges: GraphEdge[]): Graph => {
 }
 
 /** The graph as it is drawn: without what is folded away, and the cards of an agent that is folded or stands in a group. */
-export function asPut({ nodes, edges }: Graph, records: CanvasThing[], boxes: Box[]): Graph {
+export function asPut({ nodes, edges }: Graph, records: CanvasThing[], boxes: Box[], asking: Set<string>): Graph {
   const folded = new Set(nodes.filter(node => saidOf(node, records)?.fold).map(node => node.id))
   if (folded.size === 0 && boxes.length === 0) return { nodes, edges }
   const bare = new Set([...folded, ...boxes.map(box => box.id)])
   const gone = new Set(boxes.filter(box => box.hidden).map(box => box.id))
   for (const edge of edges) if (edge.shared && bare.has(edge.source)) gone.add(edge.target)
   return joined(
-    nodes.filter(node => !gone.has(node.id)).map(node => (folded.has(node.id) ? shut(node) : node)),
+    nodes.filter(node => !gone.has(node.id)).map(node => (folded.has(node.id) ? shut(node, asking) : node)),
     edges,
   )
 }
 
 /** What of the graph the map lays out: all but what stands in a group. (The place of one the user put in a group stays
- *  empty: nothing else moves as they let go of it.) */
+ *  empty: nothing else moves as they let go of it. Without its last step it is a map all the same.) */
 export function onMap({ nodes, edges }: Graph, boxes: Box[]): Graph {
   const away = new Set(boxes.filter(box => box.placed_by !== 'user').map(box => box.id))
   if (away.size === 0) return { nodes, edges }
-  return joined(
-    nodes.filter(node => !away.has(node.id)),
-    edges,
-  )
+  const [map, lead] = [isMap(nodes), nodes.find(node => node.kind === 'agent')]
+  const left = nodes.filter(node => !away.has(node.id))
+  return joined(map ? left.map(node => (node === lead ? { ...node, isMap: true } : node)) : left, edges)
 }
 
 /** Where places on the map are counted from: the Orchestrator's box as it is laid out, so that a box put beside the work
@@ -145,9 +147,6 @@ export function anchorOf(nodes: GraphNode[], layout: Layout): Point {
   const lead = nodes.find(node => node.kind === 'agent')
   return (lead && layout.positions[lead.id]) ?? { x: 0, y: 0 }
 }
-
-const overlap = (a: Rect, b: Rect) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 /** Where those put on the map by hand stand, by their node. */
 function putByHand(nodes: GraphNode[], layout: Layout, records: CanvasThing[]): Record<string, Point> {
@@ -188,6 +187,18 @@ export function putOnMap(
     puts[id] = { x: at.x, y: at.y }
   }
   return puts
+}
+
+/** The layout with what made way where it went: the drawings begin beside that too - not beside one that was put, which may
+ *  be put among them. */
+export function madeWay(
+  nodes: GraphNode[],
+  layout: Layout,
+  records: CanvasThing[],
+  puts: Record<string, Point>,
+): Layout {
+  const moved = nodes.filter(node => puts[node.id] && !saidOf(node, records)?.at).map(({ id }) => [id, puts[id]])
+  return { ...layout, positions: { ...layout.positions, ...Object.fromEntries(moved) } }
 }
 
 /** Where a box was let go of, in what is kept of it (app/canvas.py); null: it was not moved. */

@@ -21,6 +21,15 @@ test('a place given is kept, and the others go round it', () => {
   })
 })
 
+test('what only the page placed makes way for what grows; what was put stays', () => {
+  const over: CanvasThing = { id: 'over', title: 'Done', holds: 'done', by: 'model', at: [0, 0] }
+  const box = (n: number) => ({ id: `step:${n}`, in: 'over' }) as CanvasThing
+  const [loose, put] = [note('loose', { at: [0, 200] }), note('put', { at: [0, 200], placed_by: 'user' })]
+  expect(at([loose, over, box(1)])).toMatchObject({ over: [0, 0], loose: [0, 200] })
+  expect(at([loose, over, box(1), box(2)])).toMatchObject({ over: [0, 0], loose: [334, 200] })
+  expect(at([put, over, box(1)])).toMatchObject({ over: [0, 0], put: [0, 200] })
+})
+
 test('near stands right beside the other, whichever comes first; two near each other still stand', () => {
   expect(at([note('a'), note('b'), note('c', { near: 'a' })])).toMatchObject({ a: [0, 0], b: [232, 0], c: [464, 0] })
   expect(at([note('b', { near: 'a' }), note('a', { at: [500, 500] })])).toMatchObject({ b: [732, 500] })

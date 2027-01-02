@@ -3,12 +3,12 @@ import type { CanvasThing } from '../api/types'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { agent, convState, note, run, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
-import { arrange, laidNow } from './drawn'
+import { arrange, besideWork, laidNow } from './drawn'
 import { NODE_H, NODE_W, layoutGraph, withPut } from './layout'
 import { mapOf, planWork, row, shows, worker } from './planMap.fixtures'
-import { mapSize } from './planLayout'
+import { isMap, mapSize } from './planLayout'
 import type { StepData } from './planMap'
-import { anchorOf, asPut, boxSize, boxesIn, isLine, letGo, onMap, putOnMap } from './work'
+import { anchorOf, asPut, boxSize, boxesIn, isLine, letGo, madeWay, onMap, putOnMap } from './work'
 
 const group = (id: string, more: Partial<CanvasThing> = {}): CanvasThing => ({ id, title: id, by: 'model', ...more })
 const GROUPS = [
@@ -17,9 +17,10 @@ const GROUPS = [
   group('over', { holds: 'done' }),
 ]
 const work = (steps: PlanRow[], agents = [worker('Coder', 2, 1)]): ConvState => planWork([shows(steps)], agents)
+const NONE = new Set<string>()
 const inGroups = (state: ConvState, things: CanvasThing[], picked?: string) =>
   Object.fromEntries(
-    boxesIn(mapOf(state).nodes, things, state.agents, picked).map(box => [
+    boxesIn(mapOf(state).nodes, things, state.agents, NONE, picked).map(box => [
       box.id.replace('step:w:', ''),
       box.in + (box.hidden ? ' (folded)' : ''),
     ]),
@@ -55,7 +56,7 @@ test('without a list of steps the agents fill them - never the Orchestrator', ()
     agents: [agent('r'), of('a', 'running'), of('b', 'failed'), of('c', 'proposed')],
   })
   const { nodes } = deriveGraph(state)
-  const found = boxesIn(nodes, [...GROUPS, { id: 'agent:r', in: 'over' }], state.agents)
+  const found = boxesIn(nodes, [...GROUPS, { id: 'agent:r', in: 'over' }], state.agents, NONE)
   expect(Object.fromEntries(found.map(box => [box.id, box.in]))).toEqual({
     'agent:a': 'now',
     'agent:b': 'over',
@@ -73,13 +74,18 @@ test('a box at work, one that waits for the user, and the one picked are seen in
   expect(inGroups(state, things)).toEqual({ 1: 'ship (folded)', 2: 'ship', 3: 'ship' })
   expect(inGroups(work(steps, [worker('Coder', 2, 1, 5)]), things, 'step:w:3')).toEqual({
     1: 'ship (folded)',
-    2: 'ship (folded)',
+    2: 'ship', // (begun: its agent is back, and nobody has said that it is done)
     3: 'ship',
   })
+  // One over, whose changes or question wait for the user, is seen: in a step, and by itself.
+  const over = work([row(1, 'completed'), row(2), row(3)], [worker('Coder', 1, 1, 5)])
+  const seen = (asking: string[]) =>
+    boxesIn(mapOf(over).nodes, things, over.agents, new Set(asking)).filter(box => !box.hidden).length
+  expect([seen([]), seen(['agent:Coder'])]).toEqual([0, 1])
   // What is folded away is not drawn, nor a line to it; the group is its title and what is seen.
   const graph = mapOf(state)
-  const boxes = boxesIn(graph.nodes, things, state.agents)
-  const drawn = asPut(graph, things.slice(1), boxes)
+  const boxes = boxesIn(graph.nodes, things, state.agents, NONE)
+  const drawn = asPut(graph, things.slice(1), boxes, NONE)
   expect(drawn.nodes.map(node => node.id)).not.toContain('step:w:1')
   expect(drawn.edges.some(edge => [edge.source, edge.target].includes('step:w:1'))).toBe(false)
   // A line to a box in a group is drawn while an end of it is picked.
@@ -100,6 +106,7 @@ test('a folded step is its name alone - not while one is at work on it; a folded
     graph,
     [1, 2].map(n => ({ id: `step:w:${n}`, fold: true })),
     [],
+    NONE,
   )
   const team = (n: number) => (folded.nodes.find(node => node.id === `step:w:${n}`)!.data as StepData).team.length
   expect([team(1), team(2)]).toEqual([0, 1])
@@ -111,7 +118,7 @@ test('a folded step is its name alone - not while one is at work on it; a folded
   })
   const all = deriveGraph(state)
   expect(all.nodes.some(node => node.id === 'shared:r:agent:a')).toBe(true)
-  const bare = asPut(all, [{ id: 'agent:a', fold: true }], [])
+  const bare = asPut(all, [{ id: 'agent:a', fold: true }], [], NONE)
   expect(bare.nodes.map(node => node.id)).toEqual(all.nodes.map(n => n.id).filter(id => id !== 'shared:r:agent:a'))
 })
 
@@ -150,13 +157,39 @@ test('a box put by hand stays as others come beside it; a new one the layout set
   expect(five.overlaps).toEqual([])
 })
 
+test('the drawings begin beside what made way, not beside what was put by hand', () => {
+  const { auto, nodes } = standing(['a', 'b', 'c'], [])
+  const size = () => ({ width: NODE_W, height: NODE_H })
+  const from = anchorOf(nodes, auto)
+  const beside = (id: string, x: number, y: number) => {
+    const records = [{ id, at: [x - from.x, y - from.y] as [number, number] }]
+    const puts = putOnMap({ nodes, edges: [] }, auto, records, size)
+    const way = madeWay(nodes, auto, records, puts)
+    return [besideWork(nodes, way, {}).x, Math.max(...Object.values(puts).map(one => one.x + NODE_W))]
+  }
+  const { x, y } = auto.positions['agent:b']
+  const [corner, right] = beside('agent:a', x, y)
+  expect(corner).toBeGreaterThan(right)
+  expect(beside('agent:a', 5000, y)[0]).toBe(besideWork(nodes, auto, {}).x)
+})
+
 test('with all its steps in groups the map is the message, the Orchestrator and when it is done', () => {
   const state = planWork([shows([row(1, 'completed'), row(2), row(3)], [{ point: 'It runs', met: false }])])
   const graph = mapOf(state)
-  const rest = onMap(graph, boxesIn(graph.nodes, GROUPS, state.agents))
+  const rest = onMap(graph, boxesIn(graph.nodes, GROUPS, state.agents, NONE))
   expect(rest.nodes.map(node => node.kind)).toEqual(['request', 'agent', 'goal'])
   const { positions } = layoutGraph(rest.nodes, rest.edges, 'down')
   expect(positions['goal:w'].y).toBeGreaterThan(positions['agent:w'].y + NODE_H)
+  // With no word of when it is done, it is laid out as a map still: nothing jumps as its last step leaves.
+  const bare = mapOf(work([row(1, 'completed'), row(2), row(3)], []))
+  const left = onMap(bare, boxesIn(bare.nodes, GROUPS, state.agents, NONE))
+  const last = onMap(bare, boxesIn(bare.nodes, GROUPS, state.agents, NONE).slice(1))
+  const between = ({ nodes, edges }: typeof left) => {
+    const { positions: at } = layoutGraph(nodes, edges, 'down', 5)
+    return [at['agent:w'].x - at['request:w'].x, at['agent:w'].y - at['request:w'].y]
+  }
+  expect([isMap(left.nodes), left.nodes.length]).toEqual([true, 2])
+  expect(between(left)).toEqual(between(last))
   const step = graph.nodes.find(node => node.kind === 'step')!
   expect(boxSize(step, {}, true)).toEqual(mapSize(step))
 })

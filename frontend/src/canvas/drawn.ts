@@ -37,6 +37,9 @@ const FOLDED: Size = { width: 240, height: HEAD + PAD }
 const touch = (a: Rect, b: Rect) =>
   a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP
 
+export const overlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
 /** The first free place from `at` to the right, and how far down what stood in the way reaches. */
 export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: number } {
   const here = { ...at, ...size }
@@ -48,7 +51,10 @@ export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: num
   return { at: here, low }
 }
 
-/** Those that share one corner: first where each was put, then each `near` another right beside it, the rest in rows of at
+/** Somebody put it where it is - not only the page, which keeps the place of what was let stand (`laidNow`). */
+const isPut = (thing: CanvasThing) => !!thing.placed_by && !thing.near
+
+/** Those that share one corner: first where each was put, what only the page had there making way, then each `near` another right beside it, the rest in rows of at
  *  most `wide`. */
 function lay(
   things: CanvasThing[],
@@ -58,14 +64,19 @@ function lay(
 ): Map<string, Rect> {
   const placed = new Map<string, Rect>()
   const put = (thing: CanvasThing, at: Rect) => void placed.set(thing.id, at)
-  for (const thing of things)
-    if (thing.at)
-      // (A group's own edge holds them; the area goes on to every side.)
-      put(thing, {
-        x: Math.max(thing.at[0], corner.x || -Infinity),
-        y: Math.max(thing.at[1], corner.y || -Infinity),
-        ...sizeOf(thing),
-      })
+  // (A group that fills itself grows by itself: what the page had beside it goes aside, not the group.)
+  const rank = (thing: CanvasThing) => (isPut(thing) ? 0 : thing.holds ? 1 : 2)
+  for (const thing of things.filter(one => one.at).sort((a, b) => rank(a) - rank(b))) {
+    const size = sizeOf(thing)
+    // (A group's own edge holds them; the area goes on to every side.)
+    const at = {
+      x: Math.max(thing.at![0], corner.x || -Infinity),
+      y: Math.max(thing.at![1], corner.y || -Infinity),
+      ...size,
+    }
+    const taken = [...placed.values()]
+    put(thing, !isPut(thing) && taken.some(one => overlap(one, at)) ? past(taken, at, size).at : at)
+  }
   let row = corner.y
   const begun = new Set<string>()
   const place = (thing: CanvasThing) => {

@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CanvasThing } from '../api/types'
@@ -65,8 +64,8 @@ test('a step that ends moves to its group by itself, and a folded group still sh
   expect(at('step:w:2')[0]).toBe(at('step:w:1')[0]) // (a column)
   expect(server.put).toEqual([])
   // Folded, the group says how many it holds.
-  await userEvent.click(node('drawn:Over')!)
-  await userEvent.click(screen.getByRole('button', { name: 'Fold' }))
+  fireEvent.click(node('drawn:Over')!)
+  fireEvent.click(screen.getByRole('button', { name: 'Fold' }))
   await waitFor(() => expect(node('step:w:1')).toBeNull())
   expect(node('drawn:Over')).toHaveTextContent('Over · 2 folded')
 })
@@ -107,6 +106,24 @@ const two = convState({
     ...['a', 'b'].map(id => agent('r', 'completed', { id, parent_agent_id: 'r', depth: 1 })),
   ],
 })
+const pills = (name: string) => screen.queryAllByRole('button', { name })
+
+test('a box of the work picked lets go of the thing drawn that was, and the other way round', async () => {
+  canvasServer([group('ship', {})])
+  render(<Page state={{ ...two, canvasSeq: 1 }} />)
+  await waitFor(() => expect(node('drawn:ship')).not.toBeNull())
+  fireEvent.click(node('drawn:ship')!)
+  await waitFor(() => expect(pills('Delete')).toHaveLength(1))
+  // Its buttons lie over the canvas, though the group lies under the work.
+  expect(Number(pills('Delete')[0].closest<HTMLElement>('.drawn-tools')!.style.zIndex)).toBeGreaterThan(0)
+  fireEvent.click(node('agent:b')!)
+  await waitFor(() => expect(pills('Mark')).toHaveLength(1))
+  expect(pills('Delete')).toHaveLength(0)
+  fireEvent.click(node('drawn:ship')!)
+  await waitFor(() => expect(pills('Delete')).toHaveLength(1))
+  expect(pills('Mark')).toHaveLength(0)
+})
+
 const press = (id: string, times: number, key = 'ArrowRight') => {
   for (let i = 0; i < times; i++) fireEvent.keyDown(node(id)!, { key, shiftKey: true })
 }
@@ -128,7 +145,7 @@ test('a box moved by hand is there after a reload, and Undo puts it back', async
   first.unmount()
   render(<Page state={{ ...two, canvasSeq: server.seq }} />)
   await waitFor(() => expect(at('agent:b')).toEqual(put))
-  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   await waitFor(() => expect(at('agent:b')).toEqual(stood))
 })
 
@@ -143,9 +160,9 @@ test('dropped on a group a box is in it, and put back it stands on the map again
   await waitFor(() => expect(server.put[0]).toMatchObject({ id: 'agent:b', in: 'ship' }))
   await screen.findByRole('button', { name: 'Put back' })
   expect(at('agent:b')).toEqual(put)
-  await userEvent.click(screen.getByRole('button', { name: 'Put back' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Put back' }))
   await waitFor(() => expect(at('agent:b')).toEqual(stood))
   expect(node('agent:b')).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Mark' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mark' }))
   await waitFor(() => expect(node('agent:b')).toHaveClass('work-marked'))
 })

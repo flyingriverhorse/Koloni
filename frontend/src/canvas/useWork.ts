@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import type { Point } from './drawn'
+import { type Point, besideWork } from './drawn'
 import { type Layout, NODE_H, NODE_W } from './layout'
-import { REST_MS, type useDrawn } from './useDrawn'
+import { REST_MS, useCorner, type useDrawn } from './useDrawn'
 import type { Rect, Size } from './viewport'
-import { anchorOf, isMovable, letGo, putOnMap, saidOf } from './work'
+import { anchorOf, isMovable, letGo, madeWay, putOnMap, saidOf } from './work'
 
 /** A box of the work being moved: where it is now, as React Flow counts it; `rests`: it was let go of. */
 interface Moved {
@@ -21,19 +21,18 @@ interface Props {
   base: { nodes: GraphNode[]; edges: GraphEdge[] }
   auto: Layout
   sizes: Record<string, Size>
-  /** The corner of the drawings' area. */
-  corner: Point
   state: ConvState | null
 }
 
 /** The user's hands on the boxes of the work: moved, each stays where it was put, or is in the group it was dropped on. */
-export function useWork({ drawings, nodes, base, auto, sizes, corner, state }: Props) {
+export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
   const { records, spot, groupOver, keep } = drawings
   const [moved, setMoved] = useState<Moved | null>(null)
   const kept = useMemo(
     () => putOnMap(base, auto, records, id => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }),
     [base, auto, records, sizes],
   )
+  const corner = useCorner(besideWork(base.nodes, madeWay(base.nodes, auto, records, kept), sizes), drawings.writing)
   const inGroup = (id: string) => drawings.boxes.some(box => box.id === id)
   /** Where a box that stands in a group is on the canvas, and how big; of any other nothing. */
   const rectOf = (id: string): Rect | undefined => {
@@ -71,6 +70,8 @@ export function useWork({ drawings, nodes, base, auto, sizes, corner, state }: P
   }
 
   return {
+    /** The corner of the drawings' area. */
+    corner,
     /** Where the boxes the map lays out stand that are not where it has them. */
     puts,
     rectOf,

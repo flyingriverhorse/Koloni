@@ -28,9 +28,9 @@ import type { ConvState } from '../state/applyEvent'
 import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
-import { besideWork, isDrawn } from './drawn'
+import { isDrawn } from './drawn'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
-import { underBar, useCorner, useDrawn } from './useDrawn'
+import { underBar, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -470,12 +470,12 @@ export function CanvasView({
   const [sizes, setSizes] = useState<Sizes>({})
   // What the Orchestrator and the user drew, beside the work - or alone.
   const drawings = useDrawn(state, () => hold(), { nodes: own.nodes, sizes, down, picked: selectedId })
-  const { shown: parts, show: showDrawn, writes, records, boxes } = drawings
+  const { shown: parts, show: showDrawn, writes, records, boxes, asking } = drawings
   const alone = parts === 'drawings'
   // The turn as it is drawn.
   const folded = useMemo(
-    () => (alone ? { nodes: [], edges: [] } : asPut(foldGraph(own, folds), records, boxes)),
-    [own, folds, alone, records, boxes],
+    () => (alone ? { nodes: [], edges: [] } : asPut(foldGraph(own, folds), records, boxes, asking)),
+    [own, folds, alone, records, boxes, asking],
   )
   const graph = useMemo(() => measured(folded, sizes), [folded, sizes])
   // The request's steps are drawn as a map (planMap.ts).
@@ -502,10 +502,10 @@ export function CanvasView({
   useEffect(() => {
     selectedNow.current = selectedId
   })
-  const corner = useCorner(besideWork(base.nodes, auto, sizes), drawings.writing)
   // Only nodes the user or the Orchestrator put somewhere have a place of their own, kept with the chat; the rest follow the
   // layout - or the box they belong to (`withPut`) -, and make way for those.
-  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, corner, state })
+  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, state })
+  const { corner } = work
   // The layout as it is drawn: what belongs to a box that was dragged goes with it, live.
   const laid = withPut(base.nodes, base.edges, auto, work.puts)
   const flow = useRef<ReactFlowInstance | null>(null)

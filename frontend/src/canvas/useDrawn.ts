@@ -1,5 +1,6 @@
 import { type Edge, MarkerType, type Node, type NodeChange } from '@xyflow/react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { asksNow } from '../agents/agentParts'
 import { api, errorText } from '../api/client'
 import type { CanvasDrawn, CanvasThing } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
@@ -150,10 +151,20 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const { nodes: own } = work
   const at = work.picked && agentOf(state, work.picked)
   const agents = state?.agents
-  const boxes = useMemo(
-    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], at) : []),
-    [own, held.things, agents, at, shown],
+  const asking = useMemo(
+    () => new Set(state?.agents.filter(one => asksNow(state, one)).map(one => `agent:${one.id}`)),
+    [state],
   )
+  const boxes = useMemo(
+    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, at) : []),
+    [own, held.things, agents, asking, at, shown],
+  )
+  // (Another box of the work is picked: the thing drawn that was is let go of.)
+  const [other, setOther] = useState(work.picked)
+  if (other !== work.picked) {
+    setOther(work.picked)
+    if (work.picked) setPicked(null)
+  }
   // Folded away with its group: a text all the same while one writes in it.
   const isAway = (one: CanvasThing) => !drafts[one.id]?.open && !!held.things.find(box => box.id === one.in)?.fold
   const away = [...things.filter(isAway), ...boxes.filter(box => box.hidden)]
@@ -399,6 +410,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     /** What is said of boxes of the work, and those of them that stand in a group. */
     records,
     boxes,
+    /** The nodes of the agents that wait for the user. */
+    asking,
     spot,
     groupOver,
     /** What the user did with a box of the work. */

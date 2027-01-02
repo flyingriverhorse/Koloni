@@ -86,7 +86,14 @@ function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
         <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={side} className="found-handle" />,
         <Handle key={`in-${side}`} id={`in-${side}`} type="target" position={side} className="found-handle" />,
       ])}
-      <NodeToolbar isVisible={!!selected && !data.open} align="end" offset={6} className="drawn-tools">
+      {/* (A group lies under the work: its buttons would lie under the canvas itself.) */}
+      <NodeToolbar
+        isVisible={!!selected && !data.open}
+        align="end"
+        offset={6}
+        className="drawn-tools"
+        style={{ zIndex: 1001 }}
+      >
         {/* (Drawn apart from its node, yet a click in it would count as one on the node.) */}
         <span role="presentation" onClick={event => event.stopPropagation()}>
           <button type="button" className="ag-pill" onClick={data.edit}>

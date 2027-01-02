@@ -154,6 +154,8 @@ export interface GraphNode {
   at?: string
   /** The nodes of the agents it stands for (planMap.ts): one of them selected, it is. */
   holds?: string[]
+  /** The Orchestrator's, where all the steps of its map stand in groups (work.ts `onMap`): laid out as a map still. */
+  isMap?: boolean
   /** How big it is drawn, where its words make that. */
   size?: { width: number; height: number }
   data:
