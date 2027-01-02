@@ -25,7 +25,7 @@ from app.agent import made_here
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import by_now, unshown_of, with_secrets
+from app.agent.judge_mixin import by_now, job_of, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.agent.line_files import (
     _agents,
@@ -35,6 +35,7 @@ from app.agent.line_files import (
     _may_run,
     _named_file,
     _no_local_code,
+    _pinned,
     _program_read,
     _said,
     _sees_python_path,
@@ -308,6 +309,7 @@ class _Seen(NamedTuple):
     made: dict[str, str] = {}  # (the files it deletes that an agent wrote: `made_here.on_record`)
     files: Sequence[tuple[Path, str]] = ()  # (each it is shown of, `_line_files`, and its digest)
     handed: Sequence[tuple[str, str]] = ()  # (facts left out as all of its file is shown)
+    job: str = ""  # (`job_of`)
 
 
 def _asked(
@@ -331,6 +333,7 @@ def _asked(
             "command": line[:most] + (" …cut" if len(line) > most else ""),
             "where": raw.hidden(cwd) if cwd else "not known",
             "by": by,
+            **({"job_it_was_given": seen.job} if seen.job else {}),
             **({"links": raw.hidden(seen.links)[:few]} if seen.links else {}),
             **({"leads": raw.hidden(seen.leads)[:few]} if seen.leads else {}),
             **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
@@ -384,14 +387,6 @@ def _shorter(
         return None, facts
     seen, first = seen._replace(program=program), risk_judge.SHORT_PROGRAM_BYTES
     return partial(_asked, said, command, most, cwd, by, seen, less, again, first), less
-
-
-def _pinned(digest: str, links: str) -> str:
-    """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
-    verdict kept for a line does not cover it once a link is re-pointed. As it was where there
-    are none."""
-    said = f"{digest}\0{links}".encode(errors="surrogatepass")  # (a name git read as no UTF-8)
-    return hashlib.sha256(said).hexdigest() if links else digest
 
 
 class RiskJudgeMixin(JudgeRoomMixin):
@@ -503,6 +498,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 line,
                 _roots(root, ctx),
                 runtime,
+                len(read) > command_facts.MOST_READ,
             )
             if len(command) > command_facts.MOST_READ:  # (read over the windows: past its cut)
                 found = [one for one in found if one[0] != "own_data"]
@@ -1132,6 +1128,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             "\n".join(texts),
             earlier,
             links + led,
+            job_of(ctx),
         )
         # (`own_copy` is not in `key`: a file more there gets no refused line asked anew)
         facts = list(dict.fromkeys([*facts, *own_copy, *look, *unread]))
@@ -1145,6 +1142,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             made=made,
             files=digests,
             handed=handed,
+            job=job_of(ctx),
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm, files=files
@@ -1371,7 +1369,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
             said, digest, _leave = self._words_read(session, ctx, project)
-            full = (*key, digest, by) if key else None  # (`by`: its branch may have changed)
+            # (`by`: its branch may have changed)
+            full = (*key, digest, by, seen.job) if key else None
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
             if isinstance(found, dict):

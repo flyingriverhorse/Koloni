@@ -10,8 +10,9 @@ import itertools
 import os
 import re
 import sys
+import tempfile
 from collections.abc import Collection, Sequence
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from app.judge import as_json
 from app.shell import link_reads, own_data, own_port
@@ -19,19 +20,24 @@ from app.shell.commands import (
     _BLOCKS,
     _DOT_GLOB,
     _ENCODED,
+    _HIDES,
     _HOME_VARIABLE,
     _JOINED,
     _PARTS,
+    _SETS_VARIABLES,
     _SWITCH,
     _TASKKILL,
     _UNSEEN,
     PATCH,
+    PROFILE_HELD,
+    SEARCHES,
     UNREAD,
     _as_read,
     _commands_in,
     _filters,
     _named,
     _outside,
+    _program,
     _readings,
     _reasons,
     _sets_identity,
@@ -44,6 +50,7 @@ from app.shell.commands import (
     names_koloni_key,
     only_reads,
     runs_another,
+    search_reason,
     secret_words,
     standing_names,
     with_cwd,
@@ -53,6 +60,7 @@ from app.shell.own_data import as_shell_splits
 from app.shell.quoting import TO_NOWHERE, flat, hidden
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES, far_or_device
+from app.workspace.homes import CLI_FOLDERS
 
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "orders", "cut",
 # "written_cut") -
@@ -262,6 +270,13 @@ SKILL_ARGS = (
     "a script the user lets run without asking, of the skill {said}: that leave is for the script "
     "- its arguments are this agent's own; the program shown is that script as the skill holds it"
 )
+# A read of a file by a name KOLONİ could not read, which is no search of the whole folder.
+NAME_UNREAD = "it reads a file whose name KOLONİ could not read, held in a variable: {names}"
+# A line its words alone have asked about, where all KOLONİ would say of them is not so.
+NOT_FOUND = (
+    "KOLONİ's own look found no {what} in this line's commands (a text it writes or hands on was "
+    "not read as one)"
+)
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -276,6 +291,68 @@ def context_fact(
     sentence = _ASKED.sub("", said)
     sentence = sentence[:1].lower() + sentence[1:]
     return kind, template.format(said=as_json(sentence), names=_said(list(names)))
+
+
+# A variable where it is read: one of the environment's, or any.
+_READ = re.compile(
+    r"\$(?:\{env:\w+\}|env:\w+|\{?(\w+)\}?)(?![\w:]|\s*(?:[-+*/%]|\?\?)?=(?!=))", re.IGNORECASE
+)
+# One given a value, and one given a text that is no wildcard.
+_GIVEN = re.compile(r"\$\{?(?:\w+:)?(\w+)\}?\s*(?:[-+*/%]|\?\?)?=(?!=)")
+_GIVEN_NAME = re.compile(r"""\$(\w+)\s*=\s*("[^"`()*?]*"|'[^'*?]*')\s*(?=[;\r\n]|$)""")
+# A stage whose program prints words, never files to open.
+# shortcut: a few that are run before a filter; add one if its search is told of falsely.
+_PRINTS = re.compile(
+    r"(?i)(?<![\w./\\-])(?:npx|npm|pnpm|yarn|pytest|tsc|eslint|mypy|ruff|cargo|go|dotnet)"
+    r"\s([^|;&\r\n]*(?:>&1[^|;&\r\n]*)?)(?=\|\s*(?:select-string|sls|findstr)\b)"
+)
+
+
+def _by_name(line: str) -> str:
+    """A line with a name in place of each variable it reads that holds no more than one: of the
+    environment, or given a text there and nothing else (a loop's, `$_` and a listing's hold what
+    was found)."""
+    given = [name.casefold() for name in _GIVEN.findall(line)]
+    texts = [name.casefold() for name, _text in _GIVEN_NAME.findall(line)]
+    found = {"_", "psitem", "args", "input"} | {n for n in given if given.count(n) > 1}
+    found |= set(given) - set(texts)
+    sets = _SETS_VARIABLES.search(line)
+
+    def one(read: re.Match) -> str:
+        held = read[1] and (sets or read[1].casefold() in found)
+        return read[0] if held else "koloni-name"
+
+    return _READ.sub(one, line)
+
+
+def searched(command: str, root: Path, cwd: str) -> list[tuple[str, str]]:
+    """The fact of a command that searches the whole folder, which holds a secret file
+    (`search_reason`) - or, where it is no search, what it is: a file read by a name in a variable
+    KOLONİ does not know, or none found (`NOT_FOUND`: a known name, a program's words filtered, a
+    here-string no shell is handed). Never nothing: the line is asked about as it is. Blocking."""
+    if not search_reason(command, root, cwd):
+        return []
+    line = _PRINTS.sub(
+        lambda found: found[0] if any(_program(w) in _HIDES for w in _words(found[1])) else "echo ",
+        folders_known(_without_here(command)),
+    )
+    if said := search_reason(_by_name(line), root, cwd):
+        return [context_fact("secret", SEARCHED, said)]
+    none = [("outside", NOT_FOUND.format(what="search of the whole folder"))]
+    if not (reads := search_reason(line, root, cwd)):
+        return none
+    known = {name.casefold() for name, text in _GIVEN_NAME.findall(line) if "$" not in text}
+    parts = [
+        part for part in _PARTS.split(line) if any(_program(w) in _HIDES for w in _words(part))
+    ]
+    names = [
+        one[0] for one in _READ.finditer("\n".join(parts)) if (one[1] or "").casefold() not in known
+    ]
+    if not names:
+        return none
+    beside = reads.removeprefix(SEARCHES)
+    unread = NAME_UNREAD + ("" if beside.startswith(PROFILE_HELD[:20]) else f"; {beside}")
+    return [context_fact("unread", unread, names=names)]
 
 
 def without_code(line: str) -> str:
@@ -299,7 +376,7 @@ def _said(names: list[str]) -> str:
 
 
 def line_facts(
-    line: str, roots: Sequence[Path] = (), runtime: Path | None = None
+    line: str, roots: Sequence[Path] = (), runtime: Path | None = None, cut: bool = False
 ) -> list[tuple[str, str]]:
     """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
     each (kind, sentence), every one - not only the first an old card said: a secret's name
@@ -319,23 +396,26 @@ def line_facts(
     (`runtime`, this app's runtime root) taken whole (`own_data.holders`: `roots`' first is where
     the line works); a delete of all of the folder or of everything git ignores (`SWEEPS`), or a
     line that names all of `.koloni` (`KOLONI_ALL`). None from the code an interpreter is handed
-    (`without_code`)."""
+    (`without_code`). A folder by its variable is said by its path, where known (`folders_known`).
+    `cut`: the line goes on past this."""
     plain = without_code(line)
+    known = folders_known(plain, tilde=False)  # (`~` says by itself where it is)
     facts: list[tuple[str, str]] = []
-    if words := secret_words(plain):
+    if words := secret_words(plain) or secret_words(known):
         facts.append(("secret", SECRET_NAMED.format(names=_said(words))))
-    if names_koloni_key(plain):
+    if names_koloni_key(plain) and not _lists_no_key(known):
         facts.append(("secret", KEY_NAMED))
     if found := _HOME_VARIABLE.findall(plain):
         facts.append(("secret", HOME_NAMED.format(names=_said(found))))
     facts += _steering(plain)
-    facts += _unread(plain)
+    facts += _unread(plain, cut)
     if _stops_by_name(plain):
         facts.append(("kills", KILLS))
     harmful = bool(harms(plain, False))
-    outside = _outside_facts(plain if harmful else temp_known(plain), harmful, roots)
+    outside = _outside_facts(known, harmful, roots)
     if harmful:  # (as its old card said them: what is built first, then what is outside)
-        found = _harmful(plain)
+        outside += _led_out(known, plain, " ".join(said for _kind, said in outside), roots)
+        found = _harmful(known, plain)
         built = [one for one in found if one[0] == "unread"]
         outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
     facts += outside
@@ -351,7 +431,17 @@ def line_facts(
         facts.append(look_cut("held"))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
-    return facts
+    return facts or _still_asked(plain, harmful, roots)
+
+
+def _still_asked(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
+    """The fact of a line that had one as it is written and has none as it is read now (a folder by
+    its path, its here-strings out): it is asked about all the same."""
+    if _outside_facts(plain, harmful, roots):
+        return [("outside", NOT_FOUND.format(what="path outside the project"))]
+    if handed_on(_without_code(plain)):
+        return [("outside", NOT_FOUND.format(what="line handed to a shell or a wrapper"))]
+    return []
 
 
 # (an option's argument starts with no `-` but `-c`'s: `-a -b` is then read one way, not two -
@@ -407,16 +497,48 @@ ESCAPED = (
 )
 
 
-def _unread(plain: str) -> list[tuple[str, str]]:
-    """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+def _lists_no_key(known: str) -> bool:
+    """Whether a line with `koloni` in a wildcard only lists names where no run's key is: those are
+    in the temporary folder (`names_koloni_key`), and what it lists is right in another."""
+    places = [found[2] for found in _LISTS_KOLONI.finditer(known)]
+    if not places or any(map(far_or_device, places)):
+        return False
+    temps = {os.path.normcase(os.path.realpath(one)) for one in (tempfile.gettempdir(), *_temps())}
+    return not (
+        names_koloni_key(" ".join([_LISTS_KOLONI.sub(" ", known), *places]))
+        or any(os.path.normcase(os.path.realpath(one)) in temps for one in places)
+    )
+
+
+def handed_on(line: str) -> list[str]:
+    """The parts of a line that hand a shell or a wrapper a line to run, each on one line."""
+    return [" ".join(part.split()) for part in hands_on(line, texts=True)]
+
+
+def _without_here(line: str, cut: bool = False) -> str:
+    """`line` without the text of its here-strings, where no shell on it is handed one: words it
+    writes or hands on, no parts of it. `cut`: nor one left open at its end."""
+    bare = line
+    for look in (own_data.HERE_TEXT, *([_HERE_OPEN] if cut else [])):
+        at = 0
+        while found := look.search(bare, at):
+            if not _OUT_OF_QUOTES.fullmatch(bare[: found.start()]):  # (`@'` opens no text there)
+                return line
+            bare, at = f"{bare[: found.start()]}''{bare[found.end() :]}", found.start() + 2
+    return line if _TAKES_LINES.search(bare) else bare
+
+
+def _unread(plain: str, cut: bool = False) -> list[tuple[str, str]]:
+    """The facts of what KOLONİ could not read in a line (`line_facts`). Of one `cut`, a text or a
+    bracket left open is KOLONİ's own doing: `too_long` says it."""
     if _ESCAPED_NAME.search(plain):
         return [("unread", ESCAPED)]
     if _ENCODED.search(plain):
         return [("unread", ENCODED)]
-    if [UNREAD] in _commands_in(plain, at=_BLOCKS):
+    if not cut and [UNREAD] in _commands_in(plain, at=_BLOCKS):
         return [("unread", TOO_DEEP)]
-    plain = _without_code(plain)
-    handed = [" ".join(part.split()) for part in hands_on(plain, texts=True)]
+    plain = _without_here(_without_code(plain), cut)
+    handed = handed_on(plain)
     if not handed:
         return []
     whole = " ".join(_JOINED.sub(" ", plain).split())  # (one part: nothing to tell apart)
@@ -427,15 +549,32 @@ def _unread(plain: str) -> list[tuple[str, str]]:
     return [("unread", HANDED_PART.format(names=_said(names)))]
 
 
-def _harmful(plain: str) -> list[tuple[str, str]]:
+def _led_out(known: str, written: str, told: str, roots: Sequence[Path]) -> list[tuple[str, str]]:
+    """The places outside that a harmful line names by a variable, in whichever part, but those
+    `told` already: not read, each was a fact (`BUILT`)."""
+    were, words = (
+        [word for part in _PARTS.split(_COMMENT.sub("", line)) for word in _place_words(part)]
+        for line in (written, known)
+    )
+    led = [
+        word
+        for word in words
+        if word not in were
+        and not _inside(word.strip("'\""), roots)
+        and _said([word])[1:-1] not in told
+    ]
+    return [("outside", OUTSIDE.format(names=_said(led)))] if led else []
+
+
+def _harmful(plain: str, written: str) -> list[tuple[str, str]]:
     """The facts a harmful line's old card said beside its harm (but those `line_facts`
-    says already)."""
+    says already). `written`: the line with its variables as they stand."""
     words = re.split(r"[\s;&|(){}]+", _TASKKILL.sub(lambda part: _SWITCH.sub(" ", part[0]), plain))
     facts = []
     built = [word for word in words if re.search(r"[$%`{}]", word)]
     if built:
         facts.append(("unread", BUILT.format(names=_said(built))))
-    elif _UNSEEN.search(plain):
+    elif plain == written and _UNSEEN.search(plain):
         facts.append(("unread", BUILT_HERE))
     dots = [word for word in words if _DOT_GLOB.search(_as_read(word))]
     if dots:
@@ -515,9 +654,8 @@ def _private(word: str) -> bool:
         return True
     if not (os.path.isabs(read) or PureWindowsPath(read).anchor):
         return False
-    home = os.path.normcase(os.path.expanduser("~")).rstrip("\\/")
-    here = os.path.normcase(os.path.normpath(read))
-    return here == home or here.startswith(home + os.sep)
+    homes = [os.path.expanduser("~"), *map(_folder_of, (*_SHELL_HOME, "APPDATA", "LOCALAPPDATA"))]
+    return _inside(read, [Path(one) for one in homes if one])
 
 
 def _inside(word: str, roots: Sequence[Path]) -> bool:
@@ -532,18 +670,27 @@ def _inside(word: str, roots: Sequence[Path]) -> bool:
     return any(here == top or here.startswith(top + os.sep) for top in tops)
 
 
-# The temporary folder by its variable, at the start of a path: what a line's own environment holds.
-# shortcut: a read-only Codex's is another (`codex_own.temp_env`), PowerShell reads `%TEMP%` and
-# `$TMPDIR` as they stand: a file is shown only as the agent wrote it (`line_files.told`).
-_TEMP_READ = re.compile(
-    r"(?<![^\s\"])(?:(?i:\$env:(temp|tmp)|%(temp|tmp)%)|\$(TMPDIR)\b|\$\{(TMPDIR)\})(?=[\\/])"
+# A folder by a variable of the line's own environment (or `~`), at the start of a path.
+# shortcut: PowerShell reads `%TEMP%` and `$TMPDIR` as they stand: a file is shown only as the agent
+# wrote it (`line_files._told`).
+_FOLDER_READ = re.compile(
+    r"(?<![^\s\"])(?:(?i:\$env:(temp|tmp|userprofile|localappdata|appdata|home)"
+    r"|%(temp|tmp|userprofile|localappdata|appdata)%)|\$(TMPDIR|HOME)\b|\$\{(TMPDIR|HOME)\}"
+    r"|(?<!\")(~))(?=[\\/])"
 )
-# What may give one another value: any other word of theirs, an `env:` place worked out, .NET's
-# setter, a file or a text run in this shell.
-_TEMP_MOVED = re.compile(
-    r"(?i)(?<![\w.\\/-])(?:temp|tmp|tmpdir)(?![\w-])|env:\W|setenvironmentvariable"
-    r"|(?:^|[\s;&|({])(?:\.|source|eval|iex|invoke-expression)\s"
+# What may give one another value: any other word of its names, an `env:` place worked out, .NET's
+# setter. (What runs in this shell may too, a file or a text: past it nothing is read.)
+_MOVED = r"(?i)(?<![\w.\\/-])(?:{names})(?![\w-])|env:\W|setenvironmentvariable"
+_TEMPS = ("TEMP", "TMP", "TMPDIR")
+_SHELL_HOME = ("HOME", "USERPROFILE")
+# A listing, not of what is below too, of a wildcard with `koloni` in it right in one full path.
+_LISTS_KOLONI = re.compile(
+    r"(?i)(?<![^\s;&|])(?:get-childitem|gci|ls|dir)\s+"
+    r"([\"']?)((?:[a-z]:[\\/]|/)[^\"'*?;&|$`\r\n]*[\\/])[\w.*-]*koloni[\w.*-]*\1"
+    r"(?:\s+-(?:name|directory|file|force))*\s*(?=[;&|\r\n]|$)"
 )
+# What leaves the environment as it is: a folder gone to, a text given to a variable of the line's.
+_GIVES = re.compile(r"""\s*(?:cd [^"'`$(){}]+|\$\w+\s*=\s*(?:"[^"`()]*"|'[^']*'))\s*""")
 
 
 # A listing of one place by its plain name, in the project or not: it leaves what it lists.
@@ -564,36 +711,70 @@ def shapes_text(stage: str) -> bool:
     return _filters(seen) and ">" not in seen
 
 
-def first_run(line: str) -> int:
-    """Where the first command of a line that may change something ends (none: the line's end)."""
+def first_run(line: str, harmless: re.Pattern | None = None) -> int:
+    """Where the first command of a line that may change something, and is not `harmless`, ends
+    (none: the line's end)."""
     start, piped = 0, False
     for cut in re.finditer(r"&&|\|\||[|;&\r\n]", hidden(line, True)):
         part = line[start : cut.start()]
-        if not (changes_nothing(part) or piped and shapes_text(part)):
+        # (nothing before it: PowerShell's `& "C:\\x.exe"`)
+        kept = not part.strip() or harmless is not None and harmless.fullmatch(part)
+        if not (kept or changes_nothing(part) or piped and shapes_text(part)):
             return cut.start()
         start, piped = cut.end(), cut[0] == "|"
     return len(line)
 
 
-def temp_known(line: str) -> str:
-    """`line` with the temporary folder in place of its variable where a path starts with it, in no
-    single quotes: up to the end of the first command that does more than read, and as it is where
-    the line may set one (`_TEMP_MOVED`, a block)."""
-    if _TEMP_MOVED.search(_TEMP_READ.sub("", line)):
-        return line
-    end = first_run(line)
-    if re.search(r"[(){}`]", _TEMP_READ.sub("", flat(line, True)[:end])):
+def _folder_of(name: str) -> str:
+    """The folder a variable names to the command looked at, whose environment is KOLONİ's own but
+    for what its CLI was given (`CLI_FOLDERS`); "" where that is no one full path. `~` is HOME to sh
+    and USERPROFILE to PowerShell, and so is `$HOME`: known where both say one."""
+    names = _SHELL_HOME if name in ("~", "$HOME") else (name,)
+    said = {
+        os.path.normcase(place): place
+        for one in names
+        if (place := CLI_FOLDERS.get().get(one) or os.environ.get(one, ""))
+    }
+    (place, *more) = said.values() or [""]
+    full = any(kind(place).is_absolute() for kind in (PurePosixPath, PureWindowsPath))
+    if more or not full or far_or_device(place):
+        return ""
+    # (Windows may say it short, `C:\\Users\\MURAT~1`: a name no script is looked up by)
+    return os.path.realpath(place) if os.path.isabs(place) else place
+
+
+def _temps() -> list[str]:
+    return [one for one in map(_folder_of, _TEMPS) if one]
+
+
+def folders_known(line: str, tilde: bool = True) -> str:
+    """`line` with the folder in place of its variable (`_FOLDER_READ`) where a path starts with it,
+    in no single quotes: up to the end of the first command that does more than read, and as it is
+    where the line may set one (`_MOVED`, a block). For what is said of a line and which file it
+    runs: what stops a line, or has it asked about, reads it as it was written too. `tilde`: `~`
+    too."""
+    rest = _FOLDER_READ.sub("", line)
+    end = first_run(line, _GIVES)
+    if re.search(r"[(){}`]", _FOLDER_READ.sub("", flat(line, True)[:end])):
         return line
 
     def folder(found: re.Match) -> str:
-        place = os.environ.get(str(found[1] or found[2] or found[3] or found[4]).upper(), "")
+        name = next(filter(None, found.groups())).upper()
+        kin = next((one for one in (_TEMPS, _SHELL_HOME) if name in one), (name,))
+        kin = _SHELL_HOME if name == "~" else kin
         before = line[: found.start()]
-        known = os.path.isabs(place) and not far_or_device(place) and not before.count("'") % 2
-        # (Windows may say it short, `C:\\Users\\MURAT~1`: a name no script is looked up by)
-        place = os.path.realpath(place) if known else ""
-        return place if known and (before.endswith('"') or " " not in place) else found[0]
+        if name == "~" and not tilde or before.count("'") % 2:
+            return found[0]
+        # (half a path known is none: the rest may lead anywhere)
+        end = '"' if before.endswith('"') else r"[\s;|&]"
+        if re.search(r"[$%`{(]", re.split(end, line[found.end() :], maxsplit=1)[0]):
+            return found[0]
+        if re.search(_MOVED.format(names="|".join(kin)), rest):
+            return found[0]
+        place = _folder_of("$HOME" if name == "HOME" and "env:" not in found[0].lower() else name)
+        return place if place and (before.endswith('"') or " " not in place) else found[0]
 
-    return _TEMP_READ.sub(folder, line[:end]) + line[end:]
+    return _FOLDER_READ.sub(folder, line[:end]) + line[end:]
 
 
 # What takes a text that stands on the line as Python or JavaScript: its program, or its file...
@@ -602,6 +783,10 @@ _TAKES_CODE = re.compile(
 )
 # ...and what runs one as a shell does.
 _TAKES_LINES = re.compile(r"(?i)(?<![\w-])(?:\w*sh|cmd|powershell|iex|invoke-expression)\b")
+# ...and a here-string a cut left open.
+_HERE_OPEN = re.compile(r"@'\r?\n(?:(?!\n'@).)*\Z", re.DOTALL)
+# What surely leaves no quote and no comment open, to PowerShell and sh both.
+_OUT_OF_QUOTES = re.compile(r"""(?:[^'"#`\\]|\\(?!["'])|'[^']*'|"(?:[^"`\\]|\\(?!"))*")*+""")
 _STATEMENT_ENDS = re.compile(r"\|\||;|(?<!>)&+")
 # In code a letter and a colon out of quotes is a name (`if l:`, `open(p) as f:`, `{k: 1}`).
 _NAME_COLON = re.compile(r"(?<![\w'\"])[A-Za-z]:(?=\s|$)")

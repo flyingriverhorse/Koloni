@@ -66,6 +66,18 @@ def by_now(ctx: Ctx, copy, root: Path, cwd: str | None) -> str:
     return raw.hidden(who)
 
 
+# Of the job an agent was opened for, what its judge is shown.
+JOB_CHARS = 600
+
+
+def job_of(ctx: Ctx) -> str:
+    """The job a sub-agent was opened for, in its opener's words, its secrets masked; "" the
+    Orchestrator's. A fact for the judge, no leave (2 Jan 2027: a Security reviewer's try of hostile
+    data in its own copy was refused, "the user asked for a site, not security probes")."""
+    job = masked(raw.hidden(ctx.task or "")) if ctx.depth else ""
+    return job if len(job) <= JOB_CHARS else f"{job[:JOB_CHARS]} …cut"
+
+
 # What a push that went says of the files named like secrets it sent (`_upstream_said`).
 SENT_SECRETS = (
     "\nIt sent files named like secrets: {files}{older} - name them to the user in your answer."
