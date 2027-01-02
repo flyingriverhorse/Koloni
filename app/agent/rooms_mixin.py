@@ -205,11 +205,11 @@ class RoomsMixin:
         return next((one for one in texts if one.id not in between), texts[0] if texts else None)
 
     def _take_plan(self: "AgentRunner", run_id: str, ctx: Ctx, strongest: bool) -> None:
-        """A plan turn's last answer is its plan, put before the user to decide on - or, where it
-        is none by its shape (`is_plan`), the last before it that is (seen live, gpt-6-luna: asked
-        on after its plan, it wrote that it could not change files, and that stood on the card).
-        None written, there is nothing to approve: the turn ends as any other - and so where the
-        user's message approved the plan that waited (`PlanningMixin._start_plan`)."""
+        """A plan turn's last answer that is a plan, by the sign it is asked for (`is_plan`), is put
+        before the user to decide on. (Seen live: gpt-6-luna, asked on after its plan, wrote that it
+        could not change files; Sonnet wrote only that it cannot build in this turn: both stood on
+        the card.) None written, there is nothing to approve: the turn ends as any other - and so
+        where the user's message approved the plan that waited (`PlanningMixin._start_plan`)."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             if run.plan:
@@ -219,9 +219,11 @@ class RoomsMixin:
             if message is None:
                 return
             texts = [message, *session.scalars(_answers(run_id, ctx.agent_id))]
-            listed = (one for one in texts if plan_document.is_plan(one.content))
+            written = next((one for one in texts if plan_document.is_plan(one.content)), None)
+            if written is None:
+                return
             run.plan = {
-                "text": next(listed, message).content,
+                "text": written.content,
                 "status": "proposed",
                 "model_id": run.model_id,
                 "strongest": strongest,

@@ -16,7 +16,7 @@ from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN
 
-PLAN = "PLAN: 1. look. 2. say done."
+PLAN = "# PLAN: 1. look. 2. say done."
 
 
 def lead_of(snap, run_id):
@@ -125,7 +125,7 @@ def test_an_older_plan_is_not_approved_once_a_later_turn_has_started_but_may_be_
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, _default, _fast = team([text(PLAN), text("PLAN B"), text("done")])
+    client, _default, _fast = team([text(PLAN), text("# PLAN B"), text("done")])
     client.headers["Origin"] = ORIGIN
     cid, first = begin(client, project_dir, plan_first=True)
     wait_run(client, cid, first)
