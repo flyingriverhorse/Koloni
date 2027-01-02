@@ -521,13 +521,15 @@ class LivingMixin:
 
     def _cut_work(self: "AgentRunner", session, begun: Select[tuple[str]]) -> str | None:
         """The newest answer of `begun`, where its work was cut short (`cut_short`): no plan's own,
-        which is no work yet, nor one that ended well with all its steps done - an agent of it was
-        cut off, and another did its work."""
+        which is no work yet, nor one that ended well with all its steps done. Work that showed no
+        steps is over with the first answer after the cut that ends well."""
         run = session.get(Run, session.scalar(begun.limit(1)) or "")
-        if run is None or run.plan_turn or not cut_short(session, run.id, now()):
+        if run is None or run.plan_turn:
             return None
-        done = run.status == "completed" and self._steps_over(session, request_of(session, run.id))
-        return None if done else run.id
+        answers = request_of(session, run.id)
+        listed = bool(self._list_so_far(session, answers)[0])
+        done = run.status == "completed" and self._steps_over(session, answers)
+        return None if done or not cut_short(session, run.id, now(), back=listed) else run.id
 
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""

@@ -131,8 +131,9 @@ STEPS_GO_ON = (
 # word `CUT_BY` says). Going on stands last: a model obeys the last order of a text.
 STEPS_CUT = (
     "The user writes after your work stopped before it was done: {why}. Do what their message "
-    "asks: a question is answered, other work {other}, and to go on with this work, or change it, "
-    "you first look at what is already there, so that nothing is done twice, then take it up at "
+    "asks: a question is answered, other work {other}, steps they drop are left_out, and to go on "
+    "with this work, or change it, first look at what is already there, so that nothing is done "
+    "twice, then take it up at "
     "the step where it stopped, with the same list (update_plan), the agents it needs and no new "
     "approval. The list as it stood:\n{steps}"
 )

@@ -67,7 +67,8 @@ came, while an agent of it was at work. So does a "Not sent" message, once you p
   at the step where it stopped, and can open agents again. Nothing starts before you write.
 - With Plan first on, work you approved gets no new plan. If you ask for **something else**, the Orchestrator is told that your yes does not
   cover it and that it should say first what it would do. That is its judgement, not a lock: for a plan on a card write `/plan` and the job.
-- Once the work was gone on with and that answer ended well, your next message is a job of its own again.
+- This holds until every step is done or left out, so you can ask "where were we?" first and then write "go on". Work that showed no
+  steps is over with the next answer that ends well. After that your next message is a job of its own again.
 
 ### With a CLI as the Orchestrator
 

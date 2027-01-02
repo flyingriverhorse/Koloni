@@ -91,11 +91,12 @@ def work_message(session: Session, run_id: str) -> str | None:
     return first if first and first.startswith(PLAN_GO) else None
 
 
-def cut_short(session: Session, run_id: str, at: datetime) -> str:
+def cut_short(session: Session, run_id: str, at: datetime, back: bool = True) -> str:
     """Why the work of the answer `run_id`, its request's newest begun, stopped before it was done,
     as it stood at `at` (a key of `CUT_BY`): the answer did not end well, or an agent was cut off
-    after it began - often it had ended well itself, and work gone on with since is not cut. "":
-    neither, or it or an agent was still at work then. An agent's own Stop cuts nothing."""
+    after it began - often it had ended well itself. `back`: an answer that ended well to what the
+    user wrote into cut work (a question, say) leaves it as cut as it was. "": neither, or it or an
+    agent was still at work then. An agent's own Stop cuts nothing."""
     run = session.get_one(Run, run_id)
     if run.status not in TERMINAL or run.started_at is None:
         return ""
@@ -113,7 +114,9 @@ def cut_short(session: Session, run_id: str, at: datetime) -> str:
     if any(one.status == "interrupted" for one in late):
         return "interrupted"
     spent = any(one.status == "failed" and one.failure in ACCOUNT_LIMITS for one in late)
-    return "limit" if spent else ""
+    if spent or run.woken or not (back and run.woken_by):
+        return "limit" if spent else ""
+    return cut_short(session, run.woken_by, at)
 
 
 def work_let_go(session: Session, run: Run) -> Run | None:

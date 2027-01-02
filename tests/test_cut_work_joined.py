@@ -33,7 +33,7 @@ from tests.test_woken_chain import _agent, _chat, _turns
 from tests.test_work_joined import last_list, working
 
 BEGUN = [row(1, "completed", step="A"), row(2, "inProgress", step="B"), row(3, step="C")]
-B_IN = [BEGUN[0], BEGUN[1] | {"status": "completed"}, BEGUN[2]]
+B_IN = [one | {"status": "completed"} for one in BEGUN]
 PLAN = text("1. E\n2. F")
 
 
@@ -61,25 +61,29 @@ def test_an_agent_a_restart_cut_off_is_gone_on_with_and_then_the_work_is_over(
     """Seen live: the next answer was a plan's, with no tool to open the Reviewer again."""
     client, _model, cid, work, _coder, _tester = working(make_client, wait_run, project_dir)
     again = call("spawn_agent", {"role": "Coder", "task": "B again", "step": 2}, "g1")
-    lead = [step(again), update("p1", *B_IN), text("B is in."), PLAN]
+    lead = [text("At B."), step(again), update("p1", *B_IN), text("B is in."), PLAN]
     client, model = restarted(make_client, client, {"Lead": lead, "Coder": [text("B done")]})
     snap = client.get(f"/api/conversations/{cid}").json()
     assert run_of(snap, work)["status"] == "completed"
     cut = {one["name"]: one["status"] for one in snap["agents"] if one["depth"]}
     assert cut == {"Coder": "interrupted", "Tester": "interrupted"}
+    # A question first, as seen live: its answer ends well, and leaves the work as cut as it was.
+    asked = now(client, cid, "nerede kalmıştık?").json()["run"]
+    assert (asked["plan_turn"], asked["woken_by"], asked["woken"]) == (False, work, False)
+    wait_run(client, cid, asked["id"])
     run = now(client, cid, "devam et").json()["run"]
-    assert (run["plan_turn"], run["woken_by"], run["woken"]) == (False, work, False)
+    assert (run["plan_turn"], run["woken_by"], run["woken"]) == (False, asked["id"], False)
     snap = wait_run(client, cid, run["id"])
     assert run_of(snap, run["id"])["status"] == "completed", run_of(snap, run["id"])["error"]
     # (no answer had started by itself: theirs is the first asked of a model, and the third there is)
-    assert len(snap["runs"]) == 3 and "devam et" in str(model.calls_of["Lead"][0])
+    assert len(snap["runs"]) == 4 and "nerede" in str(model.calls_of["Lead"][0])
     assert cut_told("interrupted") in system(model) and "2. B (inProgress)" in system(model)
-    assert cut_told("interrupted") in system(model, 2)  # (the same at each step)
+    assert all(cut_told("interrupted") in system(model, at) for at in (1, 2, 3))
     assert STEPS_GO_ON.split("{", 1)[0] not in system(model)
     assert len(model.calls_of["Coder"]) == 1 and "proposed" not in plans(snap)
     steps = last_list(client, cid, run["id"])
-    assert [one["status"] for one in steps] == ["completed", "completed", "pending"]
-    # Gone on with and ended well: what they write then is a job of its own, a step open or not.
+    assert [one["status"] for one in steps] == ["completed"] * 3
+    # Its steps all done: what they write then is a job of its own.
     run = now(client, cid, "another job").json()["run"]
     assert (run["plan_turn"], run["woken_by"]) == (True, None)
     wait_run(client, cid, run["id"])
@@ -142,7 +146,9 @@ def test_with_no_plan_first_a_cut_answer_is_joined_and_told_of_only_with_a_list(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations", headers=OWN).json()["id"]
     for gate, listed in ((one, False), (two, True)):
-        first = now(client, cid, "a job").json()["run"]["id"]
+        job = now(client, cid, "a job").json()["run"]
+        assert job["woken_by"] is None  # (with no list, one answer that ended well ends it)
+        first = job["id"]
         gate.wait_partial()
         assert client.post(f"/api/runs/{first}/cancel").status_code == 202
         gate.release()
