@@ -1,5 +1,9 @@
+import { mkdtempSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { openFreshConversation, OWN, say } from './helpers'
+import { messageBox, openFreshConversation, OWN, say } from './helpers'
+import { letMapOn } from './plan-map.mjs'
 
 /** The Reviewer's group, by its title (the lead's group may name the Reviewer as the one it waits for). */
 const reviewerGroup = (page: Page) =>
@@ -119,9 +123,89 @@ test('a note of yours opens where you see it, whatever is drawn already', async 
     const note = page.locator('.react-flow__node textarea')
     await expect(note).toBeFocused()
     await settled(page)
-    await expect(note).toBeInViewport({ ratio: 1 })
+    // (All of it: the browser reckons 0.9999999 of it at times.)
+    await expect(note).toBeInViewport({ ratio: 0.999 })
     await note.fill(words)
     await note.press('Control+Enter')
     await expect(note).toHaveCount(0)
   }
+})
+
+/** Which boxes lie on another: of the work, and of the drawn groups with them - not one on the group it is in. */
+const overlapping = (page: Page, held: string[] = []) =>
+  page.locator('.react-flow__node').evaluateAll((all, held) => {
+    const boxes = all.map(el => ({ id: el.getAttribute('data-id')!, at: el.getBoundingClientRect() }))
+    const isHeld = (a: string, b: string) => a.startsWith('drawn:') && held.includes(b)
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(b => !isHeld(a.id, b.id) && !isHeld(b.id, a.id))
+        .filter(
+          ({ at }) =>
+            a.at.left < at.right - 1 &&
+            at.left < a.at.right - 1 &&
+            a.at.top < at.bottom - 1 &&
+            at.top < a.at.bottom - 1,
+        )
+        .map(b => `${a.id} on ${b.id}`),
+    )
+  }, held)
+
+// 2 Jan: with every step folded away "It is done when" went to the corner, over your message; dragged onto the groups it
+// stayed over them and their first step.
+test('no box lies on another: with all the steps in a group folded, and with a box dragged onto the group', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.addInitScript(() => localStorage.setItem('koloni-theme', 'light'))
+  letMapOn(0)
+  const id = await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-groups-')) })
+  await messageBox(page).fill('Let customers keep a delivery address, but show me a plan first')
+  await messageBox(page).press('Enter')
+  await page
+    .locator('.cmd-approval')
+    .filter({ hasText: 'Approve this plan?' })
+    .getByRole('button', { name: /^Approve/ })
+    .click({ timeout: 20_000 })
+  const goal = page.locator('.react-flow__node-goal')
+  await expect(goal).toContainText('It is done when', { timeout: 20_000 })
+  const steps = page.locator('.react-flow__node-step')
+  await expect(steps).toHaveCount(6)
+  const ids = await steps.evaluateAll(all => all.map(el => el.getAttribute('data-id')!))
+  const put = [{ id: 'all', title: 'All of it' }, ...ids.map(one => ({ id: one, in: 'all' }))]
+  const made = await page.request.patch(`/api/conversations/${id}/canvas`, { headers: OWN, data: { put } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const group = page.locator('.react-flow__node-drawnGroup')
+  await expect(group).toBeVisible()
+  const fits = async () => {
+    await page.getByRole('button', { name: 'Fit View' }).click()
+    await settled(page)
+  }
+
+  await group.click({ position: { x: 20, y: 12 } })
+  await page.getByRole('button', { name: 'Fold', exact: true }).click()
+  await expect(group).toContainText('6 folded')
+  await expect(steps).toHaveCount(0)
+  await fits()
+  await expect.poll(() => overlapping(page), { timeout: 10_000 }).toEqual([])
+
+  await group.click({ position: { x: 20, y: 12 } })
+  await page.getByRole('button', { name: 'Fold', exact: true }).click()
+  await expect(steps).toHaveCount(6)
+  await fits()
+  const [from, to] = [(await goal.boundingBox())!, (await group.boundingBox())!]
+  const stood = await placed(page)
+  await drag(page, goal, to.x + to.width / 2 - from.x - from.width / 2, to.y + 20 - from.y, async () => {
+    // (Nothing jumps under the hand.)
+    const now = await placed(page)
+    for (const one of ['drawn:all', ...ids]) expect(now[one]).toEqual(stood[one])
+  })
+  await expect.poll(async () => (await placed(page))['drawn:all'].x).toBeGreaterThan(stood['drawn:all'].x)
+  await fits()
+  await expect.poll(() => overlapping(page, ids), { timeout: 10_000 }).toEqual([])
+
+  // (The work waits for its next stage: ended here, it holds nothing of the next test's.)
+  await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible()
 })

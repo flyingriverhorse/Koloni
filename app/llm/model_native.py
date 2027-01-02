@@ -5052,25 +5052,22 @@ class CopilotNativeClient(CodexNativeClient):
         `_permit` to read. None: one of a tool that only says what it is about to do, or reads or
         ends a shell it started. Any other stays a hook's request: declined, on record."""
         name, args = request.get("toolName"), request.get("toolArgs")
-        call = str(request.get("toolCallId") or "")
         if name in COPILOT_QUIET:
             return None
-        given = _dict(args)
+        given, call = _dict(args), str(request.get("toolCallId") or "")
         command = given.get("command")
         if name in ("powershell", "bash") and isinstance(command, str):
             return {"kind": "shell", "toolCallId": call, "fullCommandText": command}
         if name == COPILOT_PATCH and isinstance(args, str):
             return {"kind": "patch", "toolCallId": call, "patch": args}
-        named = given.get("path")
-        if name == "view" and "path" not in given:
-            named = given.get("file")  # (as its cheapest model sends it, live, 2 Jan 2027)
-        path = _tool_path(named, root, folder=name == "view")
+        view = name == "view"  # (its cheapest model says "file" for its path: live, 2 Jan 2027)
+        path = _tool_path(given.get("path", given.get("file") if view else None), root, folder=view)
         text, old, new = given.get("file_text"), given.get("old_str"), given.get("new_str", "")
         if old is None and type(given.get("insert_line")) is int and "new_str" in given:
             old = ""  # (its edit that puts lines in at one: nothing goes)
         if path is None:
             return request
-        if name == "view":
+        if view:
             return {"kind": "read", "toolCallId": call, "path": path}
         if name == "create" and isinstance(text, str):
             return {

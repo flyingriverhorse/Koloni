@@ -9,13 +9,13 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](use/chat-and-canvas.md#drawings)).
-- **Canvas**: say "arrange the work by how it stands" and the Orchestrator makes groups that fill themselves with what waits, is at work or is done; a step or an agent that ends moves to its group by itself. You can also drag a box into a group, mark it, or fold it or the group: one at work, or one that waits for you, is still shown. What a box says stays KOLONİ's record ([docs](use/chat-and-canvas.md#arrange-the-work)).
+- **Canvas**: say "on Canvas, group the work by how it stands" and the Orchestrator makes groups that fill themselves with what waits, is at work or is done; a step or an agent that ends moves to its group by itself. You can also drag a box into a group, mark it, or fold it or the group: one at work, or one that waits for you, is still shown. What a box says stays KOLONİ's record ([docs](use/chat-and-canvas.md#arrange-the-work)).
 - **Agents**: what an agent tried on the way to a result stays in your project, in `.koloni/tries/`: a folder for the job, in it one for each way with its own files and its result, and a short `README.md` that says which was chosen, and the scores. The chosen one is in the project itself. None of it goes into git ([docs](reference/formats.md#the-folders-koloni)).
 - **Settings** › When you're asked: **Ask it even if closed to agents**, a switch under the Judge model. On, the Judge model you chose is asked also where it, or its provider, is closed to agents; agents still may not use it. It is off at first, and the page now says when your choice is passed over for that reason ([docs](use/permissions-judge.md#which-model)).
 
 ### Changed
 
-- **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
+- **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box or a group that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](use/source-control.md#a-folder-with-no-git)).
 
 ### Fixed
