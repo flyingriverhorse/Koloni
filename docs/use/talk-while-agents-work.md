@@ -78,11 +78,12 @@ after the answer had ended and while an agent of it was at work. So does a "Not 
 ### When the Orchestrator's plan is used up { #when-the-plan-is-back }
 
 If the limit of the Orchestrator's own plan stops an answer, and its reset is known and at most 24 hours away, the work goes on by itself. The chat says
-when: "Claude Code's limit is reached. It goes on at 14:00 · Cancel".
+when: "Claude Code's limit is reached. It goes on at 14:01.", with **Cancel** beside it.
 
-- A minute after that time KOLONİ asks the plan again. With room, one answer goes on with the same work and the same steps, and over it stands
+- That is a minute after the plan's own reset. In the minute that follows KOLONİ asks the plan again. With room, one answer goes on with the same work and the same steps, and over it stands
   "Claude Code's plan is back". If the plan is still full, the line shows the new time. If the plan does not say, KOLONİ tries once.
-- **Go on with astra** goes on at once with another model: the first of your **Strongest** with room, or, where you ranked none, the default of a CLI on a plan. **More models** has the others. It becomes the chat's
+- **Go on with astra** goes on at once with another model: the first of your **Strongest** with room, or, where you ranked none, the default of a CLI on a plan. **More models** has the
+  others: three of each provider, by your ranking or else the strongest first, the rest behind "13 more of GitHub Copilot's". It becomes the chat's
   model. A model you pay for by use, one whose plan only runs on credits, and a second account of the same CLI are never offered.
 - **Go on** stands there when nothing waits, for example after **Cancel** or a restart. If the plan is still full, it waits again.
 - These are presses, not words of yours: they give no leave for a push or a deletion.
@@ -93,7 +94,7 @@ when: "Claude Code's limit is reached. It goes on at 14:00 · Cancel".
 
 With no time known, or one further away, the chat names the day if it is known and shows the buttons.
 
-Reports that cannot wake an answer because that plan is full wait for the same time: "The reports that wait are read at 14:00 · Cancel".
+Reports that cannot wake an answer because that plan is full wait for the same time: "The reports that wait are read at 14:01.", with **Cancel**.
 
 ### With a CLI as the Orchestrator
 
@@ -217,9 +218,9 @@ Nothing counts them. What stops a chain is measured:
 !!! warning
     With no limit set, nothing but your provider's own limit stops a chain of woken answers.
 
-Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start, or
-[one that starts when the plan is back](#when-the-plan-is-back). The same holds while [a plan waits for your word](plan-first.md#in-words). Nothing
-wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
+Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Where only a plan
+is full and its time is known, the chat names [the time the reports are read](#when-the-plan-is-back) instead. Nothing wakes either while
+[a plan waits for your word](plan-first.md#in-words), while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
 [GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
 just before KOLONİ closed.
 

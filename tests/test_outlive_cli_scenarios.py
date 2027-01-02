@@ -523,12 +523,8 @@ def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch
     plan_says(client, monkeypatch, codex_plan(100, {**CREDITS, "hasCredits": False}))
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
     gate.release()
-    snap = until(
-        client,
-        cid,
-        lambda s: any("Reports wait: over" in (m["content"] or "") for m in s["messages"]),
-        timeout=30,
-    )
+    snap = until(client, cid, lambda s: s["plan_wait"], timeout=30)
+    assert snap["plan_wait"]["cut"] is False
     assert woken_runs(client, cid) == [], [r["status"] for r in snap["runs"]]
     with client.app.state.session_factory() as session:
         assert session.query(Run).filter(Run.conversation_id == cid).count() == 1

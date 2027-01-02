@@ -140,6 +140,8 @@ def test_the_cut_work_goes_on_once_when_the_plan_is_back(plan, monkeypatch):
     assert (wait["cut"], wait["run_id"], wait["plan"]) == (True, one.run_id, "Codex")
     at = datetime.fromisoformat(wait["at"])
     assert abs(at - datetime.now(UTC) - timedelta(hours=2)) < timedelta(minutes=5)
+    resets = one.client.app.state.runner._limit_waits[one.cid].resets
+    assert at - resets == plan_wait.AFTER  # (the time said is when it is looked at, not the reset)
     one.look()
     assert len(one.runs()) == 1  # (not yet)
     one.used = 3
@@ -507,7 +509,7 @@ def test_reports_that_found_the_plan_full_wake_it_then(plan, monkeypatch, wait_r
     gate.release()
     until_true(lambda: one.wait() is not None)
     assert one.wait()["cut"] is False
-    assert any("They are read when it is back" in line for line in one.lines())
+    assert not any("Reports wait" in line for line in one.lines())  # (the page says it: the wait)
     one.used = 3
     one.look(2.2, monkeypatch)
     until_true(lambda: one.runs()[2:] == [("completed", True)], 10)

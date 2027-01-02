@@ -48,7 +48,7 @@ function shown(planWait: PlanWait | null, offer: GoOnOffer, over: Partial<ConvSt
 test('work its plan cut short says when it goes on, with Cancel and the first model that can take it up', async () => {
   const state = shown(WAIT, { same: true, first: PILOT, more: [SMALL] })
   const card = screen.getByRole('status')
-  expect(card).toHaveTextContent(`Claude Code's limit is reached. It goes on at ${clock} · Cancel`)
+  expect(card).toHaveTextContent(`Claude Code's limit is reached. It goes on at ${clock}. Cancel`)
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
   await userEvent.click(await screen.findByRole('button', { name: 'Go on with astra' }))
   const url = `/conversations/${state.conversation.id}/go-on`
@@ -68,6 +68,17 @@ test('a CLI none of whose models is ranked goes by its own name', async () => {
   const url = `/conversations/${state.conversation.id}/go-on`
   expect(post).toHaveBeenCalledWith(url, expect.objectContaining({ provider_id: 'c', model: null }))
   expect(screen.getByText('Copilot’s own default')).toBeInTheDocument()
+})
+
+test('a provider with many models shows its first three, the rest behind one line', async () => {
+  const many = ['a', 'b', 'c', 'd', 'e'].map(model => ({ ...PILOT, model }))
+  shown(WAIT, { same: true, first: null, more: [...many, SMALL] })
+  const rest = (await screen.findByText('2 more of Copilot’s')).closest('details')!
+  expect(rest).not.toHaveAttribute('open')
+  expect(within(rest).getByText('Copilot · d')).toBeInTheDocument()
+  expect(within(rest).queryByText('Copilot · c')).toBeNull()
+  expect(screen.getByText('agy · flash')).toBeInTheDocument()
+  expect(screen.queryByText(/more of agy/)).toBeNull()
 })
 
 test('with nothing waiting, Go on is a press, and a refusal is said beside it', async () => {
@@ -96,9 +107,9 @@ test('reports that wait for the plan say so, with Cancel', () => {
     { runs, agents, messages: [userMessage('r', 'go'), report] },
   )
   expect(screen.getByRole('status')).toHaveTextContent(
-    `Claude Code's limit is reached. The reports that wait are read at ${clock} · Cancel`,
+    `Claude Code's limit is reached. The reports that wait are read at ${clock}. Cancel`,
   )
-  expect(atWorkLine(state, null)).toBe("1 report waits for Claude Code's plan")
+  expect(atWorkLine(state, null)).toBeNull() // (the box says it, with the time)
   expect(atWorkLine({ ...state, planWait: null }, null)).toBe('1 report waits for your next message')
   expect(applyEvent(state, 9, 'plan_wait.updated', { plan_wait: null }).planWait).toBeNull()
 })

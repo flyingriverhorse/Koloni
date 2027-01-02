@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { GoOnModel, GoOnOffer } from '../api/types'
 import { useAsk } from '../memory/useAsk'
@@ -14,15 +14,14 @@ interface Ask {
   ask: ReturnType<typeof useAsk>['ask']
 }
 
-/** "It goes on at 14:00 · Cancel": what starts by itself once the plan is back, and the way to call it off. */
+/** "It goes on at 14:00.", with Cancel: what starts by itself once the plan is back, and the way to call it off. */
 function GoesOnAt({ said, cid, busy, ask }: Ask & { said: string }) {
   return (
     <p className="card-said">
-      {said}
-      {' · '}
+      {said}.{' '}
       <button
         type="button"
-        className="usage-open"
+        className="btn btn-small"
         disabled={busy}
         onClick={() => void ask(() => api.delete(urlOf(cid)))}
       >
@@ -70,10 +69,16 @@ function useOffer(cid: string, at: string | undefined) {
   return offer
 }
 
-/** A press a model: the chat's own (`same`), the first of your "Strongest" with room, the others folded. */
+/** How many of a provider's models "More models" shows before the rest are folded. */
+const FEW = 3
+
+/** A press a model: the chat's own (`same`), the first of your "Strongest" with room, the others folded: by provider, the
+ *  first `FEW` of each in the order they came (the user's ranking, else the catalogue's, strongest first). */
 function Ways({ offer, cid, busy, ask }: Ask & { offer: GoOnOffer }) {
   const goOn = useApp(s => s.goOn)
   const { same, first, more } = offer
+  const ids = [...new Set(more.map(one => one.provider_id))]
+  const byProvider = ids.map(id => more.filter(one => one.provider_id === id))
   const press = (label: string, to?: GoOnModel) => (
     <button
       key={label}
@@ -85,6 +90,8 @@ function Ways({ offer, cid, busy, ask }: Ask & { offer: GoOnOffer }) {
       {label}
     </button>
   )
+  const pressOf = (one: GoOnModel) =>
+    press(one.model ? `${one.provider} · ${one.model}` : `${one.provider}’s own default`, one)
   return (
     <div className="go-on">
       {same && press('Go on')}
@@ -93,9 +100,17 @@ function Ways({ offer, cid, busy, ask }: Ask & { offer: GoOnOffer }) {
         <details>
           <summary>{first ? 'More models' : 'Go on with another model'}</summary>
           <div className="go-on">
-            {more.map(one =>
-              press(one.model ? `${one.provider} · ${one.model}` : `${one.provider}’s own default`, one),
-            )}
+            {byProvider.map(all => (
+              <Fragment key={all[0].provider_id}>
+                {all.slice(0, FEW).map(pressOf)}
+                {all.length > FEW && (
+                  <details>
+                    <summary>{`${all.length - FEW} more of ${all[0].provider}’s`}</summary>
+                    <div className="go-on">{all.slice(FEW).map(pressOf)}</div>
+                  </details>
+                )}
+              </Fragment>
+            ))}
           </div>
         </details>
       )}

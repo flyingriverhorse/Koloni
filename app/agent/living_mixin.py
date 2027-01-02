@@ -84,11 +84,6 @@ STOPPED_RUNS_ON = (
 PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
 WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next message."
-# ...where they wait for the plan itself (`PlanWaitMixin`).
-WAKE_FOR_PLAN = (
-    "Reports wait: over {why}. They are read when it is back, or in the answer to your next "
-    "message if that comes first."
-)
 WAKE_LEFT = "Reports wait: you stopped this answer. They come to the answer to your next message."
 # ...while a plan waits for the user's word (`chain.plan_waits`): the chat's line, `_wake`'s why.
 WAKE_PLANNED = (
@@ -938,12 +933,11 @@ class LivingMixin(PlanWaitMixin):
             self._koloni_line(cid, planned, WAKE_PLANNED)
             return WAKE_PLAN
         if why or started is None:
-            if waits:
+            if waits:  # (the page says when, with Cancel: `plan_wait`)
                 self._wake_due.add((cid, run_id))
-            if chain[0] not in self._wake_said:  # (once a chain)
+            elif chain[0] not in self._wake_said:  # (once a chain)
                 self._wake_said.add(chain[0])
-                said = WAKE_FOR_PLAN if waits else WAKE_HELD
-                self._koloni_line(cid, woke.id, said.format(why=why))
+                self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
             return f"it is over {why}" if why else WAKE_NONE
         self._begin_woken(cid, started, payload)
         return None

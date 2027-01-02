@@ -121,7 +121,8 @@ class PlanWaitMixin:
         with self._factory() as session:
             plan = session.get(Provider, wait.provider_id)
         name = shown_name(plan.name) if plan else "The model"
-        return {"run_id": wait.run_id, "plan": name, "at": wait.resets.isoformat(), "cut": wait.cut}
+        at = (wait.resets + AFTER).isoformat()
+        return {"run_id": wait.run_id, "plan": name, "at": at, "cut": wait.cut}
 
     def _set_wait(self: "AgentRunner", cid: str, wait: Wait | None) -> None:
         had = self.plan_wait(cid)

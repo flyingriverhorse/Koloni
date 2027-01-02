@@ -53,8 +53,8 @@ class CiWatchOut(BaseModel):
 
 
 class PlanWaitOut(BaseModel):
-    """What of a chat waits for its Orchestrator's plan, which starts by itself `at` its reset: the
-    answer `run_id` its limit cut short (`cut`), else reports for it."""
+    """What of a chat waits for its Orchestrator's plan and starts by itself `at` a minute past its
+    reset: the answer `run_id` its limit cut short (`cut`), else reports for it."""
 
     run_id: str
     plan: str

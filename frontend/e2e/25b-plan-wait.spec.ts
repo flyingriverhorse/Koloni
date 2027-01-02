@@ -51,7 +51,7 @@ test('work a full plan cut short: its time, Cancel, and Go on', async ({ page, r
     await messageBox(page).fill('Answer the letters')
     await messageBox(page).press('Enter')
     const card = page.getByRole('status').filter({ hasText: 'limit is reached' })
-    await expect(card).toContainText(/Claude Code's limit is reached\. It goes on (at|on) .+ · Cancel/, {
+    await expect(card).toContainText(/Claude Code's limit is reached\. It goes on (at|on) .+\. Cancel/, {
       timeout: 20_000,
     })
     await expect(card.getByRole('button', { name: 'Go on with astra' })).toBeVisible()
@@ -61,6 +61,10 @@ test('work a full plan cut short: its time, Cancel, and Go on', async ({ page, r
         await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
         await card.scrollIntoViewIfNeeded()
         await shot(page, `25b-wait-${dark ? 'dark' : 'light'}-${width}`)
+        // (pressed with a finger as its neighbour is)
+        const tall = async (name: string) =>
+          (await card.getByRole('button', { name, exact: true }).boundingBox())!.height
+        expect(await tall('Cancel')).toBe(await tall('Go on with astra'))
       }
     await page.evaluate(() => document.documentElement.classList.remove('dark'))
     await page.setViewportSize({ width: 1280, height: 800 })
