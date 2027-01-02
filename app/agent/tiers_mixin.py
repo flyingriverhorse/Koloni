@@ -8,7 +8,7 @@ import contextlib
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -401,6 +401,7 @@ class TiersMixin:
                 Message.run_id == ctx.run_id, Message.typed.is_not(None)
             )
             typed, pasted = session.execute(own.limit(1)).first() or ("", None)
+            typed = cast(str, typed)  # (the query leaves NULL out)
             for start, end in reversed(pasted or ()):
                 typed = f"{typed[:start]} {typed[end:]}"
             words = " ".join(typed.split())

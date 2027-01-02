@@ -137,7 +137,7 @@ def _final_words(
     ]
 
 
-def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
+def _answers(run_id: str, agent_id: str) -> Select[Message]:
     """What the agent wrote in the turn's chat, the last first - not in a shared place (a
     discussion or a board)."""
     return (

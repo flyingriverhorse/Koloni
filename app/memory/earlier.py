@@ -22,6 +22,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import bindparam, func, literal_column, select, text
 from sqlalchemy.orm import Session
@@ -146,8 +147,8 @@ def said_in(session: Session, run_id: str) -> list[tuple[str | None, datetime, s
     # An agent opened for a discussion has what it said there last as its report.
     talked = select(DiscussionMember.agent_id).where(DiscussionMember.opened_here)
     said += [
-        tuple(row)
-        for row in session.execute(
+        (name, at, cast(str, report))  # (the query leaves a NULL report out)
+        for name, at, report in session.execute(
             select(Agent.name, func.coalesce(Agent.ended_at, Agent.created_at), Agent.report)
             .where(
                 Agent.run_id == run_id,
