@@ -57,7 +57,11 @@ class Work:
         return done.json()
 
     def after(self, card=0):
-        said = self.client.get(f"/api/merges/{self.cards[card]}/after").json()
+        # (As a browser asks: it says no origin where it only reads.)
+        origin = self.client.headers.pop("Origin")
+        url = f"/api/conversations/{self.cid}/go-on/after/{self.cards[card]}"
+        said = self.client.get(url).json()
+        self.client.headers["Origin"] = origin
         return said["steps"], said["others"]
 
     def woken(self):
@@ -116,6 +120,24 @@ def test_a_question_between_does_not_end_the_work(work):
     one.press()
     (woken,) = one.woken()
     assert woken["woken_by"] == one.run_id
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_an_older_requests_card_is_waited_for_in_any_order(work, project_dir, first):
+    opens = call("spawn_agent", {"role": "Coder", "task": "more"}, "s9")
+    newer = [step(opens), step(listed("completed", "pending", id="p9")), text("It waits.")]
+    one = work(shown=None, more=[*newer, text("gone on"), text("never")])
+    one.model.by_agent["Coder"] += [step(edit("a", "A", path="b.txt")), text("done")]
+    snap = again(one.client, one.cid, "now b.txt", one.wait_run)
+    one.cards += [card["id"] for card in snap["merges"] if card["id"] not in one.cards]
+    assert (one.after(0), one.after(1)) == ((0, 0), (1, 1))
+    one.press(first)
+    assert one.woken() == []
+    assert one.after(1 - first) == (1, 0)
+    one.press(1 - first)
+    (woken,) = one.woken()
+    assert woken["woken_by"] == snap["runs"][-1]["id"]
+    assert "You put Coder's work in, so the step left goes on." in one.lines()
 
 
 @pytest.mark.parametrize(

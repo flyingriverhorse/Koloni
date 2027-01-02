@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.agent import plan_list
@@ -58,11 +58,12 @@ class Wait:
 class StepsAfter:
     """What goes on once a card's work is put in (`PlanWaitMixin.steps_after`): `run`, the answer it
     goes on from; `steps`, how many are left; `others`, the chat's other cards, which wait too;
-    `why`, what it would be over ("": nothing holds it)."""
+    `whose` work of it they put in already; `why`, what it would be over ("": nothing holds it)."""
 
     run: Run
     steps: int
     others: int
+    whose: list[str]
     why: str
 
 
@@ -326,33 +327,17 @@ class PlanWaitMixin:
         return None
 
     def steps_after(self: "AgentRunner", session: Session, merge: Merge) -> StepsAfter | None:
-        """What goes on once the user puts a card's work in: its request's list, where that is the
-        chat's newest one and has steps left. None: nothing does - something of the chat is at work
-        or a plan waits for the user's word, the chat is put away or Stop everything holds; the
-        request's last answer did not end well; its work is the user's to stop or refuse, and they
-        did: this card's agent, or after that answer another agent or card of it."""
-        conversation = session.get_one(
-            Conversation, session.get_one(Run, merge.run_id).conversation_id
-        )
-        cid, newest = conversation.id, literal_column("runs.rowid").desc()
+        """What goes on once the user puts a card's work in: the request whose list of steps is the
+        chat's newest, where steps of it are left and the card is its own, or the user put one of
+        its own in before. None: nothing does - something of the chat is at work or a plan waits
+        for the user's word, the chat is put away or Stop everything holds; the request's last
+        answer did not end well; or the user stopped or refused some of its work that waited."""
+        cid = session.get_one(Run, merge.run_id).conversation_id
+        conversation = session.get_one(Conversation, cid)
         held = self._closing or conversation.archived_at is not None or backlog.held(session)
         busy = select(Run.id).where(Run.conversation_id == cid, busy_runs())
         if held or session.scalar(busy.limit(1)) or plan_waits(session, cid):
             return None
-        answers = request_of(session, merge.run_id)
-        head = session.get_one(Run, answers[0])
-        ended = select(Run).where(Run.id.in_(answers), Run.started_at.is_not(None))
-        run = session.scalar(ended.order_by(Run.created_at.desc(), newest).limit(1))
-        if run is None or run.status != "completed" or run.plan or run.plan_turn or run.task_id:
-            return None
-        if not (head.by_user or head.users_click) or (merge.branch or {}).get("by_user"):
-            return None
-        stopped = select(Agent.id).where(
-            Agent.run_id.in_(answers), Agent.status == "cancelled", Agent.ended_at >= run.ended_at
-        )
-        refused = select(Merge.id).where(
-            Merge.run_id.in_(answers), Merge.status == "rejected", Merge.decided_at >= run.ended_at
-        )
         shown = select(ToolCall.run_id).join(Run, Run.id == ToolCall.run_id)
         shown = shown.join(Agent, Agent.id == ToolCall.agent_id).where(
             Run.conversation_id == cid,
@@ -361,11 +346,23 @@ class PlanWaitMixin:
             ToolCall.status == "succeeded",
         )
         last = session.scalar(shown.order_by(literal_column("tool_calls.rowid").desc()).limit(1))
-        if last not in answers or any(session.scalar(one.limit(1)) for one in (stopped, refused)):
+        if last is None:
+            return None
+        answers = request_of(session, last)
+        head = session.get_one(Run, answers[0])
+        ended = select(Run).where(Run.id.in_(answers), Run.started_at.is_not(None))
+        ended = ended.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        run = session.scalar(ended.limit(1))
+        if run is None or run.status != "completed" or run.plan or run.plan_turn or run.task_id:
+            return None
+        whose = self._put_in_since(session, answers, run)
+        if not (head.by_user or head.users_click) or whose is None:
             return None
         steps, _points, _approved = self._list_so_far(session, answers)
         left = sum(one["status"] not in plan_list.OVER for one in steps)
-        if len(steps) < 2 or not left or (why := self._lead_wakes(session, conversation)) is None:
+        if len(steps) < 2 or not left or not (whose or merge.run_id in answers):
+            return None
+        if (why := self._lead_wakes(session, conversation)) is None:
             return None
         others = session.scalar(
             select(func.count(Merge.id))
@@ -378,7 +375,37 @@ class PlanWaitMixin:
             )
         )
         why = why or self._wake_bound(session, conversation, run.id)
-        return StepsAfter(run, left, others or 0, why)
+        return StepsAfter(run, left, others or 0, whose, why)
+
+    @staticmethod
+    def _put_in_since(session: Session, answers: list[str], run: Run) -> list[str] | None:
+        """Whose work of that request the user put in since its last answer `run` ended, oldest
+        first. None: since then they stopped an agent of it or threw a card of it away, or a card
+        that waited is of an agent they had stopped."""
+        rows = session.execute(
+            select(Merge, Agent)
+            .join(Agent, Agent.id == Merge.agent_id)
+            .where(
+                Merge.run_id.in_(answers),
+                or_(Merge.status == "interrupted", Merge.decided_at >= run.ended_at),
+            )
+            .order_by(Merge.decided_at, literal_column("merges.rowid"))
+        ).all()
+        stopped = select(Agent.id).where(
+            Agent.run_id.in_(answers), Agent.status == "cancelled", Agent.ended_at >= run.ended_at
+        )
+        if session.scalar(stopped.limit(1)) or any(
+            merge.status == "rejected" or (merge.branch or {}).get("by_user") for merge, _ in rows
+        ):
+            return None
+        whose = [
+            f"{title_of(agent.name or agent.role_name)}'s"
+            for merge, agent in rows
+            if merge.status == "applied"
+            and (merge.commit or {}).get("state") != "pull_request"
+            and (merge.taken or {}).get("by") != "orchestrator"
+        ]
+        return list(dict.fromkeys(whose))
 
     def put_in(self: "AgentRunner", merge_id: str) -> None:
         """The user put a card's work in: the steps that waited for it go on in a new answer
@@ -391,40 +418,18 @@ class PlanWaitMixin:
                 if merge.status != "applied" or (merge.commit or {}).get("state") == "pull_request":
                     return
                 after = self.steps_after(session, merge)
-                if after is None or after.others:
+                if after is None or after.others or not after.whose:
                     return
                 cid, last = after.run.conversation_id, after.run.id
-                whose = self._put_in_since(session, after.run)
                 started, payload = (
                     (None, None) if after.why else self._woken_run(session, after.run)
                 )
             if started is None:
                 self._koloni_line(cid, last, NOT_GONE_ON.format(why=after.why))
                 return
+            whose = " and ".join(filter(None, [", ".join(after.whose[:-1]), after.whose[-1]]))
             left = "step left goes" if after.steps == 1 else f"{after.steps} steps left go"
             self._after_limit[started] = WORK_PUT_IN.format(whose=whose)
             self._begin_woken(cid, started, payload, PUT_IN.format(whose=whose, left=left))
         except Exception:
             log.exception("merge %s: the steps left did not go on", merge_id)
-
-    @staticmethod
-    def _put_in_since(session: Session, run: Run) -> str:
-        """Whose work the user put in since that answer ended: "Coder's and Tester's"."""
-        rows = session.execute(
-            select(Merge, Agent)
-            .join(Agent, Agent.id == Merge.agent_id)
-            .join(Run, Run.id == Merge.run_id)
-            .where(
-                Run.conversation_id == run.conversation_id,
-                Merge.status == "applied",
-                Merge.decided_at >= run.ended_at,
-            )
-            .order_by(Merge.decided_at, literal_column("merges.rowid"))
-        ).all()
-        whose = [
-            f"{title_of(agent.name or agent.role_name)}'s"
-            for merge, agent in rows
-            if (merge.commit or {}).get("state") != "pull_request"
-        ]
-        whose = list(dict.fromkeys(whose))
-        return " and ".join(filter(None, [", ".join(whose[:-1]), whose[-1]]))

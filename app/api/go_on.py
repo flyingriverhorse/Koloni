@@ -18,7 +18,7 @@ from app.api.conversations import _conversation, refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import known_models
 from app.api.usage import over_limit
-from app.db.models import Conversation, Provider
+from app.db.models import Conversation, Merge, Provider, Run
 from app.llm import models_dev, plan_fresh
 from app.llm.limits import Limits, account, another_account, at_limit, has_room, on_server
 from app.llm.providers import (
@@ -32,7 +32,7 @@ from app.llm.providers import (
     list_providers,
     mode_of,
 )
-from app.shapes.schemas_at_work import GoOnIn, GoOnOut
+from app.shapes.schemas_at_work import GoOnIn, GoOnOut, StepsAfterOut
 from app.shapes.serialize import conversation_out
 from app.teams.roles import shown_name
 from app.told.orchestrator import LIMIT_OVER
@@ -142,6 +142,20 @@ def offered(conversation_id: str, request: Request, session: Session = Depends(g
     """What can take up the chat's newest answer, which its Orchestrator's plan cut short."""
     conversation = _conversation(session, conversation_id)
     return _offered(session, request.app.state.providers, conversation)
+
+
+@router.get("/after/{merge_id}", response_model=StepsAfterOut)
+def after(
+    conversation_id: str, merge_id: str, request: Request, session: Session = Depends(get_session)
+):
+    """What goes on by itself once the user puts a waiting card's work in."""
+    merge = session.get(Merge, merge_id)
+    if merge is None or session.get_one(Run, merge.run_id).conversation_id != conversation_id:
+        raise HTTPException(404, "merge not found")
+    left = request.app.state.runner.steps_after(session, merge)
+    if left is None or left.why:
+        return {"steps": 0, "others": 0}
+    return {"steps": left.steps, "others": left.others}
 
 
 @router.post("", status_code=204, dependencies=OWN)

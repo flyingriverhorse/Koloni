@@ -57,8 +57,17 @@ test.each([
 ])('a card steps wait for asks for your yes: %o', async (said, words) => {
   const { get } = shown(said)
   await waitFor(() => expect(note()).toHaveTextContent(words))
-  expect(get).toHaveBeenCalledWith('/merges/g1/after')
+  expect(get).toHaveBeenCalledWith('/conversations/c/go-on/after/g1')
   expect(screen.getByRole('button', { name: 'Put it in' })).toBeInTheDocument()
+})
+
+test('on Work too, of a chat that is not open', async () => {
+  const merge = card()
+  const chat = { ...convState(), runs: [run('r', 'completed')], merges: [merge] }
+  useApp.setState({ conv: null, readyChats: { c: chat } })
+  vi.spyOn(api, 'get').mockResolvedValue({ steps: 2, others: 0 })
+  render(<MergeCard merge={merge} name="Coder" onDecide={vi.fn()} />)
+  await waitFor(() => expect(note()).toHaveTextContent('Needs your yes. Then the remaining 2 steps go on.'))
 })
 
 test('at the end of the work the card says nothing more', async () => {

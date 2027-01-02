@@ -6,21 +6,23 @@ import { type ConvState, TERMINAL } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { isKept } from './copies'
 
-/** The open chat as it rests, for what may have changed since it was asked; null: something of it is at work, or the card is not its. */
-function restsAs(conv: ConvState | null, id: string): string | null {
-  if (!conv?.merges.some(one => one.id === id)) return null
+/** The card's chat - the open one, or another that Work shows - as it rests, for what may have changed since it was asked;
+ *  null: something of it is at work. */
+function restsAs(chats: (ConvState | null)[], id: string): string | null {
+  const conv = chats.find(chat => chat?.merges.some(one => one.id === id))
+  if (!conv) return null
   if (conv.runs.some(run => !TERMINAL.has(run.status)) || conv.agents.some(one => AT_WORK.has(one.status))) return null
-  return `${conv.runs.length} ${conv.merges.map(one => one.status).join()} ${conv.conversation.archived_at}`
+  return `${conv.conversation.id} ${conv.runs.length} ${conv.merges.map(one => one.status).join()} ${conv.conversation.archived_at}`
 }
 
 /** What goes on by itself once the card's work is put in, as the server reads its record; null: nothing, or not known. */
 function useStepsAfter(id: string): StepsAfter | null {
-  const rests = useApp(s => restsAs(s.conv, id))
+  const rests = useApp(s => restsAs([s.conv, ...Object.values(s.readyChats)], id))
   const [after, setAfter] = useState<{ of: string; said: StepsAfter } | null>(null)
   useEffect(() => {
     if (rests === null) return
     let here = true
-    api.get<StepsAfter>(`/merges/${id}/after`).then(
+    api.get<StepsAfter>(`/conversations/${rests.split(' ')[0]}/go-on/after/${id}`).then(
       said => here && setAfter({ of: rests, said }),
       () => {}, // (the card asks as ever)
     )
