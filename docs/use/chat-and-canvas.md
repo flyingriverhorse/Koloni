@@ -377,7 +377,7 @@ starts does not move the canvas away from what you look at.
   count what the newest look found: "1 finding", or "1 open" once all is over. What an earlier look found and nothing was said of is not called mended: it stands only among
   the looks.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
-  dragged is where you put it once the work is drawn that way again.
+  dragged stays as far from the Orchestrator's box as you put it, either way.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files. It stays there, as far from the
   Orchestrator's box as you put it, also after a reload; **Undo** at the top right puts it back. A box that would come to stand on it moves aside.
 - **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or

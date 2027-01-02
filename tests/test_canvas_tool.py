@@ -189,6 +189,7 @@ def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
                 draws("full", put=[{"id": "step:2", "in": "over"}]),
                 text("It is arranged."),
                 text("I see."),
+                text("Going on."),
             ],
             "Coder": [text("done")],
         },
@@ -225,6 +226,17 @@ def test_the_work_s_boxes_go_by_the_names_the_orchestrator_has_for_them(
     told = tool_result(model.calls_of["Lead"][-1], "again").split("\n\n")[0]
     assert "- step:1: box of the work (the user placed it), at [0, 400]" in told
     assert "agent:" not in told and "goal:" not in told
+    # With boxes of the work alone nothing is drawn: no later turn is told that there is.
+    assert canvas_tool.HOLDS in model.calls_of["Lead"][-1][0]["content"]
+    gone = client.patch(
+        f"/api/conversations/{cid}/canvas", json={"remove": ["ship", "over"]}, headers=OWN
+    )
+    assert all(":" in one["id"] for one in gone.json()["things"])
+    # (Its group gone, the third is marked still.)
+    assert gone.json()["things"][0] == {"id": f"step:{run_id}:3", "mark": True}
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    assert canvas_tool.HOLDS not in model.calls_of["Lead"][-1][0]["content"]
 
 
 @WAYS

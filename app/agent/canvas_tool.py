@@ -198,8 +198,8 @@ def _line(own: str, one: dict, full: bool = False) -> str:
 
 
 def told(session: Session, ctx: Ctx, has: set[str]) -> str:
-    """`HOLDS`, where something stood on the Canvas as the turn began - the same all through it -,
-    for one that has the tool; else ""."""
+    """`HOLDS`, where something was drawn on the Canvas as the turn began - the same all through it
+    -, for one that has the tool; else "". (A box of the work the user dragged is no drawing.)"""
     if "canvas" not in has:
         return ""
     run = session.get_one(Run, ctx.run_id)
@@ -207,4 +207,5 @@ def told(session: Session, ctx: Ctx, has: set[str]) -> str:
         CanvasRevision.conversation_id == ctx.cid,
         CanvasRevision.created_at <= (run.started_at or run.created_at),
     )
-    return HOLDS if session.scalar(began.order_by(CanvasRevision.seq.desc()).limit(1)) else ""
+    things = session.scalar(began.order_by(CanvasRevision.seq.desc()).limit(1)) or {}
+    return HOLDS if any(drawn.kind_of(one) != "box" for one in things.values()) else ""

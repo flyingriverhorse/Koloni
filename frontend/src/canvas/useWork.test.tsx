@@ -71,6 +71,34 @@ test('a step that ends moves to its group by itself, and a folded group still sh
   expect(node('drawn:Over')).toHaveTextContent('Over · 2 folded')
 })
 
+test('arranged by how it stands, every step is in the column of its state, and when it is done is left on the map', async () => {
+  const todo = [
+    group('Todo', { holds: 'waiting' }),
+    group('Now', { holds: 'working' }),
+    group('Over', { holds: 'done' }),
+  ]
+  canvasServer(todo)
+  const state = planWork(
+    [
+      shows(
+        [row(1, 'completed'), row(2, 'inProgress', { after: [1] }), row(3, 'pending', { after: [2] })],
+        [{ point: 'It runs', met: false }],
+      ),
+    ],
+    [worker('Coder', 2, 1)],
+    { canvasSeq: 1 },
+  )
+  render(<Page state={state} />)
+  await waitFor(() => expect(node('drawn:Todo')).not.toBeNull())
+  const where = (n: number) => todo.map(({ id }) => id).filter(id => isIn(`step:w:${n}`, id))
+  expect([1, 2, 3].map(where)).toEqual([['Over'], ['Now'], ['Todo']])
+  // Under the Orchestrator, left of the groups.
+  expect(at('goal:w')[1]).toBeGreaterThan(at('agent:w')[1])
+  expect(at('goal:w')[0]).toBeLessThan(at('drawn:Todo')[0])
+  // The three side by side.
+  expect(new Set(todo.map(({ id }) => at(`drawn:${id}`)[1])).size).toBe(1)
+})
+
 const two = convState({
   runs: [run('r', 'completed')],
   messages: [userMessage('r', 'go')],

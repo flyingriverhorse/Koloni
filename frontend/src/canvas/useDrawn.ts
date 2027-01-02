@@ -301,9 +301,11 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   /** The nodes and arrows, in their area from `corner` on. */
   const from = (corner: Point): { nodes: Node<DrawnData>[]; edges: Edge[] } => {
     if (shown === 'work') return { nodes: [], edges: [] }
-    const boxes = things.filter(one => places.has(one.id))
+    const standing = things.filter(one => places.has(one.id))
     // (A group before what it holds, as React Flow asks.)
-    const nodes = [...boxes.filter(isGroupOf), ...boxes.filter(one => !isGroupOf(one))].map(one => nodeOf(one, corner))
+    const nodes = [...standing.filter(isGroupOf), ...standing.filter(one => !isGroupOf(one))].map(one =>
+      nodeOf(one, corner),
+    )
     const edges = things.filter(isArrow).flatMap((arrow): Edge[] => {
       const [source, target] = [arrow.from!, arrow.to!]
       const ends = [across(things, places, source), across(things, places, target)]
