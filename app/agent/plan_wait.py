@@ -197,8 +197,9 @@ class PlanWaitMixin:
     def _met_limit(self: "AgentRunner", cid: str, provider: Provider) -> bool:
         """Whether the chat waits for this provider's plan: it refused, whatever was read of it."""
         wait = self._limit_waits.get(cid)
-        met = wait is not None and wait.resets is not None and wait.provider_id == provider.id
-        return met and now() < wait.resets
+        if wait is None or wait.resets is None or wait.provider_id != provider.id:
+            return False
+        return now() < wait.resets
 
     def _stands(self: "AgentRunner", session: Session, cid: str, wait: Wait) -> bool:
         """Whether a wait still has something to start: the chat there and not put away, Stop
