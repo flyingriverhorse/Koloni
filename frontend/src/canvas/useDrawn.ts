@@ -321,7 +321,10 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     const kept = { thing, said, open: false }
     redraft(id, kept)
     const { at, size } = stands(id) ? {} : thing // (new: where it was opened, and a box's size)
-    const taken = await save({ put: [{ id, [key]: said, ...(size && { size }), ...(at && { at }) }] })
+    const taken = await save({
+      put: [{ id, [key]: said, ...(size && { size }), ...(at && { at }) }],
+      ...(at && { laid: laid([id]) }),
+    })
     redraft(id, taken ? null : { ...kept, open: true }, kept)
   }
 

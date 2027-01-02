@@ -66,8 +66,8 @@ export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: num
 }
 
 /** Where a new thing of this size goes in `seen`: as near its middle as nothing of `taken` is in the way, else where it
- *  covers the least. None left of `left`, while `seen` goes on right of it. (The nearest free place has each side at the middle, at the
- *  edge of `seen` or beside something.) */
+ *  covers the least; left of `left` only where nothing else is free. (The nearest free place has each side at the middle,
+ *  at the edge of `seen` or beside something.) */
 export function freeIn(seen: Rect, taken: Rect[], size: Size, left = -Infinity): Point {
   // (A pixel more than `touch` asks: on whole pixels it still pushes nothing aside.)
   const gap = GAP + 1
@@ -75,11 +75,9 @@ export function freeIn(seen: Rect, taken: Rect[], size: Size, left = -Infinity):
   const middle = { x: seen.x + (seen.width - size.width) / 2, y: seen.y + (seen.height - size.height) / 2 }
   const along = (at: 'x' | 'y', by: 'width' | 'height') => {
     const last = seen[at] + seen[by] - size[by]
-    const first = at === 'x' ? Math.max(seen.x, Math.min(left, last)) : seen.y
     const sides = near.flatMap(one => [one[at] + one[by] + gap, one[at] - size[by] - gap])
-    // (Larger than what is seen: in its middle.)
-    if (last < first) return [middle[at]]
-    return [Math.max(middle[at], first), ...[...sides, first, last].filter(one => one >= first && one <= last)]
+    const edges = at === 'x' ? [left, seen.x, last] : [seen.y, last]
+    return [middle[at], ...[...sides, ...edges].filter(one => one >= seen[at] && one <= last)]
   }
   const shared = (from: number, far: number, other: number, its: number) =>
     Math.max(0, Math.min(from + far, other + its + gap) - Math.max(from, other - gap))
@@ -89,11 +87,13 @@ export function freeIn(seen: Rect, taken: Rect[], size: Size, left = -Infinity):
       0,
     )
   const far = (at: Point) => Math.hypot(at.x - middle.x, at.y - middle.y)
+  // (`left` is a whole pixel, the middle may be a part of one before it.)
+  const isLeft = (at: Point) => Number(at.x < left - 1)
   const ys = along('y', 'height')
   const [best] = along('x', 'width')
     .flatMap(x => ys.map(y => ({ x, y })))
     .map(at => ({ at, covers: Math.round(covered(at)), far: far(at) }))
-    .sort((a, b) => a.covers - b.covers || a.far - b.far)
+    .sort((a, b) => a.covers - b.covers || isLeft(a.at) - isLeft(b.at) || a.far - b.far)
   return best.at
 }
 

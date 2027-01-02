@@ -90,9 +90,10 @@ test('a new thing goes to the middle of what is seen, else to the nearest free p
   const below = freeIn(seen, [middle], size)
   expect(below).toEqual({ x: 400, y: 443 })
   expect(freeIn(seen, [middle, { ...below, ...size }], size)).toEqual({ x: 400, y: 137 })
-  // What is out of sight stands in nobody's way; none goes left of `left`, as long as there is room on its right.
+  // What is out of sight stands in nobody's way; left of `left` only where the rest is taken.
   expect(freeIn(seen, [{ x: 2000, y: 0, width: 9, height: 9 }], size, 500)).toEqual({ x: 500, y: 290 })
-  expect(freeIn(seen, [], size, 5000).x).toBe(800)
+  const right = { x: 480, y: -50, width: 900, height: 900 }
+  expect(freeIn(seen, [right], size, 500)).toEqual({ x: 247, y: 290 })
   // All of it taken, but a strip at the right: it covers as little as it can, and is still seen whole.
   const at = freeIn(seen, [{ x: -50, y: -50, width: 900, height: 900 }], size)
   expect(at.x).toBe(800)
