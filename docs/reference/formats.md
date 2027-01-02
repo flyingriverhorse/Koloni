@@ -40,6 +40,11 @@ KOLONİ keeps its own files of a project here.
 | `specs/`, `plans/` | The designs and plans you approved, [written by KOLONİ](../use/plan-first.md#the-document) as `YYYY-MM-DD-<name>.md`, and those the Orchestrator writes itself with [Spec and plan](../use/plan-first.md#spec-and-plan). Commit, edit or delete them as you like. |
 | `knowledge/` | Each Knowledge topic's guide. The pages it read are kept out of git. |
 | `drafts/` | Drafts of a page an agent made for you to choose from. Kept out of git. Delete them as you like. |
+| `tries/` | What agents tried on the way to a result: `tries/<job>/<way>/` holds one way's files and its result, such as `tries/digit-reader/svm/`. A `README.md` beside the ways says which one was chosen, and the scores; the chosen one is in your project. Kept out of git. Delete them as you like. |
+
+**In git or not.** Where KOLONİ made the folder a git repository, its `.gitignore` has the line `.koloni/`, and nothing here is in git.
+To share your rules, specs and plans, take that line out and commit them: what is said here to be kept out of git stays out. In
+a repository that was there before, KOLONİ does not touch your `.gitignore`.
 
 **KOLONİ's own, kept out of git:**
 

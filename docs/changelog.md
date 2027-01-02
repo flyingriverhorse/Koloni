@@ -14,10 +14,13 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Changed
 
 - **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
+- **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](use/source-control.md#a-folder-with-no-git)).
 
 ### Fixed
 
 - **Chat**: after work with a list of steps, or of a plan you approved, was cut short, because KOLONİ closed, a model's plan reached its limit, the answer failed or you pressed **Stop**, your next message goes on with it. Write "go on": the same steps and the same map go on where they stopped, agents can be opened again, and with Plan first on there is no new plan to approve. **Send** on a "Not sent" message does the same. If you ask for something else, the Orchestrator is told that the plan you approved does not cover it ([docs](use/talk-while-agents-work.md#go-on)).
+- **Agents**: what an agent tried on the way to a result stays in your project, in `.koloni/tries/`: a folder for the job, in it one for each way with its own files and its result, and a short `README.md` that says which was chosen, and the scores. The chosen one is in the project itself. None of it goes into git ([docs](reference/formats.md#the-folders-koloni)).
+- **Source control**: a folder that held a `.koloni/` before KOLONİ made it a git repository had that folder shut out of git for good, in `.git/info/exclude`, and was told that it was a repository of its own.
 
 ## [0.2.5] - 2027-01-02
 

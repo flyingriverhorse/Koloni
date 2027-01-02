@@ -1369,10 +1369,15 @@ def _went_on_said(session, merges: list[Merge]) -> list[str]:
     return [f"{_named(names)} went on with this work in a later answer."]
 
 
+def _under(path: str, top: str) -> bool:
+    return path.replace("\\", "/").removeprefix("./").casefold().startswith(top)
+
+
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
     on Work, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere, or only files under `.koloni/` and took them back.
+    What was tried (`copies.TRIES`) is not the work: on none of it.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
     the project is on no record - said as commands that ran in it, or a file it put back as none."""
     records = session.scalars(
@@ -1380,21 +1385,20 @@ def landed(session, run_id: str) -> str | None:
         .where(FileChange.run_id == run_id)
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     )
-    changes = [change for change in records if not in_trees(change.path)]
+    tried = f"{copies.TRIES}/"
+    changes = [c for c in records if not (in_trees(c.path) or _under(c.path, tried))]
     merges = session.scalars(
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()
     drawn = _drawn_in_project(session, run_id)
     named = {c.path for c in changes} | {one["path"] for merge in merges for one in merge.files}
     drawn += request_kept.made_on_disk(session, run_id, {*named, *drawn})
+    drawn = [path for path in drawn if not _under(path, tried)]
     if not changes and not merges and not drawn:
         return None
     # (the Orchestrator's own scratch files: taken back, they are no news - the user's Undo is)
-    scratch = {
-        c.path
-        for c in changes
-        if c.path.replace("\\", "/").removeprefix("./").casefold().startswith(".koloni/")
-    } - {c.path for c in changes if c.status == "reverted"}
+    scratch = {c.path for c in changes if _under(c.path, ".koloni/")}
+    scratch -= {c.path for c in changes if c.status == "reverted"}
     only_scratch = not merges and not drawn and all(c.path in scratch for c in changes)
     # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
     changes, beside = apart(changes)

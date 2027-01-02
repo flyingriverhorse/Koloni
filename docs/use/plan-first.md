@@ -138,7 +138,7 @@ neither is named by the first words of your request.
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.
 - No file is written over: a second one of the same name gets a number.
 
-It is a new file of your project: it shows in **Workspace** and in git, and you may edit, commit or delete it. Edit it once the work
+It is a new file of your project: it shows in **Workspace**, and in git unless your `.gitignore` leaves `.koloni/` out, and you may edit, commit or delete it. Edit it once the work
 is over: a save at the very moment KOLONİ ticks a box can be lost. It is not counted as an agent's
 change. If it cannot be written, because `.koloni` is a link, say, the chat says why and the work goes on without it.
 

@@ -1,4 +1,5 @@
-"""`.koloni/` in a folder: its rules (`memory.RULES_FILE`), kept in git with it.
+"""`.koloni/` in a folder: its rules (`memory.RULES_FILE`), in git with it where its .gitignore
+does not leave `.koloni/` out (one KOLONİ made a repository leaves it out: `git.first_commit`).
 KOLONİ's own page writes it, when the user saves them - never on opening a folder. An agent may
 write it as any file (0.2.2): the next ones are told it as the folder's, never as the user's words
 (`FOLDER_RULES_HEAD`), and Full auto's judge goes by the saved ones. Beside them KOLONİ's own
@@ -178,8 +179,9 @@ def save_rules(root: str, rules: str | None) -> None:
 # `.koloni` file. (Not `.git/info/exclude`: a folder with no git gets them too. KOLONİ's worktrees
 # and copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
 # And those two - a git-less project's copies stay ignored if it gets git later. And an agent's
-# sketches for the user to choose from (the skill `brainstorming`): never what gets built.
-IGNORED = ("browser/", "images/", ".gitignore", "worktrees/", "copies/", "drafts/")
+# sketches for the user to choose from (the skill `brainstorming`): never what gets built. Nor what
+# it tried (`copies.TRIES`).
+IGNORED = ("browser/", "images/", ".gitignore", "worktrees/", "copies/", "drafts/", "tries/")
 
 
 def own_folder(root: str, name: str) -> None:

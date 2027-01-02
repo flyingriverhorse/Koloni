@@ -7,12 +7,14 @@ import base64
 import contextlib
 import json
 import logging
+import os
 import re
 import secrets
 import time
 import uuid
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func, or_, select
@@ -53,7 +55,7 @@ from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.told.clis import HEARD_IN_RESULT
-from app.workspace import project_map
+from app.workspace import koloni, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -475,6 +477,10 @@ class LoopMixin:
                     pass  # (not while the git map switches the project's branch)
             self._map_start(ctx)  # (not waited for: made while git is looked at, and after)
             await self._git_start(ctx)  # (the Orchestrator's, once: before any agent works)
+            at = Path(ctx.root) if ctx.root else None
+            if at and any(os.path.lexists(one / ".git") for one in (at, *at.parents)):
+                # (also in a folder of a bigger repository: what is tried is never committed)
+                await asyncio.to_thread(koloni.ignored, str(at))
             await self._include_read(ctx)
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
