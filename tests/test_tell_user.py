@@ -1,10 +1,14 @@
 """tell_user: the Orchestrator's words to the user while it works - in the chat at once and word for
 word, never its report (`app.agent.tell_user`)."""
 
+from datetime import timedelta
+
 import pytest
 
 from app.agent.questions_mixin import ANSWER_NOW
 from app.agent.tell_user import SHOWN
+from app.api import board
+from app.db.models import now
 from app.told.orchestrator import asked_in_words
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate
@@ -73,7 +77,9 @@ def asked_in(client, cid):
     return row["asked"]
 
 
-def test_the_board_has_its_question_till_the_user_writes(make_client, wait_run, project_dir):
+def test_the_board_has_its_question_till_the_user_writes(
+    make_client, wait_run, project_dir, monkeypatch
+):
     """What the bell and the chat list say of it in another chat (K398)."""
     asks = {"words": f"> how is it?\n\nOn time. **Which colour?** {'Say it. ' * 20}"}
     last = Gate()
@@ -97,6 +103,10 @@ def test_the_board_has_its_question_till_the_user_writes(make_client, wait_run, 
     for away in (True, False):
         client.patch(f"/api/conversations/{cid}", json={"archived": away}, headers=OWN)
         assert asked_in(client, cid) == (None if away else asked)
+    for days in (6, 8):  # (a week at most, as work cut short by a limit)
+        monkeypatch.setattr(board, "now", lambda days=days: now() + timedelta(days=days))
+        assert asked_in(client, cid) == (None if days == 8 else asked)
+    monkeypatch.undo()
     wait_run(client, cid, said_to(client, cid, "red"))
     assert asked_in(client, cid) is None
 
