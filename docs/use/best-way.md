@@ -139,12 +139,12 @@ Each time a way ends while others still work, the Orchestrator reads its report 
 long. Then it decides:
 
 - **It stops the rest** where what you asked for can be checked and this way already meets it, such as "until it takes under a second".
-  The chat says so for each: `The Orchestrator stopped Coder 2 (at work for 6 minutes): what it had done so far waits on its card.` Then
+  The chat says so for each: `The Orchestrator stopped Coder 2 (at work for 6 minutes): what it had done so far is kept.` Then
   the round goes on as any: the facts, and the Orchestrator's choice.
 - **It waits** where it is a matter of taste, such as a poster or a letter, or where you want to see them all.
 
 To have all of them, say so with the task: "wait for all three". You can also end it yourself: "Coder's is good enough, stop the others". A way
-that was stopped keeps its branch: put what it has in from its card, or ask for its agent to go on.
+that was stopped keeps its branch, also where the Orchestrator throws it away with the others: ask for it back, or for its agent to go on.
 
 KOLONİ has no rule for it and no setting: the Orchestrator judges, and it can be wrong. Each such decision is one short answer of its
 model. None is needed for the last way: the choice comes then.
@@ -156,8 +156,8 @@ model. None is needed for the last way: the choice comes then.
   it, and a card waits when it is done. A question about it changes nothing: the work stays thrown away.
 - **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
   throw it away.
-- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
-  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
+- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that you, a limit or
+  an error stopped before its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
   finished says so first, and that you can throw it away. The card of one that never finished does not.
 - **Throw it away** on a card deletes the branch too. What the Orchestrator throws away keeps its branch.
   Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.

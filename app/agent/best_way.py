@@ -195,7 +195,7 @@ NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: KOLONİ has no facts on it."
 # ... and on one the Orchestrator stopped, for the chat: its decision not to wait for it.
 LEAD_STOPPED = "The Orchestrator stopped {name} ({time}): {left}."
-LEAD_STOPPED_KEPT = "what it had done so far waits on its card"
+LEAD_STOPPED_KEPT = "what it had done so far is kept"
 LEAD_STOPPED_NOTHING = "it had changed nothing yet"
 NOT_MEASURED = "not measured ({why})"
 

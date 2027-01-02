@@ -112,7 +112,7 @@ def test_the_first_way_is_enough_and_the_others_are_stopped(
     assert "One was stopped" not in order, order
     # One line in the chat for each that was stopped, and the round is over as any.
     for name in ("Coder 2", "Coder 3"):
-        line = rf"stopped {name} \(at work for [^)]+\): what it had done so far waits on its card\."
+        line = rf"stopped {name} \(at work for [^)]+\): what it had done so far is kept\."
         assert re.search(line, lines(client, cid)), lines(client, cid)
         assert f"{name} ended before its work was done" not in lines(client, cid)
     if rounds == 2:
