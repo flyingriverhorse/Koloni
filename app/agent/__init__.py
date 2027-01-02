@@ -245,8 +245,8 @@ from app.shell.command_facts import (
     IN_COPY,
     KOLONI_WRITE,
     MEASURE,
-    SEARCHED,
     context_fact,
+    searched,
 )
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
@@ -258,7 +258,6 @@ from app.shell.commands import (
     hide_keys,
     installs,
     plain,
-    search_reason,
     sends_canary,
     spellings_of,
 )
@@ -2990,9 +2989,8 @@ class AgentRunner(
 
     @staticmethod
     async def _searched(command: str, root: Path, cwd: str | None) -> list[tuple[str, str]]:
-        """A search of the whole folder that holds a secret file (`search_reason`), as a fact."""
-        said = await asyncio.to_thread(search_reason, command, root, cwd or ".")
-        return [context_fact("secret", SEARCHED, said)] if said else []
+        """A search of the whole folder that holds a secret file, as a fact (`searched`)."""
+        return await asyncio.to_thread(searched, command, root, cwd or ".")
 
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
         """Why an agent's command in a copy with the project's dependency folders linked in

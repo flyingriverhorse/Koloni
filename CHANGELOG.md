@@ -52,6 +52,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: a command that Claude Code run **Native** moves to the background by itself, because it ran past its time limit, keeps the answer open until it ends, as one it was told to put there. The answer ended while it ran, and the command died with it, unsaid ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
 - **Chat**: a file that an answer changed and a command then deleted is said "(deleted)" in the line **In the project**, not as changed.
 - **Chat** › Plan first: an answer that is no plan, such as "I cannot create files in this turn", gets no card to approve and is never written to `.koloni/plans/`. Before, your next message could approve it. If you go back to an approved plan you had put aside for something else, its work goes on, or the plan comes on its card again ([docs](docs/use/talk-while-agents-work.md#go-on)).
+- **Permissions**: Full auto's judge refused harmless work because what KOLONİ told it was missing or wrong. It now reads a script an agent runs by a name like `$env:TEMP\x.ps1`, also after the line changed a word in it. A file read by a name in a variable is no longer called a search of the whole folder. Folders such as `$HOME` and `$env:LOCALAPPDATA` are named by their path, and the judge is told the job a sub-agent was given. A token in a script it is shown is masked, and a long line of many paths no longer takes many seconds to look at ([docs](docs/use/permissions-judge.md#what-it-reads)).
 
 ## [0.2.5] - 2027-01-02
 

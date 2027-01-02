@@ -354,8 +354,17 @@ _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 _BELOW = r"(?:[\\/][\w.][\w. -]*)+"
 _HOLDS = re.compile(
     r"\s*(\$)?((?:[A-Za-z]|(?i:tmp|temp|dir|work|base|root))\d?)(?(1)[ \t]*=[ \t]*|=)"
-    r"\"((?:[A-Za-z]:|(?i:\$env:te?mp)|\$(?:TE?MP|TMPDIR)|\$\{(?:TE?MP|TMPDIR)\})?"
+    r"\"((?:[A-Za-z]:|(?i:\$env:(?:te?mp|userprofile|(?:local)?appdata))"
+    r"|\$(?:TE?MP|TMPDIR|HOME)|\$\{(?:TE?MP|TMPDIR|HOME)\})?"
     rf"{_BELOW})\"[ \t]*(;|&&|\r?\n)\s*+(?!\|)"
+)
+# What such a line may do with the file a variable of it names before it runs it, which gives that
+# variable no other value: reads it into another, changes its text there, writes it back.
+_KEEPS = re.compile(
+    r"""(?i)\s*(?:\$\w+\s*=\s*(?:get-content|gc)(?:\s+(?:-raw|-path|"?\$\w+"?))+"""
+    r"""|(\$\w+)\s*=\s*\1(?:\.replace\(\s*'[^']*'\s*,\s*'[^']*'\s*\))+"""
+    r"""|set-content\s+(?:-path\s+)?"?\$(?P<into>\w+)"?\s+(?:-value\s+)?\$\w+(?:\s+-(?:nonewline|encoding\s+\w+))*)"""
+    r"""[ \t]*(?:;|\r?\n)\s*"""
 )
 _JOINED = re.compile(r"(?i)(=\s*)join-path +(\$env:te?mp) +([\"'])([\w.-]+)\3")
 
@@ -363,7 +372,8 @@ _JOINED = re.compile(r"(?i)(=\s*)join-path +(\$env:te?mp) +([\"'])([\w.-]+)\3")
 def _held_known(root: Path, line: str) -> str:
     """`line` past the folders it begins by giving variables (`_HOLDS`), with each in place of its
     variable where a path in double quotes starts with it, up to the end of the first command that
-    does more than read (`first_run`). As it is where one may be another by then: given twice,
+    does more than read (`first_run`) past what keeps them (`_KEEPS`); a script's own path by the
+    variable alone too. As it is where one may be another by then: given twice,
     named but to read it, a block, PowerShell's `trap` or `--%`, a quote before it, none replaced -
     or where the path is there without the folder too: a shell to which the line's beginning says
     nothing runs that."""
@@ -374,8 +384,12 @@ def _held_known(root: Path, line: str) -> str:
         again = name.lower() in map(str.lower, held) or name in TEMP_NAMES
         if again or "$" in folder and not ours or powershell and end == "&&":
             return line
-        held[name] = re.sub(r"^\$\{?(TE?MP)\b\}?", r"$env:\1", folder)
+        folder = re.sub(r"^\$\{?(TE?MP)\b\}?", r"$env:\1", folder)
+        held[name] = command_facts.folders_known(f'"{folder}"')[1:-1]  # (as it is there)
         rest = rest[found.end() :]
+    kept = ""
+    while (found := _KEEPS.match(rest)) and (not found["into"] or found["into"] in held):
+        kept, rest = kept + found[0], rest[found.end() :]
     at = command_facts.first_run(rest)
     if re.search(r"[(){}`]", flat(rest, True)[:at]) or re.search(r"(?i)\btrap\b|--%", rest):
         return line
@@ -383,18 +397,23 @@ def _held_known(root: Path, line: str) -> str:
     runs = was
     for name, folder in held.items():
         path = re.compile(rf'(?<!\S)"\${name}({_BELOW})"(?!\S)')
+        if PurePosixPath(folder).suffix.lower() in _SCRIPT_ENDINGS:
+            # (never where it is given another: `$p =`, `$p +=`, `$p, $q =`)
+            path = re.compile(
+                rf"""(?<!\S)(?:"\${name}"|\${name})()(?=;|\s*$|\s+[-\w*./"'$>&|](?!=))"""
+            )
         # (`\\d+`: a pattern's digit)
         read = re.compile(
             rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+(?!(?i:in)\b)[-\w*.\"$](?!=)|\s*$)|\\{name}(?=[+?{{)\]])"
         )
-        if re.search(rf"(?i)(?<!\w){name}(?!\w)", read.sub("", path.sub("", runs) + rest)):
+        if re.search(rf"(?i)(?<!\w){name}(?!\w)", read.sub("", kept + path.sub("", runs) + rest)):
             return line
         for one in path.finditer(runs):
-            if "'" in runs[: one.start()] or os.path.lexists(Path(root, one[1])):
+            if "'" in runs[: one.start()] or one[1] and os.path.lexists(Path(root, one[1])):
                 return line
         runs = path.sub(lambda one, folder=folder: f'"{folder}{one[1]}"', runs)
-        rest = read.sub("$_", rest)  # (`rm -r $tmp` moves no TMP: `temp_known`)
-    return runs + rest if runs != was else line
+        rest = read.sub("$_", rest)  # (`rm -r $tmp` moves no TMP: `folders_known`)
+    return kept + runs + rest if runs != was else line
 
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
@@ -406,13 +425,13 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     a here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
     beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
     after a `cd` (`_ELSEWHERE`): which file a name is is not known there. One in the temporary
-    folder too, by its variable or not (`temp_known`), or below one the line holds in a variable of
-    its own (`_held_known`)."""
+    folder too, by its variable or not (`folders_known`), or below one the line holds in a variable
+    of its own (`_held_known`)."""
     found: dict[Path, tuple[str, bool]] = {}
     command = _held_known(root, command)
     # (PowerShell and sh read `%TEMP%` as a folder of that name)
     if "%" not in command or not (far_or_device(cwd) or any(Path(root, cwd).glob("%*%"))):
-        command = command_facts.temp_known(command)
+        command = command_facts.folders_known(command)
     changed = bool(
         re.search(r"[\r\n]", command)
         and (re.search(r"[{}()`]", flat(command, True)) or _GOES_ON.search(command))
@@ -463,15 +482,15 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
 # reads as it stands, and as that file: cmd takes a `/` for an option and a `'` for a letter, sh
 # takes a `\` out, and all three look for a bare name on PATH (cmd too, as KOLONİ starts it:
 # `host.no_cwd_search`). The shell by its bare name: `./cmd` is another.
-# shortcut: `-ExecutionPolicy Bypass`, `& cmd /c .\x.bat` and a name with a space but cmd's keep the
-# fact; add them if a judge refuses one for it.
+# shortcut: `& cmd /c .\x.bat` and a name with a space but cmd's keep the fact; add them if a judge
+# refuses one for it.
 _ONE_FILE = re.compile(
     r"""(?ix)[ ]*(?P<shell>["']?)(?:
       cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck]
         [ ]+(?:(?P<a>"?)[\w.:-]*\\[\w.:\\-]*\.(?:bat|cmd)(?P=a)
           | "(?P<spaced>[\w.:\\-][\w.:\\ -]*\.(?:bat|cmd))")
     | (?:powershell|pwsh)(?:\.exe)?(?P=shell)
-      (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo))* [ ]+(?:
+      (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo|(?:executionpolicy|ep)[ ]+\w+))* [ ]+(?:
         -c(?:ommand)? [ ]+(?P<b>["']?)(?:&[ ]+)?[\w.:-]*[\\/][\w.:\\/-]+(?P=b)
       | -f(?:ile)? [ ]+(?P<c>["']?)[\w.:\\/-]+(?P=c))
     | (?:ba|z)?sh(?:\.exe)?(?P=shell) (?:[ ]+-[eilux]+)* [ ]+(?:
@@ -506,6 +525,7 @@ def without_handed(
     """`facts` without "KOLONİ could not read what this runs: a part hands a line to a shell", where
     that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
     that file, all of it, as text."""
+    command = command_facts.folders_known(command)
     shell = _program((_words(command) or [""])[0])
     one = _ONE_FILE.fullmatch(command)
     if len(files) != 1 or _not_as_shown(files[0], shell) or not one:
@@ -645,6 +665,14 @@ def _texts(arguments: str) -> list[str]:
     except ValueError:
         return []
     return [one for one in said.values() if isinstance(one, str)] if isinstance(said, dict) else []
+
+
+def _pinned(digest: str, links: str) -> str:
+    """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
+    verdict kept for a line does not cover it once a link is re-pointed. As it was where there
+    are none."""
+    said = f"{digest}\0{links}".encode(errors="surrogatepass")  # (a name git read as no UTF-8)
+    return hashlib.sha256(said).hexdigest() if links else digest
 
 
 def _digest(path: Path) -> str:
