@@ -11,8 +11,28 @@ from pathlib import Path
 from app.llm.model_cli import _dict
 from app.workspace import far_or_device
 
+# Its tools whose command in the background holds its answer open (Bash: measured, 2.1.358).
+# shortcut: Monitor's events are not measured: it ends with the answer, as before; hold it too once
+# they are recorded.
+CLAUDE_SHELL = ("Bash", "PowerShell")
 # How such a one ended, at the end of its notification's words (what comes before is its model's).
 BACKGROUND_EXIT = re.compile(r"exit code (-?\d+)\)?\s*$")
+
+
+def in_background(event: dict, use: dict, ended: set[str], shells: dict[str, dict]) -> None:
+    """Keep a command that goes on in the background in `shells`: put there by its model, as its
+    start says (`task_started`), or moved there by Claude Code itself (past the command's own time
+    limit, or for a word sent now), as its result says.
+    (A moved one was held so live, 2.1.358, 2 Jan 2027.)"""
+    told, file = _dict(event.get("tool_use_result")), output_file(event)
+    task = told.get("backgroundTaskId") or (file and file.stem)
+    if event.get("is_backgrounded") is True:
+        task = event.get("task_id")
+    elif not task:
+        return
+    if use.get("name") in CLAUDE_SHELL and use["id"] not in ended:
+        command = _dict(use.get("input")).get("command")
+        shells.setdefault(use["id"], {"command": command, "task": task})  # (its start's id stays)
 
 
 def shell_over(

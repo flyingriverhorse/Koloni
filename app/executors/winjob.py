@@ -130,10 +130,20 @@ class Job:
             self._handle = None
 
     def alive(self) -> int:
-        """How many of the job's processes still run: 0 once released, off Windows, or where
-        Windows does not say."""
+        """How many of the job's processes still run."""
+        return int(self._counted().ActiveProcesses)
+
+    def seconds(self) -> float:
+        """The processor time its processes used, those that have ended too."""
+        info = self._counted()
+        return (info.TotalUserTime + info.TotalKernelTime) / 10_000_000
+
+    def _counted(self) -> _Accounting:
+        """What Windows counts of the job: all 0 once released, off Windows, or where it does
+        not say."""
+        info = _Accounting()
         if self._handle is None or sys.platform != "win32":
-            return 0
+            return info
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
         kernel32.QueryInformationJobObject.argtypes = [
             wintypes.HANDLE,
@@ -142,15 +152,14 @@ class Job:
             wintypes.DWORD,
             ctypes.c_void_p,
         ]
-        info = _Accounting()
-        asked = kernel32.QueryInformationJobObject(
+        kernel32.QueryInformationJobObject(
             self._handle,
             _JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION,
             ctypes.byref(info),
             ctypes.sizeof(info),
             None,
         )
-        return int(info.ActiveProcesses) if asked else 0
+        return info
 
 
 def resume(process_handle: int) -> bool:
