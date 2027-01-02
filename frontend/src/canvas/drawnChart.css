@@ -95,8 +95,10 @@
   stroke-width: 2;
 }
 
+/* (Its drawing takes no room of its own, so that the box can be made smaller again.) */
 .chart-plot {
-  flex: none;
+  position: relative;
+  flex: 1 0 160px;
   border-radius: var(--radius);
 }
 
@@ -105,9 +107,10 @@
 }
 
 .chart-plot svg {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 .chart-plot text {

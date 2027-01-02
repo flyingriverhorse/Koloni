@@ -2,10 +2,9 @@
 
 type Row = (number | string | null)[]
 
-/** Small, as a step's box is: in a narrow window it is drawn hardly smaller, and made larger all of it grows. */
+/** Small, as a step's box is; in a box made larger the plot alone has more room. */
 export const W = 292
 export const H = 160
-export const PLOT = { left: 42, right: W - 10, top: 8, bottom: H - 22 }
 const WORD = 12 // characters of a word under the axis
 
 /** A number as it is read: as the file has it, to six digits or its hundredths. */
@@ -32,7 +31,8 @@ const cut = (word: string) => (word.length > WORD ? `${word.slice(0, WORD - 1)}â
 const isNumber = (one: unknown): one is number => typeof one === 'number'
 
 /** The axes, and each series' points by its row: null where the file has no number. */
-export function laidOut(rows: Row[], series: number) {
+export function laidOut(rows: Row[], series: number, width = W, height = H) {
+  const plot = { left: 42, right: width - 10, top: 8, bottom: height - 22 }
   const along = rows.map(row => row[0])
   // (Words along it, such as days, stand evenly in the file's order.)
   const byNumber = along.every(x => x === null || isNumber(x))
@@ -42,8 +42,8 @@ export function laidOut(rows: Row[], series: number) {
   const ys = steps(...between(rows.flatMap(row => row.slice(1)).filter(isNumber)), 4, true)
   const [bottom, top] = [ys[0], ys[ys.length - 1]]
   const px = (x: number) =>
-    high === low ? (PLOT.left + PLOT.right) / 2 : PLOT.left + ((x - low) / (high - low)) * (PLOT.right - PLOT.left)
-  const py = (y: number) => PLOT.bottom - ((y - bottom) / (top - bottom)) * (PLOT.bottom - PLOT.top)
+    high === low ? (plot.left + plot.right) / 2 : plot.left + ((x - low) / (high - low)) * (plot.right - plot.left)
+  const py = (y: number) => plot.bottom - ((y - bottom) / (top - bottom)) * (plot.bottom - plot.top)
   const marks = byNumber
     ? (low === high ? [low] : steps(low, high, 4, false, known.every(Number.isInteger))).map(x => ({
         at: px(x),
@@ -54,6 +54,7 @@ export function laidOut(rows: Row[], series: number) {
         .filter((i, n, all) => all.indexOf(i) === n)
         .map(i => ({ at: px(i), text: cut(String(along[i] ?? '')) }))
   return {
+    plot,
     x: at.map(x => (x === null ? null : px(x))),
     xMarks: marks,
     yMarks: ys.map(y => ({ at: py(y), text: onAxis(y) })),

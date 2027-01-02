@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useS
 import { api } from '../api/client'
 import type { CanvasChart, CanvasReading } from '../api/types'
 import { clock } from '../views/views'
-import { H, PLOT, W, drawnLine, laidOut, said } from './chartLine'
+import { H, W, drawnLine, laidOut, said } from './chartLine'
 import { calledChart } from './drawn'
 import { Around, type DrawnData } from './DrawnNodes'
 import './drawnChart.css'
@@ -39,14 +39,27 @@ const inWords = ({ chart, rows }: Drawn) =>
     .join(' ')
 
 function Lines({ chart, rows }: Drawn) {
-  const { x, points, xMarks, yMarks } = useMemo(() => laidOut(rows, chart.y.length), [rows, chart.y.length])
+  const room = useRef<HTMLDivElement>(null)
+  const [[width, height], setSize] = useState([W, H])
+  // (Drawn as large as its box: stretched, its letters and lines would grow with it.)
+  useEffect(() => {
+    const el = room.current!
+    const watch = new ResizeObserver(() => setSize([el.clientWidth || W, el.clientHeight || H]))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  const series = chart.y.length
+  const { plot, x, points, xMarks, yMarks } = useMemo(
+    () => laidOut(rows, series, width, height),
+    [rows, series, width, height],
+  )
   const [picked, setPicked] = useState<number | null>(null)
   const last = rows.length - 1
   const at = picked === null ? null : Math.min(picked, last)
   const row = rows[at ?? last]
   const read = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    const here = ((event.clientX - box.left) / box.width) * W
+    const here = ((event.clientX - box.left) / box.width) * width
     const far = x.map(one => (one === null ? Infinity : Math.abs(one - here)))
     setPicked(far.indexOf(Math.min(...far)))
   }
@@ -76,6 +89,7 @@ function Lines({ chart, rows }: Drawn) {
         <span className="chart-row muted">{at === null ? 'Newest numbers' : rowName(chart, row)}</span>
       </div>
       <div
+        ref={room}
         role="slider"
         tabIndex={0}
         className="chart-plot nokey"
@@ -87,22 +101,22 @@ function Lines({ chart, rows }: Drawn) {
         onKeyDown={key}
         onBlur={() => setPicked(null)}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} onPointerMove={read} onPointerLeave={() => setPicked(null)}>
+        <svg viewBox={`0 0 ${width} ${height}`} onPointerMove={read} onPointerLeave={() => setPicked(null)}>
           {yMarks.map((mark, n) => (
             <g key={n}>
-              <line className="chart-grid" x1={PLOT.left} x2={PLOT.right} y1={mark.at} y2={mark.at} />
-              <text x={PLOT.left - 6} y={mark.at + 4} textAnchor="end">
+              <line className="chart-grid" x1={plot.left} x2={plot.right} y1={mark.at} y2={mark.at} />
+              <text x={plot.left - 6} y={mark.at + 4} textAnchor="end">
                 {mark.text}
               </text>
             </g>
           ))}
           {xMarks.map((mark, n) => (
-            <text key={n} x={mark.at} y={H - 6} textAnchor={mark.at > W - 30 ? 'end' : 'middle'}>
+            <text key={n} x={mark.at} y={height - 6} textAnchor={mark.at > width - 30 ? 'end' : 'middle'}>
               {mark.text}
             </text>
           ))}
           {at !== null && x[at] !== null && (
-            <line className="chart-cross" x1={x[at]} x2={x[at]} y1={PLOT.top} y2={PLOT.bottom} />
+            <line className="chart-cross" x1={x[at]} x2={x[at]} y1={plot.top} y2={plot.bottom} />
           )}
           {points.map((all, n) => {
             const { path, alone } = drawnLine(all)

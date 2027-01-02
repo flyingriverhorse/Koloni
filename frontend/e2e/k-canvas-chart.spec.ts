@@ -48,4 +48,32 @@ test('a chart draws its file as it grows: not there yet, a gap, a line half writ
   await rows.press('ArrowLeft')
   await expect(box.locator('.chart-key')).toContainText('round 4')
   expect(await box.boundingBox()).toEqual(stood)
+
+  // A larger box gives the plot more room, and no larger letters or lines; a smaller one takes it back.
+  const svg = rows.locator('svg')
+  const drawn = () =>
+    svg.evaluate((el: SVGSVGElement) => {
+      const room = el.parentElement!
+      const zoom = room.getBoundingClientRect().width / room.offsetWidth
+      return {
+        grown: Number((el.getScreenCTM()!.a / zoom).toFixed(1)),
+        wide: room.offsetWidth,
+        high: room.offsetHeight,
+      }
+    })
+  expect(await drawn()).toEqual({ grown: 1, wide: 292, high: 160 })
+  for (const [size, wide, high] of [
+    [[1000, 420], 970, 250],
+    [[330, 900], 300, 700],
+    [[330, 300], 300, 160],
+  ] as const) {
+    await page.request.patch(`/api/conversations/${id}/canvas`, {
+      headers: OWN,
+      data: { put: [{ id: 'loss', chart, size }] },
+    })
+    await expect.poll(drawn).toMatchObject({ grown: 1, wide })
+    const now = (await drawn()).high
+    if (high === 160) expect(now).toBe(160)
+    else expect(now).toBeGreaterThan(high)
+  }
 })
