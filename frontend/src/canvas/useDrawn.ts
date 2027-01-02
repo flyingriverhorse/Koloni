@@ -420,6 +420,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>
       save({ put: [{ ...one, id }], laid: laid(moved) }),
     add,
+    /** Whether a node of these was measured: only then is its place the one it stays at. */
+    hasSize: (node: string) => node.slice(DRAWN.length) in measured,
     from,
     changed,
     key,

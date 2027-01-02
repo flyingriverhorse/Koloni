@@ -968,7 +968,7 @@ export function CanvasView({
   useEffect(() => {
     const id = centre.current
     // (One that is drawn waits for its size: the place it gets beside the others rests on it.)
-    if (!id || !(isDrawn(id) ? sizes[id] : graph.nodes.some(n => n.id === id))) return
+    if (!id || !(isDrawn(id) ? drawings.hasSize(id) : graph.nodes.some(n => n.id === id))) return
     let tries = 0
     let frame = 0
     const go = () => {
