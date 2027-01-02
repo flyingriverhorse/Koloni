@@ -609,6 +609,8 @@ class RecordMixin:
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
+            if status == "failed":
+                self._wait_for_plan(cid, run_id)
             if status == "cancelled":  # (the user stopped it: nothing starts by itself)
                 self.leave_held(cid, run_id)
             else:

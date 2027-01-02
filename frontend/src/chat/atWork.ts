@@ -43,7 +43,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
   const agents = agentsAtWork(conv, run).length
-  if (!run && !agents) return waitLine(reportsWaiting(conv))
+  if (!run && !agents) return conv.planWait ? null : waitLine(reportsWaiting(conv))
   const waits = waitingCards(conv)
   if (!agents && !waits) return null
   return [
@@ -55,7 +55,8 @@ export function atWorkLine(conv: ConvState, spent: Spent | null): string | null 
     .join(' · ')
 }
 
-/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.2.0). */
+/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.2.0). (Those
+ *  that wait for a full plan are said under the newest turn, with their time: `GoOn`.) */
 const waitLine = (reports: number) =>
   reports ? `${counted(reports, 'report waits', 'reports wait')} for your next message` : null
 

@@ -64,7 +64,7 @@ plan reached its limit, the answer failed, or you pressed **Stop** on it. It als
 after the answer had ended and while an agent of it was at work. So does a "Not sent" message, once you press **Send**.
 
 - Write "go on". The Orchestrator is told why the work stopped and how its steps stood. It looks at what is already there, goes on
-  at the step where it stopped, and can open agents again. Nothing starts before you write.
+  at the step where it stopped, and can open agents again. Nothing starts before you write, but work that [a plan's limit](#when-the-plan-is-back) cut short.
 - With Plan first on, work you approved gets no new plan. If you ask for **something else**, the Orchestrator is told that your yes does not
   cover it and that it should say first what it would do. That is its judgement, not a lock: for a plan on a card write `/plan` and the job.
 - You can ask "where were we?" first and then write "go on": an answer that shows no steps of its own leaves the work as it was.
@@ -74,6 +74,27 @@ after the answer had ended and while an agent of it was at work. So does a "Not 
   at once. Where the Orchestrator had left them out, or had listed other steps since, and Plan first is on, it is told to write
   that plan again, less what is done, and you approve it once more.
 - It holds for work with a list of steps, or of a plan you approved. Where an approved plan had no list, one answer that ends well ends it.
+
+### When the Orchestrator's plan is used up { #when-the-plan-is-back }
+
+If the limit of the Orchestrator's own plan stops an answer, and its reset is known and at most 24 hours away, the work goes on by itself. The chat says
+when: "Claude Code's limit is reached. It goes on at 14:01.", with **Cancel** beside it.
+
+- That is a minute after the plan's own reset. In the minute that follows KOLONİ asks the plan again. With room, one answer goes on with the same work and the same steps, and over it stands
+  "Claude Code's plan is back". If the plan is still full, the line shows the new time. If the plan does not say, KOLONİ tries once.
+- **Go on with astra** goes on at once with another model: the first of your **Strongest** with room, or, where you ranked none, the default of a CLI on a plan. **More models** has the
+  others: three of each provider, by your ranking or else the strongest first, the rest behind "13 more of GitHub Copilot's". It becomes the chat's
+  model. A model you pay for by use, one whose plan only runs on credits, and a second account of the same CLI are never offered.
+- **Go on** stands there when nothing waits, for example after **Cancel** or a restart. If the plan is still full, it waits again.
+- These are presses, not words of yours: they give no leave for a push or a deletion.
+- The wait ends when you write, press **Cancel** or **Stop everything**, archive the chat or choose another model. Closing KOLONİ ends it too: nothing
+  starts by itself after a restart.
+- It starts nothing past your budget or the [token limit](#what-a-wake-costs). If an answer that started so meets the limit again before it did anything, the next one is yours to start.
+- The computer may fall asleep meanwhile. The work then goes on once it is awake.
+
+With no time known, or one further away, the chat names the day if it is known and shows the buttons.
+
+Reports that cannot wake an answer because that plan is full wait for the same time: "The reports that wait are read at 14:01.", with **Cancel**.
 
 ### With a CLI as the Orchestrator
 
@@ -197,9 +218,9 @@ Nothing counts them. What stops a chain is measured:
 !!! warning
     With no limit set, nothing but your provider's own limit stops a chain of woken answers.
 
-Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. The same
-holds while [a plan waits for your word](plan-first.md#in-words). Nothing
-wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
+Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Where only a plan
+is full and its time is known, the chat names [the time the reports are read](#when-the-plan-is-back) instead. Nothing wakes either while
+[a plan waits for your word](plan-first.md#in-words), while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
 [GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
 just before KOLONİ closed.
 

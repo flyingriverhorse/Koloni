@@ -93,9 +93,9 @@ def processes() -> Table:
             timeout=10,
             env={**os.environ, "LC_ALL": "C"},
         )
+        return _with_ended(from_ps(listed.stdout))
     except (OSError, subprocess.SubprocessError):
         return {}
-    return _with_ended(from_ps(listed.stdout))
 
 
 class AtWork:
