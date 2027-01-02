@@ -51,7 +51,7 @@ Most of what KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME
   week, or longer while an answer in the same chat names them.
 - `images/`: copies of the pictures agents looked at, those of your windows too, kept a week. Old screenshots and pictures
   are deleted only as a browser opens or a new picture comes: in a project you no longer use they stay.
-- the agents' worktrees and copies, and the project's rules, plans and Knowledge.
+- the agents' worktrees and copies, what they tried (`tries/`), and the project's rules, plans and Knowledge.
 
 [Folder layout](../reference/folders.md) lists each folder, those outside `runtime/` too.
 

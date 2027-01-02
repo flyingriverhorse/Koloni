@@ -33,7 +33,10 @@ nothing is pushed. KOLONİ says what it did, or why not, as you open the folder 
 
 - **Left out of that commit**: secrets by their name; a file that holds a secret KOLONİ knows, or something shaped like a key
   or a token; links; a repository inside; `.koloni/`; files over 50 MB. Where the folder has no `.gitignore`, also
-  `node_modules`, `.venv`, `dist`, `build` and the like. They are kept out by the repository's own `.git/info/exclude`, never by a change to your files.
+  `node_modules`, `.venv`, `dist`, `build` and the like. They are kept out by the repository's own `.git/info/exclude`.
+- **Your `.gitignore` gets one line**, `.koloni/`: KOLONİ's own folder stays out of git. The file is made where there is none, and is
+  part of the commit. It is left as it is where it already says something of that folder, or is a link. To share your
+  [rules, specs and plans](../reference/formats.md#the-folders-koloni), take the line out.
 - **Data goes in**, such as a `dump.sql`.
 - **A project you opened before 0.2.0** gets nothing by itself. Its Project page, and the window **Changes** opens, offer **Make
   this a git repository**.
@@ -89,7 +92,8 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
 
 ??? note "More on the lists and the lines"
 
-    - **What is listed.** Of `.koloni/`, only what is the project's: `rules.md`, `specs/` and `plans/`, say. KOLONİ's own folders in it are not. An
+    - **What is listed.** Of `.koloni/`, only what is the project's: `rules.md`, `specs/` and `plans/`, say, and nothing where your
+      `.gitignore` leaves that folder out. KOLONİ's own folders in it are not. An
       agent's temporary files elsewhere in the project are listed as any new file: add a `.gitignore` line if you want
       them out.
     - **When git is read.** When you open either place, after each press, when an answer ends and when you come back to the page. **Read

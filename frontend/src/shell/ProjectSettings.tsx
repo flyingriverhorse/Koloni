@@ -15,7 +15,7 @@ export interface ProjectSettingsValues {
 export const LANGUAGES = ['Auto', 'English', 'Türkçe', 'Deutsch', 'Español', 'Français', 'Italiano', 'Português']
 
 /** Said once, by the save that put the rules into the folder’s .koloni/ (slice 86c). */
-export const KEPT_IN_FOLDER = 'Saved in .koloni/ in this folder (kept in git)'
+export const KEPT_IN_FOLDER = 'Saved in .koloni/ in this folder'
 
 /** Under a section's Save, once it is saved and not changed since: that it is. */
 export const savedSaid = (saved: boolean) => (saved ? 'Saved' : '')

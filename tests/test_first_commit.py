@@ -107,14 +107,14 @@ def test_a_plain_folder_becomes_a_repository_with_one_commit_of_its_files_by_kol
     # test's own git commands below (`git status` writes the index: its hook would run).
     assert sorted(os.listdir(hostile["marks"])) == []
     assert run(folder, "rev-list", "--count", "HEAD") == "1"
-    assert tracked(folder) == ["a.txt", "c.md", "src/b.py"]
+    assert tracked(folder) == [".gitignore", "a.txt", "c.md", "src/b.py"]
     assert run(folder, "status", "--porcelain") == ""
     assert run(folder, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%s|%G?") == (
         "KOLONİ <koloni@localhost>|KOLONİ <koloni@localhost>|KOLONİ: this folder's first commit|N"
     )
     assert said == (
-        "KOLONİ made this folder a git repository and committed 3 files as its first commit "
-        f"({sha(folder)})."
+        "KOLONİ made this folder a git repository and committed 4 files as its first commit "
+        f"({sha(folder)}).{git.OWN_IGNORED}"
     )
     # (and their settings are as they were)
     assert not (folder / ".git" / "hooks" / "pre-commit").exists()  # (no template copied in)
@@ -155,9 +155,9 @@ def test_a_secret_is_left_untracked_and_said_and_a_file_holding_one_is_not_named
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["main.py"]
+    assert tracked(folder) == [".gitignore", "main.py"]
     assert said is not None
-    assert said.endswith(
+    assert said.removesuffix(git.OWN_IGNORED).endswith(
         "; left untracked: .env, credentials.json, keys/id_rsa (a secret by its name; kept out in "
         ".git/info/exclude); 2 files holding a secret KOLONİ knows, or named with one: not named."
     ), said
@@ -170,8 +170,9 @@ def test_a_secret_is_left_untracked_and_said_and_a_file_holding_one_is_not_named
         "?? settings.py",
         "?? wide.txt",
     ]
-    # Never an object of theirs in the git folder either: the commit, its tree and main.py's.
-    assert len(run(folder, "cat-file", "--batch-all-objects", "--batch-check").splitlines()) == 3
+    # Never an object of theirs in the git folder either: the commit, its tree, .gitignore's
+    # and main.py's.
+    assert len(run(folder, "cat-file", "--batch-all-objects", "--batch-check").splitlines()) == 4
 
 
 def test_a_secret_by_its_name_in_an_installed_folder_is_left_out_too(tmp_path, hostile):
@@ -195,7 +196,7 @@ def test_a_secret_by_its_name_in_an_installed_folder_is_left_out_too(tmp_path, h
     first(plain, hostile)
 
     assert tracked(kept) == [".gitignore", "node_modules/pkg/i.js"]
-    assert tracked(plain) == ["env/Lib/site-packages/a.py", "main.py"]
+    assert tracked(plain) == [".gitignore", "env/Lib/site-packages/a.py", "main.py"]
 
 
 def test_kolonis_own_folder_is_left_untracked_and_said(tmp_path, hostile):
@@ -206,9 +207,119 @@ def test_kolonis_own_folder_is_left_untracked_and_said(tmp_path, hostile):
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["a.txt"]
-    assert said and ".koloni/ (KOLONİ's own folder" in said
-    assert "/.koloni/worktrees/" in (folder / ".git" / "info" / "exclude").read_text("utf-8")
+    assert tracked(folder) == [".gitignore", "a.txt"]
+    assert said and said.endswith(f"({sha(folder)}).{git.OWN_IGNORED}")
+    assert run(folder, "status", "--porcelain") == ""
+    exclude = (folder / ".git" / "info" / "exclude").read_text("utf-8").splitlines()
+    assert "/.koloni/worktrees/" in exclude and "/.koloni/tries/" in exclude
+    # (The line taken out, rules.md is git's to take: nothing else keeps it out.)
+    assert "/.koloni" not in exclude
+    (folder / ".gitignore").write_text("")
+    run(folder, "add", "-A")
+    assert ".koloni/rules.md" in tracked(folder)
+
+
+@pytest.mark.parametrize(
+    ("had", "then"),
+    [
+        (b"*.log\n", b"*.log\n.koloni/\n"),
+        (b"*.log\r\nout/\r\n", b"*.log\r\nout/\r\n.koloni/\r\n"),
+        (b"*.log", b"*.log\n.koloni/"),
+        (b"*.log\r\nout/", b"*.log\r\nout/\r\n.koloni/"),
+        (b"", b".koloni/\n"),
+        # (a part of it alone, or a list of what is kept: the folder is not out yet)
+        (b".koloni/tmp/\n", b".koloni/tmp/\n.koloni/\n"),
+        (b"*\n!*/\n!.gitignore\n!*.txt\n", b"*\n!*/\n!.gitignore\n!*.txt\n.koloni/\n"),
+        # (the user's own word on it stands)
+        (b".koloni/\n", b".koloni/\n"),
+        (b"/.koloni\n", b"/.koloni\n"),
+        (b".*\n!.gitignore\n", b".*\n!.gitignore\n"),
+        (b".koloni/*\n!.koloni/rules.md\n", b".koloni/*\n!.koloni/rules.md\n"),
+        (b"*.log\n!.koloni/\n", b"*.log\n!.koloni/\n"),
+    ],
+)
+@pytest.mark.parametrize("there", [False, True])
+def test_a_gitignore_gets_kolonis_folder_as_one_more_line(tmp_path, hostile, had, then, there):
+    folder = made(tmp_path / "folder", {"a.txt": "a\n"})
+    (folder / ".gitignore").write_bytes(had)
+    if there:
+        made(folder, {".koloni/rules.md": "mine\n"})
+
+    said = first(folder, hostile)
+
+    assert (folder / ".gitignore").read_bytes() == then
+    assert tracked(folder) == [".gitignore", "a.txt"]
+    shown = subprocess.run(["git", "show", "HEAD:.gitignore"], cwd=folder, capture_output=True)
+    assert shown.stdout == then
+    assert run(folder, "diff", "HEAD", "--name-only") == ""
+    assert said and said.endswith(git.OWN_IGNORED) == (had != then), said
+
+
+def test_a_gitignore_that_keeps_the_dependencies_in_still_does(tmp_path, hostile):
+    """Whether there is a .gitignore is asked before KOLONİ's line is in it."""
+    kept = made(tmp_path / "kept", {".gitignore": "", "node_modules/a.js": "x\n"})
+    plain = made(tmp_path / "plain", {"node_modules/a.js": "x\n"})
+
+    first(kept, hostile)
+    first(plain, hostile)
+
+    assert tracked(kept) == [".gitignore", "node_modules/a.js"]
+    assert tracked(plain) == [".gitignore"]
+
+
+@pytest.mark.parametrize("how", ["link", "dangling", "hard link", "folder", "token", "utf-16"])
+def test_a_gitignore_koloni_cannot_add_to_is_left_as_it_is(tmp_path, hostile, how):
+    folder = made(tmp_path / "folder", {"a.txt": "a\n", ".koloni/rules.md": "mine\n"})
+    at, elsewhere = folder / ".gitignore", tmp_path / "elsewhere"
+    elsewhere.write_bytes(b"*.log\n")
+    if how in ("link", "dangling"):
+        try:
+            at.symlink_to(elsewhere if how == "link" else tmp_path / "nowhere")
+        except OSError:
+            pytest.skip("no right to make a link here")
+    elif how == "hard link":
+        os.link(elsewhere, at)
+    elif how == "folder":
+        at.mkdir()
+    elif how == "token":
+        at.write_bytes(b"# ghp_" + b"a1B2c3D4e5" * 4 + b"\n")
+    else:
+        at.write_bytes("*.log\n".encode("utf-16"))
+    was = at.read_bytes() if how in ("token", "utf-16") else None
+
+    said = first(folder, hostile)
+
+    assert said and git.OWN_IGNORED not in said and ".koloni/ (KOLONİ's own folder" in said, said
+    assert elsewhere.read_bytes() == b"*.log\n" and not (tmp_path / "nowhere").exists()
+    assert was is None or at.read_bytes() == was
+    assert "a.txt" in tracked(folder) and ".koloni/rules.md" not in tracked(folder)
+
+
+def test_a_gitignore_changed_since_it_was_read_is_left_to_the_user(tmp_path, hostile, monkeypatch):
+    folder = made(tmp_path / "folder", {".gitignore": "*.log\n"})
+    scanned = git._first_scanned
+
+    def then_changed(*args, **more):
+        found = scanned(*args, **more)
+        (folder / ".gitignore").write_bytes(b"*.tmp\n")
+        return found
+
+    monkeypatch.setattr(git, "_first_scanned", then_changed)
+
+    first(folder, hostile)
+
+    assert (folder / ".gitignore").read_bytes() == b"*.tmp\n"
+    assert run(folder, "show", "HEAD:.gitignore") == "*.log"
+
+
+def test_a_folder_refused_gets_no_gitignore(tmp_path, hostile, monkeypatch):
+    folder = made(tmp_path / "folder", {"a.txt": "a\n"})
+    monkeypatch.setattr(git, "_first_owned", lambda project: False)
+
+    with pytest.raises(git.Refused):
+        first(folder, hostile)
+
+    assert sorted(os.listdir(folder)) == ["a.txt"]
 
 
 def test_dependencies_and_build_output_with_no_gitignore_go_to_the_exclude_file_only(
@@ -227,12 +338,12 @@ def test_dependencies_and_build_output_with_no_gitignore_go_to_the_exclude_file_
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["main.py"]
+    assert tracked(folder) == [".gitignore", "main.py"]
     assert run(folder, "status", "--porcelain") == ""
-    assert not (folder / ".gitignore").exists()
+    assert (folder / ".gitignore").read_bytes() == b".koloni/\n"
     exclude = (folder / ".git" / "info" / "exclude").read_text(encoding="utf-8")
     assert "node_modules/\n" in exclude and "dist/\n" in exclude
-    assert said and said.endswith(
+    assert said and said.removesuffix(git.OWN_IGNORED).endswith(
         "; left untracked: dist/, node_modules/, src/__pycache__/ and 1 more (dependencies or build "
         "output; kept out in .git/info/exclude)."
     ), said
@@ -244,7 +355,7 @@ def test_a_file_over_the_bound_is_left_untracked(tmp_path, hostile, monkeypatch)
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["small.txt"]
+    assert tracked(folder) == [".gitignore", "small.txt"]
     assert said and "big.bin (over 50 MB; kept out in .git/info/exclude)" in said
     assert run(folder, "status", "--porcelain") == ""
 
@@ -263,21 +374,21 @@ def test_a_link_is_left_untracked(tmp_path, hostile):
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["a.txt"]
+    assert tracked(folder) == [".gitignore", "a.txt"]
     assert said and "out (a link, or in one" in said
     assert not (outside / ".git").exists()
 
 
-def test_an_empty_folder_gets_an_empty_first_commit(tmp_path, hostile):
+def test_an_empty_folder_gets_a_first_commit_of_its_gitignore_alone(tmp_path, hostile):
     folder = made(tmp_path / "folder", {})
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == []
+    assert tracked(folder) == [".gitignore"]
     assert run(folder, "rev-list", "--count", "HEAD") == "1"
     assert said == (
-        "KOLONİ made this folder a git repository and committed 0 files as its first commit "
-        f"({sha(folder)})."
+        "KOLONİ made this folder a git repository and committed 1 file as its first commit "
+        f"({sha(folder)}).{git.OWN_IGNORED}"
     )
 
 
@@ -373,9 +484,9 @@ def test_adding_a_folder_makes_it_a_repository_and_the_answer_says_so(
     client, project = added(make_client, folder)
 
     assert project["git_start"] == (
-        "KOLONİ made this folder a git repository and committed 1 file as its first commit "
+        "KOLONİ made this folder a git repository and committed 2 files as its first commit "
         f"({sha(folder)}); left untracked: .env (a secret by its name; kept out in "
-        ".git/info/exclude)."
+        f".git/info/exclude).{git.OWN_IGNORED}"
     )
     assert client.get(f"/api/projects/{project['id']}").json()["git_start"] == project["git_start"]
     offered = client.get(f"/api/projects/{project['id']}/git-start").json()
@@ -418,9 +529,9 @@ def test_a_project_of_before_is_left_at_the_start_and_made_one_by_the_button(
     answer = client.post(at)
     assert answer.status_code == 200, answer.text
     assert answer.json()["git_start"].startswith(
-        "KOLONİ made this folder a git repository and committed 1 file"
+        "KOLONİ made this folder a git repository and committed 2 files"
     )
-    assert tracked(folder) == ["a.txt"]
+    assert tracked(folder) == [".gitignore", "a.txt"]
     assert client.get(at).json() == {"offered": False, "why_not": None}
     # (Only from the app's own page.)
     assert client.post(at, headers={"Origin": "http://evil.example"}).status_code == 403
@@ -532,7 +643,10 @@ def test_a_file_shaped_like_a_key_or_a_token_is_left_untracked_and_named(tmp_pat
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["docker-compose.yml", "dump.sql", "main.py", "passwords.txt"]
+    assert tracked(folder) == [
+        ".gitignore",
+        *("docker-compose.yml", "dump.sql", "main.py", "passwords.txt"),
+    ]
     assert (
         said
         and (
@@ -561,7 +675,7 @@ def test_what_is_committed_is_the_bytes_that_were_read(tmp_path, hostile, monkey
     said = first(folder, hostile)
 
     assert said and said.startswith(
-        "KOLONİ made this folder a git repository and committed 2 files"
+        "KOLONİ made this folder a git repository and committed 3 files"
     )
     assert run(folder, "show", "HEAD:a.txt") == "a-1"
     assert run(folder, "show", "HEAD:b.txt") == "b"
@@ -672,7 +786,7 @@ def test_the_button_waits_only_for_a_running_turn(make_client, tmp_path, hostile
         session.get_one(Run, turn_id).status = "completed"
         session.commit()
     assert client.post(at).status_code == 200
-    assert tracked(folder) == ["a.txt"]
+    assert tracked(folder) == [".gitignore", "a.txt"]
 
 
 def test_a_name_with_a_known_secret_is_counted_never_named(tmp_path, hostile, monkeypatch):
@@ -683,7 +797,8 @@ def test_a_name_with_a_known_secret_is_counted_never_named(tmp_path, hostile, mo
     said = first(folder, hostile)
 
     assert said and token not in said
-    assert said.endswith("1 file holding a secret KOLONİ knows, or named with one: not named.")
+    held = "1 file holding a secret KOLONİ knows, or named with one: not named."
+    assert said.endswith(held + git.OWN_IGNORED)
     assert token not in (folder / ".git" / "info" / "exclude").read_text("utf-8")
     assert run(folder, "status", "--porcelain") == f"?? notes-{token}.pem"
 
@@ -696,7 +811,7 @@ def test_a_name_with_a_line_break_writes_no_line_to_the_exclude_file(tmp_path, h
 
     assert said and "x src.pem (a secret by its name" in said and said.isprintable()
     assert "src" not in (folder / ".git" / "info" / "exclude").read_text("utf-8")
-    assert tracked(folder) == ["a.txt"]
+    assert tracked(folder) == [".gitignore", "a.txt"]
     assert run(folder, "status", "--porcelain") == '?? "x\\nsrc.pem"'
 
 

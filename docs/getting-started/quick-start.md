@@ -125,7 +125,7 @@ and where: "make a folder called shop on my desktop and build a small page in it
 ??? note "If the folder is not a git repository yet"
 
     KOLONİ makes it one, so that each agent can work on a branch of its own: it runs `git init` and commits your files
-    as the first commit, under KOLONİ's name. Left out are secrets (by name, by what KOLONİ knows, or shaped like a key),
+    as the first commit, under KOLONİ's name. It puts the line `.koloni/`, its own folder, into your `.gitignore`. Left out are secrets (by name, by what KOLONİ knows, or shaped like a key),
     links, `.koloni/`, files over 50 MB and, where there is no `.gitignore`, dependency and build folders. A line at the
     top of the page says what was committed and what was not, or why nothing was; the Project page's **Tests and git**
     keeps saying it. Nothing is pushed.

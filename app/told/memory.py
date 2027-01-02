@@ -19,8 +19,8 @@ RULES_HEAD = "The user's standing rules for this project, written by the user:"
 # (Not "written by the user": a pull may have brought them, from whoever wrote them - and as
 # one quoted string, so that no heading in the file passes for the user's.)
 FOLDER_RULES_HEAD = (
-    "The standing rules for this project, from its .koloni/rules.md (kept in git), the file's "
-    "text as one quoted string:"
+    "The standing rules for this project, from its .koloni/rules.md, the file's text "
+    "as one quoted string:"
 )
 
 # --- Notes, and what was learned ------------------------------------------------------------------

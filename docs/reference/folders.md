@@ -67,8 +67,8 @@ there ([Data and privacy](../security/privacy.md#your-own-cli-history)).
 
 ## In your project
 
-KOLONİ's own files are under `.koloni/` ([what is in it](formats.md#the-folders-koloni)). KOLONİ never changes your
-project's own `.gitignore`.
+KOLONİ's own files are under `.koloni/` ([what is in it](formats.md#the-folders-koloni)). Where KOLONİ makes
+the folder a git repository, it puts the line `.koloni/` into your `.gitignore`. It never changes that file otherwise.
 
 ## What an export holds
 

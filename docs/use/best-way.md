@@ -144,6 +144,8 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
   finished says so first, and that you can throw it away. The card of one that never finished does not.
 - **Throw it away** on a card deletes the branch too. What the Orchestrator throws away keeps its branch.
   Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.
+- **To look at one without bringing it back**, open `.koloni/tries/` in the [Workspace](workspace.md): the files of each way the
+  Orchestrator threw away are there, in a folder by the chat's title and the branch's name. They are out of git, and yours to delete.
 
 The Orchestrator is told to throw them away; KOLONİ itself throws none away. The Canvas and the chat go on showing what was measured of
 each, and the Canvas says of one not taken that it still waits on its card.

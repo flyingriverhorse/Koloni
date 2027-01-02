@@ -21,6 +21,18 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+
+- **Agents**: what an agent tried on the way to a result stays in your project, in `.koloni/tries/`: a folder for the job, in it one for each way with its files and its result, and a short `README.md` that says which was chosen, and the scores. The chosen one is in the project itself. The ways of **Best way** the Orchestrator throws away are kept there too. None of it goes into git ([docs](docs/reference/formats.md#the-folders-koloni)).
+
+### Changed
+
+- **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](docs/use/source-control.md#a-folder-with-no-git)).
+
+### Fixed
+
+- **Source control**: a folder that held a `.koloni/` before KOLONİ made it a git repository had that folder shut out of git for good, in `.git/info/exclude`, and was told that it was a repository of its own.
+
 ## [0.2.5] - 2027-01-02
 
 ### Added
