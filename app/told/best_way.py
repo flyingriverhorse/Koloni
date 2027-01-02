@@ -94,10 +94,11 @@ ONE_ENDED = (
     "{change}. Of the ways of the user's best way (/best) these ended: {ended}; still at work: "
     "{working}. Open no more now, and take one in only once the round is over. Decide now whether "
     "to wait for the rest, and say in one sentence which and why. Where it is a matter of taste, "
-    "or the user wants all of them or said how many, wait: end your answer, and the next that ends "
-    "starts you again. Where what you look for can be checked and one that ended meets it, more "
-    "ways add little: stop each of the rest with stop_agent - what it did is kept, and the last "
-    "stop's answer brings KOLONİ's facts on the round and how to go on"
+    "or the user asked to wait for all (a number only says how many to open), wait: end your "
+    "answer, and the next that ends starts you again. Where what you look for can be checked and "
+    "one that ended meets it, more ways add little: stop each of the rest with stop_agent - what "
+    "it did is kept, and the last stop's answer brings KOLONİ's facts on the round and how to go "
+    "on"
 )
 
 # --- To the Orchestrator: after a round -----------------------------------------------------------

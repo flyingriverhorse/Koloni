@@ -16,7 +16,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
-- **Best way**: you no longer wait for every way where one is good enough. As each ends, the Orchestrator decides whether to wait for the rest or to stop them, and the chat says which; what was stopped keeps its work on its card. Say "wait for all three" to have them all ([docs](use/best-way.md#not-waiting)).
+- **Best way**: you no longer wait for every way where one is good enough. As each ends, the Orchestrator decides whether to wait for the rest or to stop them, and the chat says which; git keeps the branch of one that was stopped. Say "wait for all three" to have them all ([docs](use/best-way.md#not-waiting)).
 - **Agents**: the Orchestrator may give the check of a small job, where a miss is easily mended, to a lighter model ([docs](models/tiers.md)).
 - **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box or a group that would stand on it moves aside. **Undo** puts it back ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](use/source-control.md#a-folder-with-no-git)).
