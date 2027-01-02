@@ -17,7 +17,7 @@ from app import judge
 from app import memory as kept
 from app.db.models import Memory, Message, Project, Run, UserPreferences, now
 from app.db.turn_models import Flag
-from app.db.work_words import sent_into_work
+from app.db.work_words import sent_into_work, users_word
 from app.judge import masking
 from app.told.memory import NOTED_HEAD, PREFERENCES_HEAD, SAID_HEAD
 from app.workspace import koloni
@@ -138,7 +138,7 @@ def pasted(session: Session, run_id: str, message: str, sentence: str) -> bool:
             Message.run_id == run_id,
             Message.role == "user",
             Message.agent_id.is_(None),
-            func.coalesce(Message.typed, Message.content) == message,
+            users_word() == message,
         )
         .limit(1)
     )
@@ -157,7 +157,7 @@ def users_own(session: Session, run_id: str) -> list[str]:
     theirs)."""
     return list(
         session.scalars(
-            select(func.coalesce(Message.typed, Message.content))
+            select(users_word())
             .join(Run, Run.id == Message.run_id)
             .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
             .where(or_(Run.by_user, sent_into_work()))

@@ -31,6 +31,20 @@ class BestWish(BaseModel):
     most: int | None = Field(None, ge=2, le=5, strict=True)
 
 
+# Pixels of the Canvas, no further than it goes (`canvas.FARTHEST`); no NaN, no infinity.
+Pixels = Annotated[float, Field(ge=-1_000_000, le=1_000_000, allow_inf_nan=False)]
+
+
+class DrawnBox(BaseModel):
+    """A thing of the chat's Canvas that is sent with a message: which one, and where it stands as
+    the page draws it. What it says is on the server's record. Unknown fields are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(max_length=40)
+    at: tuple[Pixels, Pixels]
+    size: tuple[Pixels, Pixels]
+
+
 class MessageIn(BaseModel):
     """A message the user sends to a chat: its `content` (empty only with attachments) and,
     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
@@ -70,6 +84,9 @@ class MessageIn(BaseModel):
     # ...before anything of an answer to what they said last was read to them: this answer is
     # to cover both.
     goes_on: bool = False
+    # Sent from the Canvas ("Do this"): what was drawn, which KOLONİ writes the message from;
+    # `content` is then only what the user typed beside it, "" for nothing (`app.canvas_sent`).
+    drawing: list[DrawnBox] | None = Field(None, max_length=200)  # canvas.MOST_THINGS
 
 
 class PostMessageOut(BaseModel):

@@ -90,6 +90,10 @@ NOT_STARTED = (
 WORDS_MOST = 200  # (characters of their message, and of each other, in that line)
 NONE_WAITS = "no plan of yours waits: the user decided on it on its card, or wrote again since"
 NOT_SEEN = "the user wrote this message before your plan was on its card"
+NOT_THEIR_YES = (
+    "the user typed nothing in this message, and what stands in a drawing or what KOLONİ wrote for "
+    "them is no yes to a plan. Ask them, or leave it to Approve on its card"
+)
 ENDING = "this answer is over or being stopped"
 # Said after an answer whose start_plan's work never began (`chain.work_let_go`): that call's own
 # result, which stays in the history, says that it starts.
@@ -248,7 +252,15 @@ class PlanningMixin:
             if (run := self._users_plan_turn(session, ctx)) is None:
                 raise ToolError(NOT_ASKED.format(tool="start_plan"))
 
+            typed = typed_of(session, run.id)
             left: list[Run] = []  # (the turn the plan waited on)
+            asked = session.scalar(
+                select(Question)
+                .where(Question.run_id == run.id, Question.status == "answered")
+                .where(Question.answer.is_not(None), Question.lead_why.is_(None))
+                .order_by(Question.answered_at.desc())
+                .limit(1)
+            )
 
             def put() -> None:
                 if self._answer_ends(ctx):
@@ -269,6 +281,8 @@ class PlanningMixin:
                 # reads a plan that fast.
                 if not wrote or not wrote.ended_at or said.created_at < wrote.ended_at:
                     raise ToolError(NOT_STARTED.format(why=NOT_SEEN))
+                if not typed.strip() and not asked:
+                    raise ToolError(NOT_STARTED.format(why=NOT_THEIR_YES))
                 was = (before.plan or {})["text"].strip()
                 changed = (plan or "").strip() not in ("", was)
                 self._plan_moved(before, run, by_message=said.id, changed=changed)
@@ -278,14 +292,7 @@ class PlanningMixin:
                 work = await approved(self, session, run.id, PlanApproveIn(text=plan), put)
             except HTTPException as no:
                 raise ToolError(NOT_STARTED.format(why=no.detail)) from None
-            words = _said(typed_of(session, run.id))
-            asked = session.scalar(
-                select(Question)
-                .where(Question.run_id == run.id, Question.status == "answered")
-                .where(Question.answer.is_not(None), Question.lead_why.is_(None))
-                .order_by(Question.answered_at.desc())
-                .limit(1)
-            )
+            words = _said(typed)
             if asked:  # (which of the two was the yes is the model's reading: both are shown)
                 answer, question = _said(asked.answer), _said(asked.question)
                 words = ANSWERED.format(words=words, answer=answer, question=question)
