@@ -44,8 +44,8 @@ test('a call being written is said by the name it has so far', () => {
   const page = { tool: 'claude__Write', arguments: '{"file_path":"nobet.html"}' }
   expect([written(page), written({ ...page, lines: 1 }), written({ ...page, lines: 120 })]).toEqual([
     'Writes nobet.html',
-    'Writes nobet.html, 1 line so far',
-    'Writes nobet.html, 120 lines so far',
+    'Writes nobet.html, 1 line',
+    'Writes nobet.html, 120 lines',
   ])
   expect(written({ tool: 'claude__Bash', arguments: '{}' })).toBe('Writes a command')
   expect(written({ tool: 'claude__Bash', arguments: '{"description":"Count rows"}' })).toBe(

@@ -1,6 +1,8 @@
 import { Stop } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
+import { begun } from '../agents/liveLine'
 import { LiveFacts } from '../agents/LiveFacts'
+import { useNow } from '../agents/useNow'
 import { answeredOf, leadHealth, missingOf, showFirstSteps } from '../shell/firstRun'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -62,12 +64,16 @@ export function ComposerStatus({ conv, opening = false, compact, running, onStop
   )
 }
 
+function Now({ what, since }: { what: string; since: string | null }) {
+  return <b className="composer-status-what">{begun(what, useNow(1000), since)}</b>
+}
+
 /** The line's words: where the line is too narrow its facts go first, the last first, and only then is what it does cut. */
 function Said({ status, ready, missing }: { status: ChatStatus; ready: boolean; missing: string | null }) {
   if (status.tone === 'running')
     return (
       <>
-        <b className="composer-status-what">{status.what}</b>
+        <Now what={status.what} since={status.since} />
         <LiveFacts since={status.since} wrote={status.wrote} kind={status.kind} />
       </>
     )

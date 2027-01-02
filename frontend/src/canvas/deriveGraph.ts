@@ -19,7 +19,7 @@ import { firstLine } from '../chat/chatLine'
 import { handOns, onTheWay } from './handOns'
 import { outputCards } from './outputs'
 import { WAITS_FOR_MODEL, liveKind } from '../agents/liveLine'
-import { beingWritten, hasBegun, toolNow } from './doingNow'
+import { beingWritten, didBefore, hasBegun, toolNow } from './doingNow'
 import { type SharedData, sharedColumn } from './sharedColumn'
 import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
@@ -114,6 +114,8 @@ export interface AgentData extends GroupData {
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
+  /** At work: the last things it got done (`didBefore`). */
+  before?: string | null
 }
 
 /** What an agent's look found: how it stands, by its mark and on a short line, and each of them in `detail`. */
@@ -660,6 +662,7 @@ function agentNodes(
     status,
     failure: agent.failure,
     activity: activityOf(agent, run, state),
+    before: status === 'running' ? didBefore(agent, state) : null,
     left: leftOf(agent, run, status, state),
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),

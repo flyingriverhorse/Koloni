@@ -9,7 +9,7 @@ import {
   Panel,
   Position,
 } from '@xyflow/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import type { CanvasThing } from '../api/types'
 import { Markdown } from '../chat/Markdown'
 import { ADD, type Shown, type useDrawn } from './useDrawn'
@@ -169,9 +169,15 @@ export const AddNote = ({ chat, onAdd }: { chat: object | null; onAdd: () => voi
     </ControlButton>
   )
 
-const SHOWN: [Shown, string, string][] = [
+const SHOWN: [Shown, ReactNode, string][] = [
   ['both', 'Everything', 'Shows the agents’ work and all that was drawn.'],
-  ['work', 'Agents at work', 'Shows only the steps and the agents, and what each does now.'],
+  [
+    'work',
+    <span>
+      Agents <span className="drawn-show">at work</span>
+    </span>,
+    'Shows only the steps and the agents, and what each does now.',
+  ],
   ['drawings', 'Drawings', 'Shows only what the Orchestrator and you drew: notes, charts and groups.'],
 ]
 

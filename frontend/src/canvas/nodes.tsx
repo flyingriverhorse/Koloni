@@ -352,7 +352,7 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   // Provider and model; nothing with neither on record.
   const where = ranOn(data.provider, knownModel(data.modelId) && data.modelId, data.modelFrom)
   const said = statusWords(data)
-  const did = didOf(data).join(' · ')
+  const did = data.before ? `before: ${data.before}` : didOf(data).join(' · ')
   return (
     <div className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}`}>
       <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} />

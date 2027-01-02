@@ -628,14 +628,22 @@ button.shared-row:hover,
   gap: 8px;
 }
 
-.drawn-show {
-  font-size: var(--text-note);
+.drawn-switch {
+  white-space: nowrap;
 }
 
 /* (Its buttons need the room, and name themselves.) */
-@media (max-width: 560px) {
+@media (max-width: 900px) {
   .drawn-show {
     display: none;
+  }
+
+  .drawn-bar {
+    gap: 4px;
+  }
+
+  .drawn-bar .ag-pill {
+    padding-inline: 7px;
   }
 }
 
@@ -2204,7 +2212,7 @@ button.plan-step:hover {
 
 /* (Its name is read whole: the model gives way.) */
 .step-agent:not(.way) .step-model {
-  flex: 0 1000 auto;
+  flex: 0 100000 auto;
 }
 
 .step-before {

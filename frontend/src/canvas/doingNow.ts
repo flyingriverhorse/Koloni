@@ -190,7 +190,7 @@ export function beingWritten({ does, tool, origin, arguments: given = '{}', line
     return `Writes a command${typeof about === 'string' ? `: ${about}` : ''}`
   }
   const said = saidOf(call, false)
-  return said && lines ? `${said}, ${lines} ${lines === 1 ? 'line' : 'lines'} so far` : said
+  return said && lines ? `${said}, ${lines} ${lines === 1 ? 'line' : 'lines'}` : said
 }
 const SAYS = { thinks: 'Thinks', says: 'Writes its answer' }
 const COMMANDS = new Set(['Bash', 'PowerShell', 'Monitor'])

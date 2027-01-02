@@ -14,6 +14,15 @@ const fake = path.join(REPO_ROOT, 'tests', 'fake_claude_native_cli.py')
 const lowContrast = async (page: Page, selector: string) =>
   (await page.locator(selector).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 
+const piece = (event: object) => ({ emit: { type: 'stream_event', event, parent_tool_use_id: null } })
+const more = (partial_json: string) =>
+  piece({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json } })
+/** A call being written, as the pieces Claude Code streams of it (`--include-partial-messages`). */
+const written = (name: string, ...json: string[]) => [
+  piece({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 't', name, input: {} } }),
+  ...json.map(more),
+]
+
 async function removeIt(request: APIRequestContext) {
   for (const provider of (await (await request.get('/api/providers')).json()) as { id: string; name: string }[])
     if (provider.name === NAME) await request.delete(`/api/providers/${provider.id}`, { headers: OWN })
@@ -34,7 +43,20 @@ for (const theme of ['light', 'dark'] as const) {
       JSON.stringify({
         record: path.join(E2E_ROOT, 'live-claude-record.json'),
         context: { totalTokens: 34000, maxTokens: 200000, rawMaxTokens: 200000, percentage: 17 },
-        script: [{ say: 'Looking at hello.py.' }, { sleep: 8 }, { say: 'It prints hi.' }],
+        script: [
+          { say: 'Looking at hello.py.' },
+          // It writes a long file: its stream says so piece by piece, long before the call itself comes.
+          ...written(
+            'Write',
+            '{"file_path": "C:/shop/opening-hours.html", "content": "',
+            '<li>Monday</li>\\n'.repeat(30),
+          ),
+          { sleep: 1 },
+          more('<li>Tuesday</li>\\n'.repeat(10)),
+          { sleep: 8 },
+          piece({ type: 'content_block_stop', index: 0 }),
+          { say: 'It prints hi.' },
+        ],
       }),
     )
     if (process.platform === 'win32')
@@ -61,6 +83,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Send', exact: true }).click()
 
     const node = page.locator('.react-flow__node-agent')
+    await expect(node).toContainText('Writes opening-hours.html, 40 lines', { timeout: 15_000 })
+    await expect(node).not.toContainText('Monday')
     // (How full its context is, its window says under Details: its node is three lines - the user's, 5 Nov. Opened from
     // its node while it works: none opens by itself.)
     await node.locator('.node-title').click()
