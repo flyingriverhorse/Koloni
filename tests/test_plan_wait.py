@@ -144,13 +144,15 @@ def test_the_cut_work_goes_on_once_when_the_plan_is_back(plan, monkeypatch):
     assert at - resets == plan_wait.AFTER  # (the time said is when it is looked at, not the reset)
     one.look()
     assert len(one.runs()) == 1  # (not yet)
+    keeps = one.client.app.state.awake.at_work
+    assert keeps() and not one.client.app.state.runner.busy()  # (the computer stays awake for it)
     one.used = 3
     one.look(2.2, monkeypatch)
     one.look(2.3, monkeypatch)
     settled(one.client, one.cid)
     assert one.runs() == [("failed", False), ("completed", True)]
     snap = one.snap()
-    assert snap["plan_wait"] is None
+    assert snap["plan_wait"] is None and not keeps()
     assert snap["runs"][1]["woken_by"] == one.run_id
     assert "Codex's plan is back, so the work goes on." in one.lines()
     given = str(one.model.calls[-1])
@@ -295,7 +297,10 @@ def test_what_ends_the_wait(plan, how, monkeypatch):
     assert one.wait() is not None
     one.used = 3
     if how == "cancel":
+        stays_up = one.client.app.state.runner.stays_up
+        assert stays_up() is True
         assert one.client.delete(one.url).status_code == 204
+        assert stays_up() is False  # (this computer may sleep again)
     elif how == "message":
         said = {"content": "how far is it?"}
         one.client.post(f"/api/conversations/{one.cid}/messages", json=said)

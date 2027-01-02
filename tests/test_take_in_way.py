@@ -1381,9 +1381,9 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     # (G72: the way out for the user last - a model obeys the last order alone)
     way_out = (
         "Else the user can push them first, or press Open pull request on its card, which shows "
-        "its files. Nothing was done with it: it waits on its card, where the user's click wakes "
-        "nobody - say why and what can be done next: by you where its reason says so, else by the "
-        "user, who writes to you after it where work is left."
+        "its files. Nothing was done with it: it waits on its card, where the user's click starts "
+        "you again only if your list has steps left - say why and what can be done next: by you "
+        "where its reason says so, else by the user, who with no such list writes to you after it."
     )
     assert answer.endswith(way_out), answer
 

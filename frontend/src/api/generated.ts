@@ -1148,6 +1148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/go-on/after/{merge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * After
+         * @description What goes on by itself once the user puts a waiting card's work in.
+         */
+        get: operations["after_api_conversations__conversation_id__go_on_after__merge_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/looking": {
         parameters: {
             query?: never;
@@ -10805,7 +10825,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on" | "on_card";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -11775,6 +11795,18 @@ export interface components {
             started_by: "user" | "trigger" | "koloni";
             /** Unknown Agents */
             unknown_agents: number;
+        };
+        /**
+         * StepsAfterOut
+         * @description What goes on by itself once the user puts a waiting card's work in
+         *     (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
+         *     does), and how many other cards of that work have to be put in too.
+         */
+        StepsAfterOut: {
+            /** Others */
+            others: number;
+            /** Steps */
+            steps: number;
         };
         /**
          * StorageOut
@@ -14505,6 +14537,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    after_api_conversations__conversation_id__go_on_after__merge_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsAfterOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { when } from '../canvas/turns'
 import { type ChatTab, resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
-import { AskCard, AskLine } from './AskCard'
+import { AskCard, AskedRow, AskLine } from './AskCard'
 
 const asking = (...questions: ReturnType<typeof question>[]) =>
   convState({
@@ -226,6 +226,13 @@ test('a digit with Ctrl, Alt or Meta is left to the browser', async () => {
   await userEvent.keyboard('{Control>}2{/Control}{Alt>}2{/Alt}')
   expect(radio(/hey/)).toBeChecked()
   expect(radio(/hello/)).not.toBeChecked()
+})
+
+test('a question that a card of its work ended says so, not that you did not answer', () => {
+  const [asked] = asking().questions
+  render(<AskedRow question={{ ...asked!, status: 'on_card' }} />)
+  expect(screen.getByText("you decided on the work's card instead")).toBeInTheDocument()
+  expect(screen.queryByText(/not answered|Answered/)).toBeNull()
 })
 
 test('your own words, typed as its minutes ended and the question went on, move into the message box', async () => {

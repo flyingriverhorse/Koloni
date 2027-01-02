@@ -587,7 +587,7 @@ def create_app(
     with factory() as session:
         kept_awake = session.get(Flag, awake.FLAG)
     app.state.awake = awake.Awake(
-        app.state.runner.busy, awake.USUAL if kept_awake is None else kept_awake.value != "0"
+        app.state.runner.stays_up, awake.USUAL if kept_awake is None else kept_awake.value != "0"
     )
     app.state.local_server = LocalServer(
         settings.runtime_root, settings.local_server, settings.nvidia_smi

@@ -90,7 +90,7 @@ when: "Claude Code's limit is reached. It goes on at 14:01.", with **Cancel** be
 - The wait ends when you write, press **Cancel** or **Stop everything**, archive the chat or choose another model. Closing KOLONİ ends it too: nothing
   starts by itself after a restart.
 - It starts nothing past your budget or the [token limit](#what-a-wake-costs). If an answer that started so meets the limit again before it did anything, the next one is yours to start.
-- The computer may fall asleep meanwhile. The work then goes on once it is awake.
+- KOLONİ [keeps the computer awake](../settings.md#how-agents-work) meanwhile. Put to sleep all the same, it goes on with the work once it is awake.
 
 With no time known, or one further away, the chat names the day if it is known and shows the buttons.
 
@@ -115,6 +115,9 @@ reads until you answer.
 **You can answer in the message box**: what you type and send with **Send now** answers the question. The Orchestrator
 reads your words as your answer, also if they say something else ("forget it, do X instead"). If it asked several
 questions, you answer the first. **After this answer** answers nothing.
+
+**A card of the work it asks about ends the question too.** Press **Put it in** or **Throw it away**, and the Orchestrator
+is told what you did. It is not read as words of yours: it allows no push.
 
 How long the question waits is set in [When you're
 away](../automation/answering-for-you.md#when-you-are-not-at-the-screen); after that the Orchestrator goes on without your
@@ -180,6 +183,8 @@ plan you approved.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.
+- **Your Put it in starts one too**, where steps of the Orchestrator's list wait for that work
+  ([how](workspace.md#goes-on-after-your-yes)).
 - **A woken answer does what can be undone**: take the work in (unless you said you want to look first), send the agent
   on, open the next one, run the tests, and tell you what came back.
 - **A woken answer is not your word.** It cannot keep a preference or raise the permission level, and in a

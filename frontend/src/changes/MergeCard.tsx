@@ -7,6 +7,7 @@ import { askedOf, askOf, cameIn, ignoredBy, whose } from './cameIn'
 import { Committed } from './Committed'
 import { decidedBy, isIn, isKept } from './copies'
 import { DiffView } from './DiffView'
+import { NeedsYes } from './NeedsYes'
 import { ResultLine } from './ResultLine'
 import { Hint } from '../shell/Hint'
 import type { ConvState } from '../state/applyEvent'
@@ -494,6 +495,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   const asked = askedOf(merge)
   const groups = () => (
     <>
+      {approve && inTheWay === 0 && !passed && <NeedsYes merge={merge} />}
       {asked.map(file => (
         <FileNote key={file.path} file={file} />
       ))}
