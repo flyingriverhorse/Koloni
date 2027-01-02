@@ -1251,7 +1251,9 @@ def _written(session: Session, conversation_id: str, body: MessageIn) -> tuple[s
     Canvas begins with KOLONİ's own sentence (what the user typed is `_typed`'s alone), its drawing
     apart (`Message.from_canvas`); 422 with why it is not taken."""
     words = body.content.strip()
-    marks = {"by_voice": True, "goes_on": body.goes_on} if body.by_voice else {}
+    marks: dict[str, object] = {}
+    if body.by_voice:
+        marks = {"by_voice": True, "goes_on": body.goes_on}
     if body.drawing is not None:
         try:
             drawn = canvas_sent.drawing(session, conversation_id, body.drawing)
