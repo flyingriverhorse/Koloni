@@ -31,6 +31,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Agents**: the program that worked a result out (a trained model, a forecast, a schedule) stays in your project, also when you asked only for the result, and the answer names it and its method. Agents were told to delete what their tries left outside the project, and this program went with it. Only copies of your own records are deleted there now.
 - **Open a folder**: folders whose name starts with a dot come after all the others. Before, about forty of them stood on top in your home folder.
 - **Canvas**: where not all that was looked for holds in the **Best way** that was taken in, the "3/4" on its box says, as you point at it and in the panel, that the Orchestrator judged it as it chose and that what was mended since is not counted.
 - **Best way**: `/best` in the menu says when it is worth it, for taste or where several ways could be good, and that it takes longer and costs more. The guide says the same, with two trials of ours ([docs](use/best-way.md)).
@@ -95,6 +96,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **A message to Claude Code run natively is answered also where its last command was still at work.** Claude Code moves a command that passes its own time limit to the background; the next answer then ended at once, with no word and no error, and what an agent had handed back stayed unread. KOLONİ took Claude Code's note on that command for the answer's end.
 - **Canvas**: where the Orchestrator mends itself what an agent found, the line from that agent's step to its box is there also once that step is ticked, as long as the agent's mark says that it is being mended. Before, the mark turned amber and no line was drawn ([docs](use/chat-and-canvas.md)).
 - **Models**: with no model listed, the page names the CLIs on this computer that work without one. Before, it said "No model yet".
 - **Agents**: on a phone, "commands" in a role's panel no longer breaks in the middle of the word.
