@@ -31,6 +31,7 @@ export type Shown = 'both' | 'work' | 'drawings'
 const NOTHING: CanvasDrawn = { seq: 0, things: [], undo: false, redo: false }
 /** About a note's size, until it is measured. */
 const ABOUT: Size = { width: 240, height: 88 }
+const CHART: Size = { width: 322, height: 280 }
 /** Arrow keys move a thing a little each: kept once they rest. */
 export const REST_MS = 300
 /** A group lies under the work's lines and boxes: those in it are drawn on it. Picked, React Flow lifts it by 1,000. */
@@ -38,7 +39,7 @@ const UNDER = -2000
 
 /** What a screen reader calls it. */
 function calledOf(thing: CanvasThing): string {
-  const kind = isGroupOf(thing) ? 'Group' : thing.by === 'user' ? 'Your note' : 'Drawing'
+  const kind = isGroupOf(thing) ? 'Group' : thing.chart ? 'Chart' : thing.by === 'user' ? 'Your note' : 'Drawing'
   return `${kind}: ${firstWords(thing)}${thing.fold ? ', folded' : ''}`
 }
 const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
@@ -173,10 +174,10 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const nodeBy = new Map(own.map(node => [node.id, node]))
   const sized = (one: CanvasThing): CanvasThing =>
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
-  const places = arrange(seen.map(sized), ({ id, size }) => {
+  const places = arrange(seen.map(sized), ({ id, size, chart }) => {
     const node = nodeBy.get(id)
     if (node) return boxSize(node, work.sizes, work.down)
-    return size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT)
+    return size ? { width: size[0], height: size[1] } : (measured[id] ?? (chart ? CHART : ABOUT))
   })
   const laid = (but: string[] = []) => laidNow(seen, places, but)
   const thingOf = (id: string) => things.find(one => one.id === id)
@@ -224,7 +225,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
 
   const edit = (id: string) => {
     const thing = thingOf(id)
-    if (!thing || isArrow(thing)) return
+    // (A chart has no words of its own: what it is of is the Orchestrator's to change.)
+    if (!thing || isArrow(thing) || thing.chart) return
     touched()
     // (Words that were refused, or are on their way, go on from there.)
     setDrafts(all => ({ ...all, [id]: { thing, ...all[id], open: true } }))
@@ -287,7 +289,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     const size = madeBig(thing)
     return {
       id: DRAWN + id,
-      type: isGroupOf(thing) ? 'drawnGroup' : 'drawnText',
+      type: isGroupOf(thing) ? 'drawnGroup' : thing.chart ? 'drawnChart' : 'drawnText',
       position: parent ? { x: at.x, y: at.y } : { x: corner.x + at.x, y: corner.y + at.y },
       parentId: parent,
       ...size,
@@ -298,6 +300,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
       ...(isGroupOf(thing) && { zIndex: UNDER }),
       data: {
         thing,
+        reading: `${path}/${id}/reading`,
         open,
         sized: !!size,
         edit: () => edit(id),

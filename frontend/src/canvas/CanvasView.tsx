@@ -29,6 +29,7 @@ import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
 import { isDrawn } from './drawn'
+import { DrawnChart } from './DrawnChart'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
 import { underBar, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
@@ -111,6 +112,7 @@ const nodeTypes = {
   files: FilesNode,
   shared: SharedNode,
   drawnText: DrawnText,
+  drawnChart: DrawnChart,
   drawnGroup: DrawnGroup,
 }
 

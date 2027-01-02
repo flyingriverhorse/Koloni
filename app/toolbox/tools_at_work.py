@@ -400,13 +400,13 @@ TELL_USER_SCHEMA = _fn(
 CANVAS_SCHEMA = _fn(
     "canvas",
     "Put things of your own on the user's Canvas, in an area beside the map of the work: text "
-    "(Markdown: a table, a list, a ```mermaid drawing), a group with a title, an arrow between two "
-    "of them. They stay for the whole chat, and the user writes, moves and deletes there too. "
-    "`put` adds a thing, or changes only what you send of the one with that id; `remove` takes "
-    "things off. Called with neither it reads: what is there, which of it is the user's, and how "
-    "each kind is written - call it so first. Send what belongs together in one call. Steps and "
-    "agents KOLONİ draws itself: never draw those, but their boxes can be put in groups, which can "
-    "fill by how each stands. It changes no file.",
+    "(Markdown: a table, a list, a ```mermaid drawing), a chart of a file KOLONİ reads again as "
+    "it grows, a group with a title, an arrow between two. They stay for the whole chat; the user "
+    "writes, moves and deletes there too. `put` adds a thing, or changes only what you send of "
+    "the one with that id; `remove` takes things off. Called with neither it reads: what is "
+    "there, whose, and how each kind is written - call it so first. Send what belongs together in "
+    "one call. Steps and agents KOLONİ draws itself: never draw those, but put their boxes in "
+    "groups, which can fill by how each stands. It changes no file.",
     {
         "put": {
             "type": "array",
@@ -420,6 +420,18 @@ CANVAS_SCHEMA = _fn(
                     **{
                         key: {"type": "array", "items": {"type": "number"}}
                         for key in ("at", "size")
+                    },
+                    "chart": {
+                        "type": "object",
+                        "properties": {
+                            **{key: {"type": "string"} for key in ("file", "x", "title")},
+                            "as": {
+                                "type": "string",
+                                "enum": ["line", "bars", "numbers", "table"],
+                            },
+                            "y": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "required": ["file", "as", "y"],
                     },
                     "holds": {"type": "string", "enum": ["waiting", "working", "done"]},
                     "fold": {"type": "boolean"},

@@ -1789,8 +1789,7 @@ class AgentRunner(
                 self._given_back.discard(owner)
                 return
         self._given_back.discard(owner)
-        copy = self._copies.pop(owner)
-        self._copying.pop(owner, None)
+        copy = self._let_go(owner)
         known = self._ctxs.get(owner)
         if copy is None or known is None:
             return
@@ -1851,8 +1850,7 @@ class AgentRunner(
         that nothing in it leads into the project - on record with where it is (as after
         a restart: `kept_on_record`), and its files are free. `why`: what broke it off.
         `fresh`: what it holds, looked at already (`_kept_files`)."""
-        copy = self._copies.pop(owner, None)
-        self._copying.pop(owner, None)
+        copy = self._let_go(owner)
         known = self._ctxs.get(owner)
         if copy is None or known is None:
             return

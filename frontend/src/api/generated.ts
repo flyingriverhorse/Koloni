@@ -1053,6 +1053,26 @@ export interface paths {
         patch: operations["change_api_conversations__conversation_id__canvas_patch"];
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/canvas/{thing}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reading
+         * @description What a chart on the chat's Canvas shows now; its file is read where it has changed.
+         */
+        get: operations["reading_api_conversations__conversation_id__canvas__thing__reading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/canvas/{way}": {
         parameters: {
             query?: never;
@@ -6191,6 +6211,25 @@ export interface components {
             on: boolean;
         };
         /**
+         * CanvasChart
+         * @description What a chart is of: a file of the project, and its columns; `x` None: the row's number.
+         */
+        CanvasChart: {
+            /**
+             * As
+             * @enum {string}
+             */
+            as: "line" | "bars" | "numbers" | "table";
+            /** File */
+            file: string;
+            /** Title */
+            title?: string | null;
+            /** X */
+            x?: string | null;
+            /** Y */
+            y: string[];
+        };
+        /**
          * CanvasOut
          * @description What is drawn, as change `seq` left it, and whether there is one to undo or redo.
          */
@@ -6230,10 +6269,36 @@ export interface components {
             remove: string[];
         };
         /**
+         * CanvasReadingOut
+         * @description What a chart's file held when it was last read (`canvas_chart.look`): `rows`, each x and
+         *     every y, None where there is no number; `total`, how many the file has. `missing`: columns
+         *     asked for that are not there, and then `columns`, those that are. `open`: its last line has no
+         *     line break yet, and is left out. `whose`: the agent in whose
+         *     working copy it was read. `why`: what keeps the file from being read now.
+         */
+        CanvasReadingOut: {
+            /** Columns */
+            columns: string[];
+            /** Missing */
+            missing: string[];
+            /** Open */
+            open: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Rows */
+            rows: (number | string | null)[][];
+            /** Total */
+            total: number;
+            /** Whose */
+            whose: string | null;
+            /** Why */
+            why: string | null;
+        };
+        /**
          * CanvasThing
-         * @description A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-         *     from its corner; None where nobody gave it a place. Or where a box of the work stands - its
-         *     node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
+         * @description A text, a chart, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in
+         *     a group from its corner; None where nobody gave it a place. Or where a box of the work stands -
+         *     its node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
          */
         CanvasThing: {
             /** At */
@@ -6243,6 +6308,7 @@ export interface components {
             ] | null;
             /** By */
             by?: ("model" | "user") | null;
+            chart?: components["schemas"]["CanvasChart"] | null;
             /** Fold */
             fold?: boolean | null;
             /** From */
@@ -14077,6 +14143,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CanvasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_api_conversations__conversation_id__canvas__thing__reading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                thing: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasReadingOut"];
                 };
             };
             /** @description Validation Error */

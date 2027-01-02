@@ -1,17 +1,22 @@
 """canvas: what the Orchestrator puts on the user's Canvas, and reads there (`app.canvas`)."""
 
+import asyncio
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app import canvas as drawn
+from app import canvas_chart
 from app.agent.chain import answers_of
 from app.agent.ctx import Ctx
 from app.db.canvas_models import CanvasRevision
 from app.db.models import Agent, Run, ToolCall
+from app.judge import masking
 from app.toolbox.tools import ToolError
+from app.workspace import Workspace, WorkspaceError, is_secret, stray_in_koloni
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -23,6 +28,14 @@ EMPTY = "Nothing is drawn on the Canvas."
 WRITTEN = """How a thing is written in `put`:
 - a text: {"id": "offers", "text": "| Carrier | Price |\\n|---|---|\\n| Ak | 62 |"}. Markdown as \
 in the chat: tables, lists, a ```mermaid block for a flow. At most 8,000 characters.
+- a chart of a file: {"id": "loss", "chart": {"file": "training/log.csv", "as": "line", "x": \
+"epoch", "y": ["train", "held_out"], "title": "Loss by epoch"}}. KOLONİ reads the file by itself \
+as it grows: send the chart once, before the file is there if you like, and write no number \
+yourself. The file is the job's own: its program adds a row each round and flushes it (an empty \
+cell where it has no number), CSV or TSV with the columns' names first, or JSONL, 5 MB at most. \
+Give its path in the project: the working copies of your agents are looked in too, so tell the \
+agent that path. "as": "line", at most 4 of y; "bars", one y, a bar for each of the last 24 rows, \
+named by x; "numbers", the last of each y; "table", the last 12 rows. With no x, rows are numbered.
 - a group: {"id": "shipping", "title": "Shipping"}. A text goes in it with "in": "shipping".
 - an arrow: {"id": "a1", "from": "offers", "to": "choice"}.
 - a group that fills itself: {"id": "over", "title": "Done", "holds": "done"}. KOLONİ puts the \
@@ -59,7 +72,7 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         left = _called(drawn.model_left(session, ctx.cid), boxes)
         if patch := {key: value for key, value in args.items() if value}:
             try:
-                seq = drawn.change(session, ctx.cid, _meant(patch, boxes), "model")
+                seq = drawn.change(session, ctx.cid, _meant(patch, boxes, ctx.root), "model")
             except drawn.NotTaken as exc:
                 why = str(exc)
                 for called, own in boxes.items():
@@ -68,9 +81,11 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         row = drawn.standing(session, ctx.cid)
         things = _called(row.things if row else {}, boxes)
         things = {own: drawn.masked(one) for own, one in things.items()}
+    put = [one["id"] for one in patch.get("put", ())]
+    reads = await asyncio.to_thread(_reads, runner, ctx.cid, put or [*things])
+    things |= {own: things[own] | {"read": said} for own, said in reads.items()}
     if not patch:
         return f"{said(things, READ_WHOLE)}\n\n{WRITTEN}"
-    put = [one["id"] for one in patch.get("put", ())]
     if put:
         taken = [
             {key: things.get(one["id"], {}).get(key, value) for key, value in one.items()}
@@ -144,8 +159,50 @@ def forget_steps(runner: "AgentRunner", ctx: Ctx) -> None:
         runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
 
 
-def _meant(patch: dict, boxes: dict[str, str]) -> dict:
-    """The change with the boxes of the work by their nodes' ids."""
+def _reads(runner: "AgentRunner", cid: str, ids: list[str]) -> dict[str, str]:
+    """What KOLONİ finds in the file of each chart among these things, for the Orchestrator."""
+    out = {}
+    with runner._factory() as session:
+        row = drawn.standing(session, cid)
+        among = canvas_chart.places(runner, session, cid)
+        for own in ids:
+            if row is None or not (chart := row.things.get(own, {}).get("chart")):
+                continue
+            read = canvas_chart.look(session, cid, own, chart, among)
+            said = "its file is not there yet"
+            if read["read_at"]:
+                said = f"{read['total']:,} rows read"
+                said += f" in {runner._name_of(read['owner'])}'s copy" if read["owner"] else ""
+            if read["open"]:
+                said += "; its last line has no line break, so it is left out as half written"
+            if read["why"]:
+                said += f"; not read now: {read['why']}"
+            if read["missing"]:
+                there = masking.masked(", ".join(read["columns"]))
+                said += f"; no column {', '.join(read['missing'])}, it has: {there}"
+            out[own] = said
+    return out
+
+
+def _in_project(own: str, chart: dict, root: str | None) -> dict:
+    """The chart with its file's path in the project, which need not be there yet."""
+    if root is None:
+        raise drawn.NotTaken(f"{own}: a chart is of a file, and this chat has no folder")
+    ws, file = Workspace(root), chart["file"]
+    try:
+        rel = ws.rel(ws.resolve(file))
+    except (WorkspaceError, OSError, ValueError):
+        rel = ""
+    if not rel or Path(rel).is_absolute() or is_secret(rel) or stray_in_koloni(rel):
+        raise drawn.NotTaken(
+            f"{own}: {file!r:.200} is a secret, or not in the project. Give the path as it is in "
+            "the project; the agents' copies are looked in by the same path"
+        )
+    return chart | {"file": rel}
+
+
+def _meant(patch: dict, boxes: dict[str, str], root: str | None) -> dict:
+    """The change with the boxes of the work by their nodes' ids, a chart's file by its path."""
     if not isinstance(patch.get("put"), list):
         return patch
     put = []
@@ -156,6 +213,9 @@ def _meant(patch: dict, boxes: dict[str, str]) -> dict:
                 there = ", ".join(boxes) or "none yet"
                 raise drawn.NotTaken(f"the work has no box {own!r:.60}. Its boxes: {there}")
             one = one | {"id": boxes[own]}
+        chart = one.get("chart") if isinstance(one, dict) else None
+        if isinstance(chart, dict) and isinstance(chart.get("file"), str):
+            one = one | {"chart": _in_project(str(own), chart, root)}
         put.append(one)
     return patch | {"put": put}
 
@@ -202,10 +262,14 @@ def _line(own: str, one: dict, full: bool = False) -> str:
     line = f"- {own}: {kind}" + (f" ({'; '.join(theirs)})" if theirs else "")
     if "from" in one:
         line += f" {one['from']} → {one['to']}"
+    if chart := one.get("chart"):
+        line += f", {chart['as']} of {', '.join(chart['y'])} in {chart['file']}"
+        line += f" ({one['read']})" if "read" in one else ""
     line += "".join(f", {key} {one[key]}" for key in ("in", "near", "at", "size") if key in one)
     line += f", {FILLS} {one['holds']}" if "holds" in one else ""
     line += "".join(f", {key}ed" for key in ("fold", "mark") if key in one)
-    first = " ".join((one.get("text") or one.get("title", "")).split())
+    first = one.get("text") or one.get("title") or one.get("chart", {}).get("title", "")
+    first = " ".join(first.split())
     if full or not first:
         return line + (":" if full else "")
     return f'{line} "{first[:FIRST_WORDS]}{"…" if len(first) > FIRST_WORDS else ""}"'

@@ -1,4 +1,5 @@
-"""The table of what the Orchestrator and the user put on a chat's Canvas (`app.canvas`).
+"""The tables of what the Orchestrator and the user put on a chat's Canvas (`app.canvas`), and of
+what its charts read last (`app.canvas_chart`).
 `app.db` imports this module, as it does `git_models`."""
 
 from datetime import datetime
@@ -22,3 +23,17 @@ class CanvasRevision(Base):
     things: Mapped[dict[str, dict]] = mapped_column(JSON)
     back_to: Mapped[int | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class CanvasReading(Base):
+    """What a chart of a chat's Canvas read last, written over as its file changes: it stands after
+    the file, or the working copy it lay in, is gone."""
+
+    __tablename__ = "canvas_readings"
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    thing: Mapped[str] = mapped_column(String(40), primary_key=True)
+    of: Mapped[dict] = mapped_column(JSON)  # the chart it was read for, without its title
+    owner: Mapped[str | None] = mapped_column(String(32))  # whose working copy; None: the project
+    stamp: Mapped[list] = mapped_column(JSON)  # the file read: whose, when written (ns), its size
+    held: Mapped[dict] = mapped_column(JSON)  # `canvas_chart._held`'s
+    read_at: Mapped[datetime]

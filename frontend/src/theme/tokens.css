@@ -41,6 +41,12 @@
   --cat-teal: #3f7f95;
   --cat-brown: #8b6a3c;
   --cat-olive: #6b7a2e;
+  /* A chart's lines on the Canvas, in this order (drawnChart.css): told apart by colour-blind eyes too, beside each
+     line's own dashes. Never text. */
+  --line-1: #a8670f;
+  --line-2: #1f74d8;
+  --line-3: #9a4f7d;
+  --line-4: #366825;
   /* A group of a role's tools (slice 81d): its heading, a tile's edge and its check; each reads at 4.5 on every
      ground, and the ground on it (contrast.test.ts). */
   --tool-files: #52708e;
@@ -202,6 +208,10 @@
   --cat-teal: #7fb8cc;
   --cat-brown: #b3a283;
   --cat-olive: #b4c27a;
+  --line-1: #c98416;
+  --line-2: #3987e5;
+  --line-3: #c75f97;
+  --line-4: #5fa54a;
   --tool-files: #8aa6c4;
   --tool-commands: #d29a7a;
   --tool-web: #7fae92;

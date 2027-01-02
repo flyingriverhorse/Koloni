@@ -1,6 +1,7 @@
-"""What the Orchestrator and the user put on a chat's Canvas: text, groups and arrows between them,
-beside the map of the work, which KOLONİ draws from its records. Of a box of the work only where it
-stands is kept here, and whether it is folded or marked: what it says is the record's.
+"""What the Orchestrator and the user put on a chat's Canvas: text, charts of a file (read by
+`app.canvas_chart`), groups and arrows between them, beside the map of the work, which KOLONİ draws
+from its records. Of a box of the work only where it stands is kept here, and whether it is folded
+or marked: what it says is the record's.
 
 `apply` is the one way anything of it changes, the tool's calls (`app.agent.canvas_tool`) and the
 page's (`app.api.canvas`) alike; each change is a row (`CanvasRevision`), and Undo and Redo are rows
@@ -23,8 +24,11 @@ MOST_OF_ALL = 500_000  # characters of the whole Canvas
 FARTHEST = 100_000  # pixels
 SIZES = (80, 4_000)  # pixels
 # What a thing is, by the fields it has.
-KINDS = {"text": {"text"}, "group": {"title"}, "arrow": {"from", "to"}}
-_CONTENT = {"text", "title", "from", "to"}
+KINDS = {"text": {"text"}, "chart": {"chart"}, "group": {"title"}, "arrow": {"from", "to"}}
+_CONTENT = {"text", "chart", "title", "from", "to"}
+# How a chart draws its columns, and the most of them each way takes.
+FORMS = {"line": 4, "bars": 1, "numbers": 8, "table": 8}
+CHART_FILES = (".csv", ".tsv", ".jsonl")
 _PLACE = {"in", "near", "at", "size"}
 # What of a group is its alone: whose boxes it takes in by itself, as they stand; folded or not.
 _GROUP = {"holds", "fold"}
@@ -41,7 +45,7 @@ class NotTaken(ValueError):
 
 
 def kind_of(thing: dict) -> str:
-    """text, group or arrow; box: one of the work's, of which nothing but its place is here."""
+    """text, chart, group or arrow; box: one of the work's, only its place is here."""
     return next((kind for kind, fields in KINDS.items() if fields & thing.keys()), "box")
 
 
@@ -170,7 +174,7 @@ def _keep_box(now: dict[str, dict], own: str, one: dict) -> None:
 def _is_one_kind(own: str, one: dict) -> None:
     kinds = [kind for kind, fields in KINDS.items() if fields & one.keys()]
     if len(kinds) != 1:
-        raise NotTaken(f"{own}: a thing is a text, a title (a group), or from and to (an arrow)")
+        raise NotTaken(f"{own}: a thing is a text, a chart, a title (a group), or from and to")
     if kinds == ["arrow"] and not one.keys() >= {"from", "to"}:
         raise NotTaken(f"{own}: an arrow has from and to")
     if kinds == ["arrow"] and one.keys() & _PLACE:
@@ -191,6 +195,8 @@ def _value(own: str, key: str, value: object):
         return value
     if key == "holds" and value not in HOLDS:
         raise NotTaken(f"{own}: holds is {', '.join(HOLDS[:-1])} or {HOLDS[-1]}")
+    if key == "chart":
+        return _chart(own, value)
     if not isinstance(value, str) or not value.strip():
         raise NotTaken(f"{own}: {key} is words")
     most = {"text": MOST_TEXT, "title": MOST_TITLE}.get(key, MOST_TITLE)
@@ -199,8 +205,28 @@ def _value(own: str, key: str, value: object):
     return value.strip("\r\n") if key == "text" else value
 
 
+def _chart(own: str, value: object) -> dict:
+    """What a chart is of: a file, and which of its columns are drawn how."""
+    if not isinstance(value, dict) or (value.keys() - {"file", "as", "x", "y", "title"}):
+        raise NotTaken(f"{own}: a chart has file, as and y, and x and title where wanted")
+    now = {key: each for key, each in value.items() if each is not None}
+    most, y = FORMS.get(str(now.get("as"))), now.get("y")
+    if most is None:
+        raise NotTaken(f"{own}: a chart's as is {', '.join(FORMS)}")
+    if not isinstance(y, list) or not 1 <= len(y) <= most:
+        raise NotTaken(f"{own}: y is a list of columns, {most} at most for {now['as']}")
+    for words in (now.get("file"), *y, *(now[key] for key in ("x", "title") if key in now)):
+        if not isinstance(words, str) or not words.strip() or len(words) > MOST_TITLE:
+            raise NotTaken(f"{own}: a chart's file, columns and title are words, {MOST_TITLE} long")
+    if not now["file"].lower().endswith(CHART_FILES):
+        raise NotTaken(f"{own}: a chart's file is {', '.join(CHART_FILES)}")
+    return now
+
+
 def masked(one: dict) -> dict:
     """A thing with the secrets in its words masked."""
+    if "title" in one.get("chart", {}):
+        one = one | {"chart": masked(one["chart"])}
     how = {"text": masking.masked_lines, "title": masking.masked}
     return one | {key: how[key](one[key]) or "***" for key in how.keys() & one.keys()}
 

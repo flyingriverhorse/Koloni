@@ -292,7 +292,7 @@ def test_what_it_is_told_is_short():
     # What it says of how a thing is written is so.
     rows = [line.split(": {", 1) for line in canvas_tool.WRITTEN.splitlines() if ': {"id"' in line]
     shown = [json.JSONDecoder().raw_decode("{" + rest)[0] for _what, rest in rows]
-    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 6
+    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 7
 
 
 def test_the_page_changes_undoes_and_redoes(drawn):
@@ -326,11 +326,15 @@ def test_only_kolonis_own_page_changes_it_and_only_in_a_chat_that_is_there(drawn
     assert change(client, cid, put=thing).status_code == 401
 
 
-def test_it_goes_with_its_chat(drawn):
+def test_it_goes_with_its_chat(drawn, project_dir):
     client, _model, cid, _snap = drawn
+    (project_dir / "a.csv").write_text("n\n1\n")
+    change(client, cid, put=[{"id": "c", "chart": {"file": "a.csv", "as": "line", "y": ["n"]}}])
+    assert client.get(f"/api/conversations/{cid}/canvas/c/reading").json()["total"] == 1
     assert client.patch(f"/api/conversations/{cid}", json={"archived": True}).status_code == 200
     gone = client.post("/api/conversations/delete", json={"ids": [cid]}, headers=OWN).json()
     assert gone["refused"] == [], gone
     with client.app.state.session_factory() as session:
-        rows = session.connection().exec_driver_sql("SELECT count(*) FROM canvas_revisions")
-        assert rows.scalar() == 0
+        for table in ("canvas_revisions", "canvas_readings"):
+            rows = session.connection().exec_driver_sql(f"SELECT count(*) FROM {table}")
+            assert rows.scalar() == 0, table

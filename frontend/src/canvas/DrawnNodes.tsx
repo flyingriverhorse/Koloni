@@ -16,6 +16,8 @@ import { ADD, type Shown, type useDrawn } from './useDrawn'
 
 export interface DrawnData extends Record<string, unknown> {
   thing: CanvasThing
+  /** Where what a chart's file holds is read. */
+  reading: string
   /** Its words are being written. */
   open: boolean
   /** As big as it was made: longer words scroll in it. */
@@ -78,7 +80,7 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
 const SIDES = [Position.Left, Position.Right, Position.Top, Position.Bottom]
 
 /** What every drawn thing has: where arrows meet it, and, picked, its buttons and the corner that resizes it. */
-function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
+export function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
   const isGroup = data.thing.title != null
   return (
     <>
@@ -96,9 +98,11 @@ function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
       >
         {/* (Drawn apart from its node, yet a click in it would count as one on the node.) */}
         <span role="presentation" onClick={event => event.stopPropagation()}>
-          <button type="button" className="ag-pill" onClick={data.edit}>
-            Edit
-          </button>
+          {!data.thing.chart && (
+            <button type="button" className="ag-pill" onClick={data.edit}>
+              Edit
+            </button>
+          )}
           {isGroup && (
             <button type="button" className="ag-pill" aria-pressed={!!data.thing.fold} onClick={data.fold}>
               Fold
