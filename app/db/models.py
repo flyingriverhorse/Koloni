@@ -933,7 +933,7 @@ class Question(Base):
     # older chat's are still shown so.)
     leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (answered, but
-    # the work it asked about changed since: asked again)
+    # the work it asked about changed since: asked again) | "went_on" | "on_card" (`OnCard`)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
     # What of `answer` the user pasted (`push_ask.ranges`; None: nothing, or a card's answer): it

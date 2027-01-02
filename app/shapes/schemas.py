@@ -36,6 +36,7 @@ from app.shapes.schemas_notes import (
     LeftFull,
     PlanWaitOut,
     QuestionNoteOut,
+    QuestionStatus,
     TriedOut,
 )
 from app.shell.commands import held_back
@@ -1690,8 +1691,7 @@ class QuestionOut(Out):
     options: list[str]
     # KOLONİ's own question, not the agent's: leave for a tool (an older chat's, `Question.leave`).
     leave: bool
-    # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
-    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "went_on"]
+    status: QuestionStatus
     answer: str | None
     created_at: datetime
     answered_at: datetime | None

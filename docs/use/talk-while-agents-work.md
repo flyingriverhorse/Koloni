@@ -116,6 +116,9 @@ reads until you answer.
 reads your words as your answer, also if they say something else ("forget it, do X instead"). If it asked several
 questions, you answer the first. **After this answer** answers nothing.
 
+**A card of the work it asks about ends the question too.** Press **Put it in** or **Throw it away**, and the Orchestrator
+is told what you did. It is not read as words of yours: it allows no push.
+
 How long the question waits is set in [When you're
 away](../automation/answering-for-you.md#when-you-are-not-at-the-screen); after that the Orchestrator goes on without your
 answer. The card for a secret waits until you answer it or its agent's work ends;

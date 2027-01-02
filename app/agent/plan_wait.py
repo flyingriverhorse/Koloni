@@ -446,11 +446,14 @@ class PlanWaitMixin:
 
     def card_decided(self: "AgentRunner", merge_id: str) -> None:
         """The user put a card's work in, or threw it away; a pull request of it starts nothing.
-        Never fails the click."""
+        Where the Orchestrator asks them about that work meanwhile, it is told in that answer
+        (`decided_while_asked`), so none starts for it later. Never fails the click."""
         try:
             with self._factory() as session:
                 merge = session.get_one(Merge, merge_id)
                 if (merge.commit or {}).get("state") == "pull_request":
+                    return
+                if self.decided_while_asked(session, merge):
                     return
                 cid = session.get_one(Run, merge.run_id).conversation_id
             self._decided.setdefault(cid, set()).add(merge_id)

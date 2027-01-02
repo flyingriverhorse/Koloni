@@ -248,7 +248,9 @@ card says it: "Put it in, and the remaining 3 steps go on."
 Press **Put it in** and the Orchestrator goes on by itself. You need not write. The chat says "You put Coder's work in"
 over its answer. Where several cards of that work wait, it starts once, after you put in the last one. The card counts
 them: "Put this and the other card in, and the remaining 3 steps go on." A card left from an older request holds nothing
-back. If an answer or an agent is still at work as you press, the steps go on once the chat is quiet.
+back. If an answer or an agent is still at work as you press, the steps go on once the chat is quiet. If the
+Orchestrator is just asking you about that work, such as "May I put it in?", the card answers too: it is told at once what
+you did, put in or thrown away, and decides itself how to go on.
 
 Nothing starts by itself where:
 

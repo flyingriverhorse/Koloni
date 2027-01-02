@@ -442,6 +442,17 @@ WORK_PUT_IN = (
     "your list are left." + _TAKE_UP
 )
 
+# ...and where they did so, or threw it away, while its own question waited: that question's result
+# (`QuestionsMixin.decided_while_asked`).
+# shortcut: not measured with a model; do so where one reads the press as leave for more.
+DECIDED_ON_CARD = (
+    "The user wrote no answer. While your question waited they {did} themselves, on its card: do "
+    "not take it in or discard it. Whether that answers your question is yours to judge; if it "
+    "does, go on. It is a yes to nothing else: no push, delete, spending or plan."
+)
+PUT_IN_MEANWHILE = "put {whose} work into the project"
+THREW_MEANWHILE = "threw {whose} work away"
+
 # ...and where they turned down a plan of its request, or of the message after it.
 PLAN_REFUSED = (
     "The user said no to the plan put to them for their word: do not carry it out, nor any part "

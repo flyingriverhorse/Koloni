@@ -5,12 +5,15 @@ from datetime import timedelta
 
 import pytest
 
+from app.agent.push_words import read
 from app.db.models import Agent, Merge, Run
-from app.told.orchestrator import WORK_PUT_IN
+from app.told.orchestrator import DECIDED_ON_CARD, WORK_PUT_IN
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_parallel import until
+from tests.test_question_to_orchestrator import ask, asked, result_of, tell, when
+from tests.test_questions import answer
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import edit, needs_git
 from tests.test_take_in_tool import CODER, LONG, again, model_of, start, started
@@ -331,6 +334,77 @@ def test_put_in_while_an_answer_is_at_work_they_do_not_go_on_after(work, how):
         assert one.client.post(f"/api/runs/{at_work['id']}/cancel").status_code in (200, 202)
     held.release()
     assert one.woken() == []
+
+
+def waiting(client, cid):
+    """The chat once its Orchestrator's question waits for the user."""
+    return until(
+        client, cid, lambda s: [q["status"] for q in s["questions"]] == ["pending"], timeout=LONG
+    )
+
+
+@pytest.mark.parametrize(
+    "decision, did",
+    [
+        ("approve", "put Coder's work into the project"),
+        ("reject", "threw Coder's work away"),
+    ],
+)
+@pytest.mark.parametrize("goes_on", [True, False])
+def test_decided_while_the_orchestrator_asks_it_is_told_so_at_once(
+    make_client, wait_run, project_dir, decision, did, goes_on
+):
+    """Its question ends with the fact, no words of theirs on record - and whether it goes on with
+    the steps is its own to judge: no second answer starts."""
+    opens = call("spawn_agent", {"role": "Coder", "task": "part"}, "s0")
+    done = [step(listed(*["completed"] * 4, id="p2"))] if goes_on else []
+    lead = [step(opens), step(OPEN), ask("May I put it in?", ["Yes", "No"]), *done]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, CODER, lead=[*lead, text("gone on"), text("never")]
+    )
+    (card,) = waiting(client, cid)["merges"]
+    assert client.post(f"/api/merges/{card['id']}/{decision}").status_code == 200
+    wait_run(client, cid, run_id, timeout=LONG)
+    snap = settled(client, cid, LONG)
+    assert [(r["id"], r["status"]) for r in snap["runs"]] == [(run_id, "completed")]
+    assert result_of(snap, "q1")["result"] == DECIDED_ON_CARD.format(did=did)
+    (question,) = snap["questions"]
+    assert (question["status"], question["answer"]) == ("on_card", None)
+    assert not [m for m in snap["messages"] if m["content"].startswith(("You did not", "You th"))]
+    with client.app.state.session_factory() as session:
+        assert "put it in?" not in str(read(session, cid, "")[0])  # (no word that allows a push)
+
+
+def test_a_question_about_something_else_waits_on_and_the_steps_go_on_after(work):
+    one = work(more=[ask(), text("Strict."), text("gone on"), text("never")])
+    url = f"/api/conversations/{one.cid}/messages"
+    assert one.client.post(url, json={"content": "now another thing"}).status_code == 201
+    (question,) = waiting(one.client, one.cid)["questions"]
+    one.press()
+    (still,) = one.client.get(f"/api/conversations/{one.cid}").json()["questions"]
+    assert still["status"] == "pending"
+    assert answer(one.client, question["id"], "strict").status_code == 200
+    assert len(one.woken()) == 1
+
+
+def test_a_sub_agents_question_is_not_ended_by_a_card(make_client, wait_run, project_dir):
+    (project_dir / "b.txt").write_bytes(b"a\nb\n")
+    holder, held = {}, Gate()
+    opens = call("spawn_agent", {"role": "Coder", "task": "part"}, "s0")
+    there = when(lambda: holder and asked(holder)(), step(call("list_dir", {"path": "."}, "l1")))
+    lead = [step(opens), step(bg("Coder", "more", "s1")), there]
+    lead += [held.step(tell("Coder 2", "Strict.")), text("told")]
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=lead)
+    holder["runner"] = client.app.state.runner
+    model_of(client).by_agent["Coder 2"] = [ask(), text("Done.")]
+    started(held)
+    (card,) = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"])["merges"]
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    assert asked(holder)()
+    held.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    snap = settled(client, cid, LONG)
+    assert "Strict." in result_of(snap, "q1")["result"]
 
 
 def test_what_is_told_stays_short():

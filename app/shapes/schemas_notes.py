@@ -8,6 +8,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
+# "on_card": no words either, but the user decided on a card of the work it asked about.
+QuestionStatus = Literal[
+    "pending", "answered", "cancelled", "interrupted", "superseded", "went_on", "on_card"
+]
+
 
 class QuestionNoteOut(BaseModel):
     """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
