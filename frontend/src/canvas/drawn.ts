@@ -16,10 +16,23 @@ export type Point = Pick<Rect, 'x' | 'y'>
 /** Before a drawn thing's id, where it is a node or a line of the canvas: no agent, step or file is called so. */
 export const DRAWN = 'drawn:'
 export const isDrawn = (id: string) => id.startsWith(DRAWN)
+export const idOf = (node: string) => node.slice(DRAWN.length)
+
+/** The node an arrow is let go of on, anywhere on it: no need to hit a side. */
+export function underPointer(event: MouseEvent | TouchEvent): string | undefined {
+  const { clientX, clientY } = 'changedTouches' in event ? event.changedTouches[0] : event
+  const on = document.elementFromPoint(clientX, clientY)?.closest('.react-flow__node')
+  return on?.getAttribute('data-id') ?? undefined
+}
 export const isGroupOf = (thing: CanvasThing) => thing.title != null
 /** What is said of a box of the work (work.ts), not a thing drawn: by its node's id, which has a colon as no drawn thing's. */
 export const isOfWork = (thing: CanvasThing) => thing.id.includes(':')
 export const isArrow = (thing: CanvasThing) => thing.from != null
+
+/** How small a thing can be made (app/canvas.py `SIZES`): smaller, a chart's numbers lie over each other. */
+export const leastOf = (thing: CanvasThing): Size =>
+  thing.chart ? { width: 240, height: 180 } : { width: 80, height: 80 }
+export const MOST = 4000
 
 /** Clear of the work, and of the lines that run beside it. */
 const AREA_GAP = 160

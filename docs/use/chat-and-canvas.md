@@ -506,6 +506,29 @@ whole chat, whichever request is drawn.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
 
+#### Draw it, and have it made { #do-this }
+
+Sketch what you want by hand, then press **Do this**: the Orchestrator makes the real thing from it. What you drew may be the
+places of a page, a flow, a table, folders, the outline of a letter or the plan of a day; the Orchestrator judges which, and may
+ask first.
+
+- **Add a box**, among the canvas's buttons, opens a box for a word or two. It is a note with a size: drag it, and make it larger or
+  smaller at its lower right corner.
+- **Connect two**: point at a box and drag from one of the dots on its sides onto another box. Or click it, press **Connect**, then
+  click the other one.
+- **With the keyboard**: with a box picked, **C** begins an arrow, and the next box you pick with Tab and Enter gets it; Escape leaves
+  it. **Alt** with an arrow key makes the box larger or smaller.
+- **Do this**, at the top right, sends all you drew. To send a part, pick several boxes first (hold **Ctrl**, on a Mac **Cmd**, and click
+  them, or hold **Shift** and drag around them) or click a group, which goes with what it holds. You may add a line, such as "as a
+  page for the shop"; empty is fine.
+
+It goes as your message in the chat: "Make this from my drawing: 4 boxes, 2 arrows", then your line. While the Orchestrator
+works it reaches it at once, as any message does. **From the Canvas** under the message opens what went with it: each box's words,
+place and size, and what points to what. No picture is sent.
+
+Only the line you type counts as your word. The words in the boxes say what to make; they never allow a push or a deletion, answer a
+question or approve a plan, as an agent may have written them. At most 80 boxes and 20,000 characters go at once.
+
 #### Being shown around { #tour }
 
 Say "show me what you did", "open the plan", "show me the Coder" or "open what changed", and the Orchestrator takes your view there: to a

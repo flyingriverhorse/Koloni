@@ -41,7 +41,7 @@ import {
   roundLine,
   talkOf,
 } from './canvasLines'
-import { isDrawn } from './drawn'
+import { idOf, isDrawn, underPointer } from './drawn'
 import { DrawnChart } from './DrawnChart'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
 import { underBar, useDrawn } from './useDrawn'
@@ -1274,6 +1274,11 @@ export function CanvasView({
                 theirs()
               }}
               nodesConnectable={false}
+              connectOnClick={false}
+              onConnectEnd={(event, line) => {
+                const [from, to] = [line.fromNode?.id, underPointer(event) ?? line.toNode?.id]
+                if (from && to && isDrawn(from) && isDrawn(to)) drawings.connect(idOf(from), idOf(to))
+              }}
               deleteKeyCode={null}
               minZoom={ALL_ZOOM}
               maxZoom={MAX_ZOOM}
@@ -1307,7 +1312,7 @@ export function CanvasView({
                   <CornersOut />
                 </ControlButton>
                 <DirectionButton down={down} onTurn={turnIt} />
-                <AddNote chat={state} onAdd={() => void (centre.current = drawings.add())} />
+                <AddNote chat={state} onAdd={box => void (centre.current = drawings.add(box))} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"
