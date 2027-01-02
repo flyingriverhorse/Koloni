@@ -26,6 +26,7 @@ from app.llm.not_on_plan import REFUSED_LAST
 from tests.conftest import scaled
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
+from tests.test_claude_background_command import BUSY_CHILD
 from tests.test_codex_app_server_scenarios import heredoc
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -631,6 +632,32 @@ def test_a_command_copilot_starts_in_the_background_runs_till_its_read_says_how_
         assert call["result"].startswith("exit code 0\n") and "41 checks passed" in call["result"]
     else:
         assert (command["status"], call["result"]) == ("unknown", NOT_SAID)
+
+
+def test_a_command_copilot_has_at_work_in_the_background_is_not_silent(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    tmp_path,
+):
+    go, limit = tmp_path / "go", scaled(3)
+    begun = {
+        "shell": "python train.py",
+        "output": "<command started in background with shellId: 0>",
+        "no_code": True,
+        "args": {"mode": "async"},
+    }
+    client, provider = copilot_native(
+        [begun, {"python": BUSY_CHILD}, {"say": "It trains."}, {"wait_for": str(go)}]
+        + [{"say": "It is trained."}],
+        timeout=limit,
+    )
+    cid, run_id = start(client, project_dir, provider)
+    until(client, cid, lambda s: any("It trains." in m["content"] for m in s["messages"]), 30)
+    time.sleep(2 * limit)  # (well past the silence it fails after)
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 @pytest.mark.parametrize("read", ["to its end, no more said", "never"])

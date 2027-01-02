@@ -15,6 +15,7 @@ import pytest
 
 from app.agent.observe_mixin import CUT_WITH_ANSWER
 from app.llm import model_native
+from app.llm.at_work import tree_seconds
 from app.llm.claude_shells import output_file
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -133,6 +134,7 @@ def test_a_command_never_said_to_have_ended_is_not_known_and_the_answer_stands(
         assert call["result"].startswith(CUT_WITH_ANSWER)
         (line,) = koloni_lines(snap)
         assert "KOLONİ ended the command" in line and "in the background" in line
+        assert "nothing was at work" in line
     else:
         assert (row["status"], row["exit_code"], call["status"]) == ("unknown", None, "unknown")
         assert not koloni_lines(snap)
@@ -405,6 +407,78 @@ def test_a_command_that_prints_is_not_silent(claude_app, wait_run, project_dir, 
     snap = wait_run(client, cid, run_id)
     assert "They are over." in said_of(snap)
     assert snap["commands"][0]["exit_code"] == 0
+
+
+# Half a processor core, without a word (it is ended with its CLI, or ends by itself).
+BUSY_CHILD = """import time
+end = time.monotonic() + 180
+while time.monotonic() < end:
+    begun = time.process_time()
+    while time.process_time() - begun < 0.05:
+        pass
+    time.sleep(0.05)"""
+
+
+def test_a_command_at_work_without_a_word_is_not_silent(
+    claude_app, wait_run, project_dir, tmp_path
+):
+    # (live, K501: a training that wrote to a file of its own was ended after 15 minutes)
+    gate, limit = tmp_path / "ended", scaled(3)
+    client, provider, _ = claude_app(
+        [SERVE, *in_background(), {"python": BUSY_CHILD}, {"say": "It trains."}, FIRST]
+        + [{"wait_for": str(gate)}, *command_over(), {"say": "It is trained."}],
+        timeout=limit,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    until(client, cid, lambda s: "It trains." in said_of(s), 20)
+    time.sleep(2 * limit)  # (well past the silence an idle one is ended after)
+    gate.write_text("x")
+    snap = wait_run(client, cid, run_id)
+    assert "It is trained." in said_of(snap), koloni_lines(snap)
+    assert snap["commands"][0]["exit_code"] == 0
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [  # (Linux's, then macOS's)
+        "  PID  PPID     TIME\n    1     0 09:00:00\n   10     1 00:00:02\n   11    10 1-00:01:05\n"
+        "   12    11 00:00:03\n   20     1 05:00:00\n",
+        "  PID  PPID      TIME\n    1     0 540:00.00\n   10     1   0:02.00\n   11    10 1441:05.00\n"
+        "   12    11   0:03.00\n   20     1 300:00.00\n",
+    ],
+)
+def test_the_processor_time_counted_is_the_clis_and_all_it_started(listed):
+    assert tree_seconds(10, listed) == 2 + (86400 + 65) + 3
+    assert tree_seconds(99, listed) == tree_seconds(10, "") == 0
+
+
+@pytest.mark.parametrize("names", ["its task", "its file"])
+def test_a_command_claude_code_moved_to_the_background_itself_holds_the_answer_too(
+    claude_app, wait_run, project_dir, tmp_path, monkeypatch, printed, names
+):
+    # (live, K504: past its own time limit; the answer ended, and the command with it)
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)
+    gate = tmp_path / "ended"
+    begun = {k: v for k, v in in_background()[1]["system"].items() if k != "is_backgrounded"}
+    said = "Command did not complete within its 120s timeout and was moved to the background"
+    told = {"backgroundTaskId": "b9wk1tvuj"}
+    if names == "its file":
+        told = {"backgroundOutputPath": str(printed)}
+    result = {"type": "tool_result", "tool_use_id": "toolu_bg", "content": said}
+    moved = {"type": "user", "message": {"content": [result]}, "tool_use_result": told}
+    client, provider, _ = claude_app(
+        [{**SERVE, "input": {"command": "npm test"}}, {"system": begun}, {"emit": moved}]
+        + [{"say": "The tests run."}, FIRST, {"wait_for": str(gate)}]
+        + [*command_over("failed", "failed with exit code 3"), {"say": "They failed."}],
+        linger=True,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = until(client, cid, lambda s: "The tests run." in said_of(s), 20)
+    assert (snap["commands"][0]["status"], snap["runs"][0]["status"]) == ("running", "running")
+    gate.write_text("x")
+    snap = wait_run(client, cid, run_id)
+    assert "They failed." in said_of(snap)
+    assert [(c["status"], c["exit_code"]) for c in snap["commands"]] == [("exited", 3)]
 
 
 def test_only_the_clis_own_file_in_the_temporary_folder_is_looked_at(printed):

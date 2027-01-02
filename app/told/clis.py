@@ -69,7 +69,7 @@ watches GitHub's checks after a push: call it rather than wait with gh yourself 
 once and their end reaches you as a note or a new answer. Notes the others leave reach you only
 with the result of one of these tools. Use them when the instructions call for it.
 A command you run in the background keeps your answer open until it ends, and you are told then;
-once it printed nothing for about 15 minutes it is ended with your answer. So before your last
+once idle and silent for about 15 minutes it is ended with your answer. So before your last
 message stop each one you no longer need, such as the server you tried a page on. Where one ends
 after that message, say in a sentence what it changes, and do not write the answer again. A
 server the user wants left on is started with start_server, where you have it, never detached by

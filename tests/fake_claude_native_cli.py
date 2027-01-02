@@ -37,6 +37,7 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
     {"hang": true}
     {"die": 7}                          it crashes with that exit code (`die`)
     {"sleep": 3}                        seconds of silence
+    {"python": "code"}                  a child of its own that runs this, and is not waited for
     {"emit": {...}}                     any other line of its stream, as given
     {"fail": "reason", "error": "authentication_failed"}   finish with an error result, said
         before it as the CLI's own message where "error" names its kind; it lives on until its
@@ -783,6 +784,9 @@ for number, action in enumerate(actions()):
         os._exit(1)  # (as `die`: its reader threads are not waited for)
     elif "sleep" in action:
         time.sleep(action["sleep"])
+    elif "python" in action:
+        quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
+        subprocess.Popen([sys.executable, "-c", action["python"]], **quiet)
     elif "await_steer" in action:
         if steered.wait(action["await_steer"]) and plan.get("echo", "in_turn") == "in_turn":
             echo_steered()  # (taken into its turn)

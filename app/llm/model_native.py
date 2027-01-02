@@ -27,7 +27,8 @@ from typing import Any
 
 from app.checked.ledger import TESTS
 from app.llm import claude_skills, codex_listing, codex_own, copilot_own, mcp_bridge, own_check
-from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
+from app.llm.at_work import AtWork
+from app.llm.claude_shells import goes_on, in_background, output_file, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.claude_words import phase_of, words_of
 from app.llm.codex_logins import CODEX_LOGINS
@@ -2287,10 +2288,6 @@ class CodexSessionClient(CodexNativeClient):
 CLAUDE_WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # (Monitor runs a command and reads what it prints: its init `tools` on 2.1.310.)
 CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
-# Those whose background command holds its answer open (`_task_started`; Bash: measured, 2.1.358).
-# shortcut: Monitor's events and a command it moves to the background by itself are not measured:
-# they end with the answer, as before; hold them too once their events are recorded.
-CLAUDE_SHELL = ("Bash", "PowerShell")
 # What only reads or ends a command it was let run in the background (Task…: 2.1.358's names).
 CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash", "TaskOutput", "TaskStop")
 # What a role without the run tool is not given at all (Task…: for a sub-agent of its own too).
@@ -3099,10 +3096,11 @@ class ClaudeNativeClient(CodexNativeClient):
             # The limit is on silence, as for `_work`; not a word before it took the hook is
             # a Claude Code that could not be asked first.
             gone = Exited(process, job)
+            at_work = AtWork(process.pid, job, self._timeout / 15)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
-                if resting and printing and await asyncio.to_thread(printed_more, printing):
-                    heard = time.monotonic()  # (what it runs in the background is not silent)
+                if resting and await asyncio.to_thread(at_work, printing):
+                    heard = time.monotonic()  # (what works in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
@@ -3337,7 +3335,8 @@ class ClaudeNativeClient(CodexNativeClient):
                     )
                 ]
             if kind == "system" and event.get("subtype") == "task_started":
-                return _task_started(event, using, subs, inside, shells)
+                in_background(event, using.get(str(event.get("tool_use_id")), {}), ended, shells)
+                return _task_started(event, using, subs, inside)
             if kind == "system" and event.get("subtype") == "task_notification":
                 over = shell_over(event, using, ended, shells)
                 turn["owed"] |= bool(over) and not turn["over"]
@@ -3500,21 +3499,11 @@ def _tool_done(
 
 
 def _task_started(
-    event: dict,
-    using: dict[str, dict],
-    subs: dict[str, dict],
-    inside: dict[str, str],
-    shells: dict[str, dict],
+    event: dict, using: dict[str, dict], subs: dict[str, dict], inside: dict[str, str]
 ) -> list[dict]:
     # Leave was given and its sub-agent is at work; it says whether in the
     # background. (Measured 6 Oct 2026: tool_use_id, is_backgrounded.)
     named = str(event.get("tool_use_id") or "")
-    use = using.get(named, {})
-    given = _dict(use.get("input"))
-    # (One in the foreground says it started too, once it ran some 3 s.)
-    asked = use.get("name") in CLAUDE_SHELL and given.get("run_in_background") is True
-    if asked and event.get("is_backgrounded") is True:
-        shells[named] = {"command": given.get("command"), "task": event.get("task_id")}
     if named not in subs:
         return []
     if isinstance(event.get("is_backgrounded"), bool):
@@ -3605,6 +3594,7 @@ def _tool_results(
         if isinstance(block, dict) and block.get("type") == "tool_result":
             use = using.pop(str(block.get("tool_use_id")), None)
             if use is not None:
+                in_background(event, use, ended, shells)
                 told += _tool_done(use, block, subs, inside, ended, shells)
     return told
 
@@ -4758,8 +4748,11 @@ class CopilotNativeClient(CodexNativeClient):
             # The limit is on silence, as for Codex; not a word before its session is made
             # is a Copilot that could not be asked first.
             gone = Exited(process, job)
+            at_work = AtWork(process.pid, job, self._timeout / 15)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
+                if started and not busy and await asyncio.to_thread(at_work, {}):
+                    heard = time.monotonic()  # (a command it has in the background works)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():

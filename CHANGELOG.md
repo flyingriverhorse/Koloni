@@ -25,6 +25,11 @@ How to write an entry (every release looks the same):
 
 - **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](docs/use/chat-and-canvas.md#drawings)).
 
+### Fixed
+
+- **CLIs**: a long command that Claude Code or GitHub Copilot, run **Native**, has in the background is no longer cut off after 15 minutes without a word while it works, such as a training that writes only to a file of its own. KOLONİ looks at the processor time it uses. A server left idle is still ended ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+- **CLIs**: a command that Claude Code run **Native** moves to the background by itself, because it ran past its time limit, keeps the answer open until it ends, as one it was told to put there. The answer ended while it ran, and the command died with it, unsaid ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+
 ## [0.2.5] - 2027-01-02
 
 ### Added
