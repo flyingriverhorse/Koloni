@@ -273,10 +273,7 @@ SKILL_ARGS = (
 # A read of a file by a name KOLONİ could not read, which is no search of the whole folder.
 NAME_UNREAD = "it reads a file whose name KOLONİ could not read, held in a variable: {names}"
 # A line its words alone have asked about, where all KOLONİ would say of them is not so.
-NOT_FOUND = (
-    "KOLONİ's own look found no {what} in this line's commands (a text it writes or hands on was "
-    "not read as one)"
-)
+NOT_FOUND = "KOLONİ's own look found no {what} in this line's commands"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -401,7 +398,7 @@ def line_facts(
     plain = without_code(line)
     known = folders_known(plain, tilde=False)  # (`~` says by itself where it is)
     facts: list[tuple[str, str]] = []
-    if words := secret_words(plain) or secret_words(known):
+    if words := max(secret_words(plain), secret_words(known), key=len):  # (one a variable holds)
         facts.append(("secret", SECRET_NAMED.format(names=_said(words))))
     if names_koloni_key(plain) and not _lists_no_key(known):
         facts.append(("secret", KEY_NAMED))

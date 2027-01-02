@@ -19,6 +19,7 @@ from app.shell.command_facts import (
     TOO_DEEP,
     first_run,
     folders_known,
+    limit,
     line_facts,
     searched,
 )
@@ -134,6 +135,21 @@ def test_a_secret_behind_a_variable_is_told_of_and_hidden_by_none(places, monkey
     # (one the variable itself holds: as it is written nothing names it)
     monkeypatch.setenv("TEMP", "/home/deniz/.ssh")
     assert "secret" in [kind for kind, _said in line_facts('cat "$env:TEMP/old"')]
+    assert "/old" in told('cat "$env:TEMP/old" .env')  # (beside another too)
+
+
+@pytest.mark.parametrize("below", ["", "/data/koloni.db", "/cli-homes/a/auth.json"])
+def test_koloni_s_own_data_behind_a_variable_is_held_as_by_its_path(monkeypatch, tmp_path, below):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    runtime, root = tmp_path / "kx", tmp_path / "proj"
+    for line in (f'Get-Content "{{}}/kx{below}"', f'Copy-Item -Recurse "{{}}/kx{below}" b'):
+        by_name, by_path = line.format("$env:LOCALAPPDATA"), line.format(tmp_path)
+        held = limit(by_path, root=root, runtime=runtime)
+        assert limit(by_name, root=root, runtime=runtime) == held and bool(held) is bool(below)
+        kinds = [
+            [kind for kind, _said in line_facts(one, [root], runtime)] for one in (by_name, by_path)
+        ]
+        assert kinds[0] == kinds[1] and (below or "own_data" in kinds[0] or "Get" in line)
 
 
 def test_a_folder_a_delete_is_handed_by_a_variable_is_said_to_be_outside(monkeypatch, tmp_path):
