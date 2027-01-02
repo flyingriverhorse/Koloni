@@ -203,7 +203,7 @@ def test_the_users_next_words_change_it_for_the_ones_still_at_work(
         make_client, wait_run, project_dir, [step(ways(MORE, "w2", change=True)), text("added")]
     )
     told = str(model.calls_of["Lead"][4])
-    assert "ways of an earlier message (/best) are at work (Coder, Coder 2)." in told, told
+    assert "ways of an earlier message (/best) are at work (Coder 2)." in told, told
     assert "call try_ways with change true" in told and LIST[1] in told, told
     results = said_by(snap, "try_ways")  # (of two answers: in no order)
     assert ("succeeded", CHANGED) in results, results

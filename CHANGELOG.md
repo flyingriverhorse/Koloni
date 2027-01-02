@@ -35,6 +35,8 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Best way**: you no longer wait for every way where one is good enough. As each ends, the Orchestrator decides whether to wait for the rest or to stop them, and the chat says which; git keeps the branch of one that was stopped. Say "wait for all three" to have them all ([docs](docs/use/best-way.md#not-waiting)).
+- **Agents**: the Orchestrator may give the check of a small job, where a miss is easily mended, to a lighter model ([docs](docs/models/tiers.md)).
 - **Canvas**: a box you drag stays where you put it, also after a reload and as more work comes beside it: a box or a group that would stand on it moves aside. **Undo** puts it back ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Source control**: where KOLONİ makes your folder a git repository, it puts the line `.koloni/` into its `.gitignore`, and makes that file where there is none. So your rules, specs and plans are not in git there; to share them, take the line out. Repositories that were there before are not touched ([docs](docs/use/source-control.md#a-folder-with-no-git)).
 - **Chat**: a plan at its limit is one plain line, not a red failure for each agent: "Codex's plan is used up; it is back at 14:00. 3 agents went on with Claude Code." It also says who did not finish. The Orchestrator's own limit reads the same, with the CLI's words folded under it and how to go on. On the Canvas, in the top bar and in an agent's window it is no longer red either ([docs](docs/troubleshooting.md#when-a-turn-fails)).

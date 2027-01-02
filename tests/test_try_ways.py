@@ -132,7 +132,7 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     after = [line for line in lines[at + 1 :] if not line.startswith("Learned: ")]
     assert after[:2] == [ended, "Best way started by the Orchestrator."], lines
     # The answer the first report woke is told of the round, as its own turns are.
-    assert "the ways are at work" in str(model.calls_of["Lead"][5]), lines
+    assert "these ended: Coder; still at work: Coder 2." in str(model.calls_of["Lead"][5]), lines
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
     assert note["text"] == KEPT

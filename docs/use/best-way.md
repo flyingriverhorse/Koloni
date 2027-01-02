@@ -107,7 +107,8 @@ record of each run.
    chat, one can read another's notes.
 2. **KOLONİ looks at each one as it ends**, on its branch. The chat says:
    `KOLONİ looked at Coder 2's work on its branch: "Search time": "0.2 s"; 2 files, +18 −3.`
-3. **KOLONİ puts them side by side** when the last one has reported:
+   The Orchestrator then decides [whether to wait for the rest](#not-waiting), and says which.
+3. **KOLONİ puts them side by side** when none is at work any more:
    `Best way: round 1, two ways tried. "Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".`
    Then it says what each one changed, as they were opened. It puts none before another. A way is out only where it did not
    finish. One that changed no file is said to have: what you asked for may be an answer, and the Orchestrator then says which is best.
@@ -132,6 +133,22 @@ other is ahead only where several searches run in one go.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
 
+### When one is good enough already { #not-waiting }
+
+Each time a way ends while others still work, the Orchestrator reads its report and what KOLONİ measured, and who is still at work and for how
+long. Then it decides:
+
+- **It stops the rest** where what you asked for can be checked and this way already meets it, such as "until it takes under a second".
+  The chat says so for each: `The Orchestrator stopped Coder 2 (at work for 6 minutes): what it had done so far is kept.` Then
+  the round goes on as any: the facts, and the Orchestrator's choice.
+- **It waits** where it is a matter of taste, such as a poster or a letter, or where you want to see them all.
+
+To have all of them, say so with the task: "wait for all three". You can also end it yourself: "Coder's is good enough, stop the others". A way
+that was stopped keeps its branch, also where the Orchestrator throws it away with the others: ask for it back, or for its agent to go on.
+
+KOLONİ has no rule for it and no setting: the Orchestrator judges, and it can be wrong. Each such decision is one short answer of its
+model. None is needed for the last way: the choice comes then.
+
 ### The ways that were not taken { #the-others }
 
 - **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch,
@@ -139,8 +156,8 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
   it, and a card waits when it is done. A question about it changes nothing: the work stays thrown away.
 - **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
   throw it away.
-- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
-  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
+- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that you, a limit or
+  an error stopped before its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
   finished says so first, and that you can throw it away. The card of one that never finished does not.
 - **Throw it away** on a card deletes the branch too. What the Orchestrator throws away keeps its branch.
   Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.

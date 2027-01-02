@@ -275,7 +275,9 @@ def test_the_place_of_a_way_the_orchestrator_stops_is_free_and_of_one_the_user_s
         agents = client.get(f"/api/conversations/{cid}").json()["agents"]
         (its,) = [one["id"] for one in agents if one["name"] == "Worker"]
         assert client.post(f"/api/agents/{its}/stop", headers=OWN).status_code == 204
-    until_true(lambda: OVER["fails"].replace("Coder", "Worker") in lines(client, cid), 30)
+    its_line = OVER["fails"].replace("Coder", "Worker")
+    gone = its_line if who == "the user" else "The Orchestrator stopped Worker (at work for"
+    until_true(lambda: gone in lines(client, cid), 30)
     held.release()
     wait_run(client, cid, run_id, 30)
     said_ = told_at_once(client, cid, "s3")
