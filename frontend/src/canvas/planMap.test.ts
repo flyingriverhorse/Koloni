@@ -7,7 +7,7 @@ import { stepLists } from '../chat/stepList'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
-import { type GoalData, waitsOf, withPlanMaps } from './planMap'
+import { type GoalData, type StepData, waitsOf, withPlanMaps } from './planMap'
 import {
   at,
   finding,
@@ -591,6 +591,30 @@ test('sent back by a message inside one step: its box has the lines, and there i
 
 /** A record of 29 Dec, second for second: a Tester found two things, the Orchestrator mended them, the same Tester found one
  *  more, the Orchestrator tried that too and took it back, and ticked the step - or did, at `ticked`. All of it is over. */
+test('a step done in an earlier request says who did it there, by its words; one nobody had is only done', () => {
+  const on = (run_id: string) => ({ run_id, parent_agent_id: run_id })
+  const was = planWork(
+    [
+      shows([row(1, 'completed'), row(2, 'completed'), row(3)]),
+      shows(
+        [row(1, 'completed', { step: 'Step 2' }), row(2, 'completed', { step: 'Step 1' }), row(3, 'inProgress')],
+        undefined,
+        'n',
+      ),
+    ],
+    [worker('Coder', 1, 1, 5), worker('Tester', 1, 5, 6), agent('n'), worker('Writer', 3, 20, undefined, on('n'))],
+  )
+  const state = {
+    ...was,
+    runs: [...was.runs.map(one => ({ ...one, status: 'completed' as const })), run('n', 'running', { by_user: true })],
+    messages: [...was.messages, userMessage('n', 'go on')],
+  }
+  const lines = withPlanMaps(state, deriveGraph(state))
+    .nodes.filter(node => node.kind === 'step' && node.runId === 'n')
+    .map(node => (node.data as StepData).line)
+  expect(lines.slice(0, 2)).toEqual(['Done', 'Done before, by Coder and Tester'])
+})
+
 const clock = (time: string) => `2026-12-29T${time}Z`
 const recorded = (ticked = '22:27:10') => {
   const steps = (four: 'inProgress' | 'completed') => [...[1, 2, 3].map(n => row(n, 'completed')), row(4, four)]

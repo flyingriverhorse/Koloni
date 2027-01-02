@@ -407,7 +407,8 @@ While an agent works, its box says in plain words what it does: "Reads volunteer
 "before: read notes.md, ran 2 commands". Both come from KOLONİ's record; an agent that has finished nothing says so.
 Outside a plan, the name you see there for its job stays, and what it did before is under the pointer.
 Between two steps, when its CLI says nothing, the box shows only what it did last. A command "Is about to run" while it is checked or
-waits for a place, and "Runs" once it does.
+waits for a place, and "Runs" once it does. What a command leaves in the project's `.koloni/`, such as a browser's profile, is not
+counted as files the agent wrote.
 
 A long file takes a model a minute or more to write, and nothing of it is on your disk until it is done. The box says it
 meanwhile, where the agent's CLI tells it:
@@ -453,6 +454,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   chose. What was mended in the one taken since then is not counted.
   Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
+- **A step done in an earlier message**, after you wrote "go on" say, names who did it: "Done before, by Coder".
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
   that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:

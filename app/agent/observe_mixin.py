@@ -310,6 +310,9 @@ class ObserveMixin:
             # (Asked before it reads: who begins or ends meanwhile counts for the next look too.)
             shared, watch.shared = watch.shared, self._shared_with(ctx)
             found = await asyncio.to_thread(watch.view.changes)
+            watch.scratch |= {one[0]: one for one in found if koloni.scratch(one[0])}
+            its = [watch.scratch.pop(one) for one in named if one in watch.scratch]
+            found = [one for one in found if one not in its] + its
             shared = shared or watch.shared
             beside = watch.copy is None and (shared or _no_own_writes(ctx))
             recorded = self._record_found(
@@ -319,6 +322,7 @@ class ObserveMixin:
             await self._record_made(ctx, watch.view.root, made, watch.copy)
             # (Nor what changed closed to KOLONİ, beside one that changes nothing: not its.)
             closed = [] if _changes_nothing(ctx) else watch.view.blocked
+            closed = [one for one in closed if one in named or not koloni.scratch(one)]
             for relative in closed[:MAX_CHANGES_PER_LOOK]:
                 # There, but closed to KOLONİ: say so rather than say nothing.
                 self._note(
@@ -385,6 +389,9 @@ class ObserveMixin:
         started with (agy, reading only, by the user's own settings). `shared`: another chat's
         agent may have written what is not `named` (`_Watch.shared`). `unwritten`: its watch's, of
         the files past the most one look writes down."""
+        # (What a command left in `.koloni/` is no work of its: a browser's profile there was "wrote
+        # 110 files". What its own write tool wrote is.)
+        found = [one for one in found if one[0] in named or not koloni.scratch(one[0])]
         if copy is not None:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
@@ -1005,10 +1012,15 @@ class ObserveMixin:
                 row.judged, row.output = judged or row.judged, output[:MAX_STORED_OUTPUT]
                 session.commit()
                 return
+            # (Cut off by a Stop, its CLI says only that it failed.)
+            cut = code is None and item.get("status") == "failed" and not item.get("blocked")
+            cut = cut and bool(self._stop_of(ctx.agent_id) or self._turn_ends(ctx))
             # (one its CLI was let run and never said a word of: `CodexNativeClient`.)
             row.status = (
                 "failed_to_start"
                 if item.get("never_started")
+                else "killed"
+                if cut
                 else "blocked"
                 if item.get("blocked")
                 else "unknown"
@@ -1048,6 +1060,8 @@ class ObserveMixin:
         status = "failed" if failed else "succeeded"
         if row.status == "unknown":
             status, result = "unknown", f"{unasked}{NOT_SAID}"
+        elif row.status == "killed":
+            status, result = "interrupted", f"{unasked}{self._cut_off_by(ctx)}\n{shown}".rstrip()
         self._set_call(cid, call_id, status=status, ended_at=now(), result=result)
         self._counted(
             ctx,

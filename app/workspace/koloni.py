@@ -20,7 +20,13 @@ from pathlib import Path
 
 from app import memory
 from app.teams.team import quoted
-from app.workspace import MAX_READ_BYTES, has_other_names, project_files
+from app.workspace import (
+    MAX_READ_BYTES,
+    _name,
+    has_other_names,
+    project_files,
+    stray_in_koloni,
+)
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
@@ -59,6 +65,22 @@ def state(project) -> dict:
         "rules": rules or None,
         "broken": [unread] if unread else [],
     }
+
+
+# What of `.koloni/` is the project's, as any file of it: its rules, designs, plans and guides.
+DOCS = ("rules.md", "specs", "plans", "knowledge", "recipes")
+
+
+def scratch(rel: str) -> bool:
+    """Whether a path in the project is in `.koloni/` and none of the project's documents there
+    (`DOCS`): KOLONİ's own folders, what agents tried or sketched, and whatever else a
+    command left there (a browser's profile). No change of the project's to count."""
+    parts = rel.replace("\\", "/").removeprefix("./").split("/")
+    return (
+        len(parts) > 1
+        and _name(parts[0]) == ".koloni"
+        and (_name(parts[1]) not in DOCS or stray_in_koloni(rel))
+    )
 
 
 def its_own(root: str, rel: str, found: bytes | None) -> bool:

@@ -3,7 +3,7 @@ import { BESIDE, isBesideCall } from '../changes/copies'
 import { commandStatus, isTest } from '../commands/commandStatus'
 import { skillOf, toolName, toolSummary, usedSkills } from '../chat/toolSummary'
 import type { ConvState } from '../state/applyEvent'
-import { titleOf } from './agentStatus'
+import { endedShort, titleOf } from './agentStatus'
 import { stepsOf } from './AgentSteps'
 
 /**
@@ -27,6 +27,8 @@ export type PhaseKind =
   | 'reminded'
   | 'said'
   | 'report'
+  | 'stopped'
+  | 'broke'
 
 export interface Phase {
   kind: PhaseKind
@@ -110,7 +112,12 @@ function heardOf(message: Message, count: number): Phase {
 }
 
 /** Its phases, in order (see `Phase`). */
-export function phasesOf(state: ConvState, agent: Pick<Agent, 'id' | 'report' | 'ended_at'>): Phase[] {
+type Told = Pick<Agent, 'id' | 'report' | 'ended_at'> & Partial<Pick<Agent, 'status'>>
+/** What its report is: its own only where it came to its end; else KOLONİ's word of how it ended, or its last words. */
+const lastOf = ({ status }: Told): PhaseKind =>
+  !endedShort(status) ? 'report' : status === 'cancelled' ? 'stopped' : 'broke'
+
+export function phasesOf(state: ConvState, agent: Told): Phase[] {
   const { steps, said, callsOf, subAgents } = stepsOf(state, agent.id, agent.report)
   const waits = new Set(state.commands.filter(c => c.status === 'proposed').map(c => c.tool_call_id))
   const phases: Phase[] = []
@@ -144,7 +151,12 @@ export function phasesOf(state: ConvState, agent: Pick<Agent, 'id' | 'report' | 
   }
   // Its report: the last phase, once written (the report itself is on top of the window, not said again).
   if (agent.report !== null)
-    phases.push({ kind: 'report', at: agent.ended_at ?? phases[phases.length - 1]?.at ?? '', said: null, calls: [] })
+    phases.push({
+      kind: lastOf(agent),
+      at: agent.ended_at ?? phases[phases.length - 1]?.at ?? '',
+      said: null,
+      calls: [],
+    })
   return phases
 }
 
@@ -270,6 +282,7 @@ export type Tone = 'ok' | 'now' | 'warn' | 'bad'
  * end well or is not known (refused, stopped, interrupted, no exit code); or all went. Its line says which in words.
  */
 export function phaseTone(state: ConvState, phase: Phase): Tone {
+  if (phase.kind === 'stopped' || phase.kind === 'broke') return 'warn'
   const commands = commandsOf(state, phase.calls)
   const bare = phase.calls.filter(call => !commands.some(c => c.tool_call_id === call.id))
   const words = wordsOf(state, commands, 'OK')
@@ -353,6 +366,8 @@ const LINES: Record<PhaseKind, (state: ConvState, phase: Phase) => { title: stri
   reminded: (_, { count = 1 }) => ({ title: `KOLONİ reminded it${count > 1 ? ` ×${count}` : ''}`, result: null }),
   said: () => ({ title: 'Said', result: null }),
   report: () => ({ title: 'Wrote its report', result: null }),
+  stopped: () => ({ title: 'Was stopped before its report', result: null }),
+  broke: () => ({ title: 'Ended before its report', result: null }),
 }
 
 function heardFrom(state: ConvState, message: Message): string {

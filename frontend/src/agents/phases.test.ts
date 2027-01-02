@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Message } from '../api/types'
+import type { Agent, Message } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, toolCall } from '../test-fixtures'
 import { isTest } from '../commands/commandStatus'
 import { firstSentence, phaseLine, phasesOf, phaseTone } from './phases'
@@ -129,6 +129,17 @@ test('what it was handed, a sub-agent it opened, a talk and its report are phase
     'Wrote its report',
   ])
   expect(phases[3].at).toBe('2026-10-05T10:05:00Z')
+})
+
+test('an agent that did not get to its end wrote no report: what is kept as one says how it ended', () => {
+  const state = convState({ runs: [run('r')], messages: [said('m1', 'I look.')] })
+  const last = (status: Agent['status']) => {
+    const phase = phasesOf(state, { id: 'a', status, report: 'stopped by the user', ended_at: null }).at(-1)!
+    return [phaseLine(state, phase).title, phaseTone(state, phase)]
+  }
+  expect(last('completed')).toEqual(['Wrote its report', 'ok'])
+  expect(last('cancelled')).toEqual(['Was stopped before its report', 'warn'])
+  expect(last('failed')).toEqual(['Ended before its report', 'warn'])
 })
 
 test('a running command is "running…"; the tests are known by their runner; a quote is one sentence', () => {

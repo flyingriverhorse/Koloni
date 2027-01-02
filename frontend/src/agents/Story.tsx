@@ -192,4 +192,6 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
     </div>
   ),
   report: () => null,
+  stopped: () => null,
+  broke: () => null,
 }

@@ -225,6 +225,7 @@ function didOf(call: ToolCall, state: ConvState): { does: string; many?: string;
   return said ? { does: does.done, many: does.many, said } : null
 }
 
+const SEARCHES = new Set([WEB.done, FINDS.done])
 interface Alike {
   does: string
   many?: string
@@ -255,5 +256,7 @@ export function didBefore(agent: Agent, state: ConvState): string | null {
     } else if (groups.length === 2) break
     else groups.push({ ...did, said: new Set([did.said]), count: 1 })
   }
-  return groups.length ? `before: ${groups.reverse().map(wordsOf).join(', ')}` : null
+  // (What was searched for would fill the line, and hide what stands beside it.)
+  const brief = (one: Alike) => (groups.length > 1 && SEARCHES.has(one.does) ? one.does : wordsOf(one))
+  return groups.length ? `before: ${groups.reverse().map(brief).join(', ')}` : null
 }
