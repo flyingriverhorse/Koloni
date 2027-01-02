@@ -18,6 +18,7 @@ from app.agent.ctx import Ctx
 from app.db.models import Agent, Provider
 from app.db.settings_models import app_settings
 from app.llm.providers import most_at_once
+from app.memory import learning
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -267,6 +268,19 @@ class SlotsMixin:
     def at_work(self: "AgentRunner", root: str) -> int:
         """How many agents of a project hold a place among the agents at work now."""
         return sum(self._ctxs[agent].root == root for agent in self._placed if agent in self._ctxs)
+
+    def busy(self: "AgentRunner") -> bool:
+        """Whether anything is at work in KOLONİ now that is not only the user's to answer: who
+        holds a place, a long command, a learning - and an answer between two places (its copy
+        being made, say), unless an agent of it waits for the user or for a file."""
+        waits = {
+            ctx.run_id
+            for agent, ctx in self._ctxs.items()
+            if self.asking(agent) or self._held_up.get(agent)
+        }
+        return bool(
+            self._placed or self._long_commands or learning._learnings or self._tasks.keys() - waits
+        )
 
     def asking(self: "AgentRunner", agent_id: str) -> bool:
         """Whether this agent waits for the user's word on something now - not where its wait is

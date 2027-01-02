@@ -113,9 +113,12 @@ function shut(node: GraphNode, asking: Set<string>): GraphNode {
   return { ...node, data: { ...(node.data as StepData), team: [], back: [], gone: [], said: '', more: 0 } }
 }
 
-const joined = (nodes: GraphNode[], edges: GraphEdge[]): Graph => {
-  const ids = new Set(nodes.map(node => node.id))
-  return { nodes, edges: edges.filter(edge => ids.has(edge.source) && ids.has(edge.target)) }
+/** What is left of the graph without some of its boxes. (Without its last step a map is laid out as one all the same.) */
+function without({ nodes, edges }: Graph, away: Set<string>): Graph {
+  const lead = isMap(nodes) && nodes.find(node => node.kind === 'agent')
+  const left = nodes.filter(({ id }) => !away.has(id)).map(node => (node === lead ? { ...node, isMap: true } : node))
+  const ids = new Set(left.map(node => node.id))
+  return { nodes: left, edges: edges.filter(edge => ids.has(edge.source) && ids.has(edge.target)) }
 }
 
 /** The graph as it is drawn: without what is folded away, and the cards of an agent that is folded or stands in a group. */
@@ -125,20 +128,14 @@ export function asPut({ nodes, edges }: Graph, records: CanvasThing[], boxes: Bo
   const bare = new Set([...folded, ...boxes.map(box => box.id)])
   const gone = new Set(boxes.filter(box => box.hidden).map(box => box.id))
   for (const edge of edges) if (edge.shared && bare.has(edge.source)) gone.add(edge.target)
-  return joined(
-    nodes.filter(node => !gone.has(node.id)).map(node => (folded.has(node.id) ? shut(node, asking) : node)),
-    edges,
-  )
+  return without({ nodes: nodes.map(node => (folded.has(node.id) ? shut(node, asking) : node)), edges }, gone)
 }
 
 /** What of the graph the map lays out: all but what stands in a group. (The place of one the user put in a group stays
- *  empty: nothing else moves as they let go of it. Without its last step it is a map all the same.) */
-export function onMap({ nodes, edges }: Graph, boxes: Box[]): Graph {
+ *  empty: nothing else moves as they let go of it.) */
+export function onMap(graph: Graph, boxes: Box[]): Graph {
   const away = new Set(boxes.filter(box => box.placed_by !== 'user').map(box => box.id))
-  if (away.size === 0) return { nodes, edges }
-  const [map, lead] = [isMap(nodes), nodes.find(node => node.kind === 'agent')]
-  const left = nodes.filter(node => !away.has(node.id))
-  return joined(map ? left.map(node => (node === lead ? { ...node, isMap: true } : node)) : left, edges)
+  return away.size === 0 ? graph : without(graph, away)
 }
 
 /** Where places on the map are counted from: the Orchestrator's box as it is laid out, so that a box put beside the work
@@ -187,6 +184,23 @@ export function putOnMap(
     puts[id] = { x: at.x, y: at.y }
   }
   return puts
+}
+
+/** What the drawings make way for, from their `corner`: what stands on the map where it was put, went along or made way. */
+export function inWay(
+  { nodes, edges }: Graph,
+  layout: Layout,
+  puts: Record<string, Point>,
+  by: { boxes: Box[]; corner: Point; sizeOf: (id: string) => Size },
+): Rect[] {
+  const { positions } = withPut(nodes, edges, layout, puts)
+  return nodes.flatMap(({ id, parent }) => {
+    const [at, laid] = [positions[id], layout.positions[id]]
+    // (One in a group is drawn there, not in the place the map keeps for it.)
+    if (!at || parent || by.boxes.some(box => box.id === id)) return []
+    if (!puts[id] && at.x === laid.x && at.y === laid.y) return []
+    return [{ x: at.x - by.corner.x, y: at.y - by.corner.y, ...by.sizeOf(id) }]
+  })
 }
 
 /** The layout with what made way where it went: the drawings begin beside that too - not beside one that was put, which may

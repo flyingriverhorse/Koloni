@@ -30,6 +30,21 @@ test('what only the page placed makes way for what grows; what was put stays', (
   expect(at([put, over, box(1)])).toMatchObject({ over: [0, 0], put: [0, 200] })
 })
 
+test('all make way for a box of the work put among them, in their order - what was put too', () => {
+  const box = { x: -50, y: 20, ...size() }
+  const beside = (...all: CanvasThing[]) =>
+    Object.fromEntries([...arrange(all, size, [box])].map(([id, { x, y }]) => [id, [x, y]]))
+  const two = (more: Partial<CanvasThing>) => [
+    note('a', { at: [0, 0], ...more }),
+    note('b', { at: [232, 0], ...more }),
+    note('far', { at: [0, 500], ...more }),
+  ]
+  const wanted = { a: [182, 0], b: [414, 0], far: [0, 500] }
+  expect(beside(...two({}))).toEqual(wanted)
+  expect(beside(...two({ placed_by: 'user' }))).toEqual(wanted)
+  expect(beside(note('a'), note('b'))).toEqual({ a: [182, 0], b: [414, 0] })
+})
+
 test('near stands right beside the other, whichever comes first; two near each other still stand', () => {
   expect(at([note('a'), note('b'), note('c', { near: 'a' })])).toMatchObject({ a: [0, 0], b: [232, 0], c: [464, 0] })
   expect(at([note('b', { near: 'a' }), note('a', { at: [500, 500] })])).toMatchObject({ b: [732, 500] })

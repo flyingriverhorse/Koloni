@@ -152,6 +152,9 @@ const onWorkToo = (now: Now, conv: ConvState | null, projectId: string | null) =
   projectId !== null &&
   (now.elsewhere?.every(chat => chat.project_id === projectId) ?? conv?.conversation.project_id === projectId)
 
+/** That this computer does not fall asleep by itself now (Settings has the switch). */
+const KeptAwake = ({ now }: { now: boolean }) => now && <p className="muted">Keeping this computer awake</p>
+
 /** The state's panel: what goes on, where to answer it, the open chat's tokens and contexts - and Stop everything while the
  *  bar has no Stop of its own. */
 function NowPanel({
@@ -159,6 +162,7 @@ function NowPanel({
   conv,
   lost,
   held,
+  awake,
   place,
   stop,
   onGo,
@@ -169,6 +173,8 @@ function NowPanel({
   conv: ConvState | null
   lost: boolean
   held: boolean
+  /** KOLONİ keeps this computer awake now. */
+  awake: boolean
   place?: string | null
   stop?: () => void
   onGo?: () => void
@@ -197,6 +203,7 @@ function NowPanel({
         </div>
       )}
       <Several now={now} onChats={onChats} />
+      <KeptAwake now={awake} />
       {run?.started_at && <Spent now={now} conv={conv} run={run} />}
       {stop && (
         // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
@@ -325,6 +332,7 @@ function StateButton({
               conv={conv}
               lost={lost}
               held={!!hold?.held}
+              awake={!lost && !!hold?.awake}
               place={place}
               stop={hold && !stops ? ask : undefined}
               onGo={go}

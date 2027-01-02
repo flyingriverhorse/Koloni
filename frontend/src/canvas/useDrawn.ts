@@ -103,6 +103,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const [moved, setMoved] = useState<{ at: Record<string, Point>; rests: boolean } | null>(null)
   const [resized, setResized] = useState<{ id: string; size: Size; from: Size } | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  // What of the work was put where these are (useWork.ts), from the corner of their area.
+  const [inWay, setInWay] = useState<Rect[]>([])
   const writing = Object.values(drafts).some(draft => draft.open)
   // (For what moves the view: read when it is about to.)
   const writes = useRef(false)
@@ -173,11 +175,15 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const nodeBy = new Map(own.map(node => [node.id, node]))
   const sized = (one: CanvasThing): CanvasThing =>
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
-  const places = arrange(seen.map(sized), ({ id, size }) => {
-    const node = nodeBy.get(id)
-    if (node) return boxSize(node, work.sizes, work.down)
-    return size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT)
-  })
+  const places = arrange(
+    seen.map(sized),
+    ({ id, size }) => {
+      const node = nodeBy.get(id)
+      if (node) return boxSize(node, work.sizes, work.down)
+      return size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT)
+    },
+    inWay,
+  )
   const laid = (but: string[] = []) => laidNow(seen, places, but)
   const thingOf = (id: string) => things.find(one => one.id === id)
 
@@ -415,6 +421,9 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     /** The nodes of the agents that wait for the user. */
     asking,
     spot,
+    makeWay: (rects: Rect[]) => {
+      if (JSON.stringify(rects) !== JSON.stringify(inWay)) setInWay(rects)
+    },
     groupOver,
     /** What the user did with a box of the work. */
     keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>

@@ -18,14 +18,13 @@ See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-note
 
 ## Next: 0.2.6
 
-Voice with Codex, updates of the libraries KOLONİ uses, and smaller mends.
+Voice with Codex, a computer that stays awake while agents work, updates of the libraries KOLONİ uses, and smaller mends.
 
 ## Planned
 
 In the order we mean to do it:
 
-1. **When a plan runs out**: hand the work to another model, or go on by itself when the plan refills. The computer stays
-   awake while agents work.
+1. **When a plan runs out**: hand the work to another model, or go on by itself when the plan refills.
 2. **From your phone**: read, answer a question, press Stop. How to do that safely comes first.
 3. **Git and teams**: a pull request, its commits and its tests joined on the Canvas; GitLab; a GitHub issue added to the
    To-do (a chat can already start from one); and who wrote this line.
