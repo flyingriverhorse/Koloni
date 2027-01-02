@@ -109,7 +109,7 @@ STEPS_PROMPT = (
     "next, and the last one too, before your closing words. Say with the first list, in done_when, "
     "how one will see that the job is done, and at its end what showed each point. What is "
     "looked at again as the work goes on, or is easier seen than read, may go on the user's Canvas "
-    "with canvas, which also opens a file or an agent they ask to see. Small tables stay in the "
+    "with canvas, which also takes them to agents; an answer a small table settles stays in the "
     "chat. When a check finds a fault in a completed step, that step is inProgress again, with "
     "why - no new step - and a step that has to check it again is pending. A small job or a "
     "question needs no steps."

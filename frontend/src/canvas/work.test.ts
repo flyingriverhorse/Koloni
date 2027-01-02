@@ -18,7 +18,7 @@ const GROUPS = [
 ]
 const work = (steps: PlanRow[], agents = [worker('Coder', 2, 1)]): ConvState => planWork([shows(steps)], agents)
 const NONE = new Set<string>()
-const inGroups = (state: ConvState, things: CanvasThing[], picked?: string) =>
+const inGroups = (state: ConvState, things: CanvasThing[], ...picked: string[]) =>
   Object.fromEntries(
     boxesIn(mapOf(state).nodes, things, state.agents, NONE, picked).map(box => [
       box.id.replace('step:w:', ''),
@@ -75,6 +75,12 @@ test('a box at work, one that waits for the user, and the one picked are seen in
   expect(inGroups(work(steps, [worker('Coder', 2, 1, 5)]), things, 'step:w:3')).toEqual({
     1: 'ship (folded)',
     2: 'ship', // (begun: its agent is back, and nobody has said that it is done)
+    3: 'ship',
+  })
+  // (So is the one the user is taken to, whatever else is picked.)
+  expect(inGroups(work(steps, [worker('Coder', 2, 1, 5)]), things, 'step:w:3', 'step:w:1')).toEqual({
+    1: 'ship',
+    2: 'ship',
     3: 'ship',
   })
   // One over, whose changes or question wait for the user, is seen: in a step, and by itself.

@@ -155,15 +155,16 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const things = [...held.things.filter(one => !isOfWork(one)), ...gone].map(worded)
   const records = useMemo(() => held.things.filter(isOfWork), [held.things])
   const { nodes: own } = work
-  const at = work.picked ? agentOf(state, work.picked) : work.taken
+  const at = work.picked && agentOf(state, work.picked)
+  const { taken } = work
   const agents = state?.agents
   const asking = useMemo(
     () => new Set(state?.agents.filter(one => asksNow(state, one)).map(one => `agent:${one.id}`)),
     [state],
   )
   const boxes = useMemo(
-    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, at) : []),
-    [own, held.things, agents, asking, at, shown],
+    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, [at, taken]) : []),
+    [own, held.things, agents, asking, at, taken, shown],
   )
   // (Another box of the work is picked: the thing drawn that was is let go of.)
   const [other, setOther] = useState(work.picked)

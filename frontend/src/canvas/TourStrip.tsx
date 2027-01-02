@@ -2,10 +2,17 @@ import { X } from '@phosphor-icons/react'
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { useApp } from '../state/store'
 import { lastAsked } from '../views/tabs'
-import { type Place, arrived, leaveTour, start, step, useTour } from './tour'
+import { type Place, arrived, leaveTour, start, step, tabLeft, useTour } from './tour'
 import './tour.css'
 
 const more = (places: Place[]) => (places.length > 1 ? ` (and ${places.length - 1} more)` : '')
+
+/** To the button that goes on, else Back; of one place alone, to Close. */
+function toButton(strip: HTMLElement | null) {
+  const ways = Array.from(strip?.querySelectorAll<HTMLElement>('.btn:not(:disabled)') ?? [])
+  const to = ways.at(-1) ?? strip?.querySelector<HTMLElement>('.icon-btn')
+  to?.focus()
+}
 
 /** What the strip says: of the place the user is at, or of what a press would take them to. */
 function useWords() {
@@ -13,7 +20,7 @@ function useWords() {
   const shown = offer ?? tour ?? (drawn?.unseen ? drawn : null)
   if (!shown) return null
   if (shown !== tour) {
-    const [{ say }] = shown.places
+    const { say } = shown.places[shown.at]
     const what = shown === offer ? 'To show you' : 'New on the Canvas, out of sight'
     return { tour: null, shown, count: '', words: `${what}: ${say}${more(shown.places)}` }
   }
@@ -30,13 +37,21 @@ function useWords() {
  */
 export function Tour({ onCanvas }: { onCanvas: boolean }) {
   const now = useRef(onCanvas)
+  const strip = useRef<HTMLElement>(null)
+  const held = useRef(false)
   useLayoutEffect(() => void (now.current = onCanvas))
   useEffect(
     () =>
       // (Each as it comes - two may come before the page is drawn -, and of the chat that is open alone.)
-      useApp.subscribe(({ conv }, { conv: was }) => {
-        if (conv?.conversation.id !== was?.conversation.id) leaveTour()
-        else if (conv?.show && conv.show !== was?.show) arrived(conv.show, conv, now.current)
+      useApp.subscribe(({ conv, middles }, { conv: was, middles: tabs }) => {
+        if (middles !== tabs) tabLeft(conv)
+        if (conv?.conversation.id !== was?.conversation.id) {
+          leaveTour()
+          tabLeft(null)
+        } else if (conv?.show && conv.show !== was?.show) {
+          held.current = strip.current?.contains(document.activeElement) ?? false
+          arrived(conv.show, conv, now.current)
+        }
         // (Something else is asked for: a line not pressed is of the work before it.)
         else if (conv?.runs !== was?.runs && lastAsked(conv) !== lastAsked(was))
           useTour.setState({ offer: null, drawn: null })
@@ -44,7 +59,6 @@ export function Tour({ onCanvas }: { onCanvas: boolean }) {
     [],
   )
   const said = useWords()
-  const strip = useRef<HTMLElement>(null)
   const from = useRef<Element | null>(null)
   const open = said !== null
   useEffect(() => {
@@ -53,21 +67,18 @@ export function Tour({ onCanvas }: { onCanvas: boolean }) {
       if (event.key !== 'F6' || strip.current?.contains(document.activeElement)) return
       event.preventDefault()
       from.current = document.activeElement
-      strip.current?.querySelector<HTMLElement>('.btn:not(:disabled)')?.focus()
+      toButton(strip.current)
     }
     document.addEventListener('keydown', toIt)
     return () => document.removeEventListener('keydown', toIt)
   }, [open])
   // (A button pressed that is gone, or has no further to go: the focus stays in the strip.)
-  const n = said?.tour?.n
-  const held = useRef(false)
   useLayoutEffect(() => {
     if (!held.current) return
     held.current = false
     const on = strip.current?.contains(document.activeElement) && document.activeElement
-    if (!on || (on as HTMLButtonElement).disabled)
-      strip.current?.querySelector<HTMLElement>('.btn:not(:disabled), .icon-btn')?.focus()
-  }, [n])
+    if (!on || (on as HTMLButtonElement).disabled) toButton(strip.current)
+  })
 
   const go = (way: () => void) => {
     held.current = true

@@ -375,6 +375,30 @@ def test_a_chat_with_no_folder_shows_what_it_drew(make_client, wait_run, monkeyp
     assert "this chat has no folder" in tool_result(model.calls[2], "f")
 
 
+def test_a_text_sent_with_a_title_has_it_as_its_heading(make_client, wait_run, project_dir):
+    titled = {"id": "a", "title": f"Ferries\n{KEY}", "text": "| A |\n|---|"}
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                draws("one", put=[titled, {"id": "g", "title": "Group"}]),
+                draws("same", put=[{"id": "b", "title": "Plan", "text": "## Plan\n\nx"}]),
+                draws("group", put=[{"id": "g", "title": "G", "text": "x"}]),
+                text("ok"),
+            ]
+        },
+    )
+    snap = wait_run(client, cid, run_id)
+    a, g, b = read(client, cid)["things"]
+    assert a["text"].startswith("### Ferries ") and a["text"].endswith("\n\n| A |\n|---|")
+    assert "title" not in a and g["title"] == "Group" and b["text"] == "## Plan\n\nx"
+    # A group stays one: words are no part of it.
+    assert "nothing was changed: g: " in tool_result(model.calls_of["Lead"][3], "group")
+    kept = next(one for one in snap["tool_calls"] if "Ferries" in one["arguments"])
+    assert KEY not in json.dumps([a, kept["arguments"], kept["result"]])
+
+
 @WAYS
 def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
     if (kind, native) == ("claude", True):

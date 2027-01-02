@@ -399,14 +399,14 @@ TELL_USER_SCHEMA = _fn(
 # What it puts on the user's Canvas (`app.agent.canvas_tool`).
 CANVAS_SCHEMA = _fn(
     "canvas",
-    "Draw on the user's Canvas, beside the map of the work, or take them to a place. `put` "
-    "adds a thing, or changes only what you send of the one with that id: text (Markdown: a table, "
-    "a list, ```mermaid), a chart of a file KOLONİ rereads as it grows, a titled group, an arrow; "
-    "`remove` takes it off. They stay for the whole chat; the user changes them too. `show` opens "
-    "what the user asks to see or is to look at now: one place, or several in the order you "
-    "explain them. Called with none it reads: what is there, whose, how each is written - call it "
-    "so first. Related things go in one call. Steps and agents KOLONİ draws itself: "
-    "never draw those, but group or show their boxes. It changes no file.",
+    "Draw on the user's Canvas, beside the map of the work, or take them to a place. `put` adds a "
+    "thing, or changes only what you send of the one with that id: text (Markdown: tables, "
+    "```mermaid), a chart of a file KOLONİ rereads as it grows, a titled group, an arrow; `remove` "
+    "takes it off. All stays for the chat; the user changes it too. `show` takes them to a "
+    "place they ask for or should see, or through several in the order you explain them; one "
+    "file to read is the tool show. Called with none it reads: what is there, whose, how each is "
+    "written - call it so first. Related things go in one call. Steps and agents KOLONİ draws "
+    "itself: group or show their boxes, never draw them. It changes no file.",
     {
         "put": {
             "type": "array",

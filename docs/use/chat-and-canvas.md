@@ -500,11 +500,12 @@ whole chat, whichever request is drawn.
 Say "show me what you did", "open the plan", "show me the Coder" or "open what changed", and the Orchestrator takes your view there: to a
 drawing, a chart or a group on the Canvas, to the box of a step or an agent, to a file of the project on its tab, or to **What changed**
 in the Workspace. A strip over the page says in one sentence what to see there, and on the Canvas the place has a ring round
-it. Where there are several places, **Back** and **Next** walk through them.
+it. Where there are several places, **Back** and **Next** walk through them. Ask for one more thing while it still answers, and it goes
+there too; what came before is behind **Back**. A file opens to be read, on its **Preview** where it has one; what is new in it is under **Changes**.
 
 ![A strip over the page: "1 / 3 The night ferry costs less, and you sleep on board.", with Back, Next and a cross at the right. Under it three drawings on the Canvas; the first, a table of two ferries, has a ring round it](../images/canvas-tour.png)
 
-- **Your hands come first.** If you have moved the view since you asked, read a file, look at an agent, write or have words marked, nothing moves. The strip
+- **Your hands come first.** If you have moved the view since you asked, read a file you opened yourself, look at an agent, write or have words marked, nothing moves. The strip
   says what there is to see, and **Show me** goes there. On a phone it always waits for that press while you are in the chat.
 - **With the keyboard**: F6 goes to the strip, the left and right arrow keys walk, Escape leaves it, and the focus goes back where it was.
 - Nothing opens again by itself: after a reload, or in another chat, the strip is gone. Ask to be shown again.

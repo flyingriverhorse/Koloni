@@ -75,13 +75,13 @@ export const isMovable = (node: GraphNode, agents: Agent[]) =>
   (node.kind === 'agent' && agents.some(one => one.id === node.agentId && one.depth > 0))
 
 /** The boxes that stand in a group: the one they were put in, else - unless they were given a place on the map - the one
- *  that takes in what stands as they do. `picked` is seen in a folded one too. */
+ *  that takes in what stands as they do. Those `picked` are seen in a folded one too. */
 export function boxesIn(
   nodes: GraphNode[],
   things: CanvasThing[],
   agents: Agent[],
   asking: Set<string>,
-  picked: string | null = null,
+  picked: (string | null)[] = [],
 ): Box[] {
   const groups = things.filter(isGroupOf)
   if (groups.length === 0) return []
@@ -92,7 +92,7 @@ export function boxesIn(
     const named = groups.find(group => group.id === own?.in)
     const group = named ?? (own?.at ? undefined : groups.find(one => one.holds && one.holds === standsAs(node)))
     if (!group) return []
-    const isPicked = picked !== null && (node.id === picked || !!node.holds?.includes(picked))
+    const isPicked = picked.some(one => one !== null && (node.id === one || !!node.holds?.includes(one)))
     const hidden = !!group.fold && !isLive(node, asking) && !isPicked
     return [
       { id: node.id, in: group.id, hidden, ...(named && { own: own!.id, at: own!.at, placed_by: own!.placed_by }) },

@@ -128,6 +128,8 @@ export function Workspace({
   const messages = useApp(s => s.conv?.messages ?? NONE)
   // B-165: the file the chat's last `show` put before the user, as its result names it - on record, so over a reload too.
   const lastShown = useApp(s => shownIn(s.conv).at(-1) ?? null)
+  // (The times the file on the tab was: shown once more, it opens there again.)
+  const timesShown = useApp(s => shownIn(s.conv).filter(path => keyOf(path) === chosen).length)
   const [folders, setFolders] = useKept<Record<string, boolean>>(`koloni-files-folders-${project.id}`, {}, isRecord)
   const [list, setList] = useKept<List>(LIST_KEY, 'files', read => LISTS.includes(read as List))
   const [shape, setShape] = useKept<Shape>(SHAPE_KEY, 'flat', read => SHAPES.includes(read as Shape))
@@ -280,7 +282,7 @@ export function Workspace({
     return (
       <Viewer
         // (anew when a change comes to it, or it is asked for once more - its preview, or lines of it: it opens there again)
-        key={[chosen, Boolean(change), inGit.get(chosen), (previewing || lines) && asked.n].join(' ')}
+        key={[chosen, Boolean(change), inGit.get(chosen), (previewing || lines) && asked.n, timesShown].join(' ')}
         path={named.get(chosen) ?? chosen}
         change={change}
         inGit={inGit.get(chosen)}

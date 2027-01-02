@@ -9,12 +9,24 @@ test.beforeEach(() => {
   mkdirSync(FOLDER, { recursive: true })
   writeFileSync(path.join(FOLDER, 'days.md'), '# The days\n\nMonday: the ferry.\n')
 })
-test.afterEach(() => rmSync(FOLDER, { recursive: true, force: true }))
+test.afterEach(() => {
+  rmSync(FOLDER, { recursive: true, force: true })
+  rmSync(path.join(PROJECT_DIR, 'diagram68.md'), { force: true })
+})
 
 const ferries = { id: 'ferries', text: '| Ferry | Price |\n|---|---|\n| Morning | 62 |\n| Night | 48 |', at: [0, 0] }
 const towns = { id: 'towns', title: 'Towns on the way', at: [1400, 900], size: [420, 300] }
 const first = { id: 'first', text: 'Two nights by the harbour.', in: 'towns' }
-const asks = (page: Page, args: object, answer: RegExp) => say(page, `canvas: ${JSON.stringify(args)}`, answer)
+/** Its Canvas tool is called with `args`; with each of them in turn, in one answer, where they are more. */
+const asks = (page: Page, args: object | object[], answer: RegExp) =>
+  say(
+    page,
+    `canvas: ${[args]
+      .flat()
+      .map(one => JSON.stringify(one))
+      .join('\n')}`,
+    answer,
+  )
 const strip = (page: Page) => page.getByRole('region', { name: 'Shown to you' })
 /** Whether a thing of the Canvas is wholly on the stage, beside the chat and clear of the strip. */
 const inSight = async (page: Page, id: string) => {
@@ -103,6 +115,39 @@ test('nobody is pulled from what they read: what is shown, or drawn out of sight
   await expect(strip(page)).toContainText('New on the Canvas, out of sight: Bring cash.')
   await strip(page).getByRole('button', { name: 'Show me' }).click()
   await inSight(page, 'late')
+})
+
+test('one place alone has its keys; what is shown later is gone to; a file opens to be read', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
+  await openFreshConversation(page)
+  await asks(page, { put: [ferries, towns], show: [{ id: 'ferries', say: 'The ferries.' }] }, /The user is taken there/)
+  await expect(strip(page)).toHaveText('The ferries.')
+  await messageBox(page).focus()
+  await page.keyboard.press('F6')
+  await expect(strip(page).getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(strip(page)).toHaveCount(0)
+  await expect(messageBox(page)).toBeFocused()
+
+  // Twice in one answer: they are at the later one, and the first is behind Back. What is new in the file is a press away.
+  await say(page, 'write the diagram note', /The note is written/)
+  await page.getByRole('tab', { name: 'Canvas' }).click()
+  await asks(
+    page,
+    [{ show: [{ id: 'towns', say: 'The towns.' }] }, { show: [{ id: 'file:diagram68.md', say: 'The note.' }] }],
+    /The user is taken there/,
+  )
+  await expect(strip(page)).toContainText('2 / 2')
+  await expect(strip(page)).toContainText('The note.')
+  const files = page.locator('#files-window')
+  await expect(files.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(files.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'false')
+
+  // The strip closed, they are still where it took them: what they ask for next is gone to.
+  await strip(page).getByRole('button', { name: 'Close' }).click()
+  await asks(page, { show: [{ id: 'ferries', say: 'Back to the ferries.' }] }, /The user is taken there/)
+  await expect(strip(page)).toHaveText('Back to the ferries.')
+  await inSight(page, 'ferries')
 })
 
 test('on a phone: a line over the chat, and the place on the Canvas, in dark too', async ({ page }) => {

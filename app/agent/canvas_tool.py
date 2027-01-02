@@ -36,7 +36,8 @@ EMPTY = "Nothing is drawn on the Canvas."
 # What a read answers besides, and a call that was not taken: the description has no room for it.
 WRITTEN = """How a thing is written in `put`:
 - a text: {"id": "offers", "text": "| Carrier | Price |\\n|---|---|\\n| Ak | 62 |"}. Markdown as \
-in the chat: tables, lists, a ```mermaid block for a flow. At most 8,000 characters.
+in the chat: tables, lists, a ```mermaid block for a flow. At most 8,000 characters. A "title" \
+sent with it becomes its heading.
 - a chart of a file: {"id": "loss", "chart": {"file": "training/log.csv", "as": "line", "x": \
 "epoch", "y": ["train", "held_out"], "title": "Loss by epoch"}}. KOLONİ reads the file by itself \
 as it grows: send the chart once, before the file is there if you like, and write no number \
@@ -85,6 +86,7 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
     if other := args.keys() - {"put", "remove", "show"}:
         other = ", ".join(sorted(other))
         raise ToolError(f"canvas takes put, remove and show, not {other}.\n{WRITTEN}")
+    args = _headed(args)
     patch = {key: value for key, value in args.items() if value and key != "show"}
     show, seq, stops = args.get("show") or [], None, []
     with runner._factory() as session:
@@ -124,6 +126,25 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
     taken_there = [_take(runner, ctx.cid, stops)] if show else []
     parts = ["Done; the user sees it." if seq else "That is how it stood already.", *taken_there]
     return "\n".join([*parts, *_touched(things, before, left, put)])
+
+
+def _headed(args: dict) -> dict:
+    """The call with each text that came with a title, as models write them, under that title as its
+    heading: a title of its own makes a group."""
+
+    def headed(one: object) -> object:
+        if not isinstance(one, dict):
+            return one
+        text, title = one.get("text"), one.get("title")
+        if not isinstance(text, str) or not isinstance(title, str) or not text.strip():
+            return one
+        title, first = " ".join(title.split()), text.strip().splitlines()[0].strip("#* ")
+        if title and first != title:
+            text = f"### {title}\n\n{text}"
+        return {key: value for key, value in one.items() if key != "title"} | {"text": text}
+
+    put = args.get("put")
+    return args | {"put": [headed(one) for one in put]} if isinstance(put, list) else args
 
 
 def _done(

@@ -699,6 +699,24 @@ test('the last page shown opens on its preview regardless of its change status',
   expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a file read on its changes opens to be read once an agent shows it', async () => {
+  const conv = convState({ toolCalls: [] })
+  useApp.setState({ conv })
+  panel(
+    {
+      views: [view('v2', 'todo.md', { status: 'applied' })],
+      changes: [fileChange('f1', 'r1', { path: 'todo.md', status: 'applied' })],
+    },
+    'todo.md',
+  )
+  expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'true')
+  const shown = toolCall('t1', 'r1', 'show', 'succeeded', JSON.stringify({ path: 'todo.md' }), {
+    result: 'shown: todo.md is in the view beside the chat',
+  })
+  await act(async () => useApp.setState({ conv: { ...conv, toolCalls: [shown] } }))
+  expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('K-belge-ciktilari: an output asked for from the canvas opens on its preview, though changed; a pdf is the browser’s own viewer, in no sandbox, only once asked', async () => {
   const changes = [fileChange('f1', 'r1', { path: 'deck.html', status: 'applied' })]
   const { unmount } = panel(

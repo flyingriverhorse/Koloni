@@ -21,6 +21,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => leaveTour())
+  useApp.setState({ selectedNodeId: null })
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -49,10 +51,21 @@ test('several places are walked with Back and Next, a file on its tab; the words
   expect(tab()).toBe(SPACE)
   // (Next goes no further: the focus is on Back, not lost.)
   expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
-  // What is shown in the same answer goes on at its end, and moves nobody.
-  shows([ROWS])
-  expect(strip()).toHaveTextContent('3 / 4')
+  // Shown more in the same answer while they walk it: a line, and a press goes on at its end, the rest behind Back.
+  shows([{ id: 'agent:x', say: 'The Coder.' }, ROWS])
+  expect(strip()).toHaveTextContent('To show you: The Coder. (and 1 more)')
   expect(tab()).toBe(SPACE)
+  expect(screen.getByRole('button', { name: 'Show me' })).toHaveFocus()
+  await press('Show me')
+  expect(strip()).toHaveTextContent('4 / 5The Coder.')
+  expect(tab()).toBe(CANVAS)
+  // No longer in it, they are taken to what comes next by itself.
+  act(() => (document.activeElement as HTMLElement).blur())
+  shows([FILE])
+  expect(strip()).toHaveTextContent('6 / 6The days')
+  await press('Back')
+  expect(strip()).toHaveTextContent('5 / 6')
+  act(() => (document.activeElement as HTMLElement).blur())
   // One place alone, of the next request: no Back, no Next - and from where the tour had taken them it goes there.
   asks('b')
   shows([ROWS])
@@ -80,6 +93,33 @@ test('with the keys: F6 goes to it, the arrows walk, Esc leaves and the focus is
   await userEvent.keyboard('{Escape}')
   expect(strip()).toBeNull()
   expect(box).toHaveFocus()
+  // One place alone has Close for its only button.
+  asks('b')
+  shows([ROWS])
+  await userEvent.keyboard('{F6}')
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  expect(strip()).toBeNull()
+  expect(box).toHaveFocus()
+})
+
+test('a tab the tour opened is where they were taken, its strip closed or not, until they leave it', async () => {
+  render(<Tour onCanvas />)
+  shows([FILE])
+  expect(tab()).toBe('notes/trip.md')
+  // (To be read: on its preview.)
+  expect(useApp.getState().filesAt.key).toBe('preview-of:notes/trip.md')
+  await press('Close')
+  asks('b')
+  shows([{ id: 'changes', say: 'All of it.' }])
+  expect(tab()).toBe(SPACE)
+  act(() => useApp.getState().showTab('a.md'))
+  act(() => useApp.getState().showTab(SPACE))
+  await press('Close')
+  asks('c')
+  shows([ROWS])
+  expect(strip()).toHaveTextContent('To show you: Ak is cheapest.')
+  expect(tab()).toBe(SPACE)
 })
 
 const ways: [string, () => void, boolean?][] = [
@@ -104,18 +144,16 @@ test.each(ways)(
     screen.getByLabelText('Message').focus()
     act(busy)
     const was = tab()
-    shows([ROWS, FILE])
     shows([FILE])
+    shows([ROWS, FILE])
     expect(useTour.getState().tour).toBeNull()
     expect([tab(), canvasAsked.mock.calls.length]).toEqual([was, 0])
     expect(strip()).toHaveTextContent('To show you: Ak is cheapest. (and 2 more)')
     await press('Show me')
-    expect(strip()).toHaveTextContent('1 / 3')
+    expect(strip()).toHaveTextContent('2 / 3')
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
     expect([tab(), canvasAsked.mock.calls.length]).toEqual([CANVAS, 1])
     window.removeEventListener(OPEN_CANVAS, canvasAsked)
-    useApp.setState({ selectedNodeId: null })
-    vi.restoreAllMocks()
   },
 )
 
