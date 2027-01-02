@@ -192,3 +192,18 @@ test('a gap breaks the line, and a number between two gaps is a dot', () => {
   const none = laidOut([[1, null]], 1)
   expect([none.points[0], ...none.yMarks.map(mark => Number.isFinite(mark.at))]).not.toContain(false)
 })
+
+test('a fall goes on being seen after first numbers far above it, and the chart says how far they go', () => {
+  const fall = Array.from({ length: 40 }, (_, i) => [i, 20_000 - i * 100])
+  expect(laidOut(fall, 1).off).toBeNull()
+  const far = [[0, 82_014], ...fall.slice(1)]
+  const { off, points, yMarks } = laidOut(far, 1)
+  expect(off?.text).toBe('↑ first ones up to 82,014')
+  expect(yMarks.at(-1)?.text).toBe('20,000')
+  expect(points[0][39]!.y - points[0][4]!.y).toBeGreaterThan(80)
+  // A rise, as of how many it gets right; and a jump later on is never left out.
+  expect(laidOut([[0, 0.1], ...fall.slice(1).map(([x, y]) => [x, 0.95 - y / 1e6])], 1).off?.text).toBe(
+    '↓ first ones down to 0.1',
+  )
+  expect(laidOut([...fall.slice(0, -1), [39, 82_014]], 1).off).toBeNull()
+})

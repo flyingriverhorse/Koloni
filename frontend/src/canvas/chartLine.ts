@@ -30,6 +30,18 @@ export function steps(low: number, high: number, most: number, around: boolean, 
 const cut = (word: string) => (word.length > WORD ? `${word.slice(0, WORD - 1)}…` : word)
 const isNumber = (one: unknown): one is number => typeof one === 'number'
 
+/** The numbers the upright axis takes in. Where the first tenth stands far from all that follows, as a training's first
+ *  errors do, the rest alone: else the line lies flat, and `off` says how far the first ones go. */
+function upright(rows: Row[]): { range: [number, number]; off: { most: number; above: boolean } | null } {
+  const numbers = (some: Row[]) => some.flatMap(row => row.slice(1)).filter(isNumber)
+  const first = Math.ceil(rows.length / 10)
+  const [all, rest] = [between(numbers(rows)), between(numbers(rows.slice(first)))]
+  const wide = rest[1] - rest[0]
+  if (rows.length < 10 || wide === 0 || all[1] - all[0] < 4 * wide) return { range: all, off: null }
+  const above = all[1] - rest[1] > rest[0] - all[0]
+  return { range: rest, off: { most: above ? all[1] : all[0], above } }
+}
+
 /** The axes, and each series' points by its row: null where the file has no number. */
 export function laidOut(rows: Row[], series: number, width = W, height = H) {
   const plot = { left: 42, right: width - 10, top: 8, bottom: height - 22 }
@@ -39,7 +51,8 @@ export function laidOut(rows: Row[], series: number, width = W, height = H) {
   const at = along.map((x, i) => (byNumber ? (x as number | null) : i))
   const known = at.filter(isNumber)
   const [low, high] = [Math.min(...known), Math.max(...known)]
-  const ys = steps(...between(rows.flatMap(row => row.slice(1)).filter(isNumber)), 4, true)
+  const { range, off } = upright(rows)
+  const ys = steps(...range, 4, true)
   const [bottom, top] = [ys[0], ys[ys.length - 1]]
   const px = (x: number) =>
     high === low ? (plot.left + plot.right) / 2 : plot.left + ((x - low) / (high - low)) * (plot.right - plot.left)
@@ -55,6 +68,10 @@ export function laidOut(rows: Row[], series: number, width = W, height = H) {
         .map(i => ({ at: px(i), text: cut(String(along[i] ?? '')) }))
   return {
     plot,
+    off: off && {
+      text: off.above ? `↑ first ones up to ${onAxis(off.most)}` : `↓ first ones down to ${onAxis(off.most)}`,
+      at: off.above ? plot.top + 10 : plot.bottom - 6,
+    },
     x: at.map(x => (x === null ? null : px(x))),
     xMarks: marks,
     yMarks: ys.map(y => ({ at: py(y), text: onAxis(y) })),

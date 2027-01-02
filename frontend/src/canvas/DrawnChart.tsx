@@ -1,5 +1,5 @@
 import type { Node, NodeProps } from '@xyflow/react'
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { CanvasChart, CanvasReading } from '../api/types'
 import { clock } from '../views/views'
@@ -49,7 +49,8 @@ function Lines({ chart, rows }: Drawn) {
     return () => watch.disconnect()
   }, [])
   const series = chart.y.length
-  const { plot, x, points, xMarks, yMarks } = useMemo(
+  const inPlot = useId()
+  const { plot, off, x, points, xMarks, yMarks } = useMemo(
     () => laidOut(rows, series, width, height),
     [rows, series, width, height],
   )
@@ -115,6 +116,14 @@ function Lines({ chart, rows }: Drawn) {
               {mark.text}
             </text>
           ))}
+          {off && (
+            <text x={plot.right} y={off.at} textAnchor="end">
+              {off.text}
+            </text>
+          )}
+          <clipPath id={inPlot}>
+            <rect width={width} height={plot.bottom + 4} />
+          </clipPath>
           {at !== null && x[at] !== null && (
             <line className="chart-cross" x1={x[at]} x2={x[at]} y1={plot.top} y2={plot.bottom} />
           )}
@@ -122,7 +131,7 @@ function Lines({ chart, rows }: Drawn) {
             const { path, alone } = drawnLine(all)
             const spot = all[at ?? all.findLastIndex(Boolean)]
             return (
-              <g key={n} className={`chart-series chart-${n + 1}`}>
+              <g key={n} className={`chart-series chart-${n + 1}`} clipPath={`url(#${inPlot})`}>
                 <path d={path} strokeDasharray={DASHES[n]} />
                 {alone.map((one, i) => (
                   <circle key={i} cx={one.x} cy={one.y} r="2.5" />
