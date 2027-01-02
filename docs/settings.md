@@ -69,6 +69,8 @@ leave the field. Text you are still typing when the browser window closes is not
 
     - It cannot help when you close the lid, put the computer to sleep yourself, or the battery runs out. On battery, some
       laptops fall asleep all the same.
+    - A long command an agent left running counts as work until it ends: a development server it started keeps the
+      computer awake until you stop it.
     - Work that only waits for your answer does not keep the computer awake, nor does a preview left on or a wait for
       GitHub's checks.
     - Nothing is held once the last work ends, you turn the switch off, or KOLONİ closes or crashes. Your power settings are not
