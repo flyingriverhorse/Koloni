@@ -362,6 +362,7 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     attachments: [],
     warnings: [],
     ciWatches: [],
+    canvasSeq: 0,
     lastEventId: 0,
     thinkingRunId: null,
     thinkingAgentId: null,

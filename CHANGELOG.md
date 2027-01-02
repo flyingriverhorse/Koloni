@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+
+- **Canvas**: the Orchestrator can draw what is easier seen than read: a comparison as a table, a flow as boxes and arrows, in an area of its own beside the work. You can add notes there too, and edit, move, resize or delete anything on it, with the keyboard as well. **Undo** and **Redo** go through every change, yours and the Orchestrator's, and touch no file. **Both**, **Work** and **Drawings** choose what you see. Drawings stay for the whole chat ([docs](docs/use/chat-and-canvas.md#drawings)).
+
 ### Fixed
 
 - **Chat**: after work was cut short, because KOLONİ closed, a model's plan reached its limit, the answer failed or you pressed **Stop**, your next message goes on with it. Write "go on": the same steps and the same map go on where they stopped, agents can be opened again, and with Plan first on there is no new plan to approve. **Send** on a "Not sent" message does the same. If you ask for something else, the Orchestrator is told that the plan you approved does not cover it ([docs](docs/use/talk-while-agents-work.md#go-on)).

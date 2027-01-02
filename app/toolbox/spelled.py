@@ -23,6 +23,7 @@ TO_USER = frozenset(
         "learn_source",
         "remember",
         "mark_findings",
+        "canvas",
     }
 )
 # A fenced block (one left open runs to the end) or a code span: kept as written.

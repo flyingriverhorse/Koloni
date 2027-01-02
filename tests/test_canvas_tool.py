@@ -1,0 +1,229 @@
+"""The Canvas as the Orchestrator and the page reach it (0.2.6): the tool `canvas`, what is told of
+it, and the page's routes. What a change does is `tests/test_canvas.py`'s."""
+
+import json
+
+import pytest
+
+from app.agent import canvas_tool
+from app.canvas import apply
+from app.told.orchestrator import PLAN_MAP, STEPS_PROMPT
+from app.toolbox.tools_at_work import CANVAS_SCHEMA
+from tests.keyed import OWN
+from tests.test_background_spawn import tool_result
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import setup
+from tests.test_plain_chat_scenarios import plain, say
+from tests.test_session_resume import (
+    chat,  # noqa: F401  (a fixture)
+    native,  # noqa: F401  (a fixture)
+    users_home,  # noqa: F401  (a fixture)
+)
+from tests.test_spawn import call, step
+from tests.test_spec_and_plan import WAYS
+from tests.test_update_plan import names
+
+KEY = "sk-ant-api03-" + "q" * 40
+OFFERS = {"id": "offers", "text": f"| Carrier | Price |\n|---|---|\n| {KEY} | 62 |"}
+
+
+def draws(id="c1", **args):
+    return step(call("canvas", args, id))
+
+
+def read(client, cid):
+    return client.get(f"/api/conversations/{cid}/canvas").json()
+
+
+def change(client, cid, headers=OWN, **patch):
+    return client.patch(f"/api/conversations/{cid}/canvas", json=patch, headers=headers)
+
+
+@pytest.fixture
+def drawn(make_client, wait_run, project_dir):
+    """A chat whose Orchestrator read, drew two things and was refused once."""
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                draws("read"),
+                draws(
+                    "drew",
+                    put=[
+                        OFFERS | {"by": "user"},
+                        {"id": "pick", "text": "Ak is cheapest", "near": "offers"},
+                    ],
+                ),
+                draws("bad", put=[{"id": "ok", "text": "x"}, {"id": "a", "near": "step:3"}]),
+                text("It is on the Canvas."),
+                text("I see."),
+            ]
+        },
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return client, model, cid, snap
+
+
+def test_the_orchestrator_draws_and_reads_what_the_user_did(drawn, wait_run):
+    client, model, cid, snap = drawn
+    lead = model.calls_of["Lead"]
+    empty = tool_result(lead[1], "read")
+    assert empty.startswith(canvas_tool.EMPTY) and '"from": "offers"' in empty
+    told = tool_result(lead[2], "drew")
+    assert '- pick: text, near offers "Ak is cheapest"' in told and "user's" not in told
+    bad = tool_result(lead[3], "bad")
+    assert bad.startswith("error: nothing was changed: a: ") and canvas_tool.WRITTEN in bad
+    now = read(client, cid)
+    assert [(one["id"], one["by"]) for one in now["things"]] == [
+        ("offers", "model"),
+        ("pick", "model"),
+    ]
+    assert (now["seq"], now["undo"], now["redo"]) == (1, True, False) and snap["canvas_seq"] == 1
+    # The secret is on no record: not on the Canvas, not in the call.
+    call_ = next(one for one in snap["tool_calls"] if "offers" in one["arguments"])
+    assert KEY not in json.dumps([now, call_["arguments"]])
+    assert json.loads(call_["arguments"])["put"][0]["text"].count("\n") == 2
+    events = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
+    assert events.count("event: canvas.changed") == 1
+
+    # The user writes one and moves another; the next answer is told that things are there, and
+    # reads whose they are. What the user typed stays so, and the model alone is shown it masked.
+    moved = change(
+        client,
+        cid,
+        put=[{"id": "mine", "text": "a\nsecret: patience"}, {"id": "pick", "at": [9, 9]}],
+    )
+    assert moved.status_code == 200 and moved.json()["seq"] == 2
+    assert "secret: patience" in json.dumps(read(client, cid))
+    model.by_agent["Lead"][:0] = [draws("again")]
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    first, last = lead[-2], lead[-1]
+    assert canvas_tool.HOLDS in first[0]["content"]
+    assert all(canvas_tool.HOLDS not in sent[0]["content"] for sent in lead[:4])
+    told = tool_result(last, "again")
+    assert "- mine: text (the user's):\n    a\n    secret: ***" in told
+    assert "- pick: text (the user placed it), at [9, 9]:\n" in told
+
+
+def test_only_the_orchestrator_has_it(make_client, wait_run, project_dir):
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "look"}, "s1")),
+                text("x"),
+            ],
+            "Coder": [draws("no", put=[{"id": "a", "text": "x"}]), text("done")],
+        },
+    )
+    wait_run(client, cid, run_id)
+    assert "only the Orchestrator's" in tool_result(model.calls_of["Coder"][1], "no")
+    offered = [names(tools) for tools in model.tool_args]
+    assert sum("canvas" in one for one in offered) == len(model.calls_of["Lead"])
+    assert read(client, cid) == {"seq": 0, "things": [], "undo": False, "redo": False}
+
+
+def test_a_chat_with_no_folder_and_a_plan_turn_have_it(make_client, wait_run, project_dir):
+    client, model = make_client([draws("a", put=[{"id": "a", "text": "x"}]), text("ok")])
+    cid = plain(client)
+    wait_run(client, cid, say(client, cid))
+    assert [one["id"] for one in read(client, cid)["things"]] == ["a"]
+
+    client, model = make_client([draws("a", put=[{"id": "a", "text": "x"}]), text("the plan")])
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
+    wait_run(client, cid, say(client, cid))
+    assert PLAN_MAP in model.calls[0][0]["content"]
+    assert [one["id"] for one in read(client, cid)["things"]] == ["a"]
+
+
+def test_a_change_answers_with_what_it_touched_and_what_the_user_did_since(drawn, wait_run):
+    client, model, cid, _snap = drawn
+    title = {"id": "g", "title": "Mine (the user's)"}
+    model.by_agent["Lead"][:0] = [
+        draws("two", put=[title, {"id": "third", "text": "x"}]),
+        draws("three", put=[{"id": "third", "text": "y"}], remove=["g"]),
+    ]
+    change(client, cid, put=[{"id": "pick", "text": "Not Ak"}], laid={"offers": [0, 0]})
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    lead = model.calls_of["Lead"]
+    assert tool_result(lead[-2], "two") == (
+        "Done; the user sees it.\nYou put:\n"
+        '- g: group "Mine (the user\'s)"\n- third: text "x"\n'
+        "The user changed since you last drew:\n"
+        '- pick: text (changed by the user), near offers "Not Ak"'
+    )
+    assert tool_result(lead[-1], "three") == (
+        'Done; the user sees it.\nYou put:\n- third: text "y"\nOff the Canvas now: g.'
+    )
+
+
+@WAYS
+def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
+    if (kind, native) == ("claude", True):
+        return  # (its stand-in makes no call to KOLONİ's server)
+    way = "koloni" if kind == "codex" else "call"
+    args = {"put": [{"id": "a", "text": "x"}]}
+    chat.stand.plan([{way: "canvas", "args": args}, {"say": "Done."}])
+    (kept,) = [one for one in chat("draw it")["tool_calls"] if one["name"] == "canvas"]
+    assert kept["status"] == "succeeded" and "- a: text" in kept["result"], kept
+
+
+def test_what_it_is_told_is_short():
+    told = CANVAS_SCHEMA["function"]["description"]
+    assert len(told) <= 700
+    start = STEPS_PROMPT.index("What is looked at again")
+    sentence = STEPS_PROMPT[start : STEPS_PROMPT.index("When a check")]
+    assert "canvas" in sentence and len(sentence) <= 200
+    assert len(canvas_tool.HOLDS) <= 60
+    # What it says of how a thing is written is so.
+    rows = [line.split(": {", 1) for line in canvas_tool.WRITTEN.splitlines() if ': {"id"' in line]
+    shown = [json.JSONDecoder().raw_decode("{" + rest)[0] for _what, rest in rows]
+    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 4
+
+
+def test_the_page_changes_undoes_and_redoes(drawn):
+    client, _model, cid, _snap = drawn
+    way = f"/api/conversations/{cid}/canvas"
+    forged = {"id": "mine", "text": "note", "by": "model"}
+    now = change(client, cid, put=[forged], laid={"pick": [300, 0]}).json()
+    assert now["things"][-1] == {"id": "mine", "text": "note", "by": "user"}
+    assert now["things"][1]["at"] == [300, 0] and now["things"][1]["placed_by"] == "model"
+    back = client.post(f"{way}/undo", headers=OWN).json()
+    assert len(back["things"]) == 2 and back["undo"] and back["redo"]
+    assert client.post(f"{way}/redo", headers=OWN).json()["things"] == now["things"]
+    assert client.post(f"{way}/redo", headers=OWN).status_code == 409
+    bad = change(client, cid, remove=["nobody"])
+    assert bad.status_code == 422 and "nobody" in bad.json()["detail"]
+    assert client.get(f"/api/conversations/{cid}").json()["canvas_seq"] == 4
+
+
+def test_only_kolonis_own_page_changes_it_and_only_in_a_chat_that_is_there(drawn):
+    client, _model, cid, _snap = drawn
+    thing = [{"id": "a", "text": "x"}]
+    client.headers.pop("Origin")  # (`setup`'s)
+    for headers in ({}, {"Origin": "http://evil.example"}):
+        assert change(client, cid, headers=headers, put=thing).status_code == 403
+        undo = client.post(f"/api/conversations/{cid}/canvas/undo", headers=headers)
+        assert undo.status_code == 403
+    assert change(client, "0" * 32, put=thing).status_code == 404
+    assert client.get(f"/api/conversations/{'0' * 32}/canvas").status_code == 404
+    client.headers.pop("X-KOLONI-Key")
+    assert client.get(f"/api/conversations/{cid}/canvas").status_code == 401
+    assert change(client, cid, put=thing).status_code == 401
+
+
+def test_it_goes_with_its_chat(drawn):
+    client, _model, cid, _snap = drawn
+    assert client.patch(f"/api/conversations/{cid}", json={"archived": True}).status_code == 200
+    gone = client.post("/api/conversations/delete", json={"ids": [cid]}, headers=OWN).json()
+    assert gone["refused"] == [], gone
+    with client.app.state.session_factory() as session:
+        rows = session.connection().exec_driver_sql("SELECT count(*) FROM canvas_revisions")
+        assert rows.scalar() == 0

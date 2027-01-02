@@ -59,6 +59,8 @@ export const EVENT_TYPES = [
   'injection.warned',
   // A report or file put before the user (`show`, or one a command made): Outputs counts it.
   'view.shown',
+  // What is drawn on the Canvas changed, by the Orchestrator or the user: its number, by which it is read again.
+  'canvas.changed',
   // The app's settings changed (0.1.11): every chat's page takes them, as they are now.
   'settings.changed',
 ] as const

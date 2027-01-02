@@ -28,6 +28,9 @@ import type { ConvState } from '../state/applyEvent'
 import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
+import { besideWork, isDrawn } from './drawn'
+import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
+import { underBar, useCorner, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -105,6 +108,8 @@ const nodeTypes = {
   attachment: AttachmentNode,
   files: FilesNode,
   shared: SharedNode,
+  drawnText: DrawnText,
+  drawnGroup: DrawnGroup,
 }
 
 interface Props {
@@ -456,8 +461,12 @@ export function CanvasView({
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))
+  // What the Orchestrator and the user drew, beside the work - or alone.
+  const drawings = useDrawn(state, () => hold())
+  const { shown: parts, show: showDrawn, writes } = drawings
+  const alone = parts === 'drawings'
   // The turn as it is drawn.
-  const folded = useMemo(() => foldGraph(own, folds), [own, folds])
+  const folded = useMemo(() => (alone ? { nodes: [], edges: [] } : foldGraph(own, folds)), [own, folds, alone])
   // What React Flow measured each node to be. The nodes are rebuilt from the records on
   // every render, and a node handed back without its size is hidden until measured again.
   const [sizes, setSizes] = useState<Sizes>({})
@@ -533,7 +542,7 @@ export function CanvasView({
   // for a request of one, always drawn whole.
   const lastAnswer = useRef<string | null>(null)
   useEffect(() => {
-    lastAnswer.current = state && current ? lastOf(state, current, map) : null
+    lastAnswer.current = state && current && !alone ? lastOf(state, current, map) : null
   })
   // The user asked for all of it (Fit View): new work does not take that view from them.
   const wantsAll = useRef(false)
@@ -560,7 +569,7 @@ export function CanvasView({
     return { ...node.internals.positionAbsolute, width: node.measured.width, height: node.measured.height }
   }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
-  const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
+  const roomIn = useCallback((stage: Size): Rect => underBar(freePart(stage, lyingOver(container.current, CHAT))), [])
   /** The nodes at work, taken together: kept in view as the stage changes; null while none is. On a map its steps at work,
    *  not their Orchestrator - of those too far apart to be read together the middle one: between them none is in view. */
   const running = useCallback((): Rect | null => {
@@ -624,7 +633,7 @@ export function CanvasView({
       if (!node || !down || inBox || (userMoved.current && !sent.current))
         return keepWork(view, stage, node, work, covers)
       const row = (flow.current?.getNodes() ?? [])
-        .filter(one => !one.parentId && one.id !== selectedNode.current)
+        .filter(one => !one.parentId && !isDrawn(one.id) && one.id !== selectedNode.current)
         .flatMap(one => rectOf(one.id) ?? [])
         .filter(one => one.y < node.y + node.height && node.y < one.y + one.height)
       const at = keepRow(view, stage, node, row, lyingOver(container.current, `${OVER}, .react-flow__controls`))
@@ -796,6 +805,12 @@ export function CanvasView({
     setFollow(false)
   }
 
+  /** A drawn thing picked or written in: the view stays where it is, and the agent picked is let go of. */
+  const hold = () => {
+    theirs()
+    onSelect(null)
+  }
+
   /** Turned: laid out anew - what was dragged is there again once it is turned back -, the view the canvas's own again. */
   const turnIt = () => {
     turn()
@@ -806,7 +821,9 @@ export function CanvasView({
     recount()
   }
 
-  const nodeCount = graph.nodes.length
+  const corner = useCorner(besideWork(graph.nodes, auto, sizes), drawings.writing)
+  const beside = drawings.from(corner)
+  const nodeCount = graph.nodes.length + beside.nodes.length
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
   const reach = useMemo(() => {
     const inside = new Set(graph.nodes.filter(n => n.parent).map(n => n.id))
@@ -823,15 +840,16 @@ export function CanvasView({
   useEffect(() => {
     // Keep new work in view until the user takes over the viewport.
     if (nodeCount > 0 && !userMoved.current && !centre.current) requestAnimationFrame(fit)
-  }, [nodeCount, reach, direction, columns, fit])
+  }, [nodeCount, reach, direction, columns, fit, parts])
 
   useEffect(() => {
-    // Another turn is drawn: it is fitted, wherever the view was left on the one before.
+    // Another turn is drawn: it is fitted, wherever the view was left on the one before - not from under a note being written.
+    if (writes.current) return
     userMoved.current = false
     wantsAll.current = false
     recount()
     if (current && !centre.current) requestAnimationFrame(fit)
-  }, [current, fit, recount])
+  }, [current, fit, recount, writes])
 
   useEffect(() => {
     // The stage narrows when the inspector opens: the turn is not drawn smaller for that. It
@@ -940,13 +958,14 @@ export function CanvasView({
     // (Not a node yet, perhaps: its records may still be on their way.)
     if (!selectedId || !shown || revealed.current === selectedId) return
     revealed.current = selectedId
+    if (alone) showDrawn('both')
     if (shown.runId !== current) onTurn?.(shown.runId)
     remember(prev => unfold(oneTurn(whole, shown.runId), prev, shown.id))
     if (clicked.current !== selectedId) centre.current = shown.id
     // (The view was sent to another: it is this one's now.)
     else if (sent.current) sent.current = shown.id
     clicked.current = null
-  }, [selectedId, shown, whole, current, onTurn, remember, fit])
+  }, [selectedId, shown, whole, current, onTurn, remember, fit, alone, showDrawn])
 
   useEffect(() => {
     // A box picked is kept in sight where the stage did not change for it: in a narrow window the inspector slides over it.
@@ -959,7 +978,7 @@ export function CanvasView({
 
   useEffect(() => {
     const id = centre.current
-    if (!id || !graph.nodes.some(n => n.id === id)) return
+    if (!id || !(isDrawn(id) || graph.nodes.some(n => n.id === id))) return
     let tries = 0
     let frame = 0
     const go = () => {
@@ -995,10 +1014,11 @@ export function CanvasView({
       centre.current = null
       sent.current = null
       recount()
+      if (alone) showDrawn('both')
       if (runId === current) fit()
       onTurn?.(runId)
     },
-    [current, fit, onTurn, recount],
+    [current, fit, onTurn, recount, alone, showDrawn],
   )
   const actions = useMemo<Actions>(
     () => ({
@@ -1187,6 +1207,7 @@ export function CanvasView({
 
   function onNodesChange(changes: NodeChange[]) {
     for (const change of changes) {
+      if (drawings.changed(change, corner)) continue
       if (change.type === 'position' && change.position) {
         const { id, position } = change
         setPins(prev => ({ ...prev, [id]: { from: auto.positions[id], to: position, columns } }))
@@ -1230,13 +1251,15 @@ export function CanvasView({
   /** No node of the turn drawn: no chat open, no message yet - the bee, once the conversation is read -, or no work of it
    *  on record. */
   const emptyNote = () =>
-    graph.nodes.length === 0 && (
+    nodeCount === 0 && (
       <div className="canvas-empty muted">
         {(noneOpen || (state && rows.length === 0)) && <EmptyBee />}
         {noneOpen ||
           (rows.length === 0
             ? 'No message yet. Write one to start.'
-            : 'Nothing of this message’s work is on record yet.')}
+            : alone
+              ? 'Nothing is drawn here now.'
+              : 'Nothing of this message’s work is on record yet.')}
       </div>
     )
   /** The turn's timeline, under the canvas, while it is open. */
@@ -1271,6 +1294,7 @@ export function CanvasView({
         ref={container}
         onPointerMove={event => gate.moved(event.clientX, event.clientY)}
         onKeyDownCapture={event => {
+          if (drawings.key(event)) return
           // Esc puts away the words of a talk line first; in the box of what was said, it and the pick.
           if (event.key === 'Escape' && (talkLine || (event.target as Element).closest('.canvas-said'))) {
             event.stopPropagation()
@@ -1289,8 +1313,8 @@ export function CanvasView({
         <ToggleGroup.Provider value={toggle}>
           <NodeActions.Provider value={actions}>
             <ReactFlow
-              nodes={nodes}
-              edges={edges}
+              nodes={[...nodes, ...beside.nodes]}
+              edges={[...edges, ...beside.edges]}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               onInit={instance => {
@@ -1317,6 +1341,7 @@ export function CanvasView({
                 if (source?.kind === 'goal' || source?.kind === 'crew') return
                 setTalk(null)
                 setLight(null)
+                if (isDrawn(node.id)) return hold()
                 if (source?.kind === 'step') {
                   if (selectedId === node.id) document.getElementById(node.id)?.focus({ preventScroll: true })
                   return onSelect(selectedId === node.id ? null : node.id)
@@ -1376,6 +1401,7 @@ export function CanvasView({
                   <CornersOut />
                 </ControlButton>
                 <DirectionButton down={down} onTurn={turnIt} />
+                <AddNote chat={state} onAdd={() => void (centre.current = drawings.add())} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"
@@ -1430,6 +1456,14 @@ export function CanvasView({
                   </>
                 )}
               </Controls>
+              <DrawnBar
+                drawn={drawings}
+                onShow={shown => {
+                  userMoved.current = false
+                  sent.current = null
+                  showDrawn(shown)
+                }}
+              />
               {saidBox()}
             </ReactFlow>
           </NodeActions.Provider>

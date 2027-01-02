@@ -19,7 +19,15 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import findings_marked, open_folder, plan_document, plan_list, tell_user, waiting
+from app.agent import (
+    canvas_tool,
+    findings_marked,
+    open_folder,
+    plan_document,
+    plan_list,
+    tell_user,
+    waiting,
+)
 from app.agent.cards import _answer
 from app.agent.chain import cut_short, plan_work, request_of, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -77,6 +85,7 @@ from app.toolbox.tools_at_work import (
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
     BRING_UP_PROPERTY,
+    CANVAS_SCHEMA,
     CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
@@ -244,7 +253,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
         """ToolError where one of the tools beside the turn's agents is not this agent's now."""
-        if name in ("update_plan", "start_plan") and self._plans(ctx):
+        if name in ("update_plan", "start_plan", "canvas") and self._plans(ctx):
             return
         if not self._at_work_open(ctx):
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
@@ -254,11 +263,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (in a plan turn
-        update_plan, for the map its plan waits as, and start_plan where one waits), those about
-        agents (`OF_AGENTS`) where it may open them - each where it is this one's. The same all
-        through a turn: the tools are the prompt cache's first part."""
+        update_plan, for the map its plan waits as, canvas, and start_plan where one waits), those
+        about agents (`OF_AGENTS`) where it may open them - each where it is this one's. The same
+        all through a turn: the tools are the prompt cache's first part."""
         if not self._at_work_open(ctx):
-            schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
+            schemas += [UPDATE_PLAN_SCHEMA, CANVAS_SCHEMA] if self._plans(ctx) else []
             schemas += [START_PLAN_SCHEMA] if self._start_open(ctx) else []
             return
         schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
@@ -278,7 +287,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                 schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
-        schemas.append(TELL_USER_SCHEMA)
+        schemas += [TELL_USER_SCHEMA, CANVAS_SCHEMA]
         schemas += [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA]
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
@@ -304,6 +313,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             "ask_advisor": self._ask_advisor,
             "watch_ci": self._watch_ci,
             "tell_user": partial(tell_user.tell, self),
+            "canvas": partial(canvas_tool.canvas, self, call_id),
         }
         if name in alone:
             return await alone[name](ctx, args)

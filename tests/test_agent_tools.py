@@ -42,8 +42,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
     # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3; less the two that made roles, and
-    # learn_source: 0.2.4; and mark_findings and tell_user: 0.2.5)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 50
+    # learn_source: 0.2.4; and mark_findings and tell_user: 0.2.5; and canvas: 0.2.6)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 51
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
