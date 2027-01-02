@@ -9,7 +9,6 @@ way; they cost no token, only lines to read. Codex says that it thinks or writes
 patch as it grows.
 shortcut: the flag and the shape of its pieces are read in Claude Code's own program and the API's
 stream, not measured against a live run; measure once, and on the oldest version KOLONİ takes.
-Its `api_retry` line the same.
 shortcut: Copilot is not read: in code and samples here a call of its comes only whole; read it once
 an event of a call being written is seen. Nor is a model asked step by step, or over an API."""
 
@@ -83,6 +82,8 @@ class WritingNow:
         """Whether a line of Claude Code's is only such a piece: read here, and on no record. One of
         a sub-agent of its own is no word of this agent's. Its word that it asks its model again
         ends what was half written, and stays a line of its stream."""
+        # shortcut: that line's shape is not measured (nor Codex's `error`, below); if another,
+        # the half-written line stands till the next word, as before: measure one when it comes.
         if b'"api_retry"' in line and self._said:
             with contextlib.suppress(ValueError):
                 if _dict(json.loads(line)).get("subtype") == "api_retry":

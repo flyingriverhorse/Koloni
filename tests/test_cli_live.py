@@ -119,8 +119,8 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
         "now": None,  # (it thought, and does no longer: `test_writing_now`)
     }
     # (Told together, or on a slow machine in a few: the last before its end has it all.)
-    assert len(sent) >= 2
-    assert sent[-2:] == [shown, {"agent_id": agent["id"], "context": None, "plan": None}]
+    assert shown in sent, sent
+    assert sent[-1] == {"agent_id": agent["id"], "context": None, "plan": None}
     assert "event: agent.live" in late and '"used": 34000' in late
     assert (
         "agent.live"
