@@ -327,6 +327,82 @@ def test_go_on_with_another_model_changes_the_chats(plan):
     assert "Write the answers" in str(pilot.calls[0])
 
 
+def unranked(one, name, kind, **more):
+    made = one.client.post("/api/providers", json={"name": name, "kind": kind, **more})
+    assert made.status_code == 201, made.text
+    one.ids[name] = made.json()["id"]
+
+
+def claude_full(one):
+    """An install on which nothing is ranked: the chat's Codex is the one at its limit."""
+    one.client.patch(f"/api/providers/{one.ids['Codex']}", json={"models": []})
+    unranked(one, "Claude", "claude_cli")
+    unranked(one, "Pilot", "copilot_cli")
+    for name in ("Claude", "Pilot"):
+        reading(one.client, one.ids[name], 10)
+
+
+def test_with_nothing_ranked_a_clis_default_is_offered_and_its_known_models(plan):
+    one = plan(WORKED, before=claude_full)
+    claude = ScriptedModel([text("taken up")], model_id="sonnet")
+    one.client.app.state.providers.named["Claude"] = claude
+    offers = one.offers()
+    first = {"provider_id": one.ids["Claude"], "provider": "Claude", "model": None}
+    assert offers["first"] == first  # (what a new chat there runs, not its list's first)
+    more = [(row["provider"], row["model"]) for row in offers["more"]]
+    assert {("Claude", "opus"), ("Claude", "haiku"), ("Pilot", None)} <= set(more)
+    # (Copilot's account was never asked what it offers: GitHub's catalogue is not its own)
+    assert [model for name, model in more if name == "Pilot"] == [None]
+    assert not {"Codex", "Fast", "Paid Api"} & {name for name, _model in more}
+    assert one.go_on(provider_id=one.ids["Claude"], model="no-such").status_code == 409
+    assert one.go_on(provider_id=one.ids["Claude"]).status_code == 204
+    settled(one.client, one.cid)
+    conversation = one.snap()["conversation"]
+    assert (conversation["provider_id"], conversation["model_id"]) == (one.ids["Claude"], None)
+    assert one.runs() == [("failed", False), ("completed", True)]
+    assert "You went on with Claude." in one.lines()
+
+
+def test_codex_and_copilot_with_claude_full(team, monkeypatch, wait_run, project_dir):  # noqa: F811
+    client, _local, _fast = team([])
+    one = Plan(client, None, {name: row["id"] for name, row in team.providers.items()})
+    client.headers["Origin"] = PAGE["Origin"]
+    unranked(one, "Claude", "claude_cli")
+    unranked(one, "Pilot", "copilot_cli", default_model="auto")
+    met = ModelUnavailable("You have hit your limit")
+    met.failure = ("rate_limited", datetime.now(UTC) + timedelta(hours=2))
+    client.app.state.providers.named["Claude"] = ScriptedModel([met])
+
+    async def no_word(*_args, **_more):
+        raise RuntimeError("it does not say")
+
+    monkeypatch.setattr(app.llm.limits, "claude_usage", no_word)
+    for name in ("Codex", "Pilot"):
+        reading(client, one.ids[name], 10)
+    one.cid, run_id = begin(client, project_dir, provider_id=one.ids["Claude"])
+    wait_run(client, one.cid, run_id)
+    offers = one.offers()
+    assert (offers["first"]["provider"], offers["first"]["model"]) == ("Codex", None)
+    more = [(row["provider"], row["model"]) for row in offers["more"]]
+    assert ("Pilot", "auto") in more
+    assert any(name == "Codex" for name, _model in more)  # (its catalogue's)
+    client.patch(f"/api/providers/{one.ids['Codex']}", json={"enabled": False})
+    assert one.offers()["first"]["model"] == "auto"
+    reading(client, one.ids["Pilot"], 100, credits={"has_credits": True})
+    client.app.state.providers.limits._kept.clear()
+    assert one.offers()["first"] is None
+
+
+def test_one_ranked_and_one_not(plan):
+    def both(one):
+        claude_full(one)
+        one.ids["Ranked"] = strong(one, "Ranked", "agy_cli", mode="native")
+
+    offers = plan(WORKED, before=both).offers()
+    assert offers["first"]["model"] == "ranked-best"  # (the user's ranking goes first)
+    assert offers["more"][0] == {**offers["more"][0], "provider": "Claude", "model": None}
+
+
 def test_what_is_never_offered(plan):
     def others(one):
         one.ids["Codex two"] = strong(one, "Codex two", "codex_cli", sign_in="koloni")

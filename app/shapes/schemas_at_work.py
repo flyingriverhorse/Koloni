@@ -95,17 +95,18 @@ class TellIn(BaseModel):
 
 
 class GoOnModel(BaseModel):
-    """A model that can take up work a plan's limit cut short."""
+    """A model that can take up work a plan's limit cut short; `model` None: the CLI's default."""
 
     provider_id: str
     provider: str
-    model: str
+    model: str | None
 
 
 class GoOnOut(BaseModel):
     """What can take up the chat's newest answer, which its Orchestrator's plan cut short: the model
     it has (`same`; still full, it is waited for), and others with room that cost nothing by what
-    they write - the `first` of the user's "Strongest", and `more`."""
+    they write - the `first` of the user's "Strongest", or where none is ranked a CLI's default -,
+    and `more`."""
 
     same: bool
     first: GoOnModel | None

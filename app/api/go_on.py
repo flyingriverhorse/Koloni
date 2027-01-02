@@ -1,6 +1,8 @@
 """Work its Orchestrator's plan cut short: what can take it up now, the user's "Go on" - with the
 same model or another - and their Cancel of the wait for the plan (`app.agent.plan_wait`)."""
 
+from math import inf
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -14,11 +16,22 @@ from app.agent.plan_wait import (
 )
 from app.api.conversations import _conversation, refuse_above_shown
 from app.api.deps import get_session, require_own_origin
+from app.api.providers import known_models
 from app.api.usage import over_limit
 from app.db.models import Conversation, Provider
-from app.llm import plan_fresh
-from app.llm.limits import Limits, account, another_account, at_limit, has_room
-from app.llm.providers import TIERS, dashed, down_now, list_providers, mode_of
+from app.llm import models_dev, plan_fresh
+from app.llm.limits import Limits, account, another_account, at_limit, has_room, on_server
+from app.llm.providers import (
+    CLI_KINDS,
+    TIERS,
+    NotListed,
+    Providers,
+    allowed,
+    down_now,
+    lead_model,
+    list_providers,
+    mode_of,
+)
 from app.shapes.schemas_at_work import GoOnIn, GoOnOut
 from app.shapes.serialize import conversation_out
 from app.teams.roles import shown_name
@@ -49,16 +62,36 @@ def _can_take(session: Session, left: Provider, to: Provider) -> bool:
     )
 
 
-def _has_room(session: Session, limits: Limits, to: Provider, model: str) -> bool:
-    """Whether its plan has room for the model - not the account's credits."""
+def _may_run(session: Session, limits: Limits, to: Provider, model: str | None) -> bool:
+    """Whether it may run the model (None: its CLI's own default), and its plan has room for it -
+    not the account's credits."""
+    try:
+        allowed(to, model)
+    except NotListed:
+        return False
     told = limits.last(to)
     room = has_room(session, to, told, never_ran_is_room=True, model=model)
     return room is not None and not at_limit(told, model)
 
 
-def _offered(session: Session, limits: Limits, conversation: Conversation) -> dict:
+def _models(session: Session, to: Provider, copy: dict) -> list[tuple[int, float, str | None]]:
+    """A provider's models as (tier, place, name), strongest 0: its rows, those the user ranked in
+    their order. With no row: what a new chat there runs (`resolved`), else what is known of it."""
+    last = len(TIERS)
+    rows = [
+        (TIERS[::-1].index(row["tier"]) if row.get("tier") in TIERS else last, row)
+        for row in to.models or []
+    ]
+    if rows:
+        return [(tier, row.get("order", inf), row["name"]) for tier, row in rows]
+    own = to.default_model or lead_model(session, to)
+    names = [own] if own or to.kind in CLI_KINDS else []  # (None: a CLI runs its own default)
+    return [(last, inf, name) for name in dict.fromkeys([*names, *known_models(to, copy)])]
+
+
+def _offered(session: Session, providers: Providers, conversation: Conversation) -> dict:
     """What can take up the work its plan cut short (`GoOnOut`)."""
-    none = {"same": False, "first": None, "more": []}
+    none, limits = {"same": False, "first": None, "more": []}, providers.limits
     cut, would = cut_at_limit(session, conversation.id), lead_now(session, conversation)
     if cut is None or would is None:
         return none
@@ -69,27 +102,37 @@ def _offered(session: Session, limits: Limits, conversation: Conversation) -> di
         return none | {"same": same}
     able = [to for to in list_providers(session) if _can_take(session, left, to)]
     if would.source not in ("conversation", "default"):  # (its role says what it runs on)
-        if would.provider not in able or not would.model_id or full:
+        to, model = would.provider, would.model_id
+        if to not in able or not _may_run(session, limits, to, model):
             return none | {"same": same}
-        return none | {"first": _named(would.provider, would.model_id)}
+        return none | {"first": _named(to, model)}
+    copy = models_dev.load(providers.settings.runtime_root)
     found = [
-        (TIERS[::-1].index(row["tier"]) if row.get("tier") in TIERS else len(TIERS), row, to)
+        (tier, place, to, name)
         for to in able
-        for row in to.models or []
-        if row.get("enabled", True)
-        and not dashed(row["name"])
-        and _has_room(session, limits, to, row["name"])
+        for tier, place, name in _models(session, to, copy)
+        if _may_run(session, limits, to, name)
     ]
-    found.sort(key=lambda one: (one[0], one[1].get("order", float("inf"))))  # (the user's order)
-    first = found.pop(0) if found and found[0][0] == 0 else None
+    found.sort(key=lambda one: one[:2])  # (the user's order)
+    # With none ranked "Strongest" that has room: what a plan's CLI runs where nobody ranked any.
+    first = next((one for one in found if one[0] == 0), None) or next(
+        (one for one in found if _own_default(one[2], one[3])), None
+    )
     return {
         "same": same,
-        "first": _named(first[2], first[1]["name"]) if first else None,
-        "more": [_named(to, row["name"]) for _tier, row, to in found],
+        "first": _named(*first[2:]) if first else None,
+        "more": [_named(*one[2:]) for one in found if one is not first],
     }
 
 
-def _named(provider: Provider, model: str) -> dict:
+def _own_default(to: Provider, model: str | None) -> bool:
+    """Whether it is the default of a CLI on a plan none of whose models is ranked: nothing says
+    that it is a small one, as a model server's on this machine often is."""
+    ranked = any(row.get("tier") for row in to.models or [])
+    return to.kind in CLI_KINDS and not on_server(to) and not ranked and model == to.default_model
+
+
+def _named(provider: Provider, model: str | None) -> dict:
     name = shown_name(provider.name)
     return {"provider_id": provider.id, "provider": name, "model": model}
 
@@ -98,7 +141,7 @@ def _named(provider: Provider, model: str) -> dict:
 def offered(conversation_id: str, request: Request, session: Session = Depends(get_session)):
     """What can take up the chat's newest answer, which its Orchestrator's plan cut short."""
     conversation = _conversation(session, conversation_id)
-    return _offered(session, request.app.state.providers.limits, conversation)
+    return _offered(session, request.app.state.providers, conversation)
 
 
 @router.post("", status_code=204, dependencies=OWN)
@@ -115,7 +158,8 @@ async def go_on(
     if would is not None and body.provider_id is None:
         await plan_fresh.met(limits, would.provider)
         session.refresh(conversation)
-    can, cut = _offered(session, limits, conversation), cut_at_limit(session, conversation_id)
+    can = _offered(session, request.app.state.providers, conversation)
+    cut = cut_at_limit(session, conversation_id)
     if cut is None or would is None or conversation.archived_at is not None:
         raise HTTPException(409, NOTHING)
     said, told = PRESSED, LIMIT_OVER["pressed"]
@@ -129,7 +173,7 @@ async def go_on(
             raise HTTPException(409, NOT_ONE)
         if would.source in ("conversation", "default"):
             conversation.provider_id, conversation.model_id = to["provider_id"], to["model"]
-        said = WENT_ON.format(name=f"{to['provider']} · {to['model']}")
+        said = WENT_ON.format(name=" · ".join(filter(None, (to["provider"], to["model"]))))
     elif at_limit(limits.last(would.provider), would.model_id):
         if runner.wait_again(conversation_id):
             return

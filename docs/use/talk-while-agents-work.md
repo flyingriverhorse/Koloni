@@ -79,7 +79,7 @@ when: "Claude Code's limit is reached. It goes on at 14:00 · Cancel".
 
 - A minute after that time KOLONİ asks the plan again. With room, one answer goes on with the same work and the same steps, and over it stands
   "Claude Code's plan is back". If the plan is still full, the line shows the new time. If the plan does not say, KOLONİ tries once.
-- **Go on with astra** goes on at once with another model: the first of your **Strongest** with room. **More models** has the others. It becomes the chat's
+- **Go on with astra** goes on at once with another model: the first of your **Strongest** with room, or, where you ranked none, the default of a CLI on a plan. **More models** has the others. It becomes the chat's
   model. A model you pay for by use, one whose plan only runs on credits, and a second account of the same CLI are never offered.
 - **Go on** stands there when nothing waits, for example after **Cancel** or a restart. If the plan is still full, it waits again.
 - These are presses, not words of yours: they give no leave for a push or a deletion.

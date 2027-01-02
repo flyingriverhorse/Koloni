@@ -60,6 +60,16 @@ test('work its plan cut short says when it goes on, with Cancel and the first mo
   expect(cancel).toHaveBeenCalledWith(url)
 })
 
+test('a CLI none of whose models is ranked goes by its own name', async () => {
+  const codex = { provider_id: 'c', provider: 'Codex', model: null }
+  const state = shown(WAIT, { same: true, first: codex, more: [{ ...PILOT, model: null }] })
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  await userEvent.click(await screen.findByRole('button', { name: 'Go on with Codex' }))
+  const url = `/conversations/${state.conversation.id}/go-on`
+  expect(post).toHaveBeenCalledWith(url, expect.objectContaining({ provider_id: 'c', model: null }))
+  expect(screen.getByText('Copilot’s own default')).toBeInTheDocument()
+})
+
 test('with nothing waiting, Go on is a press, and a refusal is said beside it', async () => {
   shown(null, { same: true, first: null, more: [] })
   const press = await screen.findByRole('button', { name: 'Go on' })

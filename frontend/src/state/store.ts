@@ -391,7 +391,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** A message still queued when KOLONİ restarted, sent now (`overBudget`: the user's word to go on over the budget). Throws ApiError. */
   sendAgain(runId: string, overBudget?: boolean): Promise<void>
   /** Go on with work a plan's limit cut short, with the chat's model or that one (`GoOn`). Throws ApiError. */
-  goOn(cid: string, to?: { provider_id: string; model: string }): Promise<void>
+  goOn(cid: string, to?: { provider_id: string; model: string | null }): Promise<void>
   setPermissionMode(mode: PermissionMode): Promise<void>
   /** Each new message starts with a plan to approve first, or not. */
   setPlanFirst(to: Conversation['plan_first']): Promise<void>

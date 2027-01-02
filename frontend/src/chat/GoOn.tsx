@@ -88,11 +88,15 @@ function Ways({ offer, cid, busy, ask }: Ask & { offer: GoOnOffer }) {
   return (
     <div className="go-on">
       {same && press('Go on')}
-      {first && press(`Go on with ${first.model}`, first)}
+      {first && press(`Go on with ${first.model ?? first.provider}`, first)}
       {more.length > 0 && (
         <details>
           <summary>{first ? 'More models' : 'Go on with another model'}</summary>
-          <div className="go-on">{more.map(one => press(`${one.provider} · ${one.model}`, one))}</div>
+          <div className="go-on">
+            {more.map(one =>
+              press(one.model ? `${one.provider} · ${one.model}` : `${one.provider}’s own default`, one),
+            )}
+          </div>
         </details>
       )}
     </div>
