@@ -247,6 +247,7 @@ def test_kolonis_own_and_its_quiet_tools_pass_its_hook_without_a_card(
             {"koloni": "read_notes"},
             {"tool_call": "report_intent", "args": {"intent": "Look"}},
             {"tool_call": "read_powershell", "args": {"shellId": "0"}},
+            {"tool_call": "tool_search_tool", "args": {"pattern": "^koloni-git$"}},
             {"say": "ok"},
         ],
     )
@@ -254,7 +255,7 @@ def test_kolonis_own_and_its_quiet_tools_pass_its_hook_without_a_card(
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("hook", APPROVE)] * 2  # (KOLONİ's: at its hook)
+    assert answers(copilot_native) == [("hook", APPROVE)] * 3  # (KOLONİ's: at its hook)
     nothing_was_asked(snap, statuses)
     assert copilot_native.record()["results"][0] is not None  # by KOLONİ's own rules
 

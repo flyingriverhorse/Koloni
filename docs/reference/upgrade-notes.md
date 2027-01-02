@@ -8,7 +8,8 @@ What needs your hands after an update, and what an update changes in your data. 
 1. **Read the section of each version after yours**, below. Some things must be written down before you update.
 2. **Stop KOLONİ and run the update script**: `./scripts/update.ps1` (Windows) or `./scripts/update.sh`. It copies the
    database to `runtime/data/backups/` before it pulls the new version ([Backup and
-   update](../backup-and-update.md#updating)).
+   update](../backup-and-update.md#updating)). Installed [in two
+   lines](../getting-started/install.md#in-two-lines), stop KOLONİ and run the second line of the new version instead.
 3. **Start KOLONİ again.** If the new version changes the database, KOLONİ first makes one more copy there, then
    upgrades it.
 4. **Reload every KOLONİ page left open.** An old page sends what the new version no longer takes, and is refused.

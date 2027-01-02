@@ -43,13 +43,14 @@ export interface Holds {
   whole: string
   misses: string[]
 }
-export function holdsOf(tried: Tried | undefined): Holds | null {
+export function holdsOf(tried: Tried | undefined, taken: boolean): Holds | null {
   const of = tried?.looked_for
   if (!of || !tried.misses) return null
   const holds = of - tried.misses.length
   return {
     short: `${holds}/${of}`,
-    whole: `${holds} of ${of} things looked for hold, by the Orchestrator`,
+    // (A mend after that is on no record as one of these.)
+    whole: `${holds} of ${of} things looked for hold, by the Orchestrator${taken && holds < of ? ' as it chose; what was mended since is not counted' : ''}`,
     misses: tried.misses.map(({ what, why }) => (why ? `${what} - ${why}` : what)),
   }
 }

@@ -7,12 +7,13 @@ a guess.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from app.config import REPO_ROOT, is_local
+from app.config import INSTALLED, OWN_CATALOGUE, REPO_ROOT, RUNTIME, is_local
 from app.executors.host import find_cli
 from app.llm import models_dev
 from app.llm.model_cli import CliStepClient, level_in_name
@@ -32,7 +33,9 @@ from app.llm.providers import (
 _CATALOGUE = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
 # The user's own catalogue, read after this one (catalog.local.example.json):
 # by a fill, the offered names, the Lead's notes and a model's facts (its tier and levels).
-LOCAL = REPO_ROOT / "catalog.local.json"
+# (An installed KOLONİ's: in its data folder, which an update leaves alone.)
+_DATA = Path(os.environ.get("KOLONI_RUNTIME_ROOT") or RUNTIME)
+LOCAL = (_DATA if INSTALLED else REPO_ROOT) / OWN_CATALOGUE
 # What each tier is for, in KOLONİ's words: the note a fill copies for a model of that tier.
 NOTES: dict[str, str] = _CATALOGUE["notes"]
 _RANK = {"strongest": 0, "balanced": 1, "fast": 2, None: 3}

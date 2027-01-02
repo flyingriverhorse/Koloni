@@ -1,6 +1,7 @@
 """The server's settings: read from the environment once, at the start, by `load_settings`.
-`REPO_ROOT` is the checkout the app runs from; `LOCAL_SERVER` is where llama.cpp's llama-server
-is looked for before the Models page sets another."""
+`REPO_ROOT` is the checkout the app runs from, or where an installed one has the same files;
+`RUNTIME` is where it keeps its data unless told otherwise; `LOCAL_SERVER` is where llama.cpp's
+llama-server is looked for before the Models page sets another."""
 
 import hashlib
 import os
@@ -11,7 +12,50 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+
+def root_of(code: Path, prefix: str) -> Path:
+    """The folder that holds alembic/, frontend/dist and the rest: the checkout `code` (the folder
+    `app` is in), or, where that is an environment's site-packages, the environment itself
+    (`prefix`): the wheel puts them there (scripts/hatch_build.py). It is KOLONİ's own code either
+    way, its environment with it.
+    shortcut: an environment of its own only (`uv tool install`, a venv): `pip install --user` puts
+    them elsewhere and KOLONİ does not start; look there too if it is ever put on PyPI."""
+    return Path(prefix).resolve() if code.name == "site-packages" else code
+
+
+def user_data() -> Path:
+    """The folder programs keep a user's data in."""
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+
+
+def runtime_of(code: Path) -> Path:
+    """Where KOLONİ keeps its data unless KOLONI_RUNTIME_ROOT says: `runtime` in the checkout; for
+    an installed one a folder of the user's own, which no update or uninstall touches."""
+    installed = code.name == "site-packages"
+    return user_data() / "KOLONI" / "runtime" if installed else code / "runtime"
+
+
+_CODE = Path(__file__).resolve().parent.parent
+REPO_ROOT = root_of(_CODE, sys.prefix)
+RUNTIME = runtime_of(_CODE)
+INSTALLED = REPO_ROOT != _CODE
+# The one folder of its own that KOLONİ opens as a project, for its e2e: a checkout's alone.
+E2E_PROJECT = None if INSTALLED else REPO_ROOT / "runtime" / "e2e" / "project"
+# The user's own catalogue of models: in the checkout, or in an installed one's data folder.
+OWN_CATALOGUE = "catalog.local.json"
+
+
+def make_runtime(runtime: Path) -> None:
+    """Makes an installed KOLONİ's data folder, the user's alone to open (it holds the providers'
+    keys). One the user named, or a checkout's, is theirs as it is. Windows' lies in a folder that
+    is the user's alone already."""
+    if INSTALLED and runtime == RUNTIME and os.name == "posix":
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.mkdir(mode=0o700, exist_ok=True)
+
+
 # llama.cpp's llama-server: the one on PATH, else only its name - the Models page asks for
 # its full path - until another is set there (or by KOLONI_LOCAL_SERVER).
 LOCAL_SERVER = Path(shutil.which("llama-server") or "llama-server")
@@ -98,12 +142,21 @@ def drop_uvs_home() -> None:
         del os.environ["PYTHONHOME"], os.environ["UV_INTERNAL__PYTHONHOME"]
 
 
+def drop_own_venv() -> None:
+    """Takes a VIRTUAL_ENV that is KOLONİ's own (started from its activated `.venv`, or by `uv
+    run`) out of what its children get: to an agent's `uv pip install` in a project it says that
+    KOLONİ's own packages are the ones to change. Any other stays."""
+    if Path(os.environ.get("VIRTUAL_ENV") or os.sep).is_relative_to(REPO_ROOT):
+        del os.environ["VIRTUAL_ENV"]
+
+
 def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None = None) -> Settings:
     """The `Settings` of this start, from `env` (the process environment unless given) and the
     checkout at `repo_root` (`REPO_ROOT` unless given).
-    Every variable is optional; the ones read are KOLONI_RUNTIME_ROOT (default: `runtime` in the
-    checkout), KOLONI_PORT (8790), KOLONI_PAGE_KEY, KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID,
-    KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's origins are allowed too), KOLONI_CONTEXT_CHARS
+    Every variable is optional; the ones read are KOLONI_RUNTIME_ROOT (default: `RUNTIME`, or
+    `runtime` in the `repo_root` given), KOLONI_PORT (8790), KOLONI_PAGE_KEY,
+    KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID, KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's
+    origins are allowed too), KOLONI_CONTEXT_CHARS
     (240000), KOLONI_MODEL_STALL_SECONDS (120), KOLONI_MODEL_FIRST_TOKEN_SECONDS (900),
     KOLONI_HOST (127.0.0.1), KOLONI_DETECT_CLI and KOLONI_CATALOGUE_REFRESH (those two: `0`
     turns it off), KOLONI_SEARCH_SECONDS (20),
@@ -111,16 +164,18 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     `mcp_base()` for each runtime folder). A value that is not a number in the numeric ones
     raises ValueError, but for KOLONI_SEARCH_SECONDS, which falls back to its default
     (`_seconds`). When `env` is the process environment, KOLONI_PAGE_KEY is read once and taken
-    out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`)."""
+    out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`), nor
+    KOLONİ's own VIRTUAL_ENV (`drop_own_venv`)."""
     env = os.environ if env is None else env
     root = repo_root or REPO_ROOT
-    runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or root / "runtime")
+    runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or (root / "runtime" if repo_root else RUNTIME))
     port = int(env.get("KOLONI_PORT") or 8790)
     page_key = env.get("KOLONI_PAGE_KEY") or None
     if env is os.environ:
         # Read once and taken out: no agent's process inherits it.
         os.environ.pop("KOLONI_PAGE_KEY", None)
         drop_uvs_home()
+        drop_own_venv()
     return Settings(
         port=port,
         runtime_root=runtime,

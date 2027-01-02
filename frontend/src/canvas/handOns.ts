@@ -25,7 +25,7 @@ export interface HandOn {
   /** The one they went to is at work on them now. */
   active: boolean
   at: string
-  /** The Orchestrator mends it itself: drawn on the map of the steps, whose ticks say when it is over. */
+  /** The Orchestrator mends it itself: drawn on the map of the steps alone. */
   own?: boolean
   /** Which look found it: that report's place on the record. */
   look: number
@@ -219,7 +219,7 @@ function read(state: Read): HandOn[] {
 
 /** What the Orchestrator mends itself: it changed files after a report whose findings nobody else was given, or says that it
  *  mended one.
- *  shortcut: which finding a change is for is not on record; one for another step counts too, till the finder's is ticked. */
+ *  shortcut: which finding a change is for is not on record; one for another step counts too. */
 function ownMends(
   { channelMessages: rows, fileChanges }: Read,
   byId: Map<string, Agent>,

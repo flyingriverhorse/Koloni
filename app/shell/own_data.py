@@ -13,9 +13,10 @@ and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`p
 `koloni.key`), which answers cards and changes settings.
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
-own variable (its environment is the line's), a link the line goes through (`command_facts
-.limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own variable before a held name, as
-a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`). Where a line cannot be read - an
+own variable or any other that holds a folder's path (its environment is the line's), a link the
+line goes through (`command_facts.limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own
+variable before a held name, as a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`), or one of
+the others before the rest of the way there (`_tail_held`). Where a line cannot be read - an
 interpreter's inline code, a word built from a variable - the database's file name, or the key's,
 is enough.
 Nothing else (the owner, 24 Dec 2026: only what is read exactly): the runtime root itself named,
@@ -36,19 +37,21 @@ import itertools
 import os
 import re
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
-from app.config import REPO_ROOT
+from app.config import INSTALLED, OWN_CATALOGUE, REPO_ROOT, RUNTIME
 from app.shell import taken
 from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
     _RENAMES,
+    _SHELLS_OWN,
     _as_read,
     _blanked,
     _data_bodies,
+    _expanded,
     _filters,
     _looks_only,
     _words,
@@ -103,6 +106,9 @@ _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
     r"|local-server\.json|skills|voice|page|restore(?:[.-][\w.-]*)?)(?![\w-])"
 )
+# An installed KOLONİ's data by the end of its path, which is the same on every machine: the folder
+# before it may be worked out (`[Environment]::GetFolderPath(...) + '\KOLONI\runtime\...'`).
+_INSTALLED_AT = re.compile(r"(?<![\w.-])koloni/runtime/([\w.-]+)")
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
 # quadratic, 1.3 s on 16 KB)
@@ -195,7 +201,8 @@ MOST_GLOBBED = 2_000
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+((?:\"[^\"$`]*\"|'[^']*'|[^\s;&|()<>{}])+)"
+    r"(?:\s+(?:-\w+|/d))*\s+"
+    r"((?:\"[^\"$`]*\"|'[^']*'|\$\{[^\s;&|()<>]*|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -212,6 +219,19 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+# sh's default for a variable with no value: `${XDG_DATA_HOME:-$HOME/.local/share}` (`-`, `:=`, `=`
+# too); and a word that is a variable alone (`echo $VIRTUAL_ENV`).
+_DEFAULTED = re.compile(r"\$\{(\w+):?[-=]([^{}]*)\}")
+_BARE_VARIABLE = re.compile(r"(?i)[\"']?(?:%\w+%|\$\{?(?:env:)?\w+\}?)[\"']?")
+# A variable a line reads (not cmd's: it fills a line in before it runs), and what makes it one the
+# line gives a value (`_gives_anew`).
+_READ_VARIABLE = re.compile(r"(?i)\$\{?(?:env:)?(\w+)")
+_GIVEN = re.compile(r"(?i)\}?\s*\+?=|\s+in\b")
+# PowerShell's path of two halves: `(Join-Path $env:UV_TOOL_DIR 'koloni-agent\x')`.
+_JOINED = re.compile(
+    r"(?i)\(\s*join-path\s+(?:-path\s+)?([^\s()]+)\s+(?:-childpath\s+)?"
+    r"('[^'\n]*'|\"[^\"\n]*\"|[^\s()]+)\s*\)"
+)
 # A variable as each shell reads it, anywhere in a line: cmd's (cut too: `%X:~0,-9%`), PowerShell's,
 # sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
 _AS_VARIABLE = (
@@ -264,7 +284,7 @@ def _plain(path: str) -> str:
 def _roots(configured: str) -> tuple[str, ...]:
     """The runtime roots (the configured one - `configured`, else `runtime` in the checkout - and
     the checkout's own), each as given, as it really is and by its short name."""
-    given = [Path(configured) if configured else REPO_ROOT / "runtime", REPO_ROOT / "runtime"]
+    given = [Path(configured) if configured else RUNTIME, RUNTIME]
     return tuple(
         sorted(
             {
@@ -341,6 +361,31 @@ def _spellings(word: str, own: str) -> list[str]:
     ]
 
 
+def _filled(path: str) -> str:
+    """A word with the folder each variable in it names in its place (`commands._expanded`:
+    `$env:LOCALAPPDATA\\KOLONI`, `%APPDATA%\\uv`, `$XDG_DATA_HOME/x`); as it is without one. A
+    default in a default is read from the inside out (`${X:-${HOME}/x}`), four deep."""
+    if not re.search(r"[$%]", path):
+        return path
+    for _depth in range(4):
+        path = _expanded(
+            _DEFAULTED.sub(lambda f: f"${{{f[1]}}}" if os.environ.get(f[1]) else f[2], path)
+        )
+        if not _DEFAULTED.search(path):
+            break
+    return path
+
+
+def _joined(line: str) -> str:
+    """A line with each `(Join-Path a b)` written as the path it makes."""
+
+    def one(found: re.Match[str]) -> str:
+        path = "/".join(half.strip("\"'") for half in found.groups())
+        return f' "{path}" ' if re.search(r"\s", path) else f" {path} "
+
+    return _JOINED.sub(one, line)
+
+
 def _unread_code(line: str) -> str:
     """The code in a line KOLONİ does not read as a shell's: an interpreter's inline code (`CODE`),
     a here-document an interpreter is handed (`python - <<'EOF'`), and a whole line piped into one
@@ -370,6 +415,34 @@ def _variable_held(text: str) -> bool:
     $env:KOLONI_RUNTIME_ROOT "data\\koloni.db"`, `os.environ['KOLONI_RUNTIME_ROOT'] + '/data/x'`."""
     named = _NAMED.search(text)
     return bool(named and _HELD_WORD.search(text, named.end()))
+
+
+def _tail_held(text: str, roots: tuple[str, ...]) -> bool:
+    """Whether a variable that holds a folder above a runtime root stands before the rest of the way
+    to a held folder there: `Join-Path $env:LOCALAPPDATA 'KOLONI\\runtime\\data\\x'`,
+    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`; or, of an installed KOLONİ, whether
+    that rest stands there at all (`_INSTALLED_AT`).
+    shortcut: words alone that say both, in this order, are read so too (a commit's message on where
+    the database lies); leave such a text out if one is refused."""
+    if INSTALLED and any(map(_HELD.match, _INSTALLED_AT.findall(_slashed(text)))):
+        return True
+    return any(_spelt_in(after, tails) for after, _above, tails in _after_variables(text, roots))
+
+
+def _after_variables(
+    text: str, places: tuple[str, ...]
+) -> Iterator[tuple[str, str, tuple[str, ...]]]:
+    """What follows, in a text, each variable that holds a folder above one of `places`, with that
+    folder (`/` at its end) and the rest of the way from there to each."""
+    text = _slashed(text)
+    for name, value in os.environ.items():
+        if name in _SHELLS_OWN or name.casefold() not in text or not os.path.isabs(value):
+            continue
+        said = re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text)
+        above = _plain(value) + "/"
+        tails = tuple(one.removeprefix(above) for one in places if one.startswith(above))
+        if said and tails:
+            yield text[said.end() :], above, tails
 
 
 def _as_curl_names(line: str) -> str:
@@ -405,6 +478,8 @@ def _places(
     )
     for reading in dict.fromkeys(readings):
         yield from _places_of(reading, root, own, really)
+        if re.search(r"[$%]", reading):  # (`$HOME` is a folder's own name to cmd, `%X%` to sh)
+            yield from _places_of(reading, root, own, really, _filled)
 
 
 # The most folders a part is read in after `cd`s (`_places_of`: as written and as it really is),
@@ -414,9 +489,14 @@ CUT = "\0cut"
 
 
 def _places_of(
-    line: str, root: Path | None, own: str, really: dict[str, str]
+    line: str,
+    root: Path | None,
+    own: str,
+    really: dict[str, str],
+    cd_to: Callable[[str], str] = str,
 ) -> Iterator[tuple[str, str, str, str | None]]:
-    """`_places` of one reading of a line."""
+    """`_places` of one reading of a line; `cd_to`: how the variables in a `cd`'s folder are read,
+    as written or `_filled`."""
     # (where the part works: as written, and where it really is - each `cd` adds the second)
     heres: Sequence[str | None] = [os.path.abspath(root) if root is not None else None]
     # (sh's escaped space - `My\\ Koloni` - is a space of the word's own, as a quoted one is)
@@ -424,14 +504,16 @@ def _places_of(
     for part in _PARTS.split(marked):
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
-                path = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
-                if sys.platform == "win32":  # (Windows trims a name's trailing spaces: `"data "`)
-                    path = re.sub(r" +(?=[\\/]|$)", "", path)
-                for here in heres:
-                    known = here is not None or os.path.isabs(path)
-                    yield part, word, spelt, os.path.join(here or "", path) if known else None
+                written = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
+                # (as written too: the line may give the variable another value)
+                for path in dict.fromkeys((written, _filled(written))):
+                    if sys.platform == "win32":  # (it trims a name's trailing spaces: `"data "`)
+                        path = re.sub(r" +(?=[\\/]|$)", "", path)
+                    for here in heres:
+                        known = here is not None or os.path.isabs(path)
+                        yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
-            to = (_spellings(moved[1], own) or [""])[0].translate(_UNMARKS)
+            to = cd_to((_spellings(moved[1], own) or [""])[0].translate(_UNMARKS))
             # (each as a shell reads `..` in it: by its words - `src/..` is the folder itself -, and
             # where it really lands, the link first - POSIX's `cd -P r/..` is the target's parent)
             joined = [os.path.join(here or "", to) for here in heres]
@@ -500,12 +582,13 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     line = _written_out(line)
     configured = _configured(runtime)
     code = _unread_code(line)
-    if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
+    roots = _roots(configured)
+    if _DB.search(code) or _variable_held(line) or _spelt_in(line, roots):
+        return True
+    if _tail_held(line, roots):
         return True
     really: dict[str, str] = {}
-    for _part, _word, spelt, landed in _places(
-        line, root, configured or str(REPO_ROOT / "runtime"), really
-    ):
+    for _part, _word, spelt, landed in _places(line, root, configured or str(RUNTIME), really):
         # (a word the shell builds or widens naming the database - a quoted text of words: none)
         if spelt and _DB.search(spelt) and not (_PLAIN.fullmatch(spelt) or _MARKED.search(spelt)):
             return True
@@ -535,7 +618,7 @@ def holders(
         return _plain(path) in roots if itself else _above(path, roots)
 
     configured = _configured(runtime)
-    roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
+    roots, own = _roots(configured), configured or str(RUNTIME)
     taken_of: dict[str, list[str]] = {}
     found, really = [], {}
     for part, word, spelt, landed in _places(line, root, own, really):
@@ -600,6 +683,13 @@ def _interpreters() -> frozenset[str]:
     return frozenset({*plain, *(one.removesuffix(".exe") for one in plain)})  # (as typed, too)
 
 
+def _catalogues(runtime: Path | None) -> list[str]:
+    """The user's own catalogue as an installed KOLONİ has it, in its data folder (`llm.catalog`):
+    held as a checkout's, which lies in its code folder. None in a checkout."""
+    roots = _roots(_configured(runtime)) if INSTALLED else ()
+    return [f"{root}/{OWN_CATALOGUE}" for root in roots]
+
+
 def code_at(path: str, runtime: Path | None = None) -> str | None:
     """Where in KOLONİ's code folder an absolute path is: its path from the folder's top ("" the
     top itself), None out of it, in a runtime root there, or for the Python KOLONİ runs on. By its
@@ -607,6 +697,8 @@ def code_at(path: str, runtime: Path | None = None) -> str | None:
     landed = _plain(path)
     if landed in _interpreters():
         return None
+    if landed in _catalogues(runtime):
+        return OWN_CATALOGUE
     for top in _code():
         if landed != top and not landed.startswith(top + "/"):
             continue
@@ -618,11 +710,19 @@ def code_at(path: str, runtime: Path | None = None) -> str | None:
 
 def _code_in(code: str, runtime: Path | None) -> bool:
     """Whether KOLONİ's code folder is spelt out in code a line hands an interpreter
-    (`_unread_code`): what that does there KOLONİ cannot read as only a read."""
+    (`_unread_code`), or named by a variable and the rest of the way (`_after_variables`): what that
+    does there KOLONİ cannot read as only a read."""
     text = _slashed(code)
+    for after, above, tails in _after_variables(code, _code()):
+        for tail in tails:
+            # (a path, never a bare word that is the folder's name)
+            rest = rf"(?<![\w./-])(/?)({re.escape(tail)}(?:/[^\s'\"`,;)]*)?)(?![\w.-])"
+            for found in re.finditer(rest, after):
+                if "/" in found[0] and code_at(above + found[2], runtime) is not None:
+                    return True
     return any(
         code_at(found[0], runtime) is not None
-        for top in _code()
+        for top in (*_code(), *_catalogues(runtime))
         for found in re.finditer(re.escape(top) + r"(?:/[^\s'\"`,;)]*)?" + r"(?![\w.-])", text)
     )
 
@@ -656,8 +756,23 @@ def _both_ways(line: str) -> tuple[str, ...]:
 def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
-    (`; rm $_`; not `$?`, a number)."""
-    return bool(re.search(r"\$(?!\?)", line) or _XARGS_FED.search(line)) or _piped_on(line)
+    (`; rm $_`; not `$?`, a number; nor a folder of this machine's by its variable, `$HOME/x`, but
+    where the line may give that one another value: its name stands there by itself too)."""
+    handed = re.search(r"\$(?!\?)", _filled(line)) or _XARGS_FED.search(line)
+    return bool(handed) or _gives_anew(line) or _piped_on(line)
+
+
+def _gives_anew(line: str) -> bool:
+    """Whether a line may give a variable it reads another value: `read HOME; rm $HOME` (not where
+    the name is a folder's in a path: `/home/me`)."""
+    names = {found[1] for found in _READ_VARIABLE.finditer(line)}
+    rest = _READ_VARIABLE.sub(
+        lambda found: found[0] if _GIVEN.match(line, found.end()) else " ", line
+    )
+    name = f"(?:{'|'.join(map(re.escape, names))})"
+    return bool(names) and bool(
+        re.search(rf"(?i)(?<![\w\\/]){name}(?!\w)|(?<=[\\/]){name}(?![\w\\/])", rest)
+    )
 
 
 def _piped_on(line: str) -> bool:
@@ -676,11 +791,11 @@ def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     for word, spelt, rel in words:
         if glob.has_magic(word) or glob.has_magic(rel):
             return False
-        path = spelt.translate(_UNMARKS)
+        path = _filled(spelt.translate(_UNMARKS))
         if not (os.path.isabs(path) or ".." in re.split(r"[\\/]", path)):
             below = False  # (a word of a line at work there: as it stands)
             continue
-        if re.search(r"[=@,{]", word):
+        if re.search(r"[=@,{]", _filled(word)):
             return False  # (an option's value, a list: `--output=<checkout>/x` is no plain path)
         part = part.replace(word, f'"{_AS_FOLDER}/{rel}"' if rel else f'"{_AS_FOLDER}"', 1)
         below = below and rel.split("/")[0] not in ("", ".git")  # (its config may hold a token)
@@ -724,12 +839,14 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     (`_places`), lands there, in a part that does more than look (`_only_looks`); or the code
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
-    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
+    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`) - nor one that is
+    a variable alone (`echo $VIRTUAL_ENV`), unless it is taken whole (`grep -r x $X`)."""
     return any(_own_reached(one, root, runtime) for one in _both_ways(line))
 
 
 def _own_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
     """`reaches_own`, of one way to read a line."""
+    line = _joined(line)
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -737,14 +854,12 @@ def _own_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
     if (opened := _opened(line)) != line and any(
         spelt and landed and _opens_profile(part, landed)
         for part, _word, spelt, landed in _places(
-            opened, root or _NOWHERE, configured or str(REPO_ROOT / "runtime"), really
+            opened, root or _NOWHERE, configured or str(RUNTIME), really
         )
     ):
         return True
     parts: dict[str, list[tuple[str, str, str]]] = {}
-    for part, word, spelt, landed in _places(
-        line, root, configured or str(REPO_ROOT / "runtime"), really
-    ):
+    for part, word, spelt, landed in _places(line, root, configured or str(RUNTIME), really):
         if landed is None or spelt in ("", "\\"):  # (a `cd` alone; sh's escape of a `;`)
             continue
         if _opens_profile(part, landed):
@@ -755,6 +870,8 @@ def _own_reached(line: str, root: Path | None, runtime: Path | None) -> bool:
         if rel is None or _CD.match(part):
             continue
         named = not rel and spelt != "." and not re.search(r"[\\/]", spelt)
+        if _BARE_VARIABLE.fullmatch(word):
+            named = not _WHOLE.search(part)
         if named and not (_REPLACES.match(part) or harms(part, False)):
             continue
         parts.setdefault(part, []).append((word, spelt, rel))
@@ -1108,7 +1225,7 @@ def _koloni_words(
     only printed, or an address of this machine that is asked (`_plain_said`)."""
     line = _plain_said(line)
     root, really = root or _NOWHERE, {}
-    own = _configured(runtime) or str(REPO_ROOT / "runtime")
+    own = _configured(runtime) or str(RUNTIME)
     seen: set[tuple[str, str, str]] = set()
     for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), _opened(line))):
         says = not _piped_on(read)

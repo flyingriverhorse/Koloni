@@ -36,9 +36,9 @@ APPLIED_SECONDS = 20.0
 # What it is told in its next turn of the steps its own check refused in the last one.
 MOST_GO_ONS = 5  # in one run
 GO_ON = (
-    "KOLONİ: your own permission check refused {steps}, and nobody can be asked here. It did not "
-    "run. Leave it, and do not do it another way: go on with the rest of the task, and say in your "
-    "answer what was not done."
+    "KOLONİ: your own permission check refused {steps}, not the user, and nobody can be asked "
+    "here. It did not run. Leave it, and do not do it another way: go on with the rest of the "
+    "task, and say in your answer what was not done."
 )
 # ...where its result names more it refused than its steps did.
 NOT_SEEN = "a step of yours"

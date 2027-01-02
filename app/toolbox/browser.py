@@ -238,8 +238,9 @@ def _allowed_preview(url: str, parts: SplitResult, closed: set[int]) -> str:
 
 
 def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
-    """`allowed`, of a file:// address or a path."""
-    path = url
+    """`allowed`, of a file:// address or a path; its query and fragment stay on the address."""
+    path = re.split("[?#]", url, maxsplit=1)[0]
+    tail = url[len(path) :]
     if parts.scheme == "file":
         if parts.netloc not in ("", "localhost"):
             raise BrowserError(f"{url} is not a file of the project; {NOT_HERE}")
@@ -248,6 +249,8 @@ def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
         path = path[1:] if sys.platform == "win32" and re.match(r"/[A-Za-z]:", path) else path
     try:
         target = ws.resolve(path)
+        if tail and parts.scheme != "file" and not target.is_file():  # (in its name: C#/a.html)
+            target, tail = ws.resolve(url), ""
     except WorkspaceError as exc:
         raise BrowserError(f"{url}: {exc}; {NOT_HERE}") from None
     # (Resolvable is not enough: a folder the user granted, or a CLI's file, is no page here.)
@@ -258,7 +261,7 @@ def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
         raise BrowserError(f"{url} is the browser's own profile: it is never opened")
     if is_secret(ws.rel(target)):  # (as `app.workspace.views`: a secret is never put on a page)
         raise BrowserError(f"{url} is a secret file (keys, passwords): it is never opened")
-    return target.as_uri()
+    return target.as_uri() + tail
 
 
 def site_of(url: object) -> str | None:

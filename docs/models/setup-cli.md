@@ -18,7 +18,8 @@ you. Read [Subscription rules](subscription-rules.md) first.
 6. Press **Test**, then **Try a real run**. **Test** looks for the command and does not run it. **Try a real run** asks
    the CLI one short question, on your plan.
 
-At its first start KOLONİ adds Claude Code and Codex by itself where they are installed. It never adds Copilot or agy.
+At its first start KOLONİ adds Claude Code, Codex and Copilot by itself where they are installed. It never adds
+agy. Copilot starts on its model `fusion`, which costs little; pick another on the **Models** page.
 
 | CLI | Command | Sign in, in your own terminal |
 |---|---|---|
@@ -31,7 +32,8 @@ Two more fields matter from the start:
 
 - **Agents may use this provider** is on for a new CLI account, so the Orchestrator may give it work. Turn it off if
   only you should pick it ([Agents may use](tiers.md#agents-may-use)).
-- **At most this many agents at once** is 3 for a CLI, because each agent spends your subscription.
+- **At most this many agents at once** is 4 for a CLI, because each agent spends your subscription: the
+  Orchestrator and three beside it.
 
 ## The Setup box
 

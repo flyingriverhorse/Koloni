@@ -1447,7 +1447,7 @@ class CodexNativeClient(CliStepClient):
             if what == "command_execution" and item.get("id") is not None:
                 (busy.add if phase == "started" else busy.discard)(str(item["id"]))
             await on_item(phase, item)
-            return False
+            return said and (what, phase) == ("command_execution", "completed")  # (said on its end)
         return said
 
     async def _converse(  # noqa: C901
@@ -3353,7 +3353,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended, shells)
             if kind == "result":
-                return _turn_result(event, subs, shells, follows)
+                return [] if follows is None else _turn_result(event, subs, shells, follows)
             return []
 
         return translate
@@ -3661,9 +3661,9 @@ ROOT_PREFIX = (
     "-PassThru -ErrorAction Ignore)) {{ exit 1 }}; "
 )
 COPILOT_RUNS = ("powershell", "bash", "shell")
-# ...and its tool that only says what it is about to do: none of these ran unasked.
-# shortcut: by its name as remembered, not measured; add any other that never acts.
-COPILOT_QUIET = ("report_intent", *COPILOT_FOLLOWS)
+# ...its search for tools (`COPILOT_FINDS`), its word of what it is about to do: none ran unasked.
+# shortcut: `report_intent` is a name remembered, not measured; add any other that never acts.
+COPILOT_QUIET = ("report_intent", "tool_search_tool", *COPILOT_FOLLOWS)
 # The line Copilot ends a shell tool's output with; nothing before it is the exit code.
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
@@ -4063,13 +4063,13 @@ class CopilotNativeClient(CodexNativeClient):
     effort_flag = CopilotSessionClient.effort_flag
     effort_words = CopilotSessionClient.effort_words
     own_web = False  # no web tool of its own given: KOLONİ's are bridged (`NativeMixin`)
-    # Seen live: it sent its patch as a command (`git apply`), refused, and gave up the
-    # change. Its own file tools are file cards - create and edit, or apply_patch on models that
-    # have no others; KOLONİ's write tools it has only read-only.
+    # Seen live: its patch sent as a command (`git apply`) was refused, and it gave up. Its own
+    # file tools are file cards: create and edit, or apply_patch on models that have no others.
     rules = NATIVE_RULES + (
         "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
         "is yours (KOLONİ's write_file / edit_file where you have them), not a patch run as a "
-        "shell command (git apply, a patch piped into apply_patch in the shell)."
+        "shell command (git apply, a patch piped into apply_patch in the shell). "
+        "KOLONİ's tools are named koloni-… here: ask_user is koloni-ask_user."
     )
 
     def __init__(

@@ -2,30 +2,23 @@
 
 What is out, what comes next, and what is planned after it. Plans change; nothing here is promised.
 
-## Out now: 0.2.4
+## Out now: 0.2.5
 
-- **[The Workspace](use/workspace.md#the-workspace) beside the Canvas**: your project's files, what changed, and a file in a
-  tab of its own.
-- **[The plan as a map](use/chat-and-canvas.md#the-map-of-the-steps)**: the steps you approved, who works on each, and what
-  went back to be mended.
-- **See the result**: a picture before and after the work, and a button to open it.
-- **[Your app on an agent's branch](use/workspace.md#run-the-app)**, on a free port. It can get your `.env` file too: at Full
-  auto a judge first checks that you allowed it.
-- **[Seven roles](agents/roles.md)**, with a Worker for what is not code: documents, translations, slide decks, designs.
-- **[Learn a source from the chat](knowledge.md)**: a site, a repository, a folder or a topic. Every agent can use what was
-  learned.
-- **[One shelf of skills](tools/skills.md)**: every agent sees them all and opens the one that fits its work.
-- **[Ask another model](use/chat-and-canvas.md)**: a button for a second opinion.
-- **[A switch for every tool of KOLONİ](tools/built-in.md#the-switches)**: off there, no role has it.
-
-See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#024).
-
-## Next: 0.2.5
-
-- **An easier start**: install with one line.
-- **[A CLI you just installed](models/setup-cli.md#the-setup-box)** is seen without a restart.
+- **[An easier start](getting-started/quick-start.md)**: KOLONİ is installed in two lines. The page then leads you through a
+  model, a folder and a first job, and sees [a CLI you just installed](models/setup-cli.md#the-setup-box) without a restart.
+- **[A folder by asking](use/chat-and-canvas.md#a-folder-by-asking)**: say in the chat where the work is to go.
 - **[The map before you approve](use/plan-first.md#on-the-canvas)**: the steps of a plan and their order, drawn while it waits
   for your yes.
+- **[What an agent found](use/chat-and-canvas.md#what-an-agent-found)**, and what became of each finding.
+- **[Best way](use/best-way.md)**: with `/best` several agents each do the whole job their own way, and the Orchestrator takes in
+  the one it judges best.
+- **[Ready skills](tools/skills.md#the-ready-skills)**: more of them to add with a press.
+
+See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#025).
+
+## Next: 0.2.6
+
+Voice with Codex, updates of the libraries KOLONİ uses, and smaller mends.
 
 ## Planned
 

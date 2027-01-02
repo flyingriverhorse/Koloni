@@ -264,6 +264,29 @@ function firstOf(providers: Provider[], gone: Shown | null): Shown {
   return first ? { at: 'model', provider: first.id, name: first.models[0].name } : { at: 'new' }
 }
 
+/** Whether it can be used with no model on its list: a CLI on this computer, on the model it picks by itself. (Its sign-in
+ *  is mostly not known here: as the page opens no CLI is asked.) */
+const runsUnlisted = (p: Provider, avail: Availability | null | undefined) =>
+  p.enabled !== false && !p.only_listed && avail?.installed === true && avail.signed_in !== false
+
+/** What stands over the frames; `ready`: those that can be used with no model listed. */
+function leadOf(some: boolean, ready: string[]): [head: string, says: string] {
+  if (some)
+    return [
+      'What each model is good at',
+      'The Orchestrator reads this and picks who does each job. Your word counts first: write it here, or say it in a chat, like “never give this to haiku again”.',
+    ]
+  if (ready.length)
+    return [
+      'No model listed yet',
+      `Once you are signed in, these work without one: ${ready.join(', ')}. Add models to say what each is good for.`,
+    ]
+  return [
+    'No model yet',
+    'Add a plan you already pay for, an API key, or a model on this computer. Its models then stand here, and you can say what each is good for.',
+  ]
+}
+
 /** What was chosen, where it is still there. */
 function found(shown: Shown | null, providers: Provider[]): Shown | null {
   if (!shown || !('provider' in shown)) return shown
@@ -610,6 +633,10 @@ export function ModelsPage(props: Props) {
   }
 
   const some = providers.some(p => p.models.length > 0)
+  const [head, lead] = leadOf(
+    some,
+    providers.filter(p => runsUnlisted(p, availOf(p.id))).map(p => p.name),
+  )
   return (
     <div className="paged mp-page">
       <div className="mp-body">
@@ -623,12 +650,8 @@ export function ModelsPage(props: Props) {
         <div className="mp-two">
           <div className="mp-hive">
             <div className="mp-lead">
-              <h3>{some ? 'What each model is good at' : 'No model yet'}</h3>
-              <p className="muted">
-                {some
-                  ? 'The Orchestrator reads this and picks who does each job. Your word counts first: write it here, or say it in a chat, like “never give this to haiku again”.'
-                  : 'Add a plan you already pay for, an API key, or a model on this computer. Its models then stand here, and you can say what each is good for.'}
-              </p>
+              <h3>{head}</h3>
+              <p className="muted">{lead}</p>
             </div>
             {inOrder(providers).map(frame)}
             {some && (

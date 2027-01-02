@@ -83,7 +83,7 @@ export interface ConvState {
 }
 
 /** A step of an agent's plan as KOLONİ keeps it (`plan_list.py`): its words are data. `added`: an approved plan did not have
- *  it. What the Orchestrator said of its number, what it waits for and who does it is on record beside it. */
+ *  it, or it came once work on the list had begun. What the Orchestrator said of its number, what it waits for and who does it is on record beside it. */
 export interface PlanRow {
   step: string
   status: 'pending' | 'inProgress' | 'completed' | 'left_out'

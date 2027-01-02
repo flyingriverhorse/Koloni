@@ -127,9 +127,9 @@ log = logging.getLogger("app.agent")
 # additional task was requested." became the chat's last word. Its answer to what came stands in
 # place of the summary, so it is told after them, at that one step, to give the whole of it again.
 ANSWER_AGAIN = (
-    "KOLONİ: the messages above came after your answer, and the answer you give now "
-    "is your last word in its place: give the whole of it again - what was done and "
-    "what is left, with what they change - not a reply to them."
+    "KOLONİ: the messages above came after your answer, and the one you give now stands in its "
+    "place: give the whole of it again in the same language - what was done and what is left, with "
+    "what they change - not a reply to them. This note is KOLONİ's: quote nothing of it."
 )
 
 # Under what was said when the user answered a sub-agent's question - their decision.

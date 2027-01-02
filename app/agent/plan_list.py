@@ -257,7 +257,9 @@ def brought_up(
     only what it waits for. A step of an approved
     plan is never lost: it keeps its words, and one the call dropped stands as it was - only the
     model says that one is left out (seen live: haiku forgot two of seven and did them, and they
-    read "Left out"). One the plan did not have is `added`.
+    read "Left out"). One the plan did not have is `added`; with no such plan, one that came after
+    work on the list had begun, where every other stands in its own words - else it may be an old
+    one (seen live: haiku put the new one in as 4, and the old 4 under it as 5, in other words).
     Any step that was done stays, done, where a call with ids drops it (models send what is left) -
     but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
@@ -267,6 +269,14 @@ def brought_up(
     anew = begun_anew(given, [*was.values()])
     done = {own for own, one in was.items() if one["status"] == "completed" and not anew}
     numbered = _numbered(given, was, done - approved.keys(), by_place=unsaid and not anew)
+    kept = set() if unsaid else done
+    goes_on = len(was) == len(before) and begun(before) and not anew
+    goes_on = goes_on and was.keys() - numbered.keys() <= kept
+    goes_on = goes_on and all(
+        _same(one["step"]) in ("", _same(was[own]["step"]))
+        for own, one in numbered.items()
+        if own in was
+    )
     steps, reworded = [], []
     for own, one in numbered.items():
         if one["status"] == LEFT_OUT and own not in {**was, **approved}:
@@ -278,16 +288,17 @@ def brought_up(
         words = approved.get(own) or one["step"] or old.get("step", "")
         if own in approved and one["step"] and _same(one["step"]) != _same(words):
             reworded.append(own)
+        came = goes_on if own not in was else "added" in old and not anew
+        if approved:
+            came = own not in approved
         steps.append(
             {key: old[key] for key in stands if key in old}
             | one
             | {"id": own, "step": words}
-            | ({"added": True} if approved and own not in approved else {})
+            | ({"added": True} if came else {})
         )
     dropped = []
-    for own in sorted(
-        (approved.keys() | (set() if unsaid else done)) - {one["id"] for one in steps}
-    ):
+    for own in sorted((approved.keys() | kept) - {one["id"] for one in steps}):
         one = was[own]
         if one["status"] not in OVER:
             dropped.append(own)

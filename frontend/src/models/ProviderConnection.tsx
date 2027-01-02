@@ -634,7 +634,7 @@ export function AtOnceField({ kind, atOnce, setAtOnce, usualAtOnce, most, onThis
         How many agents may work on this provider at the same time, across all projects. One more waits in line, and its
         node says so. Empty:{' '}
         {kind.endsWith('_cli')
-          ? '3, the default for a CLI: each agent on it spends your subscription.'
+          ? '4, the default for a CLI: each agent on it spends your subscription.'
           : onThisMachine
             ? 'a llama-server’s slots, read from its /props when its first agent starts (1 if it does not say them); 8 until then.'
             : '8, the default for a service.'}

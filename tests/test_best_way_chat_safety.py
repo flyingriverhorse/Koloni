@@ -208,7 +208,7 @@ def test_no_other_maker_of_a_turn_carries_the_wish(make_client, wait_run, projec
         word = Message(conversation_id=cid, run_id=run_id, role="user", content="/best 2 x")
         session.add(word)
         session.flush()
-        (again,) = requeued(session, wish_turn, [word], [None])
+        (again,) = requeued(session, wish_turn, [word], [None], None)
         assert again.id not in runner.__dict__.get("_chat_wishes", {})
         session.rollback()
     later = sent(client, cid, "/best 2 again")

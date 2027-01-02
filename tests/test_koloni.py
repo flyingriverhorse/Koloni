@@ -632,7 +632,7 @@ def test_kolonis_own_folders_are_ignored_by_git_and_no_reader_of_changes_sees_th
     (project_dir / ".koloni" / "tmp" / "browser" / "profile-a" / "Cookies").write_text("x")
     assert (project_dir / ".koloni" / ".gitignore").read_text(
         encoding="utf-8"
-    ) == "browser/\nimages/\n.gitignore\nworktrees/\ncopies/\n"
+    ) == "browser/\nimages/\n.gitignore\nworktrees/\ncopies/\ndrafts/\n"
     ignore = (project_dir / ".koloni" / ".gitignore").read_text(encoding="utf-8")
     (project_dir / ".koloni" / ".gitignore").write_text(ignore + "tmp/\n", encoding="utf-8")
     porcelain = ["git", "status", "--porcelain"]
@@ -643,6 +643,11 @@ def test_kolonis_own_folders_are_ignored_by_git_and_no_reader_of_changes_sees_th
     for name in ("browser", "images", "tmp"):
         assert not [p for p in view.paths() if p.startswith(f".koloni/{name}")]
         assert not [p for p in standing(project_dir) if p.startswith(f".koloni/{name}")]
+    # (an agent's sketches: no new files to git, still seen as what an answer made)
+    (project_dir / ".koloni" / "drafts").mkdir()
+    (project_dir / ".koloni" / "drafts" / "a.html").write_text("x", encoding="utf-8")
+    assert subprocess.run(porcelain, cwd=project_dir, capture_output=True, text=True).stdout == ""
+    assert ".koloni/drafts/a.html" in [one[0] for one in view.changes()]
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
@@ -681,7 +686,7 @@ def test_kolonis_ignore_lines_are_added_once_and_the_files_other_lines_kept(proj
     koloni.own_folder(str(project_dir), "images")
     assert (project_dir / ".koloni" / "browser").is_dir()
     assert (project_dir / ".koloni" / ".gitignore").read_text(encoding="utf-8") == (
-        "*.log\ntmp/\nbrowser/\nimages/\n.gitignore\nworktrees/\ncopies/\n"
+        "*.log\ntmp/\nbrowser/\nimages/\n.gitignore\nworktrees/\ncopies/\ndrafts/\n"
     )
 
 

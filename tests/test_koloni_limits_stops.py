@@ -67,6 +67,29 @@ def test_a_stop_by_another_port_is_the_judges_by_koloni_s_own_a_limit(monkeypatc
     assert limit("pkill -f 'vite --port 5173'") == command_facts.STOPS_KOLONI
 
 
+def test_a_stop_by_koloni_s_own_name_is_a_limit_and_its_name_elsewhere_none():
+    # (`koloni`: what an installed one is started by)
+    for line in (
+        "taskkill /F /IM koloni.exe",
+        "Stop-Process -Name koloni",
+        "pkill koloni",
+        "killall koloni",
+    ):
+        assert limit(line) == command_facts.STOPS_KOLONI, line
+        assert command_facts.surely_stops(line, "."), line
+    for line in (
+        "cd koloni; ls",
+        "rm -rf koloni",
+        'git commit -m "pkill koloni"',
+        "git clone https://example.invalid/koloni",
+        "docker stop koloni",
+        "Get-Process koloni",
+        "koloni --help",
+        "taskkill /IM mykoloni.exe",
+    ):
+        assert limit(line) == "", line
+
+
 @pytest.mark.parametrize("line", ["Stop-Pr`ocess -Name node", "task^kill /IM node.exe /F"])
 def test_an_escaped_programs_name_is_unread(line):
     assert ("unread", command_facts.ESCAPED) in command_facts.line_facts(line)

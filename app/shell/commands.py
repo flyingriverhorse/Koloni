@@ -627,10 +627,10 @@ _STOP_SWITCHES = ("-force", "-passthru", "-whatif", "-confirm", "-verbose", "-de
 # What may be KOLONİ itself, an agent's CLI, or what KOLONİ and its terminals stand on - the host,
 # the shell, the system, the session.
 _KOLONIS_WORDS = (
-    "python pythonw py uvicorn node claude codex copilot qodercli agy windowsterminal conhost"
-    " openconsole powershell pwsh cmd bash zsh tmux screen sshd terminal iterm2 gnome-shell xorg"
-    " windowserver loginwindow launchd systemd init explorer dwm smss lsass csrss svchost wininit"
-    " winlogon services git"
+    "koloni python pythonw py uvicorn node claude codex copilot qodercli agy windowsterminal"
+    " conhost openconsole powershell pwsh cmd bash zsh tmux screen sshd terminal iterm2 gnome-shell"
+    " xorg windowserver loginwindow launchd systemd init explorer dwm smss lsass csrss svchost"
+    " wininit winlogon services git"
 )
 _KOLONIS_PROGRAMS = tuple(_KOLONIS_WORDS.split())
 _STOP_KINDS = ("", "soft", "koloni", "sure")  # (`_stop_kind`'s answers: the last found counts)

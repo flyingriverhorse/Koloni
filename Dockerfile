@@ -32,7 +32,7 @@ WORKDIR /app
 COPY pyproject.toml requirements-dev.lock README.md alembic.ini LICENSE NOTICE THIRD-PARTY-NOTICES.md ./
 COPY alembic ./alembic
 COPY app ./app
-COPY scripts/koloni_statusline.py ./scripts/
+COPY scripts/koloni_statusline.py scripts/hatch_build.py ./scripts/
 COPY frontend/src/api/generated.ts ./frontend/src/api/
 COPY frontend/THIRD-PARTY-NOTICES.md ./frontend/
 COPY frontend/public/drawio ./frontend/public/drawio

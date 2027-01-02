@@ -95,10 +95,14 @@ def test_a_command_in_the_background_holds_the_answer_till_it_ended(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: "The tests run." in said_of(s), 20)
     assert (snap["commands"][0]["status"], snap["runs"][0]["status"]) == ("running", "running")
+    if code:  # (it changed a file: a step of its own, and what is said on it a new message)
+        (project_dir / "report.txt").write_text("3 failed\n")
     gate.write_text("x")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert "They are over." in said_of(snap)
+    said = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
+    apart = ["The tests run.", "They are over."]
+    assert said == (apart if code else ["\n\n".join(apart)])
     (row,) = snap["commands"]
     assert (row["command"], row["status"], row["exit_code"]) == ("npm test", "exited", code)
     assert calls_by_name(snap)["run_command"]["result"].startswith(f"exit code {code}")
@@ -418,3 +422,51 @@ def test_only_the_clis_own_file_in_the_temporary_folder_is_looked_at(printed):
         assert output_file(launched(path)) is None, path
     for told in (None, {}, {"backgroundOutputPath": 7}):
         assert output_file({"type": "user", "tool_use_result": told}) is None
+
+
+# What it says first as its session goes on, of a command that one left at work (measured on
+# 2.1.358, 2 Jan 2027): a result of a turn no model took. The user's message is read only then.
+LEFT_AT_WORK = [
+    {
+        "system": {
+            "subtype": "task_notification",
+            "task_id": "b9wk1tvuj",
+            "tool_use_id": "toolu_gone",
+            "status": "stopped",
+            "reason": "unfinished_at_resume",
+            "summary": "Background shell command didn't finish before the previous session ended",
+        }
+    },
+    {"system": {"subtype": "init", "model": "claude-opus-5-6", "permissionMode": "auto"}},
+    {
+        "emit": {
+            "type": "result",
+            "subtype": "success",
+            "is_error": False,
+            "result": "",
+            "num_turns": 0,
+            "origin": {"kind": "task-notification"},
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+        }
+    },
+]
+
+
+def test_what_is_said_of_a_command_left_at_work_is_not_the_answer(
+    claude_app, wait_run, project_dir
+):
+    client, provider, _ = claude_app(
+        [*LEFT_AT_WORK, *LEFT_AT_WORK, {"say": "3 times 14 is 42."}], linger=True
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert (snap["runs"][0]["status"], said_of(snap)) == ("completed", "3 times 14 is 42."), snap[
+        "runs"
+    ][0]["error"]
+
+
+def test_where_nothing_follows_it_the_answer_fails_in_sight(claude_app, wait_run, project_dir):
+    client, provider, _ = claude_app([*LEFT_AT_WORK, {"die": 0}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "failed" and snap["runs"][0]["error"]

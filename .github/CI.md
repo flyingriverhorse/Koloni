@@ -19,7 +19,7 @@ rehearsal) side by side: together they are the full verify, on GitHub's machines
 | A push to a `k-*` branch that changes `app/voice/card/` or the workflow; by hand | `voice-card.yml` | Builds the library that runs Whisper on the graphics card, for Windows x64 (Vulkan) and macOS arm64 (Metal), checks that it loads and says its size and sha256; kept as an artifact for 14 days, published nowhere |
 | Each pull request | `labeler.yml` | Labels it by the paths it changes (`.github/labeler.yml`): backend, migrations, frontend, tests, docs, ci, dependencies |
 | A push to `main` that changes `CHANGELOG.md` or `pyproject.toml`; by hand | `release-drafter.yml` | Keeps a draft release `v<version>` with the notes from `CHANGELOG.md` (`.github/scripts/release_notes.py --draft`: the version's section, or `[Unreleased]` until it is cut) |
-| Each push to `main` (stops in seconds unless release-ready); a pushed tag `v*`; by hand | `release.yml` | A `gate` job: on `main`, goes on only when `pyproject.toml`'s version has no tag `v<version>` yet and `CHANGELOG.md` has a dated `## [X.Y.Z] - YYYY-MM-DD` section with entries (`release_notes.py --ready`). Then checks the tag is `v` + that version and the changelog has its dated section; ruff, ty, vulture, Pyrefly, the frontend's lint and build; publishes the GitHub Release (the draft if there is one) with the notes and the source plus `frontend/dist` as `.tar.gz` and `.zip`, with `SHA256SUMS`, once that commit's PR Check run on `main` has passed (a warning when its paths skipped it); from `main` it first creates the tag `v<version>` at the pushed commit |
+| Each push to `main` (stops in seconds unless release-ready); a pushed tag `v*`; by hand | `release.yml` | A `gate` job: on `main`, goes on only when `pyproject.toml`'s version has no tag `v<version>` yet and `CHANGELOG.md` has a dated `## [X.Y.Z] - YYYY-MM-DD` section with entries (`release_notes.py --ready`). Then checks the tag is `v` + that version and the changelog has its dated section; ruff, ty, vulture, Pyrefly, the frontend's lint and build; publishes the GitHub Release (the draft if there is one) with the notes and the source plus `frontend/dist` as `.tar.gz` and `.zip`, and the wheel (`scripts/hatch_build.py`; installed and started once first), with `SHA256SUMS`, once that commit's PR Check run on `main` has passed (a warning when its paths skipped it); from `main` it first creates the tag `v<version>` at the pushed commit |
 | Weekly | Dependabot (`.github/dependabot.yml`) | Update pull requests for pip (`pyproject.toml`), npm (`frontend/`) and GitHub Actions; minor and patch grouped into one pull request per ecosystem |
 
 `backend.yml`, `frontend.yml` and `docs-check.yml` can each be started alone from the Actions tab
@@ -48,7 +48,7 @@ on every push: six jobs that each reached their 45-minute limit, about 400 bille
 On one Ubuntu runner pytest alone took 42 minutes (run 42038019264), so `backend.yml` splits it into
 six parts (`.github/scripts/test_parts.py`: each test file in exactly one part, the largest first
 into the part with the fewest bytes so far, so the parts take about as long), each limited to 30
-minutes (45 on Windows or with coverage). That shortens the wait (about 10 minutes
+minutes (45 on Windows, on macOS or with coverage). That shortens the wait (about 10 minutes
 instead of 17 with three parts), not the bill: a push costs about 70 billed minutes (pytest's ~45
 spread over six runners, plus each runner's ~2 minutes of setup, the lint part, the frontend, the
 guide and actionlint). More parts would add setup minutes faster than they cut the wait. With `SONAR_TOKEN` set, coverage slows the
@@ -126,8 +126,10 @@ newer Python by hand (`py -3.14`).
 - **Discussions** (Settings → General → Features), which `.github/SUPPORT.md` points to.
 - **Releases** need nothing more: `release-drafter.yml` and `release.yml` use the run's own
   `GITHUB_TOKEN` with `contents: write` on the one job that writes. To release: set the version in
-  `pyproject.toml`, move the `[Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, and merge to
-  `main`; the release and its tag `vX.Y.Z` (at the merge commit) come out by themselves. Check the
+  `pyproject.toml`, move the `[Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, set the wheel's
+  address in `README.md`, `docs/getting-started/install.md` and `quick-start.md` to the version (a test holds them
+  to that), and merge to `main`; the release and its tag `vX.Y.Z` (at the merge commit) come out by
+  themselves. Check the
   notes first with `python .github/scripts/release_notes.py --ready`; notes longer than GitHub
   takes (125,000 characters; 0.2.0's were 147,527) come out shortened, whole sections' entries
   left out - Fixed first, then Changed, Removed, Added, Security - each as one line that points at

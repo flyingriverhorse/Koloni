@@ -11,6 +11,11 @@ that does the whole task on a git branch of its own. Your project as it is now i
 
 Or say it in the chat: "try this three ways and take the best". See [Say it in words](#in-words).
 
+**When it is worth it:** for a design, a text, or any job where several ways could each be good. It takes longer and uses several times
+the quota. For a job with one right answer a plain message mostly gives the same result for less. In two trials of ours, one run each,
+an Excel export took 4.5 minutes with a plain message and 13 with `/best`, and a search made faster 8 and 42. The Best way's code
+was a good deal shorter in the second.
+
 ## Use it
 
 1. **Write `/best`** and the task in the message box. A number after the command is how many ways.
@@ -109,7 +114,8 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
-   The Canvas stays on them when you write something else meanwhile; that other work is under **Recent**. Once the Best way is over, the Canvas goes to it
+   The Canvas stays on them when you write something else meanwhile. What you write while they work is [drawn with them](talk-while-agents-work.md#into-the-work);
+   work of another topic is under **Recent**. Once the Best way is over, the Canvas goes to that
    where it is still at work or waits for you, and otherwise stays on the ways until your next message.
 5. **It throws the others away** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).

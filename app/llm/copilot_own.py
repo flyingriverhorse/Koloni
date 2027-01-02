@@ -51,14 +51,18 @@ TOO_OLD = (
 LEFT = "not judged by KOLONİ: left to Copilot's own check"
 APPROVED = "not judged by KOLONİ: Copilot's own check approved it"
 NOT_LOOKED = "not judged by KOLONİ: Copilot's own check did not look at it ({status})"
-# What its check said no to: on its row (after "Not run: "), and as it is told.
+# What its check said no to: on its row (after "Not run: "), and as it is told. ("Not the user":
+# one told its user "you refused it", 1 Jan 2027, and stopped half done with no question.)
 REFUSED = "refused by Copilot's own check: {why}"
 REFUSED_TOLD = (
-    "not run: your own check refused this step ({why}). That is a decision, not an error: do not "
-    "do it another way. Go on with the rest, and say in your answer what was not done"
+    "not run: your own check refused this step, not the user ({why}). That is a decision, not an "
+    "error: do not do it another way. Go on with the rest, and say in your answer what was not "
+    "done and that the check refused it; where only the user's word is missing, ask them for it"
 )
 # One asked again once refused.
-REFUSED_AGAIN = "not run: this step was refused already, and that stands. Go on with the rest"
+REFUSED_AGAIN = (
+    "not run: your own check refused this step already, and that stands. Go on with the rest"
+)
 WHY_CHARS = 300  # (as `risk_judge.WHY_CHARS`)
 
 # session.create's flat fields as protocol 4 groups them (Copilot 1.0.114's SDK, index.js); the

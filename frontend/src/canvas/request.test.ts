@@ -194,6 +194,34 @@ test('your words sent into a woken answer, and their files, are drawn: under the
   expect(d['agent:tester'].y).toBe(d['agent:coder'].y)
 })
 
+test('your message that went into work going on is drawn in its picture, and the canvas stays there', () => {
+  // (`Run.woken_by` of an answer no report woke: `LivingMixin.work_joined`)
+  const state = requestOf(70)
+  const own = { woken_by: 'w1', by_user: true, created_at: at(75) }
+  const before = state.runs.length
+  state.runs.push(run('b', 'running', own))
+  state.messages.push({ ...userMessage('b', 'and the docs'), created_at: at(75) })
+  state.agents.push(agent('b', 'running', { created_at: at(75) }))
+  const rows = turnRows(state)
+  expect(rows.map(r => [r.runId, r.ended, r.answering])).toEqual([['a', 'working', true]])
+  expect(turnOf(state, 'b')).toBe('a')
+  const drawn = oneTurn(deriveGraph(state), 'a')
+  expect(drawn.nodes.filter(n => n.kind === 'request').map(n => [n.id, n.refId])).toEqual([
+    ['request:a', 'u-a'],
+    ['request:b', 'u-b'],
+  ])
+  expect(drawn.edges.filter(e => e.target === 'agent:b').map(e => e.source)).toEqual(['agent:w1', 'request:b'])
+  // Still in the queue: its message alone, on no other box.
+  state.runs = [...state.runs.slice(0, before), run('b', 'queued', own)]
+  state.agents = state.agents.filter(one => one.id !== 'b')
+  const queued = oneTurn(deriveGraph(state), 'a')
+  const places = Object.values(layoutGraph(queued.nodes, queued.edges, 'right').positions).map(
+    one => `${one.x},${one.y}`,
+  )
+  expect(queued.nodes.map(n => n.id)).toContain('request:b')
+  expect(new Set(places).size).toBe(queued.nodes.length)
+})
+
 test('a stopped or failed answer whose agents work on says so too', () => {
   for (const [status, box_, row] of [
     ['cancelled', 'Stopped · 2 agents at work', 'stopped'],

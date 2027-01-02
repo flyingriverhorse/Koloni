@@ -66,6 +66,15 @@ def merge_file(
 # change shows and reverts, and a job done while the user was away stopped at one (27 Dec 2026).
 GIT_OWN = frozenset({".gitattributes", ".gitmodules", ".lfsconfig"})
 NOT_FILES = frozenset({"120000", "160000"})
+# ...nor a .gitattributes that only says how lines end or which files are no text
+# (`_plain_attributes`): those name no program and no merge driver. A Coder's `*.cmd text eol=crlf`
+# held a whole site on its card till the user came (1 Jan 2027). Any other word, a macro or a
+# quoted name still waits.
+_PLAIN_ATTRIBUTES = re.compile(
+    r"[ \t]*(?:#.*|(?![\[\"])[^\s]+"
+    r"(?:[ \t]+(?:[-!]?text|text=auto|eol=(?:lf|crlf)|binary))+[ \t]*)?"
+)
+MOST_ATTRIBUTES = 10_000  # bytes
 # A squash that stopped half way (`merge_branch`): what is in the user's tree, and its undo.
 HALF_SAID = (
     " - what it wrote is in your working tree and index; `git reset --merge` undoes it, "
@@ -81,6 +90,23 @@ HALF_SQUASH = (
     "a half-done squash is in your tree (files staged or unmerged): `git reset "
     "--merge` undoes it - nothing is merged until then"
 )
+
+
+def _plain_attributes(project: Path, git: str, ref: str, path: str) -> bool:
+    """Whether `path` is a .gitattributes of nothing but `_PLAIN_ATTRIBUTES`, as `ref` holds it and
+    as HEAD does where it has one (a Git LFS line taken out waits too)."""
+    # (a name git's bytes do not decode to stands for more than one file: `_touched`)
+    if path.rsplit("/", 1)[-1] != ".gitattributes" or "\ufffd" in path:
+        return False
+    there = core._in(project, git, "cat-file", "-e", f"HEAD:{path}")[0] == 0
+    for commit in (ref, "HEAD") if there else (ref,):
+        raw = core.blob_at(project, commit, path, core.MOST_ATTRIBUTES, filters=False)
+        if raw is None:
+            return False
+        lines = raw.decode("utf-8", "replace").split("\n")
+        if not all(core._PLAIN_ATTRIBUTES.fullmatch(line.removesuffix("\r")) for line in lines):
+            return False
+    return True
 
 
 def _touched(
@@ -713,7 +739,9 @@ def branch_look(
     special = sorted(
         path
         for path, (_letter, mode) in touched.items()
-        if mode in core.NOT_FILES or path.rsplit("/", 1)[-1].rstrip(" .").casefold() in core.GIT_OWN
+        if mode in core.NOT_FILES
+        or path.rsplit("/", 1)[-1].rstrip(" .").casefold() in core.GIT_OWN
+        and not core._plain_attributes(project, git, ref, path)
     )
     unmerged = core._in(
         project,

@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from 'vitest'
 import type { Agent, Merge, View } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, convState, fileChange, run, userMessage } from '../test-fixtures'
-import { type CrewData, crewsOf, placesOf } from './bestWay'
+import { type CrewData, crewsOf, holdsOf, placesOf } from './bestWay'
 import { CrewNode } from './CrewNode'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph } from './layout'
@@ -802,6 +802,10 @@ test('beside what was measured, how much of what is looked for holds - of each w
     undefined,
     undefined,
   ])
+  // Of the one taken: what it lacked may have been mended in the project since.
+  expect(holdsOf({ looked_for: 4, misses } as never, true)?.whole).toBe(
+    '2 of 4 things looked for hold, by the Orchestrator as it chose; what was mended since is not counted',
+  )
 })
 
 test('what the job is done by is not said to be unmeasured where KOLONİ measured its ways', () => {

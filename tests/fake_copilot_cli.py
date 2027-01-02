@@ -11,6 +11,8 @@ and prints one JSON event per line:
     {"own": "powershell"}               run a tool of its own (it must be stopped)
     {"find": "read_file"}               search for a tool with its own tool_search_tool, as its
                                         auto on a Claude model did live (B-410; shape assumed)
+    {"wrong": "list_dir"}               ask for a tool it has none of by that name, told so as live
+                                        on 1 Jan 2027
     {"wait_for": "path"}                go on only once that file is there
     {"error": "message"}                report an error and give up
     {"exit": 3, "stderr": "..."}        crash
@@ -226,6 +228,15 @@ for number, action in enumerate(plan.get("script", [])):
                 "success": True,
                 "result": {"content": f"koloni-{action['find']}"},
             },
+        )
+    elif "wrong" in action:
+        call = {"toolCallId": f"c{number}", "name": action["wrong"], "arguments": {"path": "."}}
+        emit("assistant.message", {"content": "", "toolRequests": [call]})
+        emit("tool.execution_start", {"toolCallId": call["toolCallId"], "toolName": call["name"]})
+        told = {"content": f"Tool '{call['name']}' does not exist. Available tools are ..."}
+        emit(
+            "tool.execution_complete",
+            {"toolCallId": call["toolCallId"], "success": False, "result": told},
         )
     elif "wait_for" in action:
         while not Path(action["wait_for"]).exists():

@@ -9,6 +9,7 @@ import base64
 import json
 from pathlib import Path, PurePosixPath
 
+from app.config import REPO_ROOT
 from app.toolbox import browser
 from app.workspace import (
     Workspace,
@@ -20,7 +21,7 @@ from app.workspace import (
 )
 from app.workspace.views import DIAGRAMS, Refused
 
-VIEWER = Path(__file__).resolve().parent.parent.parent / "frontend" / "public" / "drawio"
+VIEWER = REPO_ROOT / "frontend" / "public" / "drawio"
 # What `draw` evaluates, in this order: KOLONİ's file keeps the viewer from every address first.
 SCRIPTS = ("koloni.js", "viewer-static.min.js")
 FORMATS = ("png", "svg")

@@ -122,13 +122,13 @@ test('the checks KOLONİ watches, a line each with its Stop, also with no answer
 })
 
 /** A message, its answer and two its agents' reports woke; `b`: another message of the user's between the last two. */
-const talk = (over: { model?: string; between?: boolean; own?: boolean } = {}) => {
+const talk = (over: { model?: string; between?: boolean; joined?: boolean; own?: boolean } = {}) => {
   const answer = { woken: true, by_user: false, woken_by: 'a' }
   return convState({
     runs: [
       run('a', 'completed'),
       run('w1', 'completed', answer),
-      ...(over.between ? [run('b', 'completed')] : []),
+      ...(over.between ? [run('b', 'completed', over.joined ? { woken_by: 'w1' } : {})] : []),
       run('w2', 'completed', { ...answer, woken_by: 'w1' }),
     ],
     agents: [
@@ -175,6 +175,10 @@ test('the answers of one request read as one talk: who answered is said once, th
 test('an answer on another model says it on the small line', () => {
   expect(heads(show(talk({ model: 'luna' })))).toEqual(['author', 'small', 'small'])
   expect(noted()[1]).toMatch(/^Tester failed · .* · luna$/)
+})
+
+test('a message written into the work at hand has its own head, and what its agents report goes on under it', () => {
+  expect(heads(show(talk({ between: true, joined: true })))).toEqual(['author', 'small', 'author', 'small'])
 })
 
 test('after another message of yours, or with words of yours in it, a woken answer says who answers too', () => {

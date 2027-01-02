@@ -187,9 +187,11 @@ def test_a_security_look_is_for_work_that_carries_it_small_work_too_and_once():
 def test_when_the_looks_end_and_what_is_left_are_said_once(make_client, wait_run, project_dir):
     assert "Once a look finds nothing you judge blocking, you are through" in HAND_ON_PROMPT
     assert "left to mend" not in HAND_ON_PROMPT + REVIEW_YOURS
-    assert "yourself or leave them, and open no new look" in HAND_ON_PROMPT
-    for once in ("in one go", "until every look still open", "by who found it"):
+    assert "and open no new look" in HAND_ON_PROMPT
+    for once in ("in one go", "until every look still open"):
         assert once in HAND_ON_PROMPT and once not in REVIEW_YOURS
+    # Two rules on when one looks again had a finished program looked at four times more.
+    assert "looks again" in REVIEW_YOURS and "one look" not in HAND_ON_PROMPT
     client, model = make_client([text("ok")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)

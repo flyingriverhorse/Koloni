@@ -97,7 +97,7 @@ def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_
     client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead, name)
     wait_run(client, cid, run_id, 60)
     spawned = result_of(model_of(client), "s")
-    assert WAITS_FOR_USER not in spawned, spawned
+    assert WAITS_FOR_USER.partition("{why}")[0] not in spawned, spawned
     assert NAMED_FACT.format(files=name) in spawned, spawned
     first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
     assert NAMED_TOLD.split("{files}")[0] + name in first, first
@@ -237,7 +237,7 @@ def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
     held.wait_partial()
     tree, _branch = tree_of(client)
     (Path(tree) / ".env").write_text(f"KEY={SECRET}\n")
-    (Path(tree) / ".gitattributes").write_text("*.log binary\n")
+    (Path(tree) / ".gitattributes").write_text("*.log filter=x\n")
     git(tree, "add", "-A")
     git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
     held.release()

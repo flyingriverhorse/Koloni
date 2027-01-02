@@ -111,7 +111,7 @@ def _provider(kind, base_url=None, most=None):
 def test_each_kind_has_its_own_default_and_a_llama_server_its_slots(monkeypatch):
     monkeypatch.setattr(model_client, "SLOTS", {})
     monkeypatch.setattr(providers, "SLOTS", model_client.SLOTS)
-    assert most_at_once(_provider("claude_cli")) == 3
+    assert most_at_once(_provider("claude_cli")) == 4
     assert most_at_once(_provider("claude_cli"), lead=True) is None
     assert most_at_once(_provider("claude_cli", most=2), lead=True) == 2
     assert most_at_once(_provider("codex_cli", most=1)) == 1  # the user's number
@@ -361,15 +361,15 @@ def test_a_run_more_of_the_cli_reads_each_report_after_its_turn(
     assert _runs(runs) == ["script", "later", "later"]
 
 
-def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_finish(
+def test_a_cli_lead_and_four_cli_sub_agents_are_held_to_a_clis_four_and_all_finish(
     session_app,
     wait_run,
     project_dir,
     tmp_path,  # noqa: F811
 ):
-    # No limit set on the CLI: its kind's 3 (`most_at_once`), held through `_limits`/`_fit`.
+    # No limit set on the CLI: its kind's 4 (`most_at_once`), held through `_limits`/`_fit`.
     lead_go, kids_go = tmp_path / "lead-go", tmp_path / "kids-go"
-    roles = ("Coder", "Tester", "Reviewer")
+    roles = ("Coder", "Tester", "Worker", "Reviewer")
     client, provider, _default = session_app(
         [
             *(
@@ -377,15 +377,16 @@ def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_fi
                 for n, role in enumerate(roles, 1)
             ),
             {"wait_for": str(lead_go)},
-            {"say": "Three at work."},
+            {"say": "Four at work."},
         ],
         task_scripts={
-            f"task-{n}": [{"wait_for": str(kids_go)}, {"say": f"kid-{n} done"}] for n in (1, 2, 3)
+            f"task-{n}": [{"wait_for": str(kids_go)}, {"say": f"kid-{n} done"}]
+            for n in (1, 2, 3, 4)
         },
         later_script=[{"say": "All done."}],
-        later_when="kid-3 done",
+        later_when="kid-4 done",
     )
-    assert provider["max_running"] is None and provider["most_at_once"] == 3
+    assert provider["max_running"] is None and provider["most_at_once"] == 4
     # (B-385: its sub-agents run on its CLI, which the user opens to agents)
     assert (
         client.patch(
@@ -413,23 +414,20 @@ def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_fi
         client, cid, lambda s: look(s) and statuses(s).get("Reviewer") == "queued", timeout=20
     )
     reviewer = next(x for x in snap["agents"] if x["name"] == "Reviewer")
-    assert reviewer["queued_on"] == {"provider": "Session", "at_work": 3, "most": 3}
+    assert reviewer["queued_on"] == {"provider": "Session", "at_work": 4, "most": 4}
     # The Lead's CLI is at work: it is counted, and does not read "waiting".
     assert statuses(snap) == {
         "Lead": "running",
         "Coder": "running",
         "Tester": "running",
+        "Worker": "running",
         "Reviewer": "queued",
     }
     lead_go.write_text("")  # its turn over, it waits - and gives its place to the Reviewer
     until(
         client,
         cid,
-        lambda s: (
-            look(s)
-            and statuses(s)
-            == {"Lead": "waiting", "Coder": "running", "Tester": "running", "Reviewer": "running"}
-        ),
+        lambda s: look(s) and statuses(s) == {"Lead": "waiting"} | dict.fromkeys(roles, "running"),
         timeout=20,
     )
     kids_go.write_text("")
@@ -438,7 +436,7 @@ def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_fi
     # (The Lead's row may say it ended a few ms after its run does: waited for, not read once.)
     snap = until(client, cid, lambda s: set(statuses(s).values()) == {"completed"})
     assert snap["messages"][-1]["content"] == "All done."
-    assert most == 3
+    assert most == 4
 
 
 def test_stop_ends_the_sub_agents_a_cli_did_not_wait_for_and_no_run_follows(

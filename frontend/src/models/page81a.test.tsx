@@ -493,6 +493,22 @@ test('a model whose provider does not run now is said so in its list; a list of 
   )
 })
 
+test('with no model listed, a CLI that is installed is said to be usable; with none signed in there is no model yet', async () => {
+  // (null: as the page opens, no CLI is asked for its sign-in)
+  const signedIn = (...ids: string[]) =>
+    vi.fn(async (id: string) => ({ installed: true, signed_in: ids.includes(id) ? null : false, models: [] })) as never
+  const page = (onAvailability: never) => (
+    <ModelsPage providers={[codex, claude]} {...handlers()} onAvailability={onAvailability} />
+  )
+  const { unmount } = render(page(signedIn('cx', 'cc')))
+  expect(await screen.findByRole('heading', { name: 'No model listed yet' })).toBeInTheDocument()
+  expect(screen.getByText(/^Once you are signed in, these work without one: Codex, Claude Code\. /)).toBeInTheDocument()
+  unmount()
+  render(page(signedIn()))
+  expect(await screen.findAllByRole('button', { name: /^Sign in to/ })).toHaveLength(2)
+  expect(screen.getByRole('heading', { name: 'No model yet' })).toBeInTheDocument()
+})
+
 test('past "Step down a tier at" the list says what runs in the first one’s place', async () => {
   const cli = { ...claude, step_down_at: 80 }
   const mine = { ...tiers(), strongest: [tiers().strongest[1]], balanced: tiers().fast, fast: [] }

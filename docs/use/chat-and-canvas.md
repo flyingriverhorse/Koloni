@@ -120,7 +120,7 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
-  that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
+  that answer's box on the canvas opens its window. An answer to a message of yours always has its head.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
   skill letters", in an agent's window too. A command opens by itself while
   its output comes, or when it failed. Twenty files or more made at one go are one line too, such as "made 130
@@ -181,11 +181,14 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
   already". Where the Orchestrator gives no reason it reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done". A step of your approved plan that it only forgot to list stays as it was.
-- **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
+- **Added on the way** stands under a step your approved plan did not have, with the reason if one was given. In a list of the
+  Orchestrator's own it stands under a step that came after work on the list had begun. Where another step went from the list or got
+  other words in the same go, or where the steps have no numbers, it does not: the new one may be an old step in other words.
 - When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.
-- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
+- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. So is the
+  answer to what you write [while its agents work](talk-while-agents-work.md#into-the-work). A new list
   takes the older one's place; a list of one step is not shown.
 - **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
   done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have
@@ -365,12 +368,13 @@ starts does not move the canvas away from what you look at.
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
-  that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
+  that changes files after the report and has given what was found to nobody else. It stays amber until the
+  Orchestrator has said what became of them or the request is over, also where the step they were found in is ticked already. While the agent that found it looks again, its box
   says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, and says in a few
   words how all that went that way stands: "39 mended, 15 left". Point at the words, or reach them with Tab, for what each round found:
   "2 findings, then 1". The box of the agent that looked says the same of all its looks, then how often it looked: "39 mended, 15 left · looked 6 times", with
   each look under the pointer. This is what the Orchestrator says [became of them](#what-an-agent-found), suggestions too. Where it said nothing, both
-  count what the newest look found: "1 finding". What an earlier look found and nothing was said of is not called mended: it stands only among
+  count what the newest look found: "1 finding", or "1 open" once all is over. What an earlier look found and nothing was said of is not called mended: it stands only among
   the looks.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
@@ -408,7 +412,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   or, where it said nothing there, "went on with step 3".
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
   own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
-  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
+  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged when it
+  chose. What was mended in the one taken since then is not counted.
   Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.

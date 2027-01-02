@@ -68,8 +68,10 @@ IMAGE_CLIS = ("claude_cli", "codex_cli")
 # The CLIs that can run on a model server of the user's, by its address on the provider
 # (measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
 SERVER_CLIS = ("claude_cli", "codex_cli")
-# Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
-CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
+# Agents at work at once on a provider the user set no number for (`Providers.most_at_once`). A
+# CLI's: an Orchestrator and three beside it (at 3, a third helper stood in line for six minutes
+# while the Orchestrator wrote: 1 Jan 2027).
+CLI_AT_ONCE, SERVICE_AT_ONCE = 4, 8
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
 # switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`); agy's own tools
@@ -840,9 +842,8 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental) - open to agents, as one the user adds
-    (the page's own rule: `ProviderEditor.tsx`). After that the list is the user's and is left
-    alone."""
+    installed, except agy (experimental) - open to agents, as one the user adds (the page's own
+    rule: `ProviderEditor.tsx`). After that the list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     # (Chats there: an older install whose providers were all deleted, not a new one.)
@@ -861,10 +862,9 @@ def seed_providers(
         )
     )
     if settings.detect_cli:
-        # Copilot is not offered by itself: the user adds it on the Models page. Nor is agy:
-        # experimental, and Google's Antigravity terms (section 6) forbid using it through
-        # another app.
-        seeded = [kind for kind in CLI_KINDS if kind not in ("copilot_cli", "agy_cli")]
+        # agy is not offered by itself: experimental, and Google's Antigravity terms (section 6)
+        # forbid using it through another app.
+        seeded = [kind for kind in CLI_KINDS if kind != "agy_cli"]
         for position, kind in enumerate(seeded, 1):
             if which(CLI_COMMANDS[kind]):
                 session.add(
@@ -873,6 +873,8 @@ def seed_providers(
                         kind=kind,
                         position=position,
                         mode=new_mode(kind, False),
+                        # (With none named, Copilot's own spent 7.12 credits where this took 0.18.)
+                        default_model="fusion" if kind == "copilot_cli" else None,
                         for_agents=True,
                     )
                 )
@@ -990,8 +992,8 @@ def key_warning(kind: str, key: str | None) -> str | None:
 
 def most_at_once(provider: Provider, lead: bool = False) -> int | None:
     """The most agents at work on a provider at once, in the whole app.
-    It is the user's number, else by its kind: a CLI 3 (each spends the user's subscription; None
-    for a `lead`: the user's own question does not wait for three agents to end), a llama-server its
+    It is the user's number, else by its kind: a CLI 4 (each spends the user's subscription; None
+    for a `lead`: the user's own question does not wait for agents to end), a llama-server its
     slots as its `/props` said them (1 unsaid), any other service 8.
     shortcut: a server on this machine counts as a service until a client of it has read its
     `/props` (its first agent's start, before its first step) - and `-np` in the local server's

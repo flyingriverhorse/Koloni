@@ -9,8 +9,9 @@
 # release also waits for main's own PR Check run, or warns when its paths skipped it). On main the
 # tag is created at the pushed commit just before publishing; an existing tag is never moved, and
 # a release already published is never replaced. The release carries the notes from that section
-# and the source with the built frontend (frontend/dist), as .tar.gz and .zip, so an install needs
-# no Node. No PyPI, no image, no secret beyond GITHUB_TOKEN.
+# and the source with the built frontend (frontend/dist), as .tar.gz and .zip, and a wheel with it,
+# which `uv tool install` takes from its address: an install needs no Node.
+# No PyPI, no image, no secret beyond GITHUB_TOKEN.
 # A failed run is safe to repeat with "Re-run all jobs" within GitHub's 30-day re-run window (a tag
 # at its own commit is reused); after that, Run workflow on the tag rebuilds and publishes from it.
 # A newer push can cancel a pending PR Check on main: that commit's release run then fails with no
@@ -133,6 +134,27 @@ jobs:
           npm run lint
           npm run format:check
           npm run build
+      - name: The wheel, installed and started once
+        # From another folder: what it reads must be in the wheel, not in this checkout.
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/share
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/bin
+          KOLONI_PORT: '18790'
+          KOLONI_DETECT_CLI: '0'
+          KOLONI_CATALOGUE_REFRESH: '0'
+          KOLONI_OPEN_BROWSER: '0'
+        run: |
+          uv build --wheel --out-dir release
+          uv tool install --managed-python --python 3.12 release/koloni_agent-*.whl
+          cd "$RUNNER_TEMP" || exit 1
+          "$UV_TOOL_BIN_DIR/koloni" > /dev/null 2>&1 &  # (its output holds the page's key)
+          curl -fsS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:18790/ | grep '<div id="root">' || {
+            cat "$XDG_DATA_HOME/KOLONI/runtime/logs/koloni.log"
+            echo "::error::The installed KOLONİ did not open its page."
+            exit 1
+          }
+          kill $!
+          test -f "$XDG_DATA_HOME/KOLONI/runtime/data/koloni.db"
       - name: Source archive with frontend/dist
         env:
           NAME: koloni-${{ steps.notes.outputs.version }}
@@ -143,7 +165,7 @@ jobs:
           cp -r frontend/dist "$stage/$NAME/frontend/dist"
           tar -czf "release/$NAME.tar.gz" -C "$stage" "$NAME"
           (cd "$stage" && python -m zipfile -c "$GITHUB_WORKSPACE/release/$NAME.zip" "$NAME")
-          (cd release && sha256sum "$NAME.tar.gz" "$NAME.zip" > SHA256SUMS)
+          (cd release && sha256sum "$NAME.tar.gz" "$NAME.zip" koloni_agent-*.whl > SHA256SUMS)
       - uses: actions/upload-artifact@v7
         with:
           name: release
@@ -203,7 +225,7 @@ jobs:
           TAG: v${{ needs.gate.outputs.version }}
           NAME: koloni-${{ needs.build.outputs.version }}
         run: |
-          files=("release/$NAME.tar.gz" "release/$NAME.zip" release/SHA256SUMS)
+          files=("release/$NAME.tar.gz" "release/$NAME.zip" release/koloni_agent-*.whl release/SHA256SUMS)
           if [ "$GITHUB_REF_TYPE" = branch ]; then
             # Tag this commit first. The API refuses a ref that exists, so no tag is ever moved; one
             # already here (an earlier attempt, or a tag pushed by hand) and the release goes on.

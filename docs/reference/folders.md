@@ -4,7 +4,9 @@ Where KOLONİ keeps its files, so that you can back them up, look into them or d
 
 ## KOLONİ's own data: `runtime/`
 
-It is in KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says. Git ignores it. Keep it private: the database holds
+It is in KOLONİ's folder; [installed in two lines](../getting-started/install.md#in-two-lines), it is
+`%LOCALAPPDATA%\KOLONI\runtime` on Windows and `~/.local/share/KOLONI/runtime` elsewhere. `KOLONI_RUNTIME_ROOT` puts it
+anywhere else. Git ignores it. Keep it private: the database holds
 your API keys in plain text, and `page/` the key to KOLONİ's page.
 
 | Path | What it holds |

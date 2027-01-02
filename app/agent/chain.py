@@ -2,8 +2,10 @@
 
 A chain is the turn of the user's own message - or of their click with no words of theirs, an
 approved plan's work (`Run.users_click`) - and the answers its agents'
-reports wake (`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what
-the message said (the roles it names, whether its turns have take_in) count for all of them.
+reports wake (`Run.woken`, `Run.woken_by`): what the message said (the roles it names, whether its
+turns have take_in) counts for all of them. A request is that chain and those of the user's later
+messages that went into its work (`LivingMixin.work_joined`: `Run.woken_by` of a turn not
+`Run.woken`): its list of steps, its plan and the tokens it may use are one (`request_of`).
 Never the user's own word for a push: that stays the turn's own (`Run.by_user`,
 `JudgeMixin._push_leave`); nor is a click's message ever the user's word (each reader asks
 `Run.by_user` of the head) - only what they send into a plan's work is (`sent_into_work`)."""
@@ -26,14 +28,24 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     never by where it stands in the chat (Send now making it the user's keeps it there). Any other
     turn - a To-do task's, a job's, Fix it -, a woken one whose waking turn is not
     found, neither the user's own nor their click's or of another chat, or a turn not found: itself
-    alone. Always holds `run_id`; never another chat's turn."""
-    answers = answers_of(session, run_id)
+    alone. Always holds `run_id`; never another chat's turn. A later message of the user's heads its
+    own: whose word a push or a role rests on is told by this, never by `request_of`."""
+    return _users(session, run_id, answers_of(session, run_id, Run.woken.is_(True)))
+
+
+def request_of(session: Session, run_id: str) -> list[str]:
+    """`chain_of`, with the user's later messages that went into its work, and their answers."""
+    return _users(session, run_id, answers_of(session, run_id))
+
+
+def _users(session: Session, run_id: str, answers: list[str]) -> list[str]:
     head = session.get(Run, answers[0])
     return answers if head and (head.by_user or head.users_click) else [run_id]
 
 
-def answers_of(session: Session, run_id: str) -> list[str]:
-    """`chain_of`, whoever's the head is: the answers the canvas draws as one request."""
+def answers_of(session: Session, run_id: str, *of: ColumnElement[bool]) -> list[str]:
+    """`request_of`, whoever's the head is: the answers the canvas draws as one request. `of`:
+    which turns' `woken_by` counts."""
     run = session.get(Run, run_id)
     if run is None:
         return [run_id]
@@ -41,7 +53,7 @@ def answers_of(session: Session, run_id: str) -> list[str]:
         one: by
         for one, by in session.execute(
             select(Run.id, Run.woken_by)
-            .where(Run.conversation_id == run.conversation_id, Run.woken_by.is_not(None))
+            .where(Run.conversation_id == run.conversation_id, Run.woken_by.is_not(None), *of)
             .order_by(Run.created_at, literal_column("runs.rowid"))
         )
         if by is not None
@@ -60,11 +72,11 @@ def plan_work(session: Session, run_id: str) -> bool:
 
 
 def work_message(session: Session, run_id: str) -> str | None:
-    """The message an approved plan's work started with, where a turn counts with one: its chain's
+    """The message an approved plan's work started with, where a turn counts with one: its request's
     head is the user's click (`Run.users_click`) whose message KOLONİ wrote as one
     (`approved_work`) - not any message that only reads like it. From
     the run, never from a model's words (k-canli-2a review: take_in's `said` could claim it)."""
-    head = session.get(Run, chain_of(session, run_id)[0])
+    head = session.get(Run, request_of(session, run_id)[0])
     if head is None or not head.users_click:
         return None
     first = session.scalar(

@@ -23,7 +23,7 @@ from sqlalchemy.orm import aliased
 from app import git
 from app.agent import answers_out, best_way, best_way_plans, findings_marked, secret_cards
 from app.agent.cards import _changes_nothing
-from app.agent.chain import chain_of, plan_waits, plan_work
+from app.agent.chain import chain_of, plan_waits, plan_work, request_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents, work_of
 from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
@@ -490,6 +490,31 @@ class LivingMixin:
             for one in living
             if (known := self._ctxs.get(one)) is not None and known.cid == cid
         ]
+
+    def work_joined(self: "AgentRunner", session, cid: str, topic_id: str | None) -> str | None:
+        """The request a message of the user's goes on with where it starts a turn of its own: the
+        newest of its topic an agent of which works on past its answer - by its newest answer begun,
+        the turn's `woken_by`. None where there is none, and where the message is about a plan:
+        one is written or waits for their word, or the chat agrees on work first and this is no
+        approved one's. None past its token limit too: what goes on with it starts from zero."""
+        living = [one for one in self._living_in(cid) if one not in self._stopped_one]
+        newest = (Run.created_at.desc(), literal_column("runs.rowid").desc())
+        its = select(Run.id).where(Run.topic_id.is_not_distinct_from(topic_id)).order_by(*newest)
+        of = select(Agent.run_id).where(Agent.id.in_(living))
+        plans = select(Run.id).where(
+            Run.conversation_id == cid, Run.plan_turn, Run.status.not_in(TERMINAL)
+        )
+        run_id = session.scalar(its.where(Run.id.in_(of)).limit(1))
+        if run_id is None or session.scalar(plans.limit(1)) or plan_waits(session, cid):
+            return None
+        first = session.get_one(Conversation, cid).plan_first
+        if first != "off" and not plan_work(session, run_id):
+            return None
+        if self._over_tokens(session, run_id):
+            return None
+        # (never one still queued: taken out of the queue, it is no answer to go on from)
+        begun = its.where(Run.id.in_(request_of(session, run_id)), Run.started_at.is_not(None))
+        return session.scalar(begun.limit(1))
 
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""
@@ -1009,11 +1034,12 @@ class LivingMixin:
 
     def _woken_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now -
-        once a word of the user's came into it, only its request's steps, which go on."""
+        once a word of the user's came into it, or where their message went into work that goes on
+        (`work_joined`), only its request's steps, which go on."""
         if ctx.depth or ctx.answering or ctx.discussion:
             return ""
         run = session.get(Run, ctx.run_id)
-        if run is None or not run.woken:
+        if run is None or not (run.woken or run.woken_by):
             return ""
         if run.by_user:
             return self._steps_told(session, ctx)

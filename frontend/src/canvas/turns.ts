@@ -20,7 +20,8 @@ export const ENDED_COLOR: Record<TurnEnded, string> = {
   interrupted: 'var(--warn)',
 }
 
-/** One turn of a conversation as the turn list shows it: a message, its answer and those its agents' reports woke. */
+/** One turn of a conversation as the turn list shows it: a message, its answer, those its agents' reports woke, and those
+ *  to what you wrote into that work. */
 export interface TurnRow {
   runId: string
   /** A trigger started it, and nobody was there to be asked. */
@@ -95,8 +96,8 @@ function waitsIn(state: ConvState, run: Run): boolean {
 
 const heads = new WeakMap<Run[], Map<string, string>>()
 
-/** By answer, the one to your message that led to it, by whose agent's report woke it (`woken_by`, always an earlier
- *  answer) - as far back as the page has it. Worked out once for each list of runs: every answer of a chat asks. */
+/** By answer, the one to your message that led to it, by whose agent's report woke it or whose work your message went into
+ *  (`woken_by`, always an earlier answer) - as far back as the page has it. Worked out once for each list of runs: every answer of a chat asks. */
 export function headsOf(runs: Run[]): Map<string, string> {
   let known = heads.get(runs)
   if (!known) {
@@ -106,7 +107,8 @@ export function headsOf(runs: Run[]): Map<string, string> {
   return known
 }
 
-/** The answers of one request, oldest first: the one to your message, and those its agents' reports woke. */
+/** The answers of one request, oldest first: the one to your message, those its agents' reports woke, and those to what
+ *  you wrote into that work. */
 export function answersOf(state: Pick<ConvState, 'runs'>, run: Run): Run[] {
   const known = headsOf(state.runs)
   return state.runs.filter(one => known.get(one.id) === known.get(run.id))

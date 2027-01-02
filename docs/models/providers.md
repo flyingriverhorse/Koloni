@@ -93,7 +93,7 @@ what you filled in:
 | Field | What it does |
 |---|---|
 | **Default model** | The model used when nothing else names one. |
-| **At most this many agents at once** | How many agents may run here at the same time. It starts at 3 for a CLI and 8 for a service. While you set no number for a CLI, the Orchestrator's answer to you does not wait for a place. For a llama.cpp server it is the server's own number of slots. |
+| **At most this many agents at once** | How many agents may run here at the same time. It starts at 4 for a CLI, the Orchestrator and three beside it, and at 8 for a service. While you set no number for a CLI, the Orchestrator's answer to you does not wait for a place. For a llama.cpp server it is the server's own number of slots. |
 | **Agents may use this provider** | Whether agents may pick it by themselves ([Agents may use](tiers.md#agents-may-use)). |
 | **Your word on all its models together** | A short note that the Orchestrator reads when it chooses, up to 300 characters. |
 | **How it runs** (a CLI) | Whose tools the CLI works with: [Session or Native](setup-cli.md#how-it-runs). |

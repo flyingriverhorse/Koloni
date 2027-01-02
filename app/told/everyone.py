@@ -175,7 +175,9 @@ ANSWERING_PROMPT = (
 # --- Opening agents and going on from their reports -----------------------------------------------
 
 # What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too - as
-# is when and by whom it is mended, and when it is looked at again: said there alone.
+# is when and by whom it is mended, and when the looks end: said there alone. When one looks again
+# is REVIEW_YOURS' alone: said here too, and otherwise, a program found clean at 27 minutes got
+# three more mends, each looked at again, till 48, for one rare double click (Copilot, 1 Jan 2027).
 LEAVE_ONLY = (
     "Leave what is not so, a wish for something nobody asked for, marked blocking too, "
     "what costs more than the harm, and what is the user's to decide"
@@ -204,14 +206,12 @@ HAND_ON_PROMPT = (
     "Where the work was asked for, mend in one go what is so and would trouble them, each by the "
     "smallest change: a few small ones yourself where you may write, more by the one who made it "
     "(message_agent) or the role named there (spawn_agent; findings_from hands on its role's: say "
-    "in the task which to mend). Where something you judge blocking was mended, have one look "
-    "taken at that and what it touched, once it is in the project, by who found it "
-    "(message_agent), unless the user wants it quick. Once a look finds nothing you judge "
-    "blocking, you are through: mend small things from it yourself or leave them, and open no new "
-    f"look. {LEAVE_ONLY}, each by name and with why, never summed up (mark_findings). Where only a "
-    "look was asked for, change nothing. One that reported has finished: never tell the user it "
-    "waits for them unless its ask_user question is open. A question in its report is yours: "
-    "answer it, or use ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
+    "in the task which to mend). Once a look finds nothing you judge blocking, you are through: "
+    "mend small things from it yourself or leave them, go looking for no more of their kind, and "
+    f"open no new look. {LEAVE_ONLY}, each by name and with why, never summed up (mark_findings). "
+    "Where only a look was asked for, change nothing. One that reported has finished: never tell "
+    "the user it waits for them unless its ask_user question is open. A question in its report is "
+    "yours: answer it, or use ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
 
 # How much of a job gets a sub-agent (its task: `spawn_schema`).
@@ -346,6 +346,8 @@ LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
     "the user asked for. Touch no other window of theirs, and close it after. "
 )
 
+# The program kept: told only to delete its tries, the Orchestrator deleted the digit reader's code
+# with the temp folder, and its answer did not say so (/best, 1 Jan 2027).
 # The first sentence: luna wrote a letter to print as .md, and made a deck in the user's online
 # ChatGPT workspace with Codex's own connector instead of in the project (29 Dec 2026).
 LOOK_AT_IT = (
@@ -361,7 +363,10 @@ LOOK_AT_IT = (
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
     "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
     "and look again until it holds: what it is for must be seen to work. Say what you could not "
-    "look at. Delete what your tries left outside the project, a copy of the user's records first."
+    "look at. The program that worked the result out (a trained model, a forecast, a schedule) is "
+    "part of it, also where only the result was asked for: keep it in the project, and name it and "
+    "its method in your answer. Of what your tries left outside the project, delete a copy of the "
+    "user's records; the rest may stay."
 )
 
 

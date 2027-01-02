@@ -27,6 +27,7 @@ from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 
+from app.config import user_data as _user_data
 from app.workspace import (
     OWN,
     TREES,
@@ -125,13 +126,6 @@ NOT_IN_PART = "made outside this agent's part, in its copy: not taken into the p
 
 class TooBig(Exception):
     """The project has more files, or more bytes, than a copy is made of."""
-
-
-def _user_data() -> Path:
-    """The folder programs keep a user's data in."""
-    if os.name == "nt":
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 
 
 def _clear(place: Path) -> bool:

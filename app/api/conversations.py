@@ -969,14 +969,18 @@ def said_again(session: Session, asked: Run, project: Project) -> tuple[Run, Mes
 
 
 def requeued(
-    session: Session, turn: Run, words: list[Message], spoken: list[dict | None]
+    session: Session,
+    turn: Run,
+    words: list[Message],
+    spoken: list[dict | None],
+    joined: str | None,
 ) -> list[Run]:
     """Words the user sent now into a turn none of whose steps read them (its Stop, its
     failure, a turn that never came to its loop: `AtWorkMixin._shut_door`), each into a turn of
     its own - queued, as After this turn would have put it: in the turn's topic, planned first
-    where the chat plans first, with what it asked of a spoken answer (`spoken`, by word), the
-    user's own, whoever's the turn was (a word is sent now only from their own page). Not
-    committed."""
+    where the chat plans first, or into work that goes on (`joined`: `work_joined`), with what it
+    asked of a spoken answer (`spoken`, by word), the user's own, whoever's the turn was (a word is
+    sent now only from their own page). Not committed."""
     conversation = session.get_one(Conversation, turn.conversation_id)
     plans = conversation.plan_first == "plan" and project_of(session, conversation) is not None
     runs = []
@@ -986,7 +990,8 @@ def requeued(
             topic_id=turn.topic_id,
             by_user=True,
             status="queued",
-            plan_turn=plans,
+            plan_turn=plans and not joined,
+            woken_by=joined,
             spoken=asked,
         )
         session.add(run)
@@ -994,6 +999,17 @@ def requeued(
         word.run_id = run.id
         runs.append(run)
     return runs
+
+
+def on_its_own(session: Session, run: Run) -> None:
+    """A turn of the user's not begun yet leaves the work it was to go into (`work_joined`), where
+    it went into one: planned first where the chat plans first. Not committed."""
+    if run.woken_by and not run.woken:
+        conversation = session.get_one(Conversation, run.conversation_id)
+        run.woken_by = None
+        run.plan_turn = (
+            conversation.plan_first == "plan" and project_of(session, conversation) is not None
+        )
 
 
 def queue_or_start(session: Session, run: Run) -> None:
@@ -1131,7 +1147,8 @@ def _users_turn(
     (`takes_word`: from there to `word_came` nothing is awaited), else a turn of its own, with
     why where it was sent now. (run, message, the open turn's id or None, why or "").
     `/plan <job>` plans in a turn of its own, the chat's choice left as it is; `/spec <job>` turns
-    Spec and plan on, as its switch does: it takes several messages.
+    Spec and plan on, as its switch does: it takes several messages. Neither goes into work that
+    goes on, as any other message does (`work_joined`), nor does `/best`.
     shortcut: `/spec` stays on after its job; put the choice before it back once a chat keeps it."""
     if body.now:
         require_own_origin(request)
@@ -1153,16 +1170,24 @@ def _users_turn(
         if body.spoken:  # (an answer begun in writing is said aloud from here on)
             open_run.spoken = body.spoken.model_dump()
         return open_run, message, into, ""
+    joined = (
+        request.app.state.runner.work_joined(session, conversation.id, topic_id)
+        if not first and body.best is None
+        else None
+    )
     run, message = new_turn(
         session,
         conversation.id,
         topic_id,
         content,
+        woken_by=joined,
         spoken=body.spoken.model_dump() if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
         # approved plan never plan first - nor a plain chat, with no project to plan in; `/best`
         # with Plan first on plans too, each of its ways (`best_way`).
-        plan_turn=(conversation.plan_first == "plan" or first == "plan") and project is not None,
+        plan_turn=(conversation.plan_first == "plan" or first == "plan")
+        and project is not None
+        and not joined,
     )
     if body.best is not None:  # (ordinary agents: the wish is the runner's, in memory)
         best_way.asked(request.app.state.runner, run.id, conversation.id, body.best.most)
