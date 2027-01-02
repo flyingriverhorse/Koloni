@@ -419,7 +419,8 @@ class AtWorkMixin:
             raise ToolError(STOP_NONE.format(name=named))
         if why := await self.stop_agent(found, by=ctx):
             raise ToolError(why)
-        return await self._stop_told.pop(found)  # (once its stop is through: `_stop_after`)
+        said = await self._stop_told.pop(found)  # (once its stop is through: `_stop_after`)
+        return said + best_way.stop_said(self, ctx, found)  # (a way: its round's order)
 
     async def stop_agent(
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None

@@ -14,9 +14,9 @@ WISH_TOLD = (
     "(one that only looks, as a Tester or a Reviewer, is no way) and open {count} of it at once "
     "with spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
     "looks at each as it ends. Open only the ways now: other work of the message comes after this "
-    "round, or you do it yourself. When all have reported, KOLONİ tells you its facts on them side "
-    "by side and how to go on: up to {rounds} in all. Say in your first words how many of which "
-    "role you open"
+    "round, or you do it yourself. As each ends, KOLONİ tells you its facts on it and you decide "
+    "whether to wait for the rest; once none is at work, its facts on all side by side and how to "
+    "go on: up to {rounds} in all. Say in your first words how many of which role you open"
 )
 
 # ...and before that, while it has not said what it looks for (`Wish.looks_for`).
@@ -84,6 +84,20 @@ WAY_PLANS = (
     " only. Read and search the project as much as you need, but change nothing - you have no tool"
     " that writes or runs. Answer with your plan: the steps in order, the files that will change, "
     "and the risks. The Orchestrator reads each plan and proposes one to the user."
+)
+
+# --- To the Orchestrator: as a way ends while others work -----------------------------------------
+
+# In the answer its report wakes (`told`). Measured on real work (Jan 2027): the way that was taken
+# was ready at 5 to 19 minutes, and the others, then thrown away, were waited for 13 to 23 more.
+ONE_ENDED = (
+    "{change}. Of the ways of the user's best way (/best) these ended: {ended}; still at work: "
+    "{working}. Decide now whether to wait for the rest. Where what you look for can be checked "
+    "and one that ended meets it, more ways add little: stop each of the rest with stop_agent - "
+    "what it did is kept, and the last stop's answer brings KOLONİ's facts on the round and how to "
+    "go on. Where it is a matter of taste, or the user wants all of them or said how many, wait: "
+    "end your answer, and the next that ends starts you again. Say in one sentence which you do "
+    "and why. Before the round is over take none in and open no more"
 )
 
 # --- To the Orchestrator: after a round -----------------------------------------------------------

@@ -2,8 +2,10 @@
 Orchestrator with try_ways (`ChatRowsMixin._try_ways`): no row and no step of its own. The
 Orchestrator opens the ways as ordinary agents - each on a git branch of its own, as every agent it
 opens is (`_gets_branch`) - and KOLONİ looks at each as it ends, on its branch
-(`BestWayMixin._evidence`): its facts go under its report and into the chat. Once the last of a
-round has reported, KOLONİ says them side by side, as they were opened (`_order`): it puts none
+(`BestWayMixin._evidence`): its facts go under its report and into the chat. The answer that report
+wakes decides whether to wait for the rest or to stop them (`ONE_ENDED`; its stop_agent's answer
+then has what the report would have had: `stop_said`). Once the last of a
+round has ended, KOLONİ says them side by side, as they were opened (`_order`): it puts none
 before another. Which one is taken in is the Orchestrator's judgement (`take_in`), and why it says.
 The others it discards itself once one is in (`TAKE_ONE`), their branches left in git: no code
 discards one. Then another round, or none: each opened by the Orchestrator from the project as it
@@ -42,7 +44,7 @@ from app import git
 from app.agent.ctx import TERMINAL
 from app.agent.merge import work_of
 from app.agent.words import KoloniWord
-from app.db.models import Agent, Conversation, Merge, Role, Run, project_of
+from app.db.models import Agent, Conversation, Merge, Role, Run, now, project_of
 from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
 from app.teams import way_evidence, way_values
@@ -77,6 +79,7 @@ from app.told.best_way import (
     LOOKED_WORK,
     NEXT_ROUND,
     NO_LIST,
+    ONE_ENDED,
     PLANS_TOLD,
     SAY_LOOKS,
     SAY_ONE,
@@ -130,9 +133,16 @@ PLANS_REPORTED = "{n} of {m} plans reported: {names}."
 PLANS_NONE = "None of the {m} plans reported."
 PLANS_STOPPED = " {names} ended before its plan was done."
 AT_WORK = (
-    "the ways are at work ({names}): KOLONİ tells you its facts on them once all have reported - "
-    "open no more of them now. {change}"
+    "the ways are at work ({names}): as each ends KOLONİ tells you its facts on it, and you decide "
+    "whether to wait for the rest - open no more of them now. {change}"
 )
+# ... said with the report of one that ended, and how a way at work stands (`_working`).
+STILL = (
+    " Still at work as it ended: {working} - wait for them or stop them (stop_agent), as you judge."
+)
+WORKS = {None: "not begun yet", 0: "under a minute", 1: "1 minute"}
+WORKS_FOR = "{n} minutes"
+LOOKED_AT_NOW = "its work is done, KOLONİ looks at it now"
 # ... in an answer to another message of the user's, meanwhile (`beside`).
 BESIDE = "ways of an earlier message (/best) are at work ({names}). {change}"
 # What the Orchestrator looks for, in the chat: after `STARTED`, after the user's own command, and
@@ -183,6 +193,10 @@ LOOKED_AT = "KOLONİ looked at {name}'s work on its branch: {said}."
 # failed): what it changed is not known - said, so it does not read as a clean change.
 NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: KOLONİ has no facts on it."
+# ... and on one the Orchestrator stopped, for the chat: its decision not to wait for it.
+LEAD_STOPPED = "The Orchestrator stopped {name} (at work for {time}): {left}."
+LEAD_STOPPED_KEPT = "what it had done so far waits on its card"
+LEAD_STOPPED_NOTHING = "it had changed nothing yet"
 NOT_MEASURED = "not measured ({why})"
 
 # ... and all of a round, once its last has reported: facts, never an instruction.
@@ -256,6 +270,7 @@ class Wish:
     beside: set[str] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
     done: dict[str, bool] = field(default_factory=dict)
+    looked: set[str] = field(default_factory=set)  # (finished, KOLONİ looks at it: `measures`)
     role: str = ""
     stopped: bool = False  # (one of them cancelled with its turn: no next round)
     halted: set[str] = field(default_factory=set)  # (those the user stopped: they keep their place)
@@ -420,7 +435,7 @@ def beside(runner: "AgentRunner", cid: str) -> str | None:
     wish = at_work_in(runner, cid)
     if wish is None or wish.deciding:
         return None
-    names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
+    names = ", ".join(_shown(runner, wish, one) for one in wish.opened if one not in wish.done)
     return BESIDE.format(names=names, change=CHANGE.format(list=_told_list(wish)))
 
 
@@ -543,10 +558,17 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     if wish.opened and not wish.deciding:
         if wish.over:
             return None  # (one alone, done - `ALONE`: nothing is at work, nothing to say)
-        said = PLANS_OPENED if wish.plans else AT_WORK
         its = _told_list(wish)
-        names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
-        return said.format(names=names, list=its, change=CHANGE.format(list=its))
+        names = {one: _shown(runner, wish, one) for one in wish.opened}
+        change = CHANGE.format(list=its)
+        if wish.plans:
+            return PLANS_OPENED.format(names=", ".join(names.values()), list=its)
+        left = ", ".join(name for one, name in names.items() if one not in wish.done)
+        if any(wish.done.values()):
+            # (For how long they work is in the report: here it would change at each step.)
+            ended = ", ".join(name for one, name in names.items() if one in wish.done)
+            return ONE_ENDED.format(change=change, ended=ended, working=left)
+        return AT_WORK.format(names=left, change=change)
     if wish.deciding:
         its = CHANGE.format(list=_told_list(wish))
         return DECIDING.format(done=wish.round, rounds=wish.rounds, change=its)
@@ -557,6 +579,24 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     if wish.plans:
         return PLANS_TOLD.format(count=count, first=first)
     return WISH_TOLD.format(count=count, first=first, rounds=_rounds(wish.rounds))
+
+
+def _working(runner: "AgentRunner", wish: Wish) -> str:
+    """The round's ways still at work, each with for how long."""
+    return ", ".join(
+        f"{_shown(runner, wish, one)} "
+        f"({LOOKED_AT_NOW if one in wish.looked else _worked_for(runner, one)})"
+        for one in wish.opened
+        if one not in wish.done
+    )
+
+
+def _worked_for(runner: "AgentRunner", agent: str) -> str:
+    """How long an agent has been at work, in whole minutes."""
+    with runner._factory() as session:
+        began = session.get_one(Agent, agent).started_at
+    minutes = None if began is None else max(0, int((now() - began).total_seconds() // 60))
+    return WORKS.get(minutes) or WORKS_FOR.format(n=minutes)
 
 
 def _design_first(runner: "AgentRunner", run_id: str) -> bool:
@@ -818,6 +858,7 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
     if ended != "completed":
         return
     if wish is not None and child.agent_id not in wish.done:
+        wish.looked.add(child.agent_id)
         runner._scored[child.agent_id] = await measured(runner, child, wish)
     elif again := _again(runner).get(child.agent_id):
         runner._scored[child.agent_id] = await measured(runner, child, again[2])
@@ -883,7 +924,7 @@ def _values(runner: "AgentRunner", wish: Wish) -> str:
         if way_evidence.gate(one) is None and not way_evidence.no_file(one)
     ]
     if wish.measure and not ways and any(way_evidence.gate(one) is None for one in cands):
-        return NO_VALUES
+        return NO_VALUES if len(wish.done) == len(wish.opened) else ""
     return "".join(
         VALUES.format(
             what=quoted_in_chat(what),
@@ -925,8 +966,10 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     in the chat too, but that. `stopped`: cancelled with its turn - the user's Stop, Stop everything
     (no next round opens). "" for an agent that is no way.
     One sent on after the order (`goes_on`): what KOLONİ sees of it now, alone - nothing of one that
-    changed nothing (`stands`)."""
-    from app.agent.living_mixin import USERS_STOP  # (it imports the agent's modules)
+    changed nothing (`stands`). "" too for one the Orchestrator stopped: its report is read by
+    nobody, and its stop's answer says it (`stop_said`)."""
+    from app.agent.at_work_mixin import LEADS_STOP  # (they import the agent's modules)
+    from app.agent.living_mixin import USERS_STOP
 
     agent = child.agent_id
     again, wish = _again(runner).pop(agent, ()), of_agent(runner, agent)
@@ -946,12 +989,19 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if wish is None or agent in wish.done:
         return ""
     wish.done[agent] = finished
+    wish.looked.discard(agent)
     wish.stopped = wish.stopped or stopped
     if runner._stopped_one.get(agent) == USERS_STOP:
         wish.halted.add(agent)
     if wish.plans:
         return _reported(runner, wish, child.run_id)
-    line = _looked_at(runner, wish, agent, _shown(runner, wish, agent), finished)
+    by_lead = not finished and runner._stopped_one.get(agent) == LEADS_STOP
+    name = _shown(runner, wish, agent)
+    line = (
+        _lead_stopped(runner, agent, name)
+        if by_lead
+        else _looked_at(runner, wish, agent, name, finished)
+    )
     runner._koloni_line(wish.cid, child.run_id, line)
     if finished:
         _on_card(runner, child, _tried(wish, agent))
@@ -959,11 +1009,46 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     # (One alone ends the round too, but not while the answer that opened it may open the others:
     # `settles`, if it does not.)
     if not all(one in wish.done for one in wish.opened):
-        return told
+        still = _values(runner, wish) + STILL.format(working=_working(runner, wish))
+        return "" if by_lead else told + still
     if len(wish.opened) >= 2 or child.run_id in runner._answer_over:
-        return told + "\n\n" + _order(runner, wish, child.run_id)
-    values = _values(runner, wish)
-    return f"{told}\n\n{ALONE}{values}" + (f" {_compare(wish)} {_table(wish)}" if finished else "")
+        over = _order(runner, wish, child.run_id)
+    else:
+        over = ALONE + _values(runner, wish)
+        over += f" {_compare(wish)} {_table(wish)}" if finished else ""
+    if by_lead:
+        _stops(runner)[agent] = child.run_id, over
+        return ""
+    return f"{told}\n\n{over}"
+
+
+def _lead_stopped(runner: "AgentRunner", agent: str, name: str) -> str:
+    """KOLONİ's line on a way the Orchestrator stopped, by what its stop left: a card, or none."""
+    with runner._factory() as session:
+        card = select(Merge.id).where(
+            Merge.agent_id == work_of(session, agent), Merge.status.in_(("kept", "interrupted"))
+        )
+        kept = session.scalar(card.limit(1)) is not None
+    left = LEAD_STOPPED_KEPT if kept else LEAD_STOPPED_NOTHING
+    return LEAD_STOPPED.format(name=name, time=_worked_for(runner, agent), left=left)
+
+
+def _stops(runner: "AgentRunner") -> dict[str, tuple[str, str]]:
+    """The last way of a round, stopped by the Orchestrator: its turn and the round's order, till
+    the stop's answer says it (`stop_said`)."""
+    return runner.__dict__.setdefault("_chat_stops", {})
+
+
+def stop_said(runner: "AgentRunner", ctx: "Ctx", agent: str) -> str:
+    """What the Orchestrator's stop_agent says besides, its stop through: the order of the round
+    that ended with it, which this answer reads now (`reads`) - one to another message too. "":
+    none did."""
+    run_id, order = _stops(runner).pop(agent, ("", ""))
+    if not order:
+        return ""
+    with runner._factory() as session:
+        reads(runner, session, ctx, {run_id})
+    return f"\n\n{order}"
 
 
 def _looked_at(
@@ -1039,7 +1124,7 @@ def _cands(runner: "AgentRunner", wish: Wish) -> list[Way]:
         [
             Way(
                 runner._name_of(agent),
-                wish.done[agent],
+                wish.done.get(agent, False),
                 (runner._scored.get(agent) or {}).get("evidence"),
             )
             for agent in wish.opened
