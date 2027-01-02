@@ -4,6 +4,7 @@ model that answers with no tools (`team.judge_pick`). Beside it, the Advisor mod
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,16 @@ from app.db.models import Flag, Provider, UserPreferences
 from app.llm.model_client import OwnStop
 from app.llm.providers import mode_of
 from app.teams.roles import LEAD, find_role
-from app.teams.team import Entry, judge_choices, judge_chosen, judge_pick, would_run
+from app.teams.team import (
+    JUDGE_CLOSED,
+    Entry,
+    Would,
+    judge_choices,
+    judge_chosen,
+    judge_listed,
+    judge_pick,
+    would_run,
+)
 from app.toolbox import advisor
 
 router = APIRouter(prefix="/api/judge", tags=["judge"], dependencies=[Depends(require_origin)])
@@ -44,6 +54,11 @@ class JudgeOut(BaseModel):
     # Whom the judges ask now: the choice where it may be asked, else the Fast tier's first;
     # null: nobody (Full auto's judge stands aside, and says so in the chat).
     now: JudgeModel | None
+    # Whom they ask where none is chosen: the Fast tier's first; where no model has that tier, the
+    # fast one of a Claude Code or Codex with no list of models. null: nobody.
+    first: JudgeModel | None
+    # The user's switch: a chosen model is asked where it is closed to agents too.
+    closed_too: bool
     # What may be chosen: of every tier, the models that answer with no tools now.
     choices: list[JudgeChoice]
 
@@ -53,6 +68,12 @@ class JudgeIn(BaseModel):
 
     provider_id: str | None = Field(default=None, max_length=32)
     model_id: str | None = Field(default=None, max_length=200)
+
+
+class JudgeChange(JudgeIn):
+    """The Judge model, its switch, or both: what is not sent stays."""
+
+    closed_too: bool | None = None
 
 
 def _model(session: Session, one: Entry, name: str) -> dict:
@@ -66,23 +87,37 @@ def _model(session: Session, one: Entry, name: str) -> dict:
     }
 
 
+def _would(session: Session) -> Would | None:
+    """What the Orchestrator would run on, with no chat; None: no provider at all."""
+    try:
+        return would_run(session, find_role(session, LEAD), None)
+    except OwnStop:
+        return None
+
+
+def _choices(session: Session, request: Request, of=judge_choices) -> list[dict]:
+    """What may be chosen now (`of`: for the Judge, `judge_listed`), as the page is told of it."""
+    would = _would(session)
+    return [
+        {**_model(session, one, name), "tier": tier}
+        for one, name, tier in (of(session, would, request.app.state.providers) if would else [])
+    ]
+
+
 def _judge(session: Session, request: Request) -> dict:
     """The Judge model setting as the page is told of it."""
     providers = request.app.state.providers
     chosen = judge_chosen(session)
-    try:
-        would = would_run(session, find_role(session, LEAD), None)
-    except OwnStop:  # (no provider at all: nobody to choose)
-        would = None
+    would = _would(session)
     now = judge_pick(session, would, providers, chosen) if would else None
+    first = judge_pick(session, would, providers, None) if would else None
     return {
         "provider_id": chosen[0] if chosen else None,
         "model_id": chosen[1] if chosen else None,
         "now": _model(session, *now) if now else None,
-        "choices": [
-            {**_model(session, one, name), "tier": tier}
-            for one, name, tier in (judge_choices(session, would, providers) if would else [])
-        ],
+        "first": _model(session, *first) if first else None,
+        "closed_too": session.get(Flag, JUDGE_CLOSED) is not None,
+        "choices": _choices(session, request, judge_listed),
     }
 
 
@@ -93,10 +128,20 @@ def get_judge(request: Request, session: Session = Depends(get_session)):
 
 
 @router.put("", response_model=JudgeOut, dependencies=[Depends(require_own_origin)])
-def put_judge(body: JudgeIn, request: Request, session: Session = Depends(get_session)):
-    """The user's Judge model: one of `choices` now, or none (both null: the Fast tier's first)."""
+def put_judge(body: JudgeChange, request: Request, session: Session = Depends(get_session)):
+    """The user's Judge model: one of `choices` now, or none (both null: the Fast tier's first);
+    and, where `closed_too` is sent, their switch: one closed to agents is asked too."""
+    if body.closed_too is not None:
+        session.execute(delete(Flag).where(Flag.name == JUDGE_CLOSED))
+        if body.closed_too:
+            session.add(Flag(name=JUDGE_CLOSED, value="1"))
+        session.flush()
+    if not body.model_fields_set & {"provider_id", "model_id"}:
+        session.commit()
+        return _judge(session, request)
     chosen = (body.provider_id, body.model_id) if body.provider_id or body.model_id else None
-    listed = {(one["provider_id"], one["model_id"]) for one in _judge(session, request)["choices"]}
+    offered = _choices(session, request, judge_listed)
+    listed = {(one["provider_id"], one["model_id"]) for one in offered}
     if chosen is not None and chosen not in listed:
         raise HTTPException(422, "the Judge model is one of the models listed, or none")
     # (The one row of the user's preferences, made where none is: no words of theirs in it.)
@@ -130,7 +175,7 @@ def _advisor(session: Session, request: Request) -> dict:
     return {
         "provider_id": chosen[0] if chosen else None,
         "model_id": chosen[1] if chosen else None,
-        "choices": _judge(session, request)["choices"],
+        "choices": _choices(session, request),
     }
 
 
@@ -144,7 +189,7 @@ def get_advisor(request: Request, session: Session = Depends(get_session)):
 def put_advisor(body: JudgeIn, request: Request, session: Session = Depends(get_session)):
     """The user's Advisor model: one of `choices` now, or none (both null: another provider's)."""
     chosen = (body.provider_id, body.model_id) if body.provider_id or body.model_id else None
-    listed = {(one["provider_id"], one["model_id"]) for one in _judge(session, request)["choices"]}
+    listed = {(one["provider_id"], one["model_id"]) for one in _choices(session, request)}
     if chosen is not None and chosen not in listed:
         raise HTTPException(422, "the Advisor model is one of the models listed, or none")
     advisor.choose(session, chosen)

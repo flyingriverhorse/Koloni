@@ -137,6 +137,7 @@ project**.
 |---|---|---|
 | **A judge looks at commands** | [Full auto's judge](use/permissions.md#full-autos-judge). At Full auto a small model looks at each command that is no read and no ordinary work. One it finds risky does not run: its row says why, and you can [ask again](use/permissions.md#not-done-this-turn) in your own words. The same switch is in the chat's level menu. | On |
 | **Judge model** | The model that KOLONİ's judges ask. It also reads whether your words ask for a [push](use/permissions.md#two-keys-for-a-push). | The first of your Fast tier that can answer |
+| **Ask it even if closed to agents** | On, the Judge model you choose is asked also where it, or its provider, is closed to agents. Agents still may not use it. Off, it is passed over and the page says so ([which model](use/permissions-judge.md#which-model)). | Off |
 
 - **Off, commands run with no judge.** One that harms, or that KOLONİ found a fact about, says "not judged: Full auto's
   judge is off" on its row.
