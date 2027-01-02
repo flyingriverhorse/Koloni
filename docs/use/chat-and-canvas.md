@@ -406,19 +406,21 @@ While an agent works, its box says in plain words what it does: "Reads volunteer
 "Searches the web: night ferry", "Thinks", "Waits for Coder 2". Under it, smaller, stand the last things it finished:
 "before: read notes.md, ran 2 commands". Both come from KOLONİ's record; an agent that has finished nothing says so.
 Outside a plan, the name you see there for its job stays, and what it did before is under the pointer.
+Between two steps, when its CLI says nothing, the box shows only what it did last. A command "Is about to run" while it is checked or
+waits for a place, and "Runs" once it does.
 
 A long file takes a model a minute or more to write, and nothing of it is on your disk until it is done. The box says it
 meanwhile, where the agent's CLI tells it:
 
 | The agent runs on | While it writes |
 |---|---|
-| **Claude Code**, Session or Native | The file and its lines so far: "Writes hours.html, 120 lines". Before a command its own short description, where it gives one |
+| **Claude Code**, Session or Native | The file and its lines so far: "Writes hours.html, 120 lines". The same for a page it writes with a command (`cat > hours.html`). Of any other command its own short description, where it gives one, and its lines |
 | **Codex**, Native | The file, once Codex names it; no count |
 | **Codex**, Session | Whether it thinks or writes its answer |
 | **Copilot**, **agy**, a model of your own or over an API | Only what it does once the call is there |
 
 This is shown and not kept: only the file's name and the count reach the page, never what is written.
-"Waiting for the model…" stands only in the first seconds.
+"Waiting for the model…" stands until the first word of it comes.
 
 ### The steps as a map { #the-map-of-the-steps }
 
@@ -522,7 +524,7 @@ whole chat, whichever request is drawn.
 - **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
   opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
 - **Show:** **Everything**, **Agents at work** or **Drawings**, at the top right once something was drawn. **Agents at work** leaves
-  out what was drawn (on a narrow screen it reads **Agents**), **Drawings** the agents. In a long request the
+  out what was drawn (where the Canvas is narrow it reads **Agents**), **Drawings** the agents. In a long request the
   view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it;
   **Drawings** shows them all.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They

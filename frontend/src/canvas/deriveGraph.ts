@@ -19,7 +19,7 @@ import { firstLine } from '../chat/chatLine'
 import { handOns, onTheWay } from './handOns'
 import { outputCards } from './outputs'
 import { WAITS_FOR_MODEL, liveKind } from '../agents/liveLine'
-import { beingWritten, didBefore, hasBegun, toolNow } from './doingNow'
+import { beingWritten, didBefore, toolNow } from './doingNow'
 import { type SharedData, sharedColumn } from './sharedColumn'
 import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
@@ -396,7 +396,8 @@ function workingOn(agent: Agent, state: ConvState): string {
   if (writing) return 'Writes its answer'
   if (state.summarisingAgents.includes(agent.id)) return SUMMARISING
   if (state.thinkingAgents.includes(agent.id)) return 'Thinks'
-  return hasBegun(agent, state) ? 'Works on its next step' : WAITS_FOR_MODEL
+  // (Between two steps, or its model is asked: what it did last is what is known.)
+  return didBefore(agent, state) ?? WAITS_FOR_MODEL
 }
 
 /** How an agent ended, or - any other state - that state in words. */

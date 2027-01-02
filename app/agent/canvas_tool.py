@@ -107,7 +107,7 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
         if not patch:
             runner._set_call(ctx.cid, call_id, arguments=json.dumps(args, ensure_ascii=False))
             return _take(runner, ctx.cid, stops)
-    put = [one["id"] for one in patch.get("put", ())]
+    put = [*dict.fromkeys(one["id"] for one in patch.get("put", ()))]
     facts = _facts(patch, things, put)
     reads = await asyncio.to_thread(_reads, runner, ctx.cid, put or [*things])
     things |= {own: things[own] | {"read": said} for own, said in reads.items()}
@@ -124,7 +124,11 @@ async def canvas(runner: "AgentRunner", call_id: str, ctx: Ctx, args: dict) -> s
     if seq is not None:
         runner.bus.emit(ctx.cid, ctx.run_id, "canvas.changed", {"seq": seq})
     if not show:
-        _offer(runner, ctx.cid, {own: things[own] for own in put if own not in before})
+        _offer(
+            runner,
+            ctx.cid,
+            {own: things[own] for own in put if own in things and own not in before},
+        )
     taken_there = [_take(runner, ctx.cid, stops)] if show else []
     parts = ["Done; the user sees it." if seq else "That is how it stood already.", *taken_there]
     return "\n".join([*parts, *facts, *_touched(things, before, left, put)])
@@ -137,6 +141,7 @@ def _facts(patch: dict, things: dict[str, dict], put: list[str]) -> list[str]:
         f"{one['id']}: its size is {things[one['id']]['size']}, {drawn.SIZES[0]} is the least."
         for one in patch.get("put", ())
         if one.get("size") and min(one["size"]) < drawn.SIZES[0]
+        if "size" in things.get(one["id"], {})  # (not where a later word on it took that away)
     ]
     if pairs := drawn.over_each_other(things, put):
         said = "; ".join(f"{low} lies under {top}" for low, top in pairs[:MOST_PAIRS])
@@ -399,19 +404,21 @@ def _meant(patch: dict, boxes: dict[str, str], root: str | None, faults: drawn.F
     has none of these goes on as it is, for its other faults."""
     if not isinstance(patch.get("put"), list):
         return patch
-    put = []
+    put, unknown = [], []
     for one in patch["put"]:
         own = one.get("id") if isinstance(one, dict) else None
         if isinstance(own, str) and ":" in own:
             if own not in boxes:
-                there = ", ".join(boxes) or "none yet"
-                faults.append(f"the work has no box {own!r:.60}. Its boxes: {there}")
+                unknown.append(f"{own!r:.60}")
             one = one | {"id": boxes.get(own) or re.sub(r"[^\w:.-]", "-", own)}
         chart = one.get("chart") if isinstance(one, dict) else None
         if isinstance(chart, dict) and isinstance(chart.get("file"), str):
             with faults:
                 one = one | {"chart": _in_project(str(own), chart, root)}
         put.append(one)
+    if unknown:
+        names, there = ", ".join(dict.fromkeys(unknown)), ", ".join(boxes) or "none yet"
+        faults.append(f"the work has no box {names}. Its boxes: {there}")
     return patch | {"put": put}
 
 

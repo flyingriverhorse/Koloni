@@ -95,6 +95,46 @@ async def test_a_command_is_told_by_its_description_and_kolonis_own_tool_as_it_i
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    "command, name",
+    [
+        ("cat > page.html <<'EOF'\na\nb\nEOF", "page.html"),
+        ('mkdir -p "web" && cat > "C:\\w\\page.html" <<EOF\na\nb\nEOF', "page.html"),
+        ("cd web && cat <<'EOF' > sub/page.html\na\nb\nEOF", "page.html"),
+        ("cat > $OUT <<'EOF'\na\nb\nEOF", None),
+        ("echo a\necho b\necho c > page.html", None),
+        ("grep x a && python - <<'EOF'\nopen('page.html')\nEOF", None),
+    ],
+)
+@pytest.mark.parametrize("tool", ["Bash", "mcp__koloni__run_command"])
+async def test_a_command_that_writes_a_file_is_told_by_it_where_its_beginning_says_so(
+    told, tool, command, name
+):
+    said = await told(called(tool, {"command": command}))
+    assert json.loads(said[-1]["arguments"]) == ({"path": name} if name else {})
+    # (A file's lines are those after the one that names it.)
+    assert said[-1]["lines"] == command.count("\n") - bool(name)
+
+
+@pytest.mark.anyio
+async def test_what_was_half_written_goes_as_its_cli_asks_the_model_again():
+    said = []
+
+    async def keep(_kind, item):
+        said.append(item["now"])
+
+    reads = WritingNow(keep)
+    for one in called("Write", {"file_path": "a.md", "content": "x\n"}):
+        await reads.claude(json.dumps(one).encode())
+    again = {"type": "system", "subtype": "api_retry", "attempt": 1}
+    assert not await reads.claude(json.dumps(again).encode())  # (a line of its stream still)
+    assert said[-1] is None and said[-2]
+    await reads.codex("item/agentMessage/delta", {"delta": "Hel"})
+    await reads.codex("error", {"willRetry": True})
+    assert said[-2:] == [{"does": "says"}, None]
+
+
+@pytest.mark.anyio
 async def test_it_thinks_says_and_an_agent_of_its_own_is_not_it(told):
     assert await told(
         [
@@ -188,11 +228,11 @@ def test_a_page_hears_it_while_it_is_written_and_no_record_has_it(
 
     client.app.state.bus.emit_transient = watch
     cid, run_id = start(client, project_dir, provider)
-    until(lambda: any(one.get("now") for one in sent))
+    # (A slow machine tells it in several: the tool first, its file in a later one.)
+    named = {"tool": "write_file", "arguments": '{"path": "nobet.html"}'}.items()
+    until(lambda: any(named <= (one.get("now") or {}).items() for one in [*sent]))
     go.touch()
     snap = wait_run(client, cid, run_id)
-    now = next(one["now"] for one in sent if one.get("now"))
-    assert (now["tool"], json.loads(now["arguments"])) == ("write_file", {"path": "nobet.html"})
     assert not sent[-1].get("now")
     (agent,) = snap["agents"]
     assert "stream_event" not in str(raw.read(agent["id"])) and not snap["tool_calls"]

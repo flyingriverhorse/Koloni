@@ -632,8 +632,21 @@ button.shared-row:hover,
   white-space: nowrap;
 }
 
+/* The part of the canvas the chat leaves free: as wide as the bar may be. */
+.drawn-over {
+  position: absolute;
+  inset: 0 0 auto var(--chat-w, 0px);
+  z-index: 5;
+  container: drawn-over / inline-size;
+  pointer-events: none;
+}
+
+.drawn-over > .drawn-bar {
+  pointer-events: auto;
+}
+
 /* (Its buttons need the room, and name themselves.) */
-@media (max-width: 900px) {
+@container drawn-over (max-width: 450px) {
   .drawn-show {
     display: none;
   }
@@ -2228,8 +2241,10 @@ button.plan-step:hover {
   border-color: var(--accent);
 }
 
+/* (Cut at its end, not before a name too long for the line.) */
 .step-agent-run .step-said {
   color: var(--accent);
+  word-break: break-all;
 }
 
 .step-agent-asks {

@@ -369,7 +369,12 @@ def test_every_fault_of_a_call_is_told_and_a_taken_one_says_what_lies_under_what
     chart = {"file": "../x.csv", "as": "pie", "y": ["a"]}
     bad = {
         "add": [1],
-        "put": [{"id": "a", "text": 3}, {"id": "c", "chart": chart}, {"id": "agent:No 2"}],
+        "put": [
+            {"id": "a", "text": 3},
+            {"id": "c", "chart": chart},
+            {"id": "agent:No 2"},
+            {"id": "agent:No 3"},
+        ],
         "show": [{"id": "a"}, {"id": "nowhere"}, {"id": "c", "say": 3}],
     }
     big = {"id": "library-journey", "text": "x", "at": [0, 0], "size": [400, 300]}
@@ -387,7 +392,7 @@ def test_every_fault_of_a_call_is_told_and_a_taken_one_says_what_lies_under_what
         "a: text is words",
         "c: '../x.csv' is a secret, or not in the project",
         "c: a chart's as is line",
-        "the work has no box 'agent:No 2'",
+        "the work has no box 'agent:No 2', 'agent:No 3'. Its boxes: none yet",
         "show: there is no 'nowhere'",
         "c: say is one sentence",
     ):
@@ -396,6 +401,18 @@ def test_every_fault_of_a_call_is_told_and_a_taken_one_says_what_lies_under_what
     told = tool_result(lead[2], "good")
     assert "done-work: its size is [300, 80], 80 is the least." in told
     assert "Measured: done-work lies under library-journey." in told
+
+
+def test_of_one_put_twice_the_last_word_stands(make_client, wait_run, project_dir):
+    small = {"id": "a", "text": "x", "size": [10, 10]}
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [draws("twice", put=[small, {"id": "a", "size": None}]), text("ok")]},
+    )
+    wait_run(client, cid, run_id)
+    told = tool_result(model.calls_of["Lead"][1], "twice")
+    assert told.startswith("Done") and "size" not in told and told.count("- a: text") == 1
 
 
 def test_a_chat_with_no_folder_shows_what_it_drew(make_client, wait_run, monkeypatch):

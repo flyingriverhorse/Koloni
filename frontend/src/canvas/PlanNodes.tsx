@@ -4,7 +4,6 @@ import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { FoundList } from '../agents/FoundList'
 import { FoundMark } from '../agents/FoundMark'
 import { FEW, outcomes, tight } from '../agents/foundWords'
-import { begun } from '../agents/liveLine'
 import { useNow } from '../agents/useNow'
 import { type Holds, agentTop, saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT } from './planLayout'
@@ -61,27 +60,21 @@ const HoldsOf = ({ short, whole, misses }: Holds) => (
 /** What was found, in one line of its box: without how many it was, where that has no room. */
 const fitted = (line: string) => (tight(line, ROOM).length > ROOM ? outcomes(line) : tight(line, ROOM))
 
-/** What it does now or came to: what it found, with its mark; and, at work, what it did before that. */
-function Line({ line, before, found, looks, whys, look, since }: Worker) {
-  const now = useNow(1000)
-  const said = look === 'run' ? begun(line, now, since) : line
-  return (
-    <>
-      <span
-        className={`step-said${found ? ' step-found' : ''}`}
-        title={titled(looks ? `${said}\n${looks}` : said, whys)}
-      >
-        {found && <FoundMark look={found} />}
-        {found ? fitted(line) : said}
+/** What it does now or came to: what it found, with its mark; and, at work, what it did before that. (Between two steps the
+ *  first line says that already; the second keeps its room.) */
+const Line = ({ line, before, found, looks, whys, look }: Worker) => (
+  <>
+    <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ? `${line}\n${looks}` : line, whys)}>
+      {found && <FoundMark look={found} />}
+      {found ? fitted(line) : line}
+    </span>
+    {look === 'run' && (
+      <span className="step-before" title={before ?? undefined}>
+        {before === line ? '\u00a0' : (before ?? 'nothing finished yet')}
       </span>
-      {look === 'run' && (
-        <span className="step-before" title={before ? `Before: ${before}` : undefined}>
-          {before ? `before: ${before}` : 'nothing finished yet'}
-        </span>
-      )}
-    </>
-  )
-}
+    )}
+  </>
+)
 
 /** An agent of a step, hanging under it or under the one of them that opened it - of those side by side, `at` its place:
  *  pressed, its window. */

@@ -181,9 +181,16 @@ const SHOWN: [Shown, ReactNode, string][] = [
   ['drawings', 'Drawings', 'Shows only what the Orchestrator and you drew: notes, charts and groups.'],
 ]
 
-/** Undo, Redo and what is shown: on the Canvas once something was drawn there. */
-export function DrawnBar({ drawn, onShow }: { drawn: ReturnType<typeof useDrawn>; onShow: (shown: Shown) => void }) {
-  if (!drawn.used && !drawn.error) return null
+type BarProps = { drawn: ReturnType<typeof useDrawn>; onShow: (shown: Shown) => void }
+/** Undo, Redo and what is shown: on the Canvas once something was drawn there, over the part the chat leaves free. */
+export const DrawnBar = (its: BarProps) =>
+  its.drawn.used || its.drawn.error ? (
+    <div className="drawn-over">
+      <Bar {...its} />
+    </div>
+  ) : null
+
+function Bar({ drawn, onShow }: BarProps) {
   return (
     <Panel position="top-right" className="drawn-bar">
       {drawn.error && <span role="alert">{drawn.error}</span>}

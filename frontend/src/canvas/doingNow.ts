@@ -23,11 +23,13 @@ const lastName = (path: string) =>
     .replace(/[\\/]+$/, '')
     .split(/[\\/]/)
     .at(-1)!
-const address = (url: string) =>
-  url
-    .replace(/^https?:\/\/(www\.)?/, '')
-    .replace(/[?#].*$/, '')
-    .replace(/\/$/, '')
+    .replace(/^\.+$/, '')
+/** Its site, and of a longer one its last part: that is what tells two pages of a site apart. */
+function address(url: string): string {
+  const bare = url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '')
+  const [site, ...parts] = bare.split('/').filter(Boolean)
+  return parts.length > 1 ? `${site}/…/${parts.at(-1)}` : [site, ...parts].join('/')
+}
 const PATHS = ['path', 'file_path', 'notebook_path', 'AbsolutePath', 'TargetFile', 'DirectoryPath']
 const onFile = (now: string, done: string): Does => ({
   now,
@@ -60,6 +62,8 @@ const FINDS: Does = {
 }
 const WEB: Does = { now: 'Searches the web', done: 'searched the web', named: ': %', of: ['query'] }
 const PAGE: Does = { ...onFile('Reads', 'read'), bare: ' a page', many: 'pages', of: ['url', 'Url'], cut: address }
+/** A request that is no reading: GET and HEAD are `PAGE`. */
+const SENDS: Does = { ...PAGE, now: 'Sends to', done: 'sent to', many: undefined }
 const LOOKS = plain('Looks at the page', 'looked at the page')
 const TRIES = plain('Tries the page', 'tried the page')
 const MEMORY = plain('Looks in the memory', 'looked in the memory')
@@ -96,7 +100,6 @@ const TOOLS: Record<string, Does> = {
   web_search: WEB,
   WebSearch: WEB,
   read_page: PAGE,
-  http_request: PAGE,
   WebFetch: PAGE,
   web_fetch: PAGE,
   view_image: { ...onFile('Looks at', 'looked at'), bare: ' a picture', many: 'pictures' },
@@ -137,6 +140,7 @@ const named = ({ name, origin }: Made) => (origin === 'cli' ? ownTool(name).tool
 
 function toolDoes(call: Made): Does | null {
   const tool = named(call)
+  if (tool === 'http_request' && !ofServer(call)) return sends(call) ? SENDS : PAGE
   if (!ofServer(call) && Object.hasOwn(TOOLS, tool)) return TOOLS[tool]
   if (tool.startsWith('browser_')) return TRIES
   if (tool.startsWith('computer_')) return plain('Uses the computer', 'used the computer')
@@ -144,6 +148,7 @@ function toolDoes(call: Made): Does | null {
   const called = toolName(call).replaceAll('_', ' ')
   return plain(`Uses ${called}`, `used ${called}`)
 }
+const sends = (call: Made) => !/^(get|head)$/i.test(String(argsOf(call.arguments)?.method ?? 'GET').trim())
 /** A tool of an MCP server's may be called as one of these. */
 const ofServer = (call: Made) => call.origin === 'cli' && !!ownTool(call.name).server
 
@@ -159,10 +164,14 @@ function saidOf(call: Made, done: boolean): string | null {
   return (done ? does.done : does.now) + (what ? does.named.replace('%', () => what) : (does.bare ?? ''))
 }
 
-const commandOf = (call: ToolCall, state: ConvState): Command | undefined =>
-  state.commands.find(one => one.tool_call_id === call.id)
+/** The command a call runs: of several (a push, then its pull request) the one at work, else the last. */
+function commandOf(call: ToolCall, state: ConvState): Command | undefined {
+  const all = state.commands.filter(one => one.tool_call_id === call.id)
+  return all.find(one => one.status === 'running') ?? all.at(-1)
+}
+const COMMANDS = new Set(['run_command', 'Bash', 'PowerShell', 'Monitor'])
 const isCommand = (call: ToolCall, state: ConvState) =>
-  !skillOf(call) && (call.name === 'run_command' || !!commandOf(call, state))
+  !skillOf(call) && (COMMANDS.has(named(call)) || !!commandOf(call, state))
 
 /** The tool of an agent's that runs now, in words: a command by what it runs. Null: none runs, or none to speak of. */
 export function toolNow(agent: Agent, state: ConvState): string | null {
@@ -173,27 +182,34 @@ export function toolNow(agent: Agent, state: ConvState): string | null {
   }
   return null
 }
-function runs(call: ToolCall, state: ConvState): string {
+/** A call stands as running before its command does: until then it is judged, or waits for a place. */
+function runs(call: ToolCall, state: ConvState): string | null {
   // (A CLI's own command too: it is on record by the call that ran it.)
-  const line = commandOf(call, state)?.command ?? argsOf(call.arguments)?.command
-  if (typeof line !== 'string' || !line.trim()) return 'Runs a command'
-  return isTest(line) ? 'Runs the tests' : `Runs ${line.trim()}`
+  const command = commandOf(call, state)
+  if (command && !(command.status in NOT_OVER)) return null
+  const line = command?.command ?? argsOf(call.arguments)?.command
+  const does = command?.status === 'running' ? 'Runs' : 'Is about to run'
+  if (typeof line !== 'string' || !line.trim()) return `${does} a command`
+  return `${does} ${isTest(line) ? 'the tests' : line.trim()}`
 }
+const NOT_OVER = { proposed: 1, approved: 1, running: 1 }
 
 /** What its model writes as its CLI tells it, before it is done: the file being written, by its name and its lines so far,
  *  or any other call. */
 export function beingWritten({ does, tool, origin, arguments: given = '{}', lines }: AgentNow): string | null {
   if (!tool) return does ? SAYS[does] : null
   const call = { name: tool, arguments: given, origin }
-  if (tool === 'run_command' || COMMANDS.has(named(call))) {
-    const about = argsOf(given)?.description
-    return `Writes a command${typeof about === 'string' ? `: ${about}` : ''}`
+  const so = lines && lines > 1 ? `, ${lines} lines` : lines ? ', 1 line' : ''
+  if (!COMMANDS.has(named(call))) {
+    const said = saidOf(call, false)
+    return said && said + so
   }
-  const said = saidOf(call, false)
-  return said && lines ? `${said}, ${lines} ${lines === 1 ? 'line' : 'lines'}` : said
+  // (A page written by a command - `cat > page.html` - is the page being written.)
+  const { path, description } = argsOf(given) ?? {}
+  if (typeof path === 'string') return `Writes ${path}${so}`
+  return `Writes a command${typeof description === 'string' ? `: ${description}` : ''}${so}`
 }
 const SAYS = { thinks: 'Thinks', says: 'Writes its answer' }
-const COMMANDS = new Set(['Bash', 'PowerShell', 'Monitor'])
 
 /** How far back what it did before is read: of more than these no one thing is said. */
 const BACK = 40
@@ -222,7 +238,7 @@ function wordsOf({ does, many, said, count }: Alike): string {
   return many ? `${does} ${all} ${many}` : does
 }
 
-/** The last one or two things it got done, in their order: "read notlar.md, ran 2 commands"; of several alike how many.
+/** The last one or two things it got done, in their order: "before: read notlar.md, ran 2 commands"; of several alike how many.
  *  Null: nothing yet. */
 export function didBefore(agent: Agent, state: ConvState): string | null {
   const over = state.toolCalls.filter(
@@ -239,10 +255,5 @@ export function didBefore(agent: Agent, state: ConvState): string | null {
     } else if (groups.length === 2) break
     else groups.push({ ...did, said: new Set([did.said]), count: 1 })
   }
-  return groups.length ? groups.reverse().map(wordsOf).join(', ') : null
+  return groups.length ? `before: ${groups.reverse().map(wordsOf).join(', ')}` : null
 }
-
-/** Whether anything of its work is on record yet: a call, or words. */
-export const hasBegun = (agent: Agent, state: ConvState) =>
-  state.toolCalls.some(one => one.agent_id === agent.id) ||
-  state.messages.some(one => one.agent_id === agent.id && one.role === 'assistant' && !!one.content)

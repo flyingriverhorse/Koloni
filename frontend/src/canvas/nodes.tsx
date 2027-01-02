@@ -13,7 +13,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { AGENT_STATUS, standsAs } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
-import { begun, liveFactList } from '../agents/liveLine'
+import { liveFactList } from '../agents/liveLine'
 import { FoundMark } from '../agents/FoundMark'
 import { outcomes } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
@@ -330,16 +330,12 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
  * dot blinks.
  */
 function WorkingLine({ data, said, sign }: { data: AgentData; said: string; sign: ReactNode }) {
-  const now = useNow(1000)
-  const facts = liveFactList(now, data.since, data.wrote, data.kind)
+  const facts = liveFactList(useNow(1000), data.since, data.wrote, data.kind)
   return (
-    <div
-      className="node-line mono node-now"
-      title={data.asks || [begun(said, now, data.since), ...facts].filter(Boolean).join(' · ')}
-    >
+    <div className="node-line mono node-now" title={data.asks || [said, ...facts].filter(Boolean).join(' · ')}>
       {sign}
       <StatusLabel color={AGENT_STATUS[data.status][1]}>
-        <span className="node-live-what">{begun(data.activity, now, data.since)}</span>
+        <span className="node-live-what">{data.activity}</span>
         <Facts pieces={facts} />
       </StatusLabel>
     </div>
@@ -352,7 +348,7 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   // Provider and model; nothing with neither on record.
   const where = ranOn(data.provider, knownModel(data.modelId) && data.modelId, data.modelFrom)
   const said = statusWords(data)
-  const did = data.before ? `before: ${data.before}` : didOf(data).join(' · ')
+  const did = data.before && data.before !== data.activity ? data.before : didOf(data).join(' · ')
   return (
     <div className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}`}>
       <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} />

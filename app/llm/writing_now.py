@@ -9,9 +9,11 @@ way; they cost no token, only lines to read. Codex says that it thinks or writes
 patch as it grows.
 shortcut: the flag and the shape of its pieces are read in Claude Code's own program and the API's
 stream, not measured against a live run; measure once, and on the oldest version KOLONİ takes.
+Its `api_retry` line the same.
 shortcut: Copilot is not read: in code and samples here a call of its comes only whole; read it once
 an event of a call being written is seen. Nor is a model asked step by step, or over an API."""
 
+import contextlib
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -29,6 +31,13 @@ OURS = "mcp__koloni__"  # (`model_session.PREFIX`, which reads this file)
 WHOLE_FILES = ("Write", f"{OURS}write_file")
 # Whose `description` is a few words for a person; another tool's may be anything.
 DESCRIBED = ("Bash", "PowerShell", "Monitor", "Agent", "Task")
+COMMANDS = ("Bash", "PowerShell", f"{OURS}run_command")
+# A command that begins by writing a file, as it stands in the JSON: `cat > page.html <<'E'`, after
+# a `cd` or `mkdir` at most. Nothing else of a command's text is looked at.
+INTO = re.compile(
+    r'"command"\s*:\s*"(?:(?:cd|mkdir)\s[^;&|<>]*&&\s*)*cat\s*'
+    r"""(?:>\s*(?P<to>[^\s<>|;&]+)\s*<<|<<-?\s*[^\s<>|;&]+\s*>\s*(?P<after>[^\s<>|;&]+)\\n)"""
+)
 # What names a call, where its value is there to its end. (Quoted within another value it has a
 # backslash before its quotes.)
 NAMES = re.compile(r'"(file_path|notebook_path|path|description)"\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -50,6 +59,10 @@ def _named(tool: str, head: str) -> dict[str, str]:
             found.setdefault(key, _short(key, json.loads(quoted)))
         except ValueError:
             continue
+    if tool in COMMANDS and (into := INTO.search(head)):
+        path = (into["to"] or into["after"]).replace('\\"', "").strip("'")
+        if (name := _short("path", path)) and "$" not in name:
+            found["path"] = name
     return found
 
 
@@ -68,7 +81,13 @@ class WritingNow:
 
     async def claude(self, line: bytes) -> bool:
         """Whether a line of Claude Code's is only such a piece: read here, and on no record. One of
-        a sub-agent of its own is no word of this agent's."""
+        a sub-agent of its own is no word of this agent's. Its word that it asks its model again
+        ends what was half written, and stays a line of its stream."""
+        if b'"api_retry"' in line and self._said:
+            with contextlib.suppress(ValueError):
+                if _dict(json.loads(line)).get("subtype") == "api_retry":
+                    self._tool = ""
+                    await self._now(None)
         if b'"stream_event"' not in line:
             return False
         try:
@@ -104,8 +123,9 @@ class WritingNow:
         text = self._cut + piece
         self._cut = "\\" if (len(text) - len(text.rstrip("\\"))) % 2 else ""
         whole = text.removesuffix(self._cut).replace("\\\\", "")
-        self._lines += whole.count("\\n") if self._tool in WHOLE_FILES else 0
-        if not self._names and len(self._head) < HEAD:
+        self._lines += whole.count("\\n") if self._tool in WHOLE_FILES + COMMANDS else 0
+        # (A command may say its description first and its file after.)
+        if not self._names.keys() - {"description"} and len(self._head) < HEAD:
             self._head += piece[:HEAD]
             self._names = _named(self._tool, self._head)
         await self._now(self._call())  # (how often a page hears it: `_show_live`)
@@ -117,7 +137,9 @@ class WritingNow:
             "origin": "koloni" if ours else "cli",
             "arguments": json.dumps(self._names, ensure_ascii=False),
         }
-        return now | ({"lines": self._lines} if self._lines else {})
+        # (The line of a command that says which file is none of the file's.)
+        lines = self._lines - (self._tool in COMMANDS and "path" in self._names)
+        return now | ({"lines": lines} if lines > 0 else {})
 
     async def codex(self, method: object, params: dict) -> None:
         """One notification of Codex's app-server, of this agent's own thread."""
@@ -137,6 +159,6 @@ class WritingNow:
                 path = {"path": _short("path", str(patch[-1].get("path")))}
                 tool = "write_file" if new else "edit_file"
                 await self._now({"tool": tool, "origin": "koloni", "arguments": json.dumps(path)})
-        elif method in ("item/started", "item/completed"):
+        elif method in ("item/started", "item/completed", "error"):  # (it asks its model again)
             thinks = method == "item/started" and item.get("type") == "reasoning"
             await self._now({"does": "thinks"} if thinks else None)

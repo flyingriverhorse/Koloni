@@ -141,7 +141,25 @@ test('a running command is "running…"; the tests are known by their runner; a 
   const phase = phasesOf(state, { id: 'a', report: null, ended_at: null }).find(p => p.kind === 'command')!
   expect(phaseLine(state, phase)).toEqual({ title: 'Ran go build', result: 'running…' })
   expect(['pytest -q', 'npx vitest run', 'npm run test', 'cargo test'].every(isTest)).toBe(true)
-  expect(isTest('python measure.py')).toBe(false)
+  const more = [
+    'cd app && CI=1 .venv/Scripts/python.exe -m pytest -q',
+    '"C:/app/python.exe" -m pytest',
+    'npm --prefix frontend exec vitest run',
+    'timeout 100 uv run pytest tests; echo done',
+    'py -3 -m unittest',
+    'npm run test:unit',
+  ]
+  expect(more.filter(one => !isTest(one))).toEqual([])
+  const none = [
+    'python measure.py',
+    'pip install pytest',
+    'npm i -D vitest',
+    'cat jest.config.js',
+    './jest.config.js',
+    'pytest --version',
+    'grep -r pytest .',
+  ]
+  expect(none.filter(isTest)).toEqual([])
   expect(firstSentence('I will look.\nThen fix it.')).toBe('I will look.')
   expect(firstSentence('x'.repeat(300))).toHaveLength(160)
 })
