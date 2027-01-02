@@ -15,7 +15,8 @@ There is no mode to switch on.
    never runs](../use/permissions.md#what-never-runs).
 3. **Name a push if you want one.** A push or a pull request goes only where your own words ask for it ([one key for a
    push](../use/permissions.md#two-keys-for-a-push)).
-4. **Leave KOLONİ running**, and the computer awake. Closing KOLONİ stops the agents.
+4. **Leave KOLONİ running**, the lid open and the computer plugged in. Closing KOLONİ stops the agents. While they work, KOLONİ
+   keeps the computer from falling asleep by itself ([the switch](../settings.md#how-agents-work)).
 
 ## What happens while you are away
 

@@ -1189,16 +1189,22 @@ class Limits:
         elif tried is not None:
             ago = time.monotonic() - tried
         else:
-            read_at = self._known(of).get("read_at")
-            if read_at is not None and read_at.tzinfo is None:
-                read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
-            ago = (datetime.now(UTC) - read_at).total_seconds() if read_at else math.inf
+            ago = self.read_ago(of)
         if AFTER_RESET <= ago < AUTO_EVERY and self._just_reset(of):
             ago = math.inf
         if provider.kind == "copilot_cli":  # (and its account's list, never asked: for ever ago)
             listed = self._listed.get(of, None if provider.offers is None else self._born)
             ago = max(ago, math.inf if listed is None else time.monotonic() - listed)
         return self._asking(provider) if ago >= AUTO_EVERY else self._reading.get(of)
+
+    def read_ago(self, of: tuple) -> float:
+        """How many seconds ago an account's plan was last read, in whatever way; inf: never."""
+        read_at = self._known(of).get("read_at")
+        if read_at is None:
+            return math.inf
+        if read_at.tzinfo is None:
+            read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
+        return (datetime.now(UTC) - read_at).total_seconds()
 
     def _just_reset(self, of: tuple) -> bool:
         """Whether a window, as last read, reset in the last AUTO_EVERY: Claude Code still gives the

@@ -567,6 +567,9 @@ def _rename(session: Session, provider: Provider, body: ProviderPatch) -> None:
                     .where(table.provider_name == provider.name)
                     .values(provider_name=name)
                 )
+            left = select(Agent).where(Agent.left_full["provider"].as_string() == provider.name)
+            for agent in session.scalars(left):
+                agent.left_full = {**(agent.left_full or {}), "provider": name}
         provider.name = name
 
 

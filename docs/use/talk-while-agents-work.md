@@ -70,6 +70,9 @@ after the answer had ended and while an agent of it was at work. So does a "Not 
 - You can ask "where were we?" first and then write "go on": an answer that shows no steps of its own leaves the work as it was.
 - It ends once an answer that showed steps of its own ends well, or all the steps are done or left out. Your next message is
   a job of its own then.
+- **Back to a plan you put aside for something else?** Write "go on with the handbook". Where its steps still stood open, the work goes on
+  at once. Where the Orchestrator had left them out, or had listed other steps since, and Plan first is on, it is told to write
+  that plan again, less what is done, and you approve it once more.
 - It holds for work with a list of steps, or of a plan you approved. Where an approved plan had no list, one answer that ends well ends it.
 
 ### With a CLI as the Orchestrator
@@ -233,15 +236,17 @@ A command has no time limit unless you set one ([Settings](../settings.md#comman
 to be told if a command prints nothing for some minutes. If it did not ask, nobody watches for a silence
 ([Known limits](../reference/known-limits.md#a-command-that-hangs)).
 
-Claude Code run **Native** runs such commands with its own tool. Its answer stays open until they end. The command's row
+Claude Code run **Native** runs such commands with its own tool. Its answer stays open until they end, also where Claude
+Code itself moved a command there because it ran past its time limit. The command's row
 says how each ended, and Claude Code goes on with that in the same answer. You can write to it meanwhile with **Send now**,
 or press **Stop**. The open answer keeps its place among the agents at work.
 
-KOLONİ ends the answer and the command once neither Claude Code nor the command printed anything for 15 minutes. That
-meets a server nobody calls, and also a long test run that prints nothing until its end. The chat says so in one line,
-and the command's row says that KOLONİ ended it. A server that goes on printing keeps the answer open until you press
-**Stop**. For a server that is to stay on, ask for just that: the Orchestrator then has KOLONİ start it
-([Preview](chat-and-canvas.md#preview)).
+KOLONİ ends the answer and the command after 15 minutes in which nothing was printed and next to no processor time was
+used here: in no minute a tenth of one processor core, by Claude Code and all it started. So a training that writes only
+to a file goes on, and a server nobody calls is ended. So is a command that only waits, or whose work is done
+elsewhere, such as in a container. The chat says so in one line, and the command's row says that KOLONİ ended it. A
+command that goes on printing or working keeps the answer open until you press **Stop**. For a server that is to stay on,
+ask for just that: the Orchestrator then has KOLONİ start it ([Preview](chat-and-canvas.md#preview)).
 
 What a **Native** Orchestrator does with a long command, by its CLI:
 

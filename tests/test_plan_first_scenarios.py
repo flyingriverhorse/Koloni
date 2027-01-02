@@ -27,7 +27,7 @@ from tests.test_spawn import names  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 CHANGES = {"write_file", "edit_file", "run_command", "spawn_agent", "open_room"}
-PLAN = "PLAN: 1. write a.txt with one line. 2. say done."
+PLAN = "# PLAN: 1. write a.txt with one line. 2. say done."
 
 
 def planned(client, project_dir, wait_run, words="make a.txt"):

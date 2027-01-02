@@ -399,7 +399,8 @@ test("an agent on Alibaba's plan key whose quota is used up says when it comes b
     { name: 'Local', plan: true, base_url: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/v1' },
   ] as Provider[]
   render(<Inspector state={usedUp} providers={alibaba} selectedId="agent:r" onClose={() => {}} />)
-  expect(screen.getByRole('alert')).toHaveTextContent(
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent(
     /Plan quota used up – it comes back at the start of its next subscription month, or with a usage bundle\./,
   )
   expect(screen.getByRole('link', { name: "See what is left in Alibaba's console" })).toHaveAttribute(

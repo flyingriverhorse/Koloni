@@ -71,7 +71,8 @@ CUT_WITH_KOLONI = "KOLONİ closed while it ran"
 CUT_WITH_CLI = "its CLI was stopped"
 CUT_LINE = (
     "KOLONİ ended the command {name} had left in the background, and the answer it kept open: "
-    "nothing was printed or said for {minutes:.2g} minutes."
+    "nothing was printed or said for {minutes:.2g} minutes, and next to no processor time was used "
+    "here."
 )
 
 # A native CLI's own tools its model looks at an image with (KOLONİ's view_image

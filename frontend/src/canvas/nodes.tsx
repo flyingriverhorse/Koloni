@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
-import { AGENT_STATUS } from '../agents/agentStatus'
+import { AGENT_STATUS, standsAs } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
 import { liveFactList } from '../agents/liveLine'
 import { FoundMark } from '../agents/FoundMark'
@@ -316,7 +316,7 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
     <div className={`node-line mono${did.length ? ' node-did' : ''}`} title={data.asks || [said, ...did].join(' · ')}>
       {sign}
       {data.findings && <FoundMark look={data.findings.look} />}
-      <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>
+      <StatusLabel color={standsAs({ status: data.left ? 'running' : data.status, failure: data.failure })[1]}>
         {did.length ? <span className="node-live-what">{short}</span> : short}
         <Facts pieces={did} />
       </StatusLabel>

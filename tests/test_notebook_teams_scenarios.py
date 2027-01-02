@@ -220,7 +220,7 @@ def test_an_agents_words_cannot_pass_for_koloni_s_lines(make_client, wait_run, p
 
 
 def test_long_words_are_cut_so_koloni_s_lines_stay(make_client, wait_run, project_dir):
-    client, _model = make_client({"Lead": [text("1. " + "x" * 2000)]})
+    client, _model = make_client({"Lead": [text("# " + "x" * 2000)]})
     cid, run_id = begin(client, project_dir, mode="full_auto", plan_first=True, content=ASKED)
     wait_run(client, cid, run_id)
     (note,) = koloni_notes(client, cid)

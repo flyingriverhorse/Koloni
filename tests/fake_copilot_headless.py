@@ -40,6 +40,7 @@ made on auto (or fusion), "picked" is the model it picks, said with "picked_why"
     {"request": "userInput.request", "params": {}}    a JSON-RPC request of its own
     {"pause": s} / {"error": "message"} / {"exit": 3, "stderr": ".."}
     {"wait_for": "path"}                              go on only once that file is there
+    {"python": "code"}                                a child that runs this, and is not waited for
     {"event": "assistant.usage", "data": {...}}       any event of its session, as it is ("agent":
                                                       with that agentId, never said to start)
     {"task": "koloni-checker", "mode": "sync", "steps": [...], "result": "its report"}
@@ -688,6 +689,10 @@ for number, action in enumerate(flat(plan.get("script", []))):
         action = json.loads(said.replace("{cwd}", json.dumps(str(cwd))[1:-1]))
     if skipped is not None:
         skipped = None if action.get("task_end") is skipped else skipped
+        continue
+    if "python" in action:
+        quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
+        subprocess.Popen([sys.executable, "-c", action["python"]], **quiet)
         continue
     if "wait_for" in action:  # (held there until the test lets it go on)
         while not Path(action["wait_for"]).exists():

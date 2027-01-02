@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app import awake
 from app import memory as kept
 from app.agent import (
     AGENT_TERMINAL,
@@ -37,6 +38,7 @@ from app.shapes.schemas import (
     WorkingCopyOut,
 )
 from app.shapes.schemas_at_work import TellIn
+from app.shapes.schemas_settings import KeepAwake, KeepAwakeOut
 from app.shapes.serialize import agent_out, tool_call_out
 from app.workspace.changes import in_copy
 
@@ -288,6 +290,27 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
         session.merge(Flag(name=CEILING_FLAG, value=str(body.turn_hours or "")))
     session.commit()
     return unattended_limits(session)
+
+
+@router.get("/keep-awake", response_model=KeepAwakeOut)
+def keep_awake(request: Request):
+    """Whether this computer is kept awake while agents work, and whether it can be."""
+    own = request.app.state.awake
+    return {"keep_awake": own.on, "can": own.can}
+
+
+# On the event loop: what Windows is asked belongs to the thread that asks.
+@router.put("/keep-awake", response_model=KeepAwakeOut, dependencies=[Depends(require_own_origin)])
+async def set_keep_awake(
+    body: KeepAwake, request: Request, session: Session = Depends(get_session)
+):
+    """Turn that on or off, at once."""
+    session.merge(Flag(name=awake.FLAG, value="1" if body.keep_awake else "0"))
+    session.commit()
+    own = request.app.state.awake
+    own.on = body.keep_awake
+    own.look()
+    return keep_awake(request)
 
 
 @router.get("/answer-in", response_model=AnswerLanguage)

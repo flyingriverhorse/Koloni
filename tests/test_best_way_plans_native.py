@@ -30,7 +30,7 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, step
 
 WISH = {"most": 2}
-PLAN = "I take Coder's plan: greet."
+PLAN = "# I take Coder's plan: greet."
 REPORTED = "1 of 1 plans reported: Coder."
 # KOLONİ's write_file over the bridge, which a plan's candidate is never given.
 SPEC = {"path": "docs/spec.md", "content": "# Spec\n"}

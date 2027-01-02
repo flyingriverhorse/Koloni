@@ -61,6 +61,12 @@ test('KOLONİ’s line on full tests that failed after the answer stays under it
   const late = koloni('k2', `${LATE_FAILED}\`pytest -q\` - 65 passed, 17 failed. Nothing was sent back to fix.`)
   const before = koloni('k1', 'Tester was not opened.')
   expect(answerLast([answer, before, late]).map(m => m.id)).toEqual(['k1', 'm', 'k2'])
+  // ...as is the end KOLONİ put to a command the answer said it would tell of.
+  const ended = koloni(
+    'k3',
+    'KOLONİ ended the command Coder had left in the background, and the answer it kept open: …',
+  )
+  expect(answerLast([answer, before, ended]).map(m => m.id)).toEqual(['k1', 'm', 'k3'])
 })
 
 test('latestOf ignores checked', () => {

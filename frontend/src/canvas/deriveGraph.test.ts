@@ -14,7 +14,7 @@ import {
   userMessage,
 } from '../test-fixtures'
 import type { Finding } from '../agents/foundWords'
-import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
+import { deriveGraph, findingsLine, statusWords, type AgentData, type RequestData } from './deriveGraph'
 import { sentBack } from './planMap.fixtures'
 
 test('an empty conversation has no nodes', () => {
@@ -160,6 +160,9 @@ test('a finished run reports how it ended', () => {
     error: 'Codex reported an error: usage limit',
   })
   expect(activity({ agents: [limited] }, 'failed', { error: limited.error })).toBe('Codex: limit reached')
+  const said = { status: 'failed', activity: 'Codex: limit reached', findings: null } as const
+  expect(statusWords({ ...said, failure: 'rate_limited' })).toBe('Codex: limit reached')
+  expect(statusWords({ ...said, failure: 'cli_crashed' })).toBe('Failed: Codex: limit reached')
   expect(activity({}, 'cancelled')).toBe('Stopped')
   expect(activity({}, 'interrupted')).toBe('Interrupted')
 })

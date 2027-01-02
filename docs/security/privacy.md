@@ -33,7 +33,7 @@ further down also start by themselves: the model catalogue, and what is left of 
 | The check of an MCP package: its name | npm or PyPI, and osv.dev for known malware | You ask for it |
 | **Research my models**: the names of your models | Your SearXNG if you set one, DuckDuckGo, or the search of the CLI whose plan pays; then the pages found, and what they say to that CLI | You press it |
 | Knowledge: pages, research searches, a repository | The sites, GitHub | You press **Learn**, or ask for it in a chat |
-| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. Claude Code, Codex, agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
+| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. Claude Code, Codex, agy and Copilot are also asked while a page shows their plan, at most every ten minutes, before an agent opens on a plan last read longer ago than that, and when one refuses a model for its limit |
 
 **Your voice stays here.** What you say is written down on this computer, and answers are read aloud on it. No sound goes
 to a speech service, and KOLONİ keeps none. The written words are a message like any other: they go to the model

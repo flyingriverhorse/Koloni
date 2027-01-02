@@ -5,7 +5,7 @@ const failed = { failure: null, failure_resets_at: null, error: null }
 
 test('a failure says the one step to take, where one is known', () => {
   expect(nextStep({ ...failed, failure: 'rate_limited', failure_resets_at: '2026-10-20T14:00:00Z' })).toBe(
-    'Wait until it resets, or pick another model.',
+    'Wait until it is back, or pick another model.',
   )
   expect(nextStep({ ...failed, failure: 'rate_limited' })).toBe('Wait a while, or pick another model.')
   expect(nextStep({ ...failed, failure: 'credits_exhausted' })).toBe(

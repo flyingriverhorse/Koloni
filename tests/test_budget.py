@@ -149,7 +149,7 @@ def test_an_approved_plan_starts_its_work_over_the_budget_only_on_the_users_word
     make_client, wait_run, project_dir
 ):
     client, _pid, cid, _run = over(
-        make_client, wait_run, project_dir, [text("PLAN: look", 1, 1), text("done", 1, 1)]
+        make_client, wait_run, project_dir, [text("# PLAN: look", 1, 1), text("done", 1, 1)]
     )
     assert client.patch(f"/api/conversations/{cid}", json={"plan_first": True}).status_code == 200
     planned = client.post(

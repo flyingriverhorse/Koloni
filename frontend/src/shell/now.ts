@@ -2,6 +2,7 @@ import { AT_WORK, titleOf } from '../agents/agentStatus'
 import type { Agent, Board, Hold, Run } from '../api/types'
 import { standingOf } from '../board/waiting'
 import { endedOf } from '../canvas/turns'
+import { leadAtLimit } from '../chat/planLimits'
 import { koloniAbout, waitingOf } from '../chat/waiting'
 import { activeRun, type ConvState, TERMINAL } from '../state/applyEvent'
 import { whatWaits } from './NotificationBell'
@@ -80,6 +81,7 @@ export function nowIn(conv: ConvState | null): Now | null {
   const works = worksIn(conv)
   if (works) return said('run', works)
   if (conv.runs.some(one => !TERMINAL.has(one.status))) return said('off', 'Queued')
+  if (run.status === 'failed' && leadAtLimit(conv, run)) return said('off', 'Stopped at its limit')
   return said(ENDED[run.status] ?? 'off', upper(endedOf(run)))
 }
 

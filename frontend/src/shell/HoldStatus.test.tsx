@@ -27,6 +27,7 @@ const calm: Hold = {
   running: 3,
   stopped: [],
   stopping: 0,
+  awake: false,
 }
 const held: Hold = {
   ...calm,

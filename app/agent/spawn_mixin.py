@@ -54,7 +54,7 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm import not_on_plan
+from app.llm import not_on_plan, plan_fresh
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
     TIERS,
@@ -725,7 +725,10 @@ class SpawnMixin(OpenHereMixin):
             # conversation's where no model of the tier had room - none opens past its
             # provider's limit.
             not_to_be_had = not_to_be_had or past_its_limit(session, provider)
-            model = _in_its_chat(ctx, self.providers.client(provider, model_name))
+        if await plan_fresh.fresh(self.providers.limits, provider):
+            # (its plan's last reading was old: picked by what it says now - once, it is not now)
+            return await self._spawn_one(ctx, call_id, args)
+        model = _in_its_chat(ctx, self.providers.client(provider, model_name))
         if role is None:
             # Seen live: the Orchestrator opened "Coder 2", an agent's name, and found message_agent
             # only after a bare "unknown role".
@@ -988,15 +991,17 @@ class SpawnMixin(OpenHereMixin):
             not_to_be_had = (refused.to_agent if refused else None) or past_its_limit(
                 session, provider
             )
-            model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
-            body += findings_marked.found_before(session, ctx.cid, earlier.name)
+            found = findings_marked.found_before(session, ctx.cid, earlier.name)
+        if await plan_fresh.fresh(self.providers.limits, provider):  # (as `_spawn_one`)
+            return await self._go_on(ctx, call_id, earlier, body, args)
+        model = _in_its_chat(ctx, self.providers.client(provider, model_name))
         child, paid = self._propose(
             ctx,
             call_id,
             role,
-            body,
+            body + found,
             provider,
             model_name,
             model,

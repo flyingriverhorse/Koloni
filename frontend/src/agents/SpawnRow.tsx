@@ -2,7 +2,7 @@ import { Robot } from '@phosphor-icons/react'
 import type { Agent } from '../api/types'
 import { ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
-import { AGENT_STATUS, titleOf } from './agentStatus'
+import { standsAs, titleOf } from './agentStatus'
 
 interface Props {
   agent: Agent
@@ -28,7 +28,7 @@ export function jobLine({ job, task }: { job?: string | null; task?: string | nu
 
 /** One sub-agent in a list: its role, what it was asked to do and how it is going. */
 export function SpawnRow({ agent, onSelect }: Props) {
-  const [label, color] = AGENT_STATUS[agent.status]
+  const [label, color] = standsAs(agent)
   const firstLine = jobLine(agent)
   const on = ranOn(agent.provider_name, agent.model_id, agent.model_from, agent.effort)
   return (

@@ -38,6 +38,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import awake
 from app import backup as backups
 from app import page_key as page_keys
 from app.agent import (
@@ -456,11 +457,14 @@ def create_app(
             if settings.catalogue_refresh and (fresh is None or fresh.value != "0")
             else None
         )
+        keeping = asyncio.create_task(app.state.awake.keep(), name="awake")
         try:
             yield
         finally:
             # (Also when the server is made to quit - a second Ctrl+C: this is cancelled at
             # the yield, and what follows must still run.)
+            keeping.cancel()  # (first: this computer may sleep again)
+            await asyncio.gather(keeping, return_exceptions=True)
             indexing.cancel()
             await asyncio.gather(indexing, return_exceptions=True)
             if refreshing is not None:
@@ -577,6 +581,11 @@ def create_app(
     # another in its place): the page's open streams end on it.
     app.state.closing = asyncio.Event()
     app.state.runner = AgentRunner(settings, factory, app.state.bus, app.state.providers, executors)
+    with factory() as session:
+        kept_awake = session.get(Flag, awake.FLAG)
+    app.state.awake = awake.Awake(
+        app.state.runner.busy, awake.USUAL if kept_awake is None else kept_awake.value != "0"
+    )
     app.state.local_server = LocalServer(
         settings.runtime_root, settings.local_server, settings.nvidia_smi
     )

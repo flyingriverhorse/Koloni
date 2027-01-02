@@ -1,3 +1,4 @@
+import { atLimit } from '../agents/failure'
 import type { Message, Run } from '../api/types'
 import { headsOf } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
@@ -35,7 +36,7 @@ export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: bo
 /** What started an answer nobody wrote to (0.2.0, `Run.woken`), as its small line says it: "Tester reported", "Coder and
  *  Tester reported", "Tester failed", "Coder asked", "GitHub's checks of #12 ended", "“pytest -q” ended" - null for any other turn. It is what the answer read
  *  first (`wokenFrom`), and the others of that kind, by name, in the order they came; `at`: when that came; `failed`: an
- *  agent of them did. */
+ *  agent of them did, not only for its plan's limit. */
 export function wokeBy(
   conv: ConvState,
   run: Run | undefined,
@@ -46,15 +47,17 @@ export function wokeBy(
   if (over) return { who: over, did: 'ended', at, failed: false }
   const names = [...new Set(ids.map(id => nameIn(conv, id)))]
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
-  const failed = asked ? 0 : conv.agents.filter(one => ids.includes(one.id) && one.status === 'failed').length
+  const ended = asked ? [] : conv.agents.filter(one => ids.includes(one.id) && one.status === 'failed')
+  const [failed, red] = [ended.length, ended.some(one => !atLimit(one))]
+  const how = red ? 'failed' : 'stopped at a limit'
   const did = asked
     ? 'asked'
     : failed === 0
       ? 'reported'
       : failed === ids.length
-        ? 'failed'
-        : `reported, ${failed === 1 ? 'one' : failed} failed`
-  return { who: who ?? 'An agent', did, at, failed: failed > 0 }
+        ? how
+        : `reported, ${failed === 1 ? 'one' : failed} ${how}`
+  return { who: who ?? 'An agent', did, at, failed: red }
 }
 
 /**
