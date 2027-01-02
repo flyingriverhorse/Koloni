@@ -1014,8 +1014,8 @@ class AtWorkMixin:
         to answer the same thing twice."""
         sent = [] if ctx.depth or ctx.answering or ctx.discussion else self._unheard.get(ctx.run_id)
         with self._factory() as session:
-            rows = session.execute(
-                select(Message.id, Message.content)
+            found = session.scalars(
+                select(Message)
                 .join(Run, Run.id == Message.run_id)
                 .where(
                     Run.conversation_id == ctx.cid,
@@ -1023,7 +1023,10 @@ class AtWorkMixin:
                     Message.role == "user",
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
-            ).all()
+            )
+            rows = [
+                (one.id, one.content + self._said_how(one, one.id in (sent or ()))) for one in found
+            ]
         told = self._read_first.setdefault(ctx.agent_id, set())
         told.update(self._seen_by.get(ctx.agent_id, ()))  # (what its run began with)
         unread = [(id_, content) for id_, content in rows if id_ not in told]

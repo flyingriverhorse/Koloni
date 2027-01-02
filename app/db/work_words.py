@@ -1,10 +1,19 @@
-"""The user's words sent into an approved plan's work (Send now): told from the work's own message
-in one place, for every reader of whose words a turn holds."""
+"""The user's own words, told in one place for every reader of whose words a turn holds: what of a
+message they typed (`users_word`), and what they sent into an approved plan's work (Send now), told
+from the work's own message."""
 
-from sqlalchemy import ColumnElement, and_, literal_column, select
+from sqlalchemy import ColumnElement, and_, func, literal_column, select
 from sqlalchemy.orm import aliased
 
 from app.db.models import Message, Run
+
+
+def users_word() -> ColumnElement[str]:
+    """What of a message of the user's is their own word - for whoever reads it as leave, an answer,
+    a yes or a wish: what they typed (`Message.typed`; "": nothing), never what KOLONİ or the page
+    wrote around it, nor what stood on the Canvas it was sent from (`Message.from_canvas`). All of
+    one that no page marked. Whose the message is, the reader asks (`Run.by_user`, below)."""
+    return func.coalesce(Message.typed, Message.content)
 
 
 def sent_into_work() -> ColumnElement[bool]:

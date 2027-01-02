@@ -13,7 +13,7 @@ from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
-from app.db.work_words import sent_into_work
+from app.db.work_words import sent_into_work, users_word
 from app.teams.roles import (
     BROWSER,
     LEAD,
@@ -112,7 +112,7 @@ class OpenHereMixin:
         for run, woken, click, place, at, said, typed, pasted in session.execute(
             select(
                 *(Run.id, Run.woken, Run.users_click, RUN_PLACE, Message.created_at),
-                *(Message.content, Message.typed, Message.pasted),
+                *(users_word(), Message.typed, Message.pasted),
             )
             .join(Message, Message.run_id == Run.id)
             .where(here, or_(Run.by_user, sent_into_work()), Message.role == "user")

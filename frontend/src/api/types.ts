@@ -27,6 +27,8 @@ export type VoiceModels = Schemas['VoiceModelsOut']
 export type VoicePart = Schemas['VoicePartOut']
 export type Heard = Schemas['HeardOut']
 /** What goes with a message beside its words. */
+/** A drawn thing sent with a message: which, and where it stands. */
+export type DrawnBox = Schemas['DrawnBox']
 export type SendWith = Partial<Omit<Schemas['MessageIn'], 'content'>>
 export type ToolCall = Schemas['ToolCallOut']
 export type FileChange = Schemas['FileChangeOut']

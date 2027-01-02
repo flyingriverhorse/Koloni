@@ -8,6 +8,7 @@ import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { foundUnder } from './foundUnder'
+import { FromCanvas } from './FromCanvas'
 import { HeapRows } from './HeapRows'
 import { GoOn, ReportsWait } from './GoOn'
 import { KoloniLine } from './KoloniLine'
@@ -612,6 +613,7 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           </span>
         </div>
       )}
+      <FromCanvas drawing={message.from_canvas} />
       {run?.status === 'queued' && (
         <div className="msg-meta">
           <span className="tag tag-accent">Queued</span>

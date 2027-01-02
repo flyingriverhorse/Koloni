@@ -21,6 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => leaveTour())
+  document.querySelector('.drawn-do')?.remove()
   tabLeft(null)
   useApp.setState({ selectedNodeId: null })
   vi.restoreAllMocks()
@@ -129,6 +130,14 @@ const ways: [string, () => void, boolean?][] = [
   ['an agent is looked at', () => useApp.setState({ selectedNodeId: 'agent:a' })],
   ['they moved the view since they asked', () => viewMoved(useApp.getState().conv)],
   ['they write', () => {}],
+  [
+    'the line of "Do this" has the keys, empty',
+    () => {
+      const form = document.body.appendChild(document.createElement('form'))
+      form.className = 'drawn-do'
+      form.appendChild(document.createElement('input')).focus()
+    },
+  ],
   ['words are marked', () => void vi.spyOn(window, 'getSelection').mockReturnValue('marked' as unknown as Selection)],
 ]
 test.each(ways)(
