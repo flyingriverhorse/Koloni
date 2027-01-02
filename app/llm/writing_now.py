@@ -69,7 +69,8 @@ class WritingNow:
     """One run's. `tell`: the run's `on_item`, told only what is new."""
 
     def __init__(self, tell: Tell) -> None:
-        self._tell, self._said = tell, None
+        self._tell = tell
+        self._said: dict | None = None
         self._tool, self._head, self._cut, self._lines = "", "", "", 0
         self._names: dict[str, str] = {}
 
