@@ -180,6 +180,8 @@ plan you approved.
 - **When an agent ends, its report wakes a new answer.** The chat says "Coder reported" over it. Reports
   that come together wake one answer. If you write first, your message goes first and reads the report. The
   [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.
+- **Your Put it in starts one too**, where steps of the Orchestrator's list wait for that work
+  ([how](workspace.md#goes-on-after-your-yes)).
 - **A woken answer does what can be undone**: take the work in (unless you said you want to look first), send the agent
   on, open the next one, run the tests, and tell you what came back.
 - **A woken answer is not your word.** It cannot keep a preference or raise the permission level, and in a

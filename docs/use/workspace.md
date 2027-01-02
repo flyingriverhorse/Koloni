@@ -239,6 +239,25 @@ you want to look first or that the work should not go in yet. Two things differ:
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 
+### The work goes on after your yes { #goes-on-after-your-yes }
+
+The Orchestrator takes finished work in and goes on with its next steps by itself. So a card mostly stands at the end of
+the work. In the middle it comes only where the work needs you, such as when you said you want to look first. Then the
+card says it: "Needs your yes. Then the remaining 3 steps go on."
+
+Press **Put it in** and the Orchestrator goes on by itself. You need not write. The chat says "You put Coder's work in"
+over its answer. Where several cards wait, it starts once, after you put in the last one.
+
+Nothing starts by itself where:
+
+- no step is left, or the Orchestrator showed no list of steps,
+- you stopped the work, or threw another card of it away,
+- you pressed **Open pull request**: that work is not in your folder yet,
+- the chat is archived, or **Stop everything** holds,
+- the token limit, the month's budget or the model's plan is used up. The chat says which.
+
+Write "go on" to go on then. Your press is a yes to this work alone: it allows no push.
+
 ### When Put it in waits { #when-merge-waits }
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
