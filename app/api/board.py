@@ -160,9 +160,7 @@ def board_of(
                 select(Question.agent_id, func.count(Question.id))
                 .where(Question.agent_id.in_(asking), Question.status == "pending", *also)
                 .group_by(Question.agent_id)
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         for also in ((), (Question.leave.is_(False),))
     )
@@ -177,9 +175,7 @@ def board_of(
                 ToolCall.agent_id.in_([agent.id for agent, _cid in at_work]),
             )
             .group_by(ToolCall.agent_id)
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     # The agents a tool runs for now: their quiet is measured against a longer time.
     in_tool = set(
@@ -204,9 +200,7 @@ def board_of(
                 func.json_array_length(Merge.files) > 0,
             )
             .group_by(Run.conversation_id)
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     # Each conversation's last turn: the one sent last (a message sent again after a restart
     # is the newest), else put on record last. A message taken back before its turn started

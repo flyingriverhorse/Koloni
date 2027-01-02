@@ -227,7 +227,7 @@ def branch_held(
                     Merge.kept_in.is_not(None),
                 )
                 .order_by(Merge.created_at.desc())
-            ).tuples()
+            )
             if waiting_branch(one) is None
         ),
         None,

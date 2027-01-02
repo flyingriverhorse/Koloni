@@ -169,7 +169,7 @@ def storage(request: Request, session: Session = Depends(get_session)):
             )
             for merge, _in, chat, title, name, role, at in kept
         ],
-        kept_mb=_megabytes([Path(folder) for _merge, folder, *_ in kept]),
+        kept_mb=_megabytes([Path(folder) for _merge, folder, *_ in kept if folder is not None]),
         old_backups=old_backups.shown(db),
     )
 

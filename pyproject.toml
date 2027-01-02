@@ -12,11 +12,11 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
   "fastapi>=0.141,<0.142",
   "pydantic>=2.13,<3",
-  "uvicorn[standard]>=0.53,<0.54",
+  "uvicorn[standard]>=0.53,<0.55",
   "httpx>=0.28,<0.29",
   "httpx2>=2,<3",
   "starlette>=1.6,<2",
-  "sqlalchemy>=2.0,<2.1",
+  "sqlalchemy>=2.0,<2.2",
   "alembic>=1.16,<2",
   # A PDF's text, for one attached to a chat (slice 85b): BSD-3-Clause, pinned.
   "pypdf==7.4.2",
@@ -40,7 +40,7 @@ koloni = "app.main:run"
 
 [project.optional-dependencies]
 dev = [
-  "anyio>=4,<4.15",
+  "anyio>=4,<4.17",
   "pytest>=9.1,<10",
   "pytest-xdist>=3.6,<4",
   "ruff>=0.16,<0.17",
