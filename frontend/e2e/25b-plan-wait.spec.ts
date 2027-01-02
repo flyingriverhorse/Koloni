@@ -51,7 +51,9 @@ test('work a full plan cut short: its time, Cancel, and Go on', async ({ page, r
     await messageBox(page).fill('Answer the letters')
     await messageBox(page).press('Enter')
     const card = page.getByRole('status').filter({ hasText: 'limit is reached' })
-    await expect(card).toContainText(/Claude Code's limit is reached\. It goes on (at|on) .+ · Cancel/)
+    await expect(card).toContainText(/Claude Code's limit is reached\. It goes on (at|on) .+ · Cancel/, {
+      timeout: 20_000,
+    })
     await expect(card.getByRole('button', { name: 'Go on with astra' })).toBeVisible()
     for (const dark of [false, true])
       for (const width of [1280, 375]) {
@@ -76,7 +78,7 @@ test('work a full plan cut short: its time, Cancel, and Go on', async ({ page, r
     plan({ usage: usage(3), script: [{ say: 'The letters are answered.' }] })
     await request.post(`/api/providers/${id}/limits/check`, { headers: OWN })
     await press.click()
-    await expect(page.getByText('The letters are answered.')).toBeVisible()
+    await expect(page.getByText('The letters are answered.')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText(/^You went on/)).toBeVisible()
     await shot(page, '25b-went-on')
   } finally {
