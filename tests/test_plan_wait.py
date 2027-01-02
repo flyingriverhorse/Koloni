@@ -10,16 +10,18 @@ import pytest
 
 import app.llm.limits
 from app.agent import plan_wait
+from app.agent.ctx import Ctx
 from app.db.models import Message, Run, now
 from app.llm.model_client import ModelUnavailable
 from app.told import orchestrator as told
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_claude_native import start
 from tests.test_limits import REJECTED, native_claude  # noqa: F401
 from tests.test_limits_scenarios import told_by_codex
 from tests.test_outlive_scenarios import until_true
+from tests.test_plan_take_in import approve
 from tests.test_provider_limits_picks import reading
 from tests.test_spawn import begin, call, step
 from tests.test_take_in_scenarios import ready
@@ -174,6 +176,30 @@ def test_still_full_for_more_than_a_day_it_waits_no_more(plan, monkeypatch):
     assert (one.wait(), one.runs()) == (None, [("failed", False)])
 
 
+def test_one_that_still_gives_the_old_time_is_tried(plan, monkeypatch):
+    # (as Claude Code does for half a minute after a reset: full, until a time that is past)
+    one = plan([*WORKED, text("all written")])
+    one.hours = -0.01
+    one.look(2.2, monkeypatch)
+    settled(one.client, one.cid)
+    assert one.runs() == [("failed", False), ("completed", True)]
+
+
+def test_approved_work_goes_on_with_its_list_and_no_new_plan(plan, monkeypatch):
+    steps = [text("1. Read the letters\n2. Write the answers"), *WORKED, text("all written")]
+    one = plan(steps, plan_first=True)
+    work = approve(one.client, one.run_id)
+    until_true(lambda: one.wait() is not None, 10)
+    assert one.wait()["run_id"] == work
+    one.used = 3
+    one.look(2.2, monkeypatch)
+    snap = settled(one.client, one.cid)
+    assert [run["status"] for run in snap["runs"]] == ["completed", "failed", "completed"]
+    last = snap["runs"][-1]
+    assert (last["woken_by"], last["plan_turn"], last["plan"]) == (work, False, None)
+    assert "Write the answers" in str(one.model.calls[-1][0])
+
+
 def test_credits_are_no_room(plan, monkeypatch):
     one = plan(WORKED)
     one.hours, one.credits = 4.0, True
@@ -322,6 +348,16 @@ def test_a_press_gives_no_leave(plan):
     with one.client.app.state.session_factory() as session:
         woken = session.get_one(Run, one.snap()["runs"][1]["id"])
         assert (woken.by_user, woken.users_click, woken.woken) == (False, False, True)
+        lead = Ctx(
+            run_id=woken.id,
+            cid=one.cid,
+            root=".",
+            agent_id="x",
+            role="Orchestrator",
+            tools=(),
+            depth=0,
+        )
+        assert one.client.app.state.runner._push_turn(session, lead) != woken.id
 
 
 def test_another_failure_waits_for_nothing(plan):
@@ -392,7 +428,7 @@ def test_it_is_looked_at_again_and_again(client, monkeypatch):
 
     async def watch():
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(runner.watch_plans(), 0.3)
+            await asyncio.wait_for(runner.watch_plans(), scaled(0.3))
 
     monkeypatch.setattr(plan_wait, "LOOK_SECONDS", 0.01)
     monkeypatch.setattr(runner, "look_at_waits", look)
