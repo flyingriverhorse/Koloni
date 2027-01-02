@@ -31,6 +31,7 @@ from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.memory import one_line, preference_words
+from app.shell.commands import _TOKENS
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_chosen, judge_pick, would_run
 
@@ -76,6 +77,13 @@ def job_of(ctx: Ctx) -> str:
     data in its own copy was refused, "the user asked for a site, not security probes")."""
     job = masked(raw.hidden(ctx.task or "")) if ctx.depth else ""
     return job if len(job) <= JOB_CHARS else f"{job[:JOB_CHARS]} …cut"
+
+
+def script_of(text: str) -> str:
+    """A script's text as the judge reads it, its secrets masked: those KOLONİ knows, and a token by
+    its own shape - none by the name it is given to, as `masked` does: `password=$(rm x)` is code.
+    shortcut: a token across the text's cut shows its first half; mask before the cut if met."""
+    return _TOKENS.sub(raw.HIDDEN, raw.hidden(text))
 
 
 # What a push that went says of the files named like secrets it sent (`_upstream_said`).

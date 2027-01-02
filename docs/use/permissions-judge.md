@@ -48,7 +48,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   same way; a picture or a document it opens is not.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
-what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
+what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first, and a token of a known shape (`ghp_…`) in a script.
 
 ## What it finds risky { #what-it-finds-risky }
 

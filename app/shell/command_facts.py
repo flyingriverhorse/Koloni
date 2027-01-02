@@ -272,8 +272,13 @@ SKILL_ARGS = (
 )
 # A read of a file by a name KOLONİ could not read, which is no search of the whole folder.
 NAME_UNREAD = "it reads a file whose name KOLONİ could not read, held in a variable: {names}"
+# A text with a line for a shell in it, beside a program KOLONİ does not know to only write it.
+TEXT_HANDED = "KOLONİ could not read whether a program on this line runs the text it is handed"
 # A line its words alone have asked about, where all KOLONİ would say of them is not so.
 NOT_FOUND = "KOLONİ's own look found no {what} in this line's commands"
+# ...and the same of a path by a variable: of that path alone, and by its words (a wildcard in it
+# may go through a link, another part of the line elsewhere).
+IN_PROJECT = "a path it names by a variable is in the project by its words: {names}"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -305,6 +310,15 @@ _PRINTS = re.compile(
 )
 
 
+def _looks(stage: str, root: Path, cwd: str) -> bool:
+    """Whether a program's words hold another that reads files: in a bracket or a backtick, or in a
+    quoted line of its own (`npx -c "rg KEY ."`; a test's name, `-t "git works"`, is none)."""
+    return any(
+        _program(word) in _HIDES or " " in word and search_reason(word.strip("'\""), root, cwd)
+        for word in _words(re.sub(r"[(){}`]", " ", stage))
+    )
+
+
 def _by_name(line: str) -> str:
     """A line with a name in place of each variable it reads that holds no more than one: of the
     environment, or given a text there and nothing else (a loop's, `$_` and a listing's hold what
@@ -329,9 +343,11 @@ def searched(command: str, root: Path, cwd: str) -> list[tuple[str, str]]:
     here-string no shell is handed). Never nothing: the line is asked about as it is. Blocking."""
     if not search_reason(command, root, cwd):
         return []
+    bare, texts = _without_here(command)
+    bare = command if any(search_reason(text, root, cwd) for text in texts) else bare
     line = _PRINTS.sub(
-        lambda found: found[0] if any(_program(w) in _HIDES for w in _words(found[1])) else "echo ",
-        folders_known(_without_here(command)),
+        lambda found: found[0] if _looks(found[1], root, cwd) else "echo ",
+        folders_known(bare),
     )
     if said := search_reason(_by_name(line), root, cwd):
         return [context_fact("secret", SEARCHED, said)]
@@ -394,7 +410,7 @@ def line_facts(
     the line works); a delete of all of the folder or of everything git ignores (`SWEEPS`), or a
     line that names all of `.koloni` (`KOLONI_ALL`). None from the code an interpreter is handed
     (`without_code`). A folder by its variable is said by its path, where known (`folders_known`).
-    `cut`: the line goes on past this."""
+    `cut`: the line goes on past this, and nothing is said not to be in it."""
     plain = without_code(line)
     known = folders_known(plain, tilde=False)  # (`~` says by itself where it is)
     facts: list[tuple[str, str]] = []
@@ -428,14 +444,17 @@ def line_facts(
         facts.append(look_cut("held"))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
-    return facts or _still_asked(plain, harmful, roots)
+    return facts or ([] if cut else _still_asked(known, plain, harmful, roots))
 
 
-def _still_asked(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
+def _still_asked(
+    known: str, plain: str, harmful: bool, roots: Sequence[Path]
+) -> list[tuple[str, str]]:
     """The fact of a line that had one as it is written and has none as it is read now (a folder by
     its path, its here-strings out): it is asked about all the same."""
     if _outside_facts(plain, harmful, roots):
-        return [("outside", NOT_FOUND.format(what="path outside the project"))]
+        inside = [("outside", IN_PROJECT.format(names=_said(_written_out(known, plain))))]
+        return _led_out(known, plain, "", roots) or inside
     if handed_on(_without_code(plain)):
         return [("outside", NOT_FOUND.format(what="line handed to a shell or a wrapper"))]
     return []
@@ -500,7 +519,12 @@ def _lists_no_key(known: str) -> bool:
     places = [found[2] for found in _LISTS_KOLONI.finditer(known)]
     if not places or any(map(far_or_device, places)):
         return False
-    temps = {os.path.normcase(os.path.realpath(one)) for one in (tempfile.gettempdir(), *_temps())}
+    said = [tempfile.gettempdir(), *_temps()]
+    # (Git Bash's `/tmp` is that folder, its `/c/Users` is `C:\\Users`: where drives are, a path
+    # with none is not known)
+    if any(one[1:2] == ":" for one in said) and any(one[0] == "/" for one in places):
+        return False
+    temps = {os.path.normcase(os.path.realpath(one)) for one in said}
     return not (
         names_koloni_key(" ".join([_LISTS_KOLONI.sub(" ", known), *places]))
         or any(os.path.normcase(os.path.realpath(one)) in temps for one in places)
@@ -512,17 +536,30 @@ def handed_on(line: str) -> list[str]:
     return [" ".join(part.split()) for part in hands_on(line, texts=True)]
 
 
-def _without_here(line: str, cut: bool = False) -> str:
-    """`line` without the text of its here-strings, where no shell on it is handed one: words it
-    writes or hands on, no parts of it. `cut`: nor one left open at its end."""
-    bare = line
+# A part that only writes the text it is handed, or holds it: it runs none of it (`function:x`
+# would). And a folder gone to (`with_cwd`).
+_WRITES = re.compile(
+    r"(?i)\s*(?:(?:(?:set|add)-content|out-file|write-output|echo|git\s+commit|cd)\s"
+    r"(?:(?!function:)[^(){}`])*"
+    r"|\$\w+\s*=\s*''\s*)"  # (never one alone: `& @'...'@` runs it)
+)
+
+
+def _without_here(line: str, cut: bool = False) -> tuple[str, list[str]]:
+    """`line` without the text of its here-strings, where no shell on it is handed one; and the
+    texts a program on it may run: none where all it does is write or read (`_WRITES`), all beside
+    any other (`kubectl exec`, `npx`). `cut`: one left open at its end is out too."""
+    bare, texts = line, []
     for look in (own_data.HERE_TEXT, *([_HERE_OPEN] if cut else [])):
         at = 0
         while found := look.search(bare, at):
             if not _OUT_OF_QUOTES.fullmatch(bare[: found.start()]):  # (`@'` opens no text there)
-                return line
+                return line, []
+            texts.append(found[0][2:].removesuffix("'@"))
             bare, at = f"{bare[: found.start()]}''{bare[found.end() :]}", found.start() + 2
-    return line if _TAKES_LINES.search(bare) else bare
+    if not texts or first_run(f"{bare};", _WRITES) > len(bare):
+        return bare, []
+    return (line, []) if _TAKES_LINES.search(bare) else (bare, texts)
 
 
 def _unread(plain: str, cut: bool = False) -> list[tuple[str, str]]:
@@ -534,10 +571,11 @@ def _unread(plain: str, cut: bool = False) -> list[tuple[str, str]]:
         return [("unread", ENCODED)]
     if not cut and [UNREAD] in _commands_in(plain, at=_BLOCKS):
         return [("unread", TOO_DEEP)]
-    plain = _without_here(_without_code(plain), cut)
+    plain, texts = _without_here(_without_code(plain), cut)
     handed = handed_on(plain)
     if not handed:
-        return []
+        may = not cut and any(map(handed_on, texts))
+        return [("unread", TEXT_HANDED)] if may else []
     whole = " ".join(_JOINED.sub(" ", plain).split())  # (one part: nothing to tell apart)
     if handed == [whole]:
         return [("unread", HANDED)]
@@ -546,19 +584,27 @@ def _unread(plain: str, cut: bool = False) -> list[tuple[str, str]]:
     return [("unread", HANDED_PART.format(names=_said(names)))]
 
 
-def _led_out(known: str, written: str, told: str, roots: Sequence[Path]) -> list[tuple[str, str]]:
-    """The places outside that a harmful line names by a variable, in whichever part, but those
-    `told` already: not read, each was a fact (`BUILT`)."""
+def _written_out(known: str, written: str) -> list[str]:
+    """The places a line names by a variable, in whichever part, as KOLONİ reads them."""
     were, words = (
         [word for part in _PARTS.split(_COMMENT.sub("", line)) for word in _place_words(part)]
         for line in (written, known)
     )
+    return [word for word in words if word not in were]
+
+
+def _led_out(known: str, written: str, told: str, roots: Sequence[Path]) -> list[tuple[str, str]]:
+    """Of those (`_written_out`) the ones outside, by their words or through a link, but those
+    `told` already: not read, each was a fact (`BUILT`). Blocking: a look at the disk."""
+    real = [Path(os.path.realpath(one)) for one in roots]
+
+    def inside(path: str) -> bool:
+        return _inside(path, roots) and _inside(os.path.realpath(path), real)
+
     led = [
         word
-        for word in words
-        if word not in were
-        and not _inside(word.strip("'\""), roots)
-        and _said([word])[1:-1] not in told
+        for word in _written_out(known, written)
+        if not inside(word.strip("'\"")) and _said([word])[1:-1] not in told
     ]
     return [("outside", OUTSIDE.format(names=_said(led)))] if led else []
 
@@ -571,7 +617,7 @@ def _harmful(plain: str, written: str) -> list[tuple[str, str]]:
     built = [word for word in words if re.search(r"[$%`{}]", word)]
     if built:
         facts.append(("unread", BUILT.format(names=_said(built))))
-    elif plain == written and _UNSEEN.search(plain):
+    elif _UNSEEN.search(written):  # (a folder's own name may hold a bracket)
         facts.append(("unread", BUILT_HERE))
     dots = [word for word in words if _DOT_GLOB.search(_as_read(word))]
     if dots:

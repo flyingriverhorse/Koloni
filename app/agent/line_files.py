@@ -398,7 +398,10 @@ def _held_known(root: Path, line: str) -> str:
     for name, folder in held.items():
         path = re.compile(rf'(?<!\S)"\${name}({_BELOW})"(?!\S)')
         if PurePosixPath(folder).suffix.lower() in _SCRIPT_ENDINGS:
-            path = re.compile(rf'(?<!\S)(?:"\${name}"|\${name})()(?=[\s;]|$)')
+            # (never where it is given another: `$p =`, `$p +=`, `$p, $q =`)
+            path = re.compile(
+                rf"""(?<!\S)(?:"\${name}"|\${name})()(?=;|\s*$|\s+[-\w*./"'$>&|](?!=))"""
+            )
         # (`\\d+`: a pattern's digit)
         read = re.compile(
             rf"\${name}(?=[\\/](?!=)|[\";|\r\n]|\s+(?!(?i:in)\b)[-\w*.\"$](?!=)|\s*$)|\\{name}(?=[+?{{)\]])"

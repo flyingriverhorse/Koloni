@@ -8,12 +8,17 @@ shows; what stops a line, or has it asked about, reads it as it is written too."
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
+from app import judge
 from app.agent.line_files import _line_files
+from app.agent.risk_judge_mixin import RiskJudgeMixin, _asked, _Seen
 from app.judge import risk_judge
+from app.shell import own_data
 from app.shell.command_facts import (
+    BUILT_HERE,
     KEY_NAMED,
     MOST_READ,
     TOO_DEEP,
@@ -162,15 +167,87 @@ def test_a_folder_a_delete_is_handed_by_a_variable_is_said_to_be_outside(monkeyp
 
 
 def test_a_line_asked_about_as_it_is_written_is_asked_about_still(monkeypatch, tmp_path):
-    """A place in the project by a variable, text in a here-string: nothing to say of them, and
-    the judge reads them as before."""
+    """A place in the project by a variable, text in a here-string it only writes: what is so of
+    them is told, and the judge reads them as before."""
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     line = 'cat "$env:LOCALAPPDATA/a.txt"'
     ((kind, sentence),) = line_facts(line, [tmp_path])
-    assert kind == "outside" and "no path outside the project" in sentence
-    text_only = "Set-Content a.txt @'\nbash -c x\n'@"
-    ((kind, sentence),) = line_facts(text_only, [tmp_path])
-    assert kind == "outside" and "no line handed to a shell" in sentence
+    assert kind == "outside" and "is in the project by its words" in sentence
+    for head in ("Set-Content a.txt ", "cd sub; Add-Content a.txt ", "git commit -m ", "$b = "):
+        ((kind, sentence),) = line_facts(f"{head}@'\nbash -c x\n'@", [tmp_path])
+        assert kind == "outside" and "no line handed to a shell" in sentence, head
+
+
+NOTHING = "KOLONİ's own look found no"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "kubectl exec p -- {}",
+        "docker run x {}",
+        "npx foo {}",
+        "& {}",
+        "$s = {}; & $s",
+        "Set-Content a.ps1 {}; ./a.ps1",
+        "git -c core.pager={} log",
+    ],
+)
+def test_a_text_a_program_may_run_is_never_told_to_hold_nothing(project, line):
+    (project / ".env").write_text("KEY=1\n", encoding="utf-8")
+    shell, search = (line.format(f"@'\n{one}\n'@") for one in ("bash -c x", "grep -r KEY ."))
+    assert "could not read wh" in told(shell, project) and NOTHING not in told(shell, project)
+    ((kind, _sentence),) = searched(search, project, ".")
+    assert kind == "secret"
+
+
+def test_nothing_is_said_not_to_be_in_a_line_read_to_its_cut(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    for line in (
+        "Set-Content a.txt @'\nbash -c x\n" + "y" * 3990 + "\n'@; bash -c 'rm -rf ~'",
+        'cat "$env:LOCALAPPDATA/a.txt" ' + "y" * 3990 + "; rm -rf /etc",
+    ):
+        assert len(line) > MOST_READ and not line_facts(line[:MOST_READ], [tmp_path], cut=True)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A user's folder with the project in it, and a link there that leads out of the project."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path))
+    (tmp_path / "proj").mkdir()
+    (tmp_path / "other" / "sub").mkdir(parents=True)
+    link(tmp_path / "proj" / "link", tmp_path / "other")
+    return tmp_path
+
+
+def test_a_link_out_of_the_project_is_told_by_a_variable_as_by_its_path(home):
+    root, line = home / "proj", 'rm -rf "{}/proj/link/sub"'
+    by_name, by_path = line.format("$HOME"), line.format(home)
+    assert "a path outside the project" in told(by_name, root)
+    leads = [
+        RiskJudgeMixin._risk_links(SimpleNamespace(root=None), one, ".", root, True)[1]
+        for one in (by_name, by_path)
+    ]
+    assert all("leads out of the project" in one for one in leads)
+
+
+def test_what_is_in_the_project_is_said_of_the_path_by_a_variable_alone(home):
+    """Another part may read elsewhere, and a wildcard go through a link."""
+    for line in ('Remove-Item "$HOME/proj/a"; cat ../x', 'rm -rf "$HOME/proj/li*/sub"'):
+        said_of_it = told(line, home / "proj")
+        assert "in the project by its words" in said_of_it and NOTHING not in said_of_it, line
+
+
+def test_a_plain_read_outside_by_a_variable_is_told_to_be_outside(places, tmp_path):
+    name = "$env:TEMP" if "TEMP" in places else "$TMPDIR"  # (Linux's is no private place)
+    assert "a path outside the project" in told(f'cat "{name}/a.txt"', tmp_path)
+
+
+def test_a_place_worked_out_beside_a_known_one_is_told_as_unread(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEMP", str(tmp_path / "t (x86)"))
+    assert BUILT_HERE in told('Remove-Item "$env:TEMP/x"; Remove-Item (gi y)', tmp_path)
+    assert BUILT_HERE not in told('Remove-Item "$env:TEMP/x"', tmp_path)  # (its name's bracket)
 
 
 # --- the script a variable holds -----------------------------------------------------------------
@@ -221,6 +298,10 @@ def test_the_script_a_line_runs_by_a_variable_is_found(temp, tmp_path, line, nam
         PORT.replace("$s = Get-", "iex $x; $s = Get-"),
         PORT.replace('"$env:TEMP/sec', '"$env:SHOP/sec'),
         PORT.replace("-Path $p", "-Path $q"),
+        '$p = "$env:TEMP/deneme/rep.ps1"; cat a.txt; $p = "$env:TEMP/x.ps1"; & $p',
+        '$p = "$env:TEMP/deneme/rep.ps1"; ls; $p = $args[0]; & $p',
+        '$p = "$env:TEMP/deneme/rep.ps1"; ls; $p += ".bak"; & $p',
+        '$p = "$env:TEMP/deneme/rep.ps1"; ls; $p ,$q = "x.ps1", 1; & $p',
     ],
 )
 def test_but_not_where_the_variable_may_hold_another(temp, tmp_path, line):
@@ -287,7 +368,9 @@ def test_a_file_by_an_unread_name_is_no_search_of_the_folder(project, monkeypatc
     assert ".env" in sentence  # (a file of the user's it may be)
 
 
-@pytest.mark.parametrize("line", [REP, 'Get-Content "$env:TEMP/a.txt"'])
+@pytest.mark.parametrize(
+    "line", [REP, 'Get-Content "$env:TEMP/a.txt"', "npx vitest -t 'git works' 2>&1 | sls FAIL"]
+)
 def test_nor_is_one_by_a_known_name_or_a_programs_words(project, temp, line):
     (project / ".env").write_text("KEY=1\n", encoding="utf-8")
     assert search_reason(line, project)
@@ -306,6 +389,10 @@ def test_nor_is_one_by_a_known_name_or_a_programs_words(project, temp, line):
         '$p = "a"; $p = "*"; Get-Content $p',
         "rg KEY $d",
         "@'\ngrep -r KEY .\n'@ | bash",
+        "npm test $(rg KEY .) | sls KEY",
+        "npm test (sls -r KEY .) | sls KEY",
+        "npm test `rg KEY .` | sls KEY",
+        'npx -c "rg KEY ." | sls KEY',
     ],
 )
 def test_a_search_is_told_with_the_users_file_before_koloni_s_own(project, line):
@@ -334,6 +421,32 @@ def test_a_listing_of_names_where_no_key_is_names_none(monkeypatch, tmp_path):
         'Get-ChildItem "$env:SHOP/koloni*" -Name',
     ):
         assert KEY_NAMED in told(still), still
+
+
+@pytest.mark.parametrize("folder", ["/tmp", "/c/Users/deniz/AppData/Local/Temp", "/C/x"])
+def test_git_bash_s_names_of_the_temporary_folder_name_a_key_still(monkeypatch, folder):
+    """Where the temporary folder is on a drive, a path with none may be it."""
+    monkeypatch.setenv("TEMP", PLACES["windows"]["TEMP"])
+    assert KEY_NAMED in told(f"ls {folder}/koloni*")
+
+
+def test_a_part_is_read_once_for_all_its_words(monkeypatch, tmp_path):
+    """(Once a word took 18 s on a line of 4 KB.)"""
+    looks = []
+    monkeypatch.setattr(own_data, "_WHOLE", SimpleNamespace(search=looks.append))
+    own_data.holders("ls /a/ " * 9 + "koloni*", tmp_path, tmp_path / "kx")
+    assert len(looks) == 1
+
+
+def test_a_token_in_a_script_is_masked_by_its_shape_and_its_code_is_not(tmp_path):
+    token = "ghp_" + "madeup1" * 6
+    script = f"curl -H {token}\npassword=$(rm -rf build)\n"
+    shown = risk_judge.Shown("t/x.sh", script, 0, False, False)
+    said_of = {head: [] for head in judge.HEADS}
+    for program, files in ((shown[:3], []), (None, [shown, shown])):
+        seen = _Seen(tmp_path, ".", None, program, "", [])
+        asked = _asked(said_of, "bash t/x.sh", 99, ".", "Orchestrator", seen, [], files)
+        assert token not in asked and "password=$(rm -rf build)" in asked
 
 
 def test_a_sign_of_a_here_string_in_a_quote_or_a_comment_hides_nothing():

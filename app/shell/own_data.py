@@ -626,10 +626,10 @@ def holders(
             lost.append(True)
         # (a lone `\` is sh's escape of a `;` - `find . -exec cat {} \;` - far more often than
         # cmd's top of the drive)
-        if spelt in ("", "\\") or landed is None or not _WHOLE.search(part):
+        if spelt in ("", "\\") or landed is None:
             continue
-        if part not in taken_of:
-            taken_of[part] = taken.taken(_WORD.findall(part))
+        if part not in taken_of:  # (once a part: each word anew took 18 s on a line of 4 KB)
+            taken_of[part] = taken.taken(_WORD.findall(part)) if _WHOLE.search(part) else []
         if word in taken_of[part] and (named(landed) or named(_really(landed, really))):
             found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))

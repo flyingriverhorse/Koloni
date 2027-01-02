@@ -25,7 +25,7 @@ from app.agent import made_here
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import by_now, job_of, unshown_of, with_secrets
+from app.agent.judge_mixin import by_now, job_of, script_of, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.agent.line_files import (
     _agents,
@@ -339,8 +339,8 @@ def _asked(
             **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
         },
         seen.earlier,
-        (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
-        files=[one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files],
+        (raw.hidden(program[0]), script_of(program[1]), program[2]) if program else None,
+        files=[one._replace(path=raw.hidden(one.path), text=script_of(one.text)) for one in files],
         first=first,
     )
 
@@ -1167,7 +1167,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if tree is not None and not (tree.said and tree.follow):
             return tree.said, "", tree.digest
         here = (cwd or ".") if known else "."
-        led = link_reads.leads_away(command, root, here, project)
+        led = link_reads.leads_away(command_facts.folders_known(command), root, here, project)
         return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
