@@ -1,0 +1,349 @@
+import { type Edge, MarkerType, type Node, type NodeChange } from '@xyflow/react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { api, errorText } from '../api/client'
+import type { CanvasDrawn, CanvasThing } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
+import {
+  DRAWN,
+  type Point,
+  across,
+  arrange,
+  firstWords,
+  groupAt,
+  isArrow,
+  isDrawn,
+  isGroupOf,
+  laidNow,
+  sidesOf,
+} from './drawn'
+import type { DrawnData } from './DrawnNodes'
+import type { Rect, Size } from './viewport'
+
+/** What of the Canvas is shown: the work and the drawings, or one of them. */
+export type Shown = 'both' | 'work' | 'drawings'
+
+const NOTHING: CanvasDrawn = { seq: 0, things: [], undo: false, redo: false }
+/** About a note's size, until it is measured. */
+const ABOUT: Size = { width: 240, height: 88 }
+/** Arrow keys move a thing a little each: kept once they rest. */
+const REST_MS = 300
+
+/** What a screen reader calls it. */
+function calledOf(thing: CanvasThing): string {
+  const kind = isGroupOf(thing) ? 'Group' : thing.by === 'user' ? 'Your note' : 'Drawing'
+  return `${kind}: ${firstWords(thing)}`
+}
+const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
+
+const whole = ([x, y]: [number, number]): [number, number] => [Math.round(x), Math.round(y)]
+const same = (a: [number, number], b: [number, number]) => String(whole(a)) === String(whole(b))
+
+interface Patch {
+  put?: (Partial<CanvasThing> & { id: string })[]
+  remove?: string[]
+  laid?: Record<string, number[]>
+}
+
+/** Words being written: of which thing as it was when they were opened, and, once let go of, what they are. */
+interface Draft {
+  thing: CanvasThing
+  said?: string
+  open: boolean
+}
+
+/** The button that adds a note: where the keys go on once a thing is gone. */
+export const ADD = 'drawn-add'
+const toAdd = () => document.querySelector<HTMLElement>(`.${ADD}`)?.focus({ preventScroll: true })
+
+const BAR = 44 // px, from the canvas's top to under Undo and the switch
+/** The part of the canvas something is fitted in: under Undo and the switch, where those are there. */
+export const underBar = (part: Rect): Rect =>
+  document.querySelector('.drawn-bar') ? { ...part, y: part.y + BAR, height: part.height - BAR } : part
+
+/** The corner of the drawings' area; it stands while one writes there, though the work beside it grows. */
+export function useCorner(beside: Point, writing: boolean): Point {
+  const [corner, setCorner] = useState(beside)
+  if (writing || (corner.x === beside.x && corner.y === beside.y)) return corner
+  setCorner(beside)
+  return beside
+}
+
+/**
+ * What the Orchestrator and the user drew on a chat's Canvas (app/canvas.py), and the user's hands on it. Read again when
+ * the chat's state knows of a newer change than is held here; a chat with nothing drawn asks for nothing.
+ * (One chat's: the canvas is made anew for another, App.tsx.) `touched`: the user picked a drawn thing, or writes.
+ */
+export function useDrawn(state: ConvState | null, touched: () => void) {
+  const path = state ? `/conversations/${state.conversation.id}/canvas` : null
+  const [held, setHeld] = useState(NOTHING)
+  const [error, setError] = useState<string | null>(null)
+  const [shown, setShown] = useState<Shown>('both')
+  const [picked, setPicked] = useState<string | null>(null)
+  const [measured, setMeasured] = useState<Record<string, Size>>({})
+  // On their way: what the user drags or moves, by its node's place; what they resize; the words they write, which
+  // nothing that comes meanwhile takes from them.
+  const [moved, setMoved] = useState<{ at: Record<string, Point>; rests: boolean } | null>(null)
+  const [resized, setResized] = useState<{ id: string; size: Size; from: Size } | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const writing = Object.values(drafts).some(draft => draft.open)
+  // (For what moves the view: read when it is about to.)
+  const writes = useRef(false)
+  useEffect(() => void (writes.current = writing))
+
+  const take = (got: CanvasDrawn) => setHeld(was => (got.seq >= was.seq ? got : was))
+  const newest = state?.canvasSeq ?? 0
+  const behind = newest > held.seq
+  useEffect(() => {
+    if (!path || !behind) return
+    const gone = new AbortController()
+    api.get<CanvasDrawn>(path, gone.signal).then(
+      got => {
+        take(got)
+        setError(null)
+      },
+      (err: unknown) => {
+        if (!gone.signal.aborted) setError(errorText(err))
+      },
+    )
+    return () => gone.abort()
+  }, [path, newest, behind])
+
+  /** One change sent; whether it was taken. What is refused is said, and what stands stays. */
+  const sent = async (change: Promise<CanvasDrawn>) => {
+    try {
+      take(await change)
+      setError(null)
+      return true
+    } catch (err) {
+      setError(errorText(err))
+      return false
+    }
+  }
+  const save = (patch: Patch) => sent(api.patch<CanvasDrawn>(path!, patch))
+  const go = (way: 'undo' | 'redo') => void sent(api.post<CanvasDrawn>(`${path}/${way}`))
+
+  // The words being written stand over what is there - the thing itself gone meanwhile too.
+  const stands = (id: string) => held.things.some(one => one.id === id)
+  const worded = (one: CanvasThing): CanvasThing => {
+    const draft = drafts[one.id]
+    return draft ? { ...one, [wordsOf(one)]: draft.said ?? draft.thing[wordsOf(one)] } : one
+  }
+  const gone = Object.values(drafts).flatMap(({ thing }) => (stands(thing.id) ? [] : [thing]))
+  const things = [...held.things, ...gone].map(worded)
+  const sized = (one: CanvasThing): CanvasThing =>
+    one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
+  const places = arrange(things.map(sized), ({ id, size }) =>
+    size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT),
+  )
+  const thingOf = (id: string) => things.find(one => one.id === id)
+
+  /** What was sent of a move is no longer on its way: what was moved on since stays so. */
+  const arrived = (at: Record<string, Point>) =>
+    setMoved(now => {
+      const left = Object.entries(now?.at ?? {}).filter(([id, to]) => to !== at[id])
+      return now && left.length > 0 ? { ...now, at: Object.fromEntries(left) } : null
+    })
+
+  /** What was moved, where it was let go of: in the group it was dropped on, or out of its own. */
+  const putDown = async (drop: NonNullable<typeof moved>) => {
+    const put = Object.entries(drop.at).flatMap(([id, at]) => {
+      const [thing, place, stood] = [thingOf(id), places.get(id), across(things, places, id)]
+      if (!thing || !place || !stood) return []
+      const here = { ...stood, x: stood.x + at.x - place.x, y: stood.y + at.y - place.y }
+      const group = isGroupOf(thing) ? null : (groupAt(things, places, here) ?? null)
+      const box = group && places.get(group)
+      const to: [number, number] = box ? [here.x - box.x, here.y - box.y] : [here.x, here.y]
+      const other = group !== (thing.in ?? null)
+      if (!other && same(to, [place.x, place.y])) return []
+      return [{ id, at: whole(to), ...(other && { in: group }) }]
+    })
+    if (put.length > 0) await save({ put, laid: laidNow(things, places, Object.keys(drop.at)) })
+    arrived(drop.at)
+  }
+  useEffect(() => {
+    if (!moved?.rests) return
+    const rest = window.setTimeout(() => void putDown(moved), REST_MS)
+    return () => window.clearTimeout(rest)
+    // (As things stood when it came to rest: a change that comes within that moment does not start it anew.)
+    // shortcut: a move in the last 300 ms before another chat is opened is not kept; send it on leaving if that is missed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved])
+
+  const keepSize = async (id: string, size: Size) => {
+    const from = resized?.id === id ? resized.from : places.get(id)
+    if (!from || same([size.width, size.height], [from.width, from.height])) return setResized(null)
+    const now = { id, size, from }
+    setResized(now)
+    await save({ put: [{ id, size: whole([size.width, size.height]) }], laid: laidNow(things, places, []) })
+    setResized(was => (was === now ? null : was))
+  }
+
+  const edit = (id: string) => {
+    const thing = thingOf(id)
+    if (!thing || isArrow(thing)) return
+    touched()
+    // (Words that were refused, or are on their way, go on from there.)
+    setDrafts(all => ({ ...all, [id]: { thing, ...all[id], open: true } }))
+  }
+  /** The words of `id` as `next` has them, null: done with; given `was`, only while they are still those. */
+  const redraft = (id: string, next: Draft | null, was?: Draft) =>
+    setDrafts(all => {
+      if (was && all[id] !== was) return all
+      const { [id]: _done, ...others } = all
+      return next ? { ...others, [id]: next } : others
+    })
+  /** Taken off, the rest where it stands: what was in a group too. */
+  const takeOff = (id: string) => {
+    if (moved) arrived({ [id]: moved.at[id] })
+    return save({ remove: [id], laid: laidNow(things, places, []) })
+  }
+  const remove = (id: string) => {
+    toAdd()
+    void takeOff(id)
+  }
+  /** The words written, let go of: kept, or the thing taken off where none are left. Refused, they stay open. */
+  const write = async (id: string, said: string) => {
+    const draft = drafts[id]
+    if (!draft?.open) return
+    const { thing } = draft
+    const key = wordsOf(thing)
+    if (said === thing[key] && stands(id)) return redraft(id, null)
+    if (!said.trim()) {
+      redraft(id, null)
+      if (stands(id)) await takeOff(id)
+      return
+    }
+    const kept = { thing, said, open: false }
+    redraft(id, kept)
+    const taken = await save({ put: [{ id, [key]: said }] })
+    redraft(id, taken ? null : { ...kept, open: true }, kept)
+  }
+
+  /** A note of the user's own, its words open to be written; its node's id. It is kept once it has some. */
+  const add = () => {
+    const id = `note-${Math.random().toString(36).slice(2, 10)}`
+    setShown(was => (was === 'work' ? 'both' : was))
+    setPicked(id)
+    touched()
+    redraft(id, { thing: { id, text: '', by: 'user' }, open: true })
+    return DRAWN + id
+  }
+
+  /** How big a thing is made: a group always, a text only where it was given a size. */
+  const madeBig = (thing: CanvasThing): Size | undefined => {
+    const place = places.get(thing.id)
+    const made = isGroupOf(thing) || !!sized(thing).size
+    return place && made ? { width: place.width, height: place.height } : undefined
+  }
+  const nodeOf = (thing: CanvasThing, corner: Point): Node<DrawnData> => {
+    const { id } = thing
+    const at = moved?.at[id] ?? places.get(id)!
+    const parent = thing.in && places.has(thing.in) ? DRAWN + thing.in : undefined
+    const open = drafts[id]?.open === true
+    const size = madeBig(thing)
+    return {
+      id: DRAWN + id,
+      type: isGroupOf(thing) ? 'drawnGroup' : 'drawnText',
+      position: parent ? { x: at.x, y: at.y } : { x: corner.x + at.x, y: corner.y + at.y },
+      parentId: parent,
+      ...size,
+      // (One being written is on the page at once: what is hidden until it is measured takes no focus.)
+      measured: size ?? measured[id] ?? (open ? ABOUT : undefined),
+      selected: picked === id,
+      ariaLabel: calledOf(thing),
+      data: {
+        thing,
+        open,
+        sized: !!size,
+        edit: () => edit(id),
+        remove: () => remove(id),
+        write: said => void write(id, said),
+        drop: () => redraft(id, null),
+      },
+    }
+  }
+
+  /** The nodes and arrows, in their area from `corner` on. */
+  const from = (corner: Point): { nodes: Node<DrawnData>[]; edges: Edge[] } => {
+    if (shown === 'work') return { nodes: [], edges: [] }
+    const boxes = things.filter(one => places.has(one.id))
+    // (A group before what it holds, as React Flow asks.)
+    const nodes = [...boxes.filter(isGroupOf), ...boxes.filter(one => !isGroupOf(one))].map(one => nodeOf(one, corner))
+    const edges = things.filter(isArrow).flatMap((arrow): Edge[] => {
+      const [source, target] = [arrow.from!, arrow.to!]
+      const ends = [across(things, places, source), across(things, places, target)]
+      if (!ends[0] || !ends[1]) return []
+      const [out, into] = sidesOf(ends[0], ends[1])
+      return [
+        {
+          id: DRAWN + arrow.id,
+          source: DRAWN + source,
+          target: DRAWN + target,
+          sourceHandle: `out-${out}`,
+          targetHandle: `in-${into}`,
+          className: 'drawn-arrow',
+          ariaLabel: `Arrow from ${firstWords(thingOf(source))} to ${firstWords(thingOf(target))}`,
+          // (Over a group: an arrow may go to what is in it.)
+          zIndex: 1,
+          markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: 'var(--tool-team)' },
+        },
+      ]
+    })
+    return { nodes, edges }
+  }
+
+  const grown = (id: string, size: Size, resizing?: boolean) => {
+    if (resizing) setResized(was => ({ id, size, from: was?.id === id ? was.from : places.get(id)! }))
+    else if (resizing === false) void keepSize(id, size)
+    else setMeasured(was => ({ ...was, [id]: size }))
+  }
+  /** What React Flow says of a node, where it is one of these; false: it is not. */
+  const changed = (change: NodeChange, corner: Point): boolean => {
+    if (!('id' in change) || !isDrawn(change.id)) return false
+    const id = change.id.slice(DRAWN.length)
+    if (change.type === 'select') {
+      setPicked(was => (change.selected ? id : was === id ? null : was))
+      if (change.selected) touched()
+    } else if (change.type === 'position' && change.position) {
+      const thing = thingOf(id)
+      const base = thing?.in && places.has(thing.in) ? { x: 0, y: 0 } : corner
+      const at = { x: change.position.x - base.x, y: change.position.y - base.y }
+      setMoved(was => ({ at: { ...was?.at, [id]: at }, rests: !change.dragging }))
+    } else if (change.type === 'dimensions' && change.dimensions) {
+      grown(id, change.dimensions, change.resizing)
+    }
+    return true
+  }
+
+  /** A key on a drawn thing or arrow: Delete takes it off, Enter (once it is picked) or F2 opens its words. Whether it was one. */
+  const key = (event: KeyboardEvent): boolean => {
+    const target = event.target as Element
+    // (In the words themselves every key is theirs.)
+    if (target.closest('.drawn-edit')) return true
+    const on = target.matches('.react-flow__node, .react-flow__edge') && target.getAttribute('data-id')
+    if (!on || !isDrawn(on)) return false
+    const id = on.slice(DRAWN.length)
+    if (event.key === 'Delete' || event.key === 'Backspace') remove(id)
+    else if (event.key === 'F2' || (event.key === 'Enter' && picked === id)) edit(id)
+    else return false
+    event.preventDefault()
+    event.stopPropagation()
+    return true
+  }
+
+  return {
+    writing,
+    writes,
+    shown,
+    show: setShown,
+    /** Something was drawn here once: there is a switch, and an Undo. */
+    used: held.seq > 0,
+    undo: held.undo ? () => go('undo') : null,
+    redo: held.redo ? () => go('redo') : null,
+    error,
+    add,
+    from,
+    changed,
+    key,
+  }
+}

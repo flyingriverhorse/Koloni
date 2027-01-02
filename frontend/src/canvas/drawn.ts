@@ -1,0 +1,156 @@
+import { Position } from '@xyflow/react'
+import type { CanvasThing } from '../api/types'
+import type { GraphNode } from './deriveGraph'
+import { type Layout, NODE_H, NODE_W, farthest } from './layout'
+import { isMap } from './planLayout'
+import type { Rect, Size } from './viewport'
+
+export type Point = Pick<Rect, 'x' | 'y'>
+
+/**
+ * Where what is drawn on the Canvas stands (0.2.6): text and groups as the Orchestrator and the user put them
+ * (app/canvas.py), in an area of their own beside the map of the work, counted from that area's corner - inside a group
+ * from the group's.
+ */
+
+/** Before a drawn thing's id, where it is a node or a line of the canvas: no agent, step or file is called so. */
+export const DRAWN = 'drawn:'
+export const isDrawn = (id: string) => id.startsWith(DRAWN)
+export const isGroupOf = (thing: CanvasThing) => thing.title != null
+export const isArrow = (thing: CanvasThing) => thing.from != null
+
+/** Clear of the work, and of the lines that run beside it. */
+const AREA_GAP = 160
+const GAP = 32
+/** Things with no place of their own stand side by side, and go on in the next row past this. */
+const ROW = 900
+/** Inside a group: its padding, and its title over what it holds. */
+const PAD = 16
+const HEAD = 44
+const LEAST: Size = { width: 240, height: 120 }
+
+const touch = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP
+
+/** The first free place from `at` to the right, and how far down what stood in the way reaches. */
+function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: number } {
+  const here = { ...at, ...size }
+  let low = at.y
+  for (let hit = taken.find(r => touch(here, r)); hit; hit = taken.find(r => touch(here, r))) {
+    here.x = hit.x + hit.width + GAP
+    low = Math.max(low, hit.y + hit.height + GAP)
+  }
+  return { at: here, low }
+}
+
+/** Those that share one corner: first where each was put, then each `near` another right beside it, the rest in rows. */
+function lay(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size, corner: Point): Map<string, Rect> {
+  const placed = new Map<string, Rect>()
+  const put = (thing: CanvasThing, at: Rect) => void placed.set(thing.id, at)
+  for (const thing of things)
+    if (thing.at)
+      // (A group's own edge holds them; the area goes on to every side.)
+      put(thing, {
+        x: Math.max(thing.at[0], corner.x || -Infinity),
+        y: Math.max(thing.at[1], corner.y || -Infinity),
+        ...sizeOf(thing),
+      })
+  let row = corner.y
+  const begun = new Set<string>()
+  const place = (thing: CanvasThing) => {
+    if (placed.has(thing.id) || begun.has(thing.id)) return
+    begun.add(thing.id)
+    const size = sizeOf(thing)
+    const target = things.find(one => one.id === thing.near)
+    if (target) place(target)
+    const beside = target && placed.get(target.id)
+    if (beside)
+      return put(thing, past([...placed.values()], { x: beside.x + beside.width + GAP, y: beside.y }, size).at)
+    let free = past([...placed.values()], { x: corner.x, y: row }, size)
+    while (free.at.x > corner.x && free.at.x + size.width > corner.x + ROW) {
+      row = free.low
+      free = past([...placed.values()], { x: corner.x, y: row }, size)
+    }
+    put(thing, free.at)
+  }
+  things.forEach(place)
+  return placed
+}
+
+/** Where each text and group stands, and how big it is: a group at least as big as what it holds. */
+export function arrange(things: CanvasThing[], sizeOf: (thing: CanvasThing) => Size): Map<string, Rect> {
+  const boxes = things.filter(thing => !isArrow(thing))
+  const groups = new Set(boxes.filter(isGroupOf).map(group => group.id))
+  const inside = new Map<string, Rect>()
+  const big = new Map<string, Size>()
+  for (const group of boxes.filter(isGroupOf)) {
+    const held = lay(
+      boxes.filter(thing => thing.in === group.id),
+      sizeOf,
+      { x: PAD, y: HEAD },
+    )
+    for (const [id, at] of held) inside.set(id, at)
+    const [width, height] = group.size ?? [LEAST.width, LEAST.height]
+    big.set(group.id, {
+      width: Math.max(width, ...[...held.values()].map(r => r.x + r.width + PAD)),
+      height: Math.max(height, ...[...held.values()].map(r => r.y + r.height + PAD)),
+    })
+  }
+  const top = boxes.filter(thing => !groups.has(thing.in ?? ''))
+  return new Map([...lay(top, thing => big.get(thing.id) ?? sizeOf(thing), { x: 0, y: 0 }), ...inside])
+}
+
+/** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top. */
+export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>): Point {
+  const boxes = nodes.flatMap(({ id, parent }) => {
+    const at = parent ? undefined : layout.positions[id]
+    return at ? [{ ...at, ...(layout.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }) }] : []
+  })
+  if (boxes.length === 0) return { x: 0, y: 0 }
+  const lines = isMap(nodes) ? farthest(nodes, layout).x : 0
+  return { x: Math.max(lines, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: Math.min(...boxes.map(b => b.y)) }
+}
+
+/** What a thing is called where it is not seen: its first words, without the signs of Markdown. */
+export const firstWords = (thing: CanvasThing | undefined) =>
+  (thing?.title ?? thing?.text ?? '')
+    .replace(/[|#*`>-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 6)
+    .join(' ')
+
+/** A thing's place counted from the area's corner, whatever it is in. */
+export function across(things: CanvasThing[], places: Map<string, Rect>, id: string): Rect | undefined {
+  const at = places.get(id)
+  const box = places.get(things.find(one => one.id === id)?.in ?? '')
+  return at && box ? { ...at, x: at.x + box.x, y: at.y + box.y } : at
+}
+
+/** The group a thing dropped at `at` (from the area's corner) is in: the one its middle is over. */
+export function groupAt(things: CanvasThing[], places: Map<string, Rect>, at: Rect): string | undefined {
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2]
+  return things.filter(isGroupOf).find(({ id }) => {
+    const box = places.get(id)
+    return box && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+  })?.id
+}
+
+/** The places of those that have none of their own, as they are drawn now: sent with a move, so that only what was moved moves. */
+export const laidNow = (things: CanvasThing[], places: Map<string, Rect>, but: string[]) =>
+  Object.fromEntries(
+    things.flatMap(thing => {
+      const at = places.get(thing.id)
+      return at && !thing.at && !but.includes(thing.id) ? [[thing.id, [Math.round(at.x), Math.round(at.y)]]] : []
+    }),
+  )
+
+/** The sides an arrow leaves and comes in at: those that face each other. */
+export function sidesOf(from: Rect, to: Rect): [Position, Position] {
+  const dx = to.x + to.width / 2 - from.x - from.width / 2
+  const dy = to.y + to.height / 2 - from.y - from.height / 2
+  // (One over the other, whatever lies between: by their foot and top.)
+  const over = from.x < to.x + to.width && to.x < from.x + from.width
+  if (!over) return dx > 0 ? [Position.Right, Position.Left] : [Position.Left, Position.Right]
+  return dy > 0 ? [Position.Bottom, Position.Top] : [Position.Top, Position.Bottom]
+}

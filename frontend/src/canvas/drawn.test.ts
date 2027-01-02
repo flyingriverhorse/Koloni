@@ -1,0 +1,59 @@
+import { Position } from '@xyflow/react'
+import { expect, test } from 'vitest'
+import type { CanvasThing } from '../api/types'
+import { across, arrange, groupAt, laidNow, sidesOf } from './drawn'
+
+const note = (id: string, more: Partial<CanvasThing> = {}): CanvasThing => ({ id, text: id, by: 'model', ...more })
+const size = () => ({ width: 200, height: 100 })
+const at = (things: CanvasThing[]) =>
+  Object.fromEntries([...arrange(things, size)].map(([id, { x, y }]) => [id, [x, y]]))
+
+test('things with no place stand side by side, then in the next row', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'].map(id => note(id))
+  expect(at(five)).toEqual({ a: [0, 0], b: [232, 0], c: [464, 0], d: [696, 0], e: [0, 132] })
+})
+
+test('a place given is kept, and the others go round it', () => {
+  expect(at([note('a'), note('b', { at: [100, 50] }), note('c', { at: [-400, -300] })])).toEqual({
+    a: [332, 0],
+    b: [100, 50],
+    c: [-400, -300],
+  })
+})
+
+test('near stands right beside the other, whichever comes first; two near each other still stand', () => {
+  expect(at([note('a'), note('b'), note('c', { near: 'a' })])).toMatchObject({ a: [0, 0], b: [232, 0], c: [464, 0] })
+  expect(at([note('b', { near: 'a' }), note('a', { at: [500, 500] })])).toMatchObject({ b: [732, 500] })
+  const both = at([note('a', { near: 'b' }), note('b', { near: 'a' })])
+  expect(both.a).not.toEqual(both.b)
+})
+
+test('a group is as big as what it holds, whose places are counted from its corner', () => {
+  const things = [
+    { id: 'g', title: 'Shipping', by: 'model' } as CanvasThing,
+    note('in', { in: 'g' }),
+    note('out', { in: 'g', at: [-50, 300] }),
+    note('beside'),
+    { id: 'arrow', from: 'in', to: 'beside', by: 'model' } as CanvasThing,
+  ]
+  const places = arrange(things, size)
+  expect(places.has('arrow')).toBe(false)
+  expect(places.get('in')).toMatchObject({ x: 16, y: 44 })
+  expect(places.get('out')).toMatchObject({ x: 16, y: 300 })
+  expect(places.get('g')).toEqual({ x: 0, y: 0, width: 240, height: 416 })
+  expect(places.get('beside')).toMatchObject({ x: 272, y: 0 })
+  things[0].at = [1000, 1000]
+  expect(across(things, arrange(things, size), 'in')).toMatchObject({ x: 1016, y: 1044 })
+  expect(groupAt(things, places, { x: 10, y: 100, ...size() })).toBe('g')
+  expect(groupAt(things, places, { x: 200, y: 100, ...size() })).toBeUndefined()
+  // Only what has no place of its own, and is not what moved, is said to stand where it does.
+  expect(laidNow(things, places, ['beside'])).toEqual({ in: [16, 44] })
+})
+
+test('an arrow leaves and comes in at the sides that face each other', () => {
+  const box = (x: number, y: number) => ({ x, y, ...size() })
+  expect(sidesOf(box(0, 0), box(400, 300))).toEqual([Position.Right, Position.Left])
+  expect(sidesOf(box(400, 0), box(0, 0))).toEqual([Position.Left, Position.Right])
+  expect(sidesOf(box(0, 0), box(50, 300))).toEqual([Position.Bottom, Position.Top])
+  expect(sidesOf(box(0, 300), box(50, 0))).toEqual([Position.Top, Position.Bottom])
+})

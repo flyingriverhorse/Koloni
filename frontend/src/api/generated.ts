@@ -1029,6 +1029,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description What is drawn on the chat's Canvas.
+         */
+        get: operations["read_api_conversations__conversation_id__canvas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change
+         * @description The user's change, all of it or none (422), on what stands now; then what stands.
+         */
+        patch: operations["change_api_conversations__conversation_id__canvas_patch"];
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/canvas/{way}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go
+         * @description Undo or redo the newest change, the Orchestrator's or the user's (409: there is none). No
+         *     file and no work changes.
+         */
+        post: operations["go_api_conversations__conversation_id__canvas__way__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/events": {
         parameters: {
             query?: never;
@@ -6143,6 +6188,83 @@ export interface components {
             name: string;
             /** On */
             on: boolean;
+        };
+        /**
+         * CanvasOut
+         * @description What is drawn, as change `seq` left it, and whether there is one to undo or redo.
+         */
+        CanvasOut: {
+            /** Redo */
+            redo: boolean;
+            /** Seq */
+            seq: number;
+            /** Things */
+            things: components["schemas"]["CanvasThing"][];
+            /** Undo */
+            undo: boolean;
+        };
+        /**
+         * CanvasPatch
+         * @description A change of the user's, as `canvas.apply` reads it.
+         */
+        CanvasPatch: {
+            /**
+             * Laid
+             * @default {}
+             */
+            laid: {
+                [key: string]: number[];
+            };
+            /**
+             * Put
+             * @default []
+             */
+            put: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Remove
+             * @default []
+             */
+            remove: string[];
+        };
+        /**
+         * CanvasThing
+         * @description A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
+         *     from its corner; None where nobody gave it a place.
+         */
+        CanvasThing: {
+            /** At */
+            at?: [
+                number,
+                number
+            ] | null;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "model" | "user";
+            /** From */
+            from?: string | null;
+            /** Id */
+            id: string;
+            /** In */
+            in?: string | null;
+            /** Near */
+            near?: string | null;
+            /** Placed By */
+            placed_by?: ("model" | "user") | null;
+            /** Size */
+            size?: [
+                number,
+                number
+            ] | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+            /** To */
+            to?: string | null;
         };
         /**
          * CatalogueFillIn
@@ -11285,6 +11407,11 @@ export interface components {
             attachments: components["schemas"]["AttachmentOut"][];
             /** Board Posts */
             board_posts: components["schemas"]["BoardPostOut"][];
+            /**
+             * Canvas Seq
+             * @default 0
+             */
+            canvas_seq: number;
             /** Channel Messages */
             channel_messages: components["schemas"]["ChannelMessageOut"][];
             /**
@@ -13864,6 +13991,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_conversations__conversation_id__canvas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_conversations__conversation_id__canvas_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_api_conversations__conversation_id__canvas__way__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                way: "undo" | "redo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasOut"];
                 };
             };
             /** @description Validation Error */

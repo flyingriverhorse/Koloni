@@ -263,6 +263,7 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "message_agent",
         "update_plan",
         "try_ways",
+        "canvas",
     )
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (
