@@ -606,7 +606,9 @@ class LoopMixin:
             stopped = True
             raise
         except Exception as exc:
+            stopped = True  # (while this waits, a Stop alone ends it)
             await self._plan_met(ctx, exc)
+            stopped = False
             if not (ctx.answering or ctx.discussion):  # (answers it asked for: the Orchestrator's)
                 await answers_out.woken(self, ctx, "failed")
             raise

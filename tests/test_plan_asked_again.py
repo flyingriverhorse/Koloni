@@ -6,10 +6,12 @@ and when a model is refused for its plan's limit. No model is called for it. No 
 import asyncio
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 import app.llm.limits
+from app.db.models import Provider
 from app.llm import plan_fresh
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import scaled
@@ -94,6 +96,36 @@ def test_a_plan_that_does_not_answer_in_time_holds_no_agent_up(
     _snap, (reviewer,) = opened(client, wait_run, project_dir)
     assert (reviewer["provider_name"], reviewer["report"]) == ("Codex", "by Codex")
     assert asked == [None]
+
+
+def test_a_question_that_hangs_is_waited_for_once_however_many_ask(client, monkeypatch):
+    waits, asked = [], []
+
+    async def wait(readings, timeout):
+        waits.append(timeout)
+        return await asyncio.wait(readings, timeout=timeout)
+
+    async def app_server(executable, timeout, home=None):
+        asked.append(1)
+        await asyncio.sleep(scaled(60))
+
+    async def three_agents():
+        plan, limits = Provider(id="p", name="Codex", kind="codex_cli"), client.app.state.providers
+        return [await plan_fresh.fresh(limits.limits, plan) for _agent in range(3)]
+
+    monkeypatch.setattr(plan_fresh, "FRESH_SECONDS", 0.3)
+    monkeypatch.setattr(plan_fresh, "asyncio", SimpleNamespace(wait=wait))
+    monkeypatch.setattr(app.llm.limits, "app_server", app_server)
+    assert asyncio.run(three_agents()) == [False] * 3
+    assert len(asked) == 1
+    assert sum(waits) < 0.5  # (not 0.3 for each of the three; a clock may end a wait a tick early)
+
+
+def test_a_failure_of_another_kind_asks_nothing(codex, wait_run, project_dir):
+    broke = ModelUnavailable("Codex exited with code 1: boom")
+    client, _id, _model, asked, _ = codex(LEAD, [broke], timedelta(0), listed=("Codex",))
+    _snap, (reviewer,) = opened(client, wait_run, project_dir)
+    assert (reviewer["status"], reviewer["failure"], asked) == ("failed", "cli_crashed", [])
 
 
 def test_a_refused_agent_moves_and_the_page_has_the_new_number(codex, wait_run, project_dir):

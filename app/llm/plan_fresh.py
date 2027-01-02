@@ -3,13 +3,16 @@ agent is opened on a plan last read a while ago, and when a model is refused for
 No model is called for it."""
 
 import asyncio
+import time
+from weakref import WeakKeyDictionary
 
 from app.db.models import Provider
 from app.llm.limits import AFTER_RESET, AUTO_EVERY, Limits, account, at_limit
 
-# The longest anything waits for it: Codex says it in about a second. Past this, what was read
-# before holds, and the answer is kept when it comes.
+# The longest one question is waited for, by all who wait for it together: Codex answers in about a
+# second. Past this, what was read before holds, and the answer is kept when it comes.
 FRESH_SECONDS = 5.0
+_until: WeakKeyDictionary[asyncio.Future, float] = WeakKeyDictionary()
 
 
 async def fresh(limits: Limits, provider: Provider, now: bool = False) -> bool:
@@ -20,8 +23,9 @@ async def fresh(limits: Limits, provider: Provider, now: bool = False) -> bool:
         return False
     if (reading := limits.refresh(provider, now)) is None:
         return False
+    left = _until.setdefault(reading, time.monotonic() + FRESH_SECONDS) - time.monotonic()
     # (Not cancelled by the wait's end: whoever else waits for it has it still.)
-    return bool((await asyncio.wait({reading}, timeout=FRESH_SECONDS))[0])
+    return bool((await asyncio.wait({reading}, timeout=max(left, 0)))[0])
 
 
 async def met(limits: Limits, provider: Provider) -> None:

@@ -34,9 +34,9 @@ This needs no setting. Where a plan is used up and the account has no credits to
   asked, and say so if they are refused.
 
 KOLONİ goes by what the plan last said of itself. Where that is more than ten minutes old, it asks the plan again before it
-opens an agent there, and waits at most five seconds for the answer; with none, it goes by what it knew. It also asks again
-when a model is refused for its plan's limit. Neither calls a model. If the refusal comes only once the model is asked, a
-plan goes on to the next model all the same, and a sub-agent once. The chat says it
+opens an agent there, and waits at most five seconds for that answer, however many agents open; with none, it goes by what
+it knew. It also asks again when a model is refused for its plan's limit. Neither calls a model. If the refusal comes only
+once the model is asked, a plan goes on to the next model all the same, and a sub-agent once. The chat says it
 [in one line](../troubleshooting.md#when-a-turn-fails).
 
 Work never goes to [another account of the same CLI](setup-cli.md#several-accounts) for this. The account you put the chat
