@@ -228,7 +228,7 @@ test.each([
   expect(screen.queryByText(/Not sent/)).toBeNull()
 })
 
-test('a failed turn says the one thing to do about it under why it failed; where nothing is known to help, nothing', () => {
+test('a failed turn says the one thing to do about it under why it failed; where nothing is known to help, nothing', async () => {
   const failed = (error: string, lead = agent('r', 'failed')) =>
     render(
       <MessageList
@@ -247,6 +247,7 @@ test('a failed turn says the one thing to do about it under why it failed; where
   unmount()
   failed('model server returned 429', agent('r', 'failed', { failure: 'rate_limited' }))
   expect(screen.queryByRole('alert')).toBeNull() // (a limit is no failure: `planLimits`)
+  await screen.findByText(/Then write “go on”/) // (no model can take it up: `GoOn`)
   expect(screen.getByRole('status')).toHaveTextContent(
     'Local has reached its limit. The Orchestrator stopped there.Wait a while, or pick another model. Then write “go on”: the work carries on where it stopped.',
   )
@@ -267,7 +268,7 @@ test('a failed turn says the one thing to do about it under why it failed; where
       })}
     />,
   )
-  expect(screen.getByRole('status')).toHaveTextContent(
+  await screen.findByText(
     /Plan quota used up – it comes back at the start of its next subscription month, or with a usage bundle\./,
   )
   expect(screen.getByRole('link', { name: "See what is left in Alibaba's console" })).toHaveAttribute(

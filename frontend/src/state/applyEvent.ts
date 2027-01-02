@@ -14,6 +14,7 @@ import type {
   InjectionWarning,
   Merge,
   Message,
+  PlanWait,
   Question,
   Run,
   Snapshot,
@@ -62,6 +63,8 @@ export interface ConvState {
   warnings: InjectionWarning[]
   /** GitHub's checks KOLONİ watches for it now (watch_ci), oldest first. */
   ciWatches: CiWatch[]
+  /** What goes on by itself when the Orchestrator's plan is back; null: nothing does. */
+  planWait: PlanWait | null
   /** The newest change of what is drawn on its Canvas (canvas/useDrawn.ts reads it); 0: nothing ever was. */
   canvasSeq: number
   lastEventId: number
@@ -169,6 +172,7 @@ function keptOf(s: Snapshot) {
     attachments: s.attachments ?? [],
     warnings: s.warnings ?? [],
     ciWatches: s.ci_watches ?? [],
+    planWait: s.plan_wait ?? null,
     canvasSeq: s.canvas_seq ?? 0,
   }
 }
@@ -391,13 +395,15 @@ function commandEvent(state: ConvState, type: string, payload: unknown): ConvSta
   }
 }
 
-/** The chat itself: what it runs and asks the web for without asking you, its settings, its topics. */
+/** The chat itself: what it runs and asks the web for without asking you, its settings, its topics, what it waits for. */
 function chatEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
     case 'allowed_web.updated':
       return { ...state, allowedWeb: (payload as { rules: AllowedWeb[] }).rules }
     case 'conversation.updated':
       return { ...state, conversation: payload as Conversation }
+    case 'plan_wait.updated':
+      return { ...state, planWait: (payload as { plan_wait: PlanWait | null }).plan_wait }
     case 'topic.created':
     case 'topic.updated':
       return { ...state, topics: upsert(state.topics, payload as Topic) }

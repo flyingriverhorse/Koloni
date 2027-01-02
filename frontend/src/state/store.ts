@@ -390,6 +390,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   cancelRun(runId: string): Promise<void>
   /** A message still queued when KOLONİ restarted, sent now (`overBudget`: the user's word to go on over the budget). Throws ApiError. */
   sendAgain(runId: string, overBudget?: boolean): Promise<void>
+  /** Go on with work a plan's limit cut short, with the chat's model or that one (`GoOn`). Throws ApiError. */
+  goOn(cid: string, to?: { provider_id: string; model: string }): Promise<void>
   setPermissionMode(mode: PermissionMode): Promise<void>
   /** Each new message starts with a plan to approve first, or not. */
   setPlanFirst(to: Conversation['plan_first']): Promise<void>
@@ -1560,6 +1562,7 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.post(`/runs/${runId}/cancel`)
     },
 
+    goOn: (cid, to) => postShown(`/conversations/${cid}/go-on`, to ?? {}, cid),
     async sendAgain(runId, overBudget = false) {
       const sent = await postShown<{ message: ConvState['messages'][number]; run: Run }>(
         `/runs/${runId}/send`,

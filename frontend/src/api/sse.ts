@@ -26,6 +26,8 @@ export const EVENT_TYPES = [
   'agent.live',
   // GitHub's checks KOLONİ watches for the chat (watch_ci): how far they are, and their end.
   'ci_watch.updated',
+  // What goes on by itself when the Orchestrator's plan is back; null: nothing does.
+  'plan_wait.updated',
   // What the conversation sends out without asking changed.
   'allowed_web.updated',
   'agent.created',

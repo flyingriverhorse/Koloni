@@ -10,6 +10,8 @@ export interface PlanLimit {
   /** Its provider's name. */
   plan: string
   said: string
+  /** ...of it, what became of its sub-agents. */
+  subs: string
   /** The Orchestrator itself stopped there. */
   lead: Agent | undefined
   /** It is known to be back. */
@@ -19,7 +21,7 @@ export interface PlanLimit {
 const two = (time: Date) => time.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /** "at 14:00" today, else "on Tue 14:00", and past the week its date. */
-const when = (iso: string, now: number) =>
+export const when = (iso: string, now = Date.now()) =>
   new Date(iso).toDateString() === new Date(now).toDateString() ? `at ${two(new Date(iso))}` : `on ${refills(iso, now)}`
 
 /** What the limit is of: a subscription's plan, or an API itself. */
@@ -79,12 +81,11 @@ export function planLimits(state: ConvState, run: Run, providers: Provider[], no
         : fell.some(a => a.failure === 'credits_exhausted')
           ? `${plan} is out of credits.`
           : `${what} has reached its limit.`
-    const said = [
-      first,
+    const agents = [
       ...byProvider(left).map(([on, agents]) => `${named(agents)} went on with ${on}.`),
       ...(subs.length ? [`${named(subs)} did not finish.`] : []),
-      ...(lead ? [`The ${titleOf(lead.name || 'Lead')} stopped there.`] : []),
     ]
-    return { plan, said: said.join(' '), lead, back }
+    const said = [first, ...agents, ...(lead ? [`The ${titleOf(lead.name || 'Lead')} stopped there.`] : [])]
+    return { plan, said: said.join(' '), subs: agents.join(' '), lead, back }
   })
 }

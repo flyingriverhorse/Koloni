@@ -125,8 +125,8 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **"Codex's plan is used up; it is back at 14:00."**
 : A plan at its limit, or an account out of credits, is no failure, so nothing is red. One line says it for each plan
   and answer: which agents went on with another model and which did not finish. No time
-  stands there where the provider named none. Where the Orchestrator itself stopped, wait until the plan is back or pick
-  another model, then write "go on": [the work carries on where it stopped](use/talk-while-agents-work.md#go-on). The CLI's own
+  stands there where the provider named none. Where the Orchestrator itself stopped, the line says when
+  [the work goes on by itself](use/talk-while-agents-work.md#when-the-plan-is-back), or press **Go on with** another model. The CLI's own
   words are folded under the line, and an agent's are in its window.
 
 **"model server did not start answering within {seconds} seconds"**

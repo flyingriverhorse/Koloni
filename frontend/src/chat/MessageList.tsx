@@ -1,6 +1,6 @@
 import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
 import { AT_WORK, endedShort, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
-import { goesOnFrom, wokeBy } from './woken'
+import { goesOnFrom, PLAN_OVER, planOver, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { foundUnder } from './foundUnder'
 import { HeapRows } from './HeapRows'
+import { GoOn, ReportsWait } from './GoOn'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -151,6 +152,7 @@ const UNFOLDED = [
 // Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
 // stands under "Approved the plan", before the turn's steps and never folded with them, while the work runs and after it.
 const TAKEN_AS_YES = /^The Orchestrator took your message .+ as your yes to the (plan|design), so its work starts/s
+const LEADS = [TAKEN_AS_YES, PLAN_OVER] // (...as why an answer started by itself, over it)
 const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -235,23 +237,32 @@ function endNotes(
   onSetup: Props['onSetup'],
 ): [string, ReactNode][] {
   const limits = planLimits(state, run, providers)
-  const notes = limits.map(({ plan, said, lead, back }): [string, ReactNode] => {
+  const notes = limits.map(({ plan, said, subs, lead, back }): [string, ReactNode] => {
     if (!lead) return [`limit:${plan}`, <LimitNote key={plan} said={said} who={plan} />]
     const provider = providers.find(p => p.name === plan)
     const failed = { ...lead, error: run.error }
     const write = back ? 'Write' : `${nextStep(failed, provider)} Then write`
+    const waits = [`${plan}'s limit is reached.`, subs].filter(Boolean).join(' ')
     return [
       `limit:${plan}`,
       <LimitNote
         key={plan}
-        said={said}
-        step={latest ? `${write} “go on”: the work carries on where it stopped.` : null}
+        said={latest ? undefined : said}
         planLink={planConsole(failed, provider)}
         raw={run.error}
         who={plan}
-      />,
+      >
+        {latest && (
+          <GoOn
+            state={state}
+            said={state.planWait?.cut ? waits : said}
+            step={`${write} “go on”: the work carries on where it stopped.`}
+          />
+        )}
+      </LimitNote>,
     ]
   })
+  if (latest && state.planWait && !state.planWait.cut) notes.push(['waits', <ReportsWait key="waits" state={state} />])
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
   const notice = limits.some(one => one.lead) ? null : runNotice(run, lead, providers)
   return notice ? [...notes, ['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />]] : notes
@@ -1090,6 +1101,7 @@ export function MessageList({
 
   /** What the message says, as its kind is drawn; `folds`: a step of its turn, not a line that stays in sight. */
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
+    if (planOver(state, run) === message) return null // (said by `WokeLine`)
     switch (message.role) {
       case 'user':
         return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
@@ -1113,7 +1125,7 @@ export function MessageList({
         }
     }
     if (KOLONI_LINES.has(message.role)) {
-      const leads = TAKEN_AS_YES.test(message.content)
+      const leads = LEADS.some(line => line.test(message.content))
       return {
         folds: !leads && !staysInSight(message),
         leads,

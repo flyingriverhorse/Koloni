@@ -39,6 +39,9 @@ it knew. It also asks again when a model is refused for its plan's limit. Neithe
 once the model is asked, a plan goes on to the next model all the same, and a sub-agent once. The chat says it
 [in one line](../troubleshooting.md#when-a-turn-fails).
 
+If the Orchestrator's own plan runs out in the middle of an answer, the work
+[goes on when the plan is back](../use/talk-while-agents-work.md#when-the-plan-is-back), or at once with another model you press.
+
 Work never goes to [another account of the same CLI](setup-cli.md#several-accounts) for this. The account you put the chat
 on is your own choice: its plans and new sub-agents may run there.
 
