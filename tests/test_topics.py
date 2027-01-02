@@ -723,6 +723,8 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.5: the words on findings got shorter: the chain then fit whole, so the filler grew two
         # phrases, and the budget with them: 200 to 400 pass)
         + 300
+        # (0.2.6: what goes with the work got shorter: 50 to 500 less pass)
+        - 270
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.
