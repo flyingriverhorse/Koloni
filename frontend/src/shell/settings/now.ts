@@ -17,6 +17,7 @@ import { useVoice } from '../../voice/voice'
 /** The app's settings kept by endpoints of their own, each as its endpoint answers it. */
 export interface Own {
   '/answer-in': AnswerLanguage
+  '/keep-awake': { keep_awake: boolean; can: boolean }
   '/compaction': { compact_at: number }
   '/advisor': AdvisorOut
   '/advisor/asks': { asks_most: number | null }

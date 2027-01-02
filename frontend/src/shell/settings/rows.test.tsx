@@ -325,6 +325,20 @@ test('where the system shows no desktop notification the switch is off and says 
   expect(sent).toEqual([['/settings', { notify_desktop: false }]])
 })
 
+test('the computer is kept awake at first, the switch says what that does not do; where the system refuses, it says so', async () => {
+  const name = 'Keep this computer awake while agents work'
+  const { sent, unmount } = await openSettings()
+  const keep = screen.getByRole('switch', { name })
+  expect(keep).toBeChecked()
+  expect(screen.getByText(/It cannot help when you close the lid, put the computer to sleep/)).toBeVisible()
+  await userEvent.click(keep)
+  expect(sent).toEqual([['/keep-awake', { keep_awake: false }]])
+  unmount()
+  await openSettings({}, { rows: { '/keep-awake': { keep_awake: true, can: false } } })
+  expect(screen.getByRole('switch', { name })).toBeDisabled()
+  expect(screen.getByText('This system does not let KOLONİ do this.')).toBeVisible()
+})
+
 test('where a search goes: the address, the order - from the picture too', async () => {
   const { sent } = await openSettings()
   await nav('Memory and web')

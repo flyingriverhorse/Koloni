@@ -96,7 +96,8 @@ A thin bar over every page. From the left:
   open chat's own state, how many other chats wait for you, with the same button; the
   answer's tokens, how many of them were only the chat read again from the cache, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
-  shows what was read last.
+  shows what was read last. "Keeping this computer awake" there means that the computer does not fall asleep by itself while the
+  work goes on ([the switch](../settings.md#how-agents-work)).
 - **Stop**, while anything runs; **Resume**, while everything is held.
 - **[The bell](#the-bell)**, from the first note on, and **Help**.
 

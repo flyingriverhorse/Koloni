@@ -172,6 +172,18 @@ def no_file_manager_or_program_is_started(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_computer_is_kept_awake(monkeypatch):
+    """No test asks the system to stay awake, nor starts what does (`app.awake`): it refuses."""
+    from app import awake
+
+    def refused(*args, **kwargs):
+        raise OSError("not in a test")
+
+    monkeypatch.setattr(awake, "_tell_windows", lambda state: 0)
+    monkeypatch.setattr(awake, "_start", refused)
+
+
+@pytest.fixture(autouse=True)
 def no_computer(monkeypatch):
     """No test uses the computer it runs on: the computer_* tools are not there, on Windows as on
     Linux. A test of them stands a helper in (`tests.computer_fake.computer`)."""

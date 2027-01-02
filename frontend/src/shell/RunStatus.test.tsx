@@ -108,6 +108,18 @@ test.each([
   expect(state()).toHaveClass(look)
 })
 
+test('its panel says that this computer is kept awake, only while it is', async () => {
+  const hold = { held: false, since: null, running: 1, stopped: [], stopping: 0, awake: true }
+  vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(hold)))
+  render(bar(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })))
+  await userEvent.click(state())
+  expect(await screen.findByText('Keeping this computer awake')).toBeVisible()
+  hold.awake = false
+  await userEvent.click(state())
+  await userEvent.click(state())
+  await waitFor(() => expect(screen.queryByText('Keeping this computer awake')).toBeNull())
+})
+
 test('never Done while agents of the answer work on after it', async () => {
   const { rerender } = render(bar(requestOf(30)))
   expect(said()).toBe('2 agents at work')
