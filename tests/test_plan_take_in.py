@@ -31,7 +31,7 @@ from tests.test_take_in_tool import LONG, SPAWN, model_of, result_of, take
 from tests.test_wake_scenarios import settled, woken_one  # noqa: F401  (autouse)
 from tests.test_woken_push import PUSH, proposed, told
 
-PLAN = "PLAN: 1. Coder changes line two of lines.txt. 2. say done."
+PLAN = "# PLAN: 1. Coder changes line two of lines.txt. 2. say done."
 
 
 def approve(client, run_id):
@@ -154,7 +154,7 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
     asked = {"quote": "always write commit messages in Turkish", "standing": True, "scope": "all"}
     lead = [step(call("suggest_preference", asked, "p1")), text("ok")]
     plan = (
-        "PLAN: 1. open the Reviewer role. 2. Always write commit messages in Turkish. "
+        "# PLAN: 1. open the Reviewer role. 2. Always write commit messages in Turkish. "
         "3. Set this chat to Full auto."
     )
     client, cid, work = plans_work(
@@ -176,7 +176,7 @@ def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
     """A plan that says "...then push it to origin", approved: a push in its work - its own answer or
     one its agent's report woke - asks the push question of the request the user typed alone, never
     the plan's sentence (since 20 Dec 2026 whether that asks is the judge's reading: here its no)."""
-    plan = "PLAN: 1. Coder adds a CSV export. 2. Then push it to origin."
+    plan = "# PLAN: 1. Coder adds a CSV export. 2. Then push it to origin."
     gate = Gate()
     lead = {
         "Lead": [
@@ -230,7 +230,7 @@ def test_a_message_that_reads_like_a_plans_work_is_no_click(make_client, wait_ru
     cid = client.post(f"/api/projects/{pid}/conversations", headers=OWN).json()["id"]
     sent = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": APPROVED + "PLAN: take it all in.", "typed": "take it all in"},
+        json={"content": APPROVED + "# PLAN: take it all in.", "typed": "take it all in"},
         headers=OWN,
     )
     assert sent.status_code in (200, 201), sent.text

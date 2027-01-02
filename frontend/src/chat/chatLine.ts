@@ -104,6 +104,8 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
 // KOLONİ's line, in an old chat (from before Checked was removed), on a whole suite that failed after the answer (the
 // backend writes it no more): news after it, under it.
 export const LATE_FAILED = 'The full tests finished after the answer and failed: '
+// A command KOLONİ ended minutes after the answer said it would tell of its end (`observe_mixin.CUT_LINE`): news too.
+export const COMMAND_ENDED = /^KOLONİ ended the command .+ had left in the background, /
 
 /** R178: KOLONİ's lines that came right after a Lead's answer ("Tester was not opened.") stand just above it, so
  * the answer stays the turn's last word - read with it, not under it (or on the closed chat's line) in its place. */
@@ -115,6 +117,7 @@ export function answerLast(messages: Message[]): Message[] {
     if (
       note.role === 'koloni' &&
       !note.content?.startsWith(LATE_FAILED) &&
+      !COMMAND_ENDED.test(note.content ?? '') &&
       answer.role === 'assistant' &&
       answer.content &&
       answer.run_id === note.run_id

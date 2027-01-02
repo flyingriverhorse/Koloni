@@ -691,7 +691,7 @@ def test_the_steps_keep_the_plans_own_numbers(make_client, wait_run, project_dir
     assert "1. Read it\n3. Write tests\n4. Ship it\n5. a button\n" in model.calls[1][0]["content"]
 
 
-@pytest.mark.parametrize("plan", ["I would add it, then test it.", "1. Add it"])
+@pytest.mark.parametrize("plan", ["# I would add it, then test it.", "# Add it\n\n1. Add it"])
 def test_a_plan_that_is_no_list_is_listed_by_the_model_as_before(
     make_client, wait_run, project_dir, plan
 ):

@@ -67,7 +67,7 @@ import { chatMessages, newestTurn } from './checked'
 import { TurnCard, WokeLine } from './TurnCard'
 import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
-import { answerLast, isLeadAsk } from './chatLine'
+import { COMMAND_ENDED, answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
@@ -144,6 +144,7 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
+  COMMAND_ENDED,
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
   /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)

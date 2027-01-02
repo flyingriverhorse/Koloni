@@ -114,7 +114,7 @@ def test_a_file_for_the_next_message_comes_only_from_the_apps_own_page(
     assert client.get(f"/api/conversations/{cid}").json()["attachments"] == []
 
 
-PLAN = "PLAN: 1. run the tests. 2. say done."
+PLAN = "# PLAN: 1. run the tests. 2. say done."
 
 
 def over(client, run_id):

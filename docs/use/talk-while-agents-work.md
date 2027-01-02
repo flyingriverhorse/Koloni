@@ -70,6 +70,9 @@ after the answer had ended and while an agent of it was at work. So does a "Not 
 - You can ask "where were we?" first and then write "go on": an answer that shows no steps of its own leaves the work as it was.
 - It ends once an answer that showed steps of its own ends well, or all the steps are done or left out. Your next message is
   a job of its own then.
+- **Back to a plan you put aside for something else?** Write "go on with the handbook". Where its steps still stood open, the work goes on
+  at once. Where the Orchestrator had left them out, or had listed other steps since, and Plan first is on, it is told to write
+  that plan again, less what is done, and you approve it once more.
 - It holds for work with a list of steps, or of a plan you approved. Where an approved plan had no list, one answer that ends well ends it.
 
 ### When the Orchestrator's plan is used up { #when-the-plan-is-back }

@@ -138,11 +138,10 @@ STEPS_GO_ON = (
 # word `CUT_BY` says). Going on stands last: a model obeys the last order of a text.
 STEPS_CUT = (
     "The user writes after your work stopped before it was done: {why}. Do what their message "
-    "asks: a question is answered, other work {other}, steps they drop are left_out, and to go on "
-    "with this work, or change it, first look at what is already there, so that nothing is done "
-    "twice, then take it up at "
-    "the step where it stopped, with the same list (update_plan), the agents it needs and no new "
-    "approval. The list as it stood:\n{steps}"
+    "asks: a question is answered, other work {other}, steps they drop, not just put aside, are "
+    "left_out, and to go on with this work, or change it, first look at what is there, so that "
+    "nothing is done twice, then take it up at the step where it stopped, with the same list "
+    "(update_plan), the agents it needs and no new approval. The list as it stood:\n{steps}"
 )
 CUT_BY = {
     "interrupted": "KOLONİ closed",
@@ -189,20 +188,25 @@ def steps_prompt(plans: bool) -> str:
 
 # What a plan turn's Orchestrator is told.
 PLAN_TURN = (
-    "This turn is for a plan only. Read and search the project as much as you need, but "
-    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
+    "This turn is for a plan only: the work itself starts in a later turn, once the user approves "
+    "the plan. Read and search the project as much as you need, but change nothing. Whatever they "
+    "want done, answer with its plan: never that you cannot build now. To go on with approved "
+    "work that was put aside, write its plan again, less what is done. Answer with the plan alone, "
+    "which the user will approve, edit or turn down. "
     "Its first line is a heading, `# ` and what the job is in two to four words: its document is "
     "named so. The plan stands under it. "
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
     f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
-    "which role does which part, cases, checks, risks. The page folds that part away. The work "
-    "itself starts in a later turn, once the user approves the plan. Where a plan of yours waits "
-    "already, what they write is about that plan. If they approve it, call start_plan and end your "
+    "which role does which part, cases, checks, risks. The page folds that part away. Where "
+    "a plan of yours waits already, what they write is about that plan. If they approve it, call "
+    "start_plan and end your "
     'answer; where their yes changes it too ("leave the last step out, then go ahead"), send the '
     "whole changed plan with the call. Where you have no start_plan, say that Approve on its card "
     "starts it. If they change it without a yes, answer with the whole plan anew, that change in "
-    f"it, and its `{DETAILS}`. If they do neither (a question, a word sent by mistake), answer "
-    f"only that, with no `{DETAILS}` line: the plan that waits stays on its card."
+    f"it, and its `{DETAILS}`. Whether one waits or not: where they want nothing done (a question, "
+    f"a word sent by mistake), answer only that, with no heading, numbered list or `{DETAILS}` "
+    "line, by which KOLONİ tells a plan: so nothing new goes on a card, and a plan that waits "
+    "stays on its own."
 )
 
 # --- Its agents -----------------------------------------------------------------------------------

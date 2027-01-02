@@ -56,7 +56,7 @@ def test_a_plan_is_not_asked_of_a_model_whose_plan_is_used_up(planner, wait_run,
     full(client, codex_id)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
-    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("# The chat's own plan.", False)
     assert asked == [] and lead["provider_name"] != "Codex"
     assert lead["chosen_why"] == "Codex's 5-hour plan is used up: this chat's own model"
 
@@ -70,7 +70,7 @@ def test_the_next_strongest_writes_it_and_credits_carry_a_used_up_plan(
     paid_api(client, "p-1", tier="strongest")
     full(client, codex_id)
     run, lead = planned(client, wait_run, project_dir)
-    assert (run["plan"]["text"], asked) == ("The plan of p-1.", ["p-1"])
+    assert (run["plan"]["text"], asked) == ("# The plan of p-1.", ["p-1"])
     assert lead["chosen_why"] == "Codex's 5-hour plan is used up: the next strongest model"
     full(client, codex_id, credits={**NO_CREDITS, "has_credits": True, "balance": "12"})
     run, lead = planned(client, wait_run, project_dir)
@@ -85,7 +85,7 @@ def test_a_plan_refused_for_the_limit_is_written_by_the_next_that_can(
     client, codex_id, asked = planner(NAMES, said=LIMIT)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
-    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("# The chat's own plan.", False)
     # (Its limit is every model's of that account: no other of them is asked, and none goes off.)
     assert asked == [NAMES[0]]
     assert {why for _on, why in rows(client, codex_id).values()} == {None}
@@ -140,7 +140,7 @@ def test_the_chats_own_model_writes_it_where_it_is_of_the_strongest(
     writer,
 ):
     """K321: a chat on the second strongest had its plan from the first, a weaker one."""
-    client, _default, _fast = team([text("PLAN of Local")], [text("PLAN of Fast")])
+    client, _default, _fast = team([text("# PLAN of Local")], [text("# PLAN of Fast")])
     _local, fast = both_strongest(team, client)  # (Local big-model first, then Fast deep)
     deep = {"name": "deep", "tier": tier, "agents": "closed" not in stands}
     body = {"models": [deep, {"name": "quick"}], "step_down_at": 80}
@@ -155,12 +155,12 @@ def test_the_chats_own_model_writes_it_where_it_is_of_the_strongest(
     cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
     snap = wait_run(client, cid, run_id)
     run, lead = snap["runs"][0], snap["agents"][0]
-    assert (run["plan"]["text"], run["plan"]["strongest"]) == (f"PLAN of {writer}", True)
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == (f"# PLAN of {writer}", True)
     assert (lead["provider_name"], lead["chosen_why"]) == (writer, None)
 
 
 def test_why_it_is_not_the_first_of_the_roles_list_is_said(team, wait_run, project_dir):  # noqa: F811
-    client, _default, _fast = team([text("PLAN of Local")], [text("PLAN of Fast")])
+    client, _default, _fast = team([text("# PLAN of Local")], [text("# PLAN of Fast")])
     local, fast = both_strongest(team, client)
     full(client, local)
     both = [(local, "big-model"), (fast, "deep")]
@@ -168,7 +168,7 @@ def test_why_it_is_not_the_first_of_the_roles_list_is_said(team, wait_run, proje
     lead = f"/api/roles/{role_id(client, LEAD)}"
     assert client.patch(lead, json={"models": listed}).status_code == 200
     run, lead = planned(client, wait_run, project_dir)
-    assert run["plan"]["text"] == "PLAN of Fast"
+    assert run["plan"]["text"] == "# PLAN of Fast"
     assert lead["chosen_why"] == "Local's 5-hour plan is used up: the role's 2nd choice"
 
 
@@ -180,25 +180,25 @@ def test_the_chats_own_strongest_refused_the_next_writes_it(
     agents,
 ):
     refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
-    client, _default, _fast = team([text("PLAN of Local")], [refused])
+    client, _default, _fast = team([text("# PLAN of Local")], [refused])
     _local, fast = both_strongest(team, client)
     body = {"models": [{"name": "deep", "tier": "strongest", "agents": agents}, {"name": "quick"}]}
     assert client.patch(f"/api/providers/{fast}", json=body).status_code == 200
     cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
     snap = wait_run(client, cid, run_id)
     run, lead = snap["runs"][0], snap["agents"][0]
-    assert (run["plan"]["text"], lead["provider_name"]) == ("PLAN of Local", "Local")
+    assert (run["plan"]["text"], lead["provider_name"]) == ("# PLAN of Local", "Local")
     assert "the next strongest model" in lead["chosen_why"]
 
 
 def test_a_plan_cut_short_by_the_limit_is_written_by_the_next(team, wait_run, project_dir):  # noqa: F811
     look = step(call("list_files", {}, "l"))
     refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
-    client, default, fast = team([text("PLAN of Local")], [look, refused])
+    client, default, fast = team([text("# PLAN of Local")], [look, refused])
     local, _fast_id = both_strongest(team, client)
     assert client.patch(f"/api/providers/{local}", json={"models": []}).status_code == 200
     run, lead = planned(client, wait_run, project_dir)
-    assert (run["status"], run["plan"]["text"]) == ("completed", "PLAN of Local"), run["error"]
+    assert (run["status"], run["plan"]["text"]) == ("completed", "# PLAN of Local"), run["error"]
     assert (len(fast.calls), lead["provider_name"]) == (2, "Local")
     assert any(m["role"] == "tool" for m in default.calls[0])  # (what was read is not lost)
 
@@ -207,13 +207,13 @@ def test_so_is_one_a_native_cli_was_cut_short_in(claude_app, wait_run, project_d
     (project_dir / "notes.md").write_text("Say hello.", encoding="utf-8")
     read = {"tool": "Read", "input": {"file_path": "PROJECT/notes.md"}, "result": "Say hello."}
     client, claude, default = claude_app(
-        [read, {"fail": LIMIT, "error": "rate_limit"}], [text("PLAN of the chat")]
+        [read, {"fail": LIMIT, "error": "rate_limit"}], [text("# PLAN of the chat")]
     )
     opus = {"models": [{"name": "opus", "tier": "strongest"}]}
     assert client.patch(f"/api/providers/{claude['id']}", json=opus).status_code == 200
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", (run["error"], lead)
-    assert run["plan"]["text"] == "PLAN of the chat"
+    assert run["plan"]["text"] == "# PLAN of the chat"
     assert lead["provider_name"] != "Claude" and "moved from Claude to " in lead["chosen_why"]
     assert "Say hello." in str(default.calls[0])  # (what it read)
 
@@ -259,7 +259,7 @@ def test_an_agent_is_opened_on_the_next_model_of_its_tier(team, wait_run, projec
 
 
 def test_the_orchestrators_own_list_goes_on_too_and_says_so(team, wait_run, project_dir):  # noqa: F811
-    client, _default, _fast = team([], [text("hello"), text("PLAN")])
+    client, _default, _fast = team([], [text("hello"), text("# PLAN")])
     local, fast_id = both_strongest(team, client)
     pairs = ((local, "big-model"), (fast_id, "deep"))
     own = [{"provider_id": one, "model_id": model} for one, model in pairs]
@@ -278,7 +278,7 @@ def test_the_orchestrators_own_list_goes_on_too_and_says_so(team, wait_run, proj
 
 def test_a_limit_met_on_that_list_goes_on_to_its_next_model(team, wait_run, project_dir):  # noqa: F811
     refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
-    client, _default, _fast = team([refused], [text("PLAN by Fast")])
+    client, _default, _fast = team([refused], [text("# PLAN by Fast")])
     ids = [local_id(client), team.providers["Fast"]["id"]]  # (none is the strongest)
     own = [
         {"provider_id": i, "model_id": m} for i, m in zip(ids, ("big-model", "quick"), strict=True)
@@ -289,7 +289,7 @@ def test_a_limit_met_on_that_list_goes_on_to_its_next_model(team, wait_run, proj
     assert patch_role(client, "Lead", models=own).status_code == 200
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
-    assert (run["plan"]["text"], lead["provider_name"]) == ("PLAN by Fast", "Fast")
+    assert (run["plan"]["text"], lead["provider_name"]) == ("# PLAN by Fast", "Fast")
     assert "moved from Local to Fast · quick, the role's 2nd choice: " in lead["chosen_why"]
 
 
@@ -495,7 +495,7 @@ def test_a_plan_is_written_by_the_strongest_on_the_chats_own_account(
     assert client.patch(f"/api/providers/{second}", json={"models": both}).status_code == 200
     named = client.app.state.providers.named
     named["Codex"] = ScriptedModel([ModelUnavailable(f"model server returned 429: {LIMIT}")])
-    named["Codex 2"] = ScriptedModel([text("PLAN")])
+    named["Codex 2"] = ScriptedModel([text("# PLAN")])
     if known:
         full(client, first)
     cid, run_id = begin(client, project_dir, provider_id=second, model_id="weak", plan_first=True)
