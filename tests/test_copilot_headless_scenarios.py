@@ -634,13 +634,26 @@ def test_a_command_copilot_starts_in_the_background_runs_till_its_read_says_how_
         assert (command["status"], call["result"]) == ("unknown", NOT_SAID)
 
 
+def test_a_silent_copilot_that_only_spins_is_still_given_up(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native(
+        [{"python": BUSY_CHILD}, {"say": "Hm."}, {"wait_for": "never"}], timeout=scaled(6)
+    )
+    cid, run_id = start(client, project_dir, provider)
+    run = wait_run(client, cid, run_id, timeout=60)["runs"][0]
+    assert run["status"] == "failed" and "sent nothing for" in run["error"]
+
+
 def test_a_command_copilot_has_at_work_in_the_background_is_not_silent(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
     tmp_path,
 ):
-    go, limit = tmp_path / "go", scaled(3)
+    go, limit = tmp_path / "go", scaled(6)  # (its start is held to it too)
     begun = {
         "shell": "python train.py",
         "output": "<command started in background with shellId: 0>",

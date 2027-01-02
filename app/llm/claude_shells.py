@@ -33,7 +33,7 @@ def in_background(event: dict, use: dict, ended: set[str], shells: dict[str, dic
         return
     if use.get("name") in CLAUDE_SHELL and use["id"] not in ended:
         command = _dict(use.get("input")).get("command")
-        shells[use["id"]] = {"command": command, "task": task}
+        shells.setdefault(use["id"], {"command": command, "task": task})  # (its start's id stays)
 
 
 def shell_over(

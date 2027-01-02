@@ -6,6 +6,8 @@ the user's word or Stop. Measured too (25 Dec): one over in the middle of a turn
 that turn, after its next tool result; with none after it, in one turn more, 1.7 to 2.8 s later."""
 
 import shutil
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -14,8 +16,11 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.observe_mixin import CUT_WITH_ANSWER
-from app.llm import model_native
-from app.llm.at_work import tree_seconds
+from app.executors.host import SUSPENDED
+from app.executors.winjob import Job, resume
+from app.llm import at_work, model_native
+from app.llm.at_work import from_proc, from_ps, processes, tree_seconds
+from app.llm.claude_shells import in_background as in_shells
 from app.llm.claude_shells import output_file
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -134,7 +139,7 @@ def test_a_command_never_said_to_have_ended_is_not_known_and_the_answer_stands(
         assert call["result"].startswith(CUT_WITH_ANSWER)
         (line,) = koloni_lines(snap)
         assert "KOLONİ ended the command" in line and "in the background" in line
-        assert "nothing was at work" in line
+        assert "next to no processor time was used here" in line
     else:
         assert (row["status"], row["exit_code"], call["status"]) == ("unknown", None, "unknown")
         assert not koloni_lines(snap)
@@ -438,18 +443,60 @@ def test_a_command_at_work_without_a_word_is_not_silent(
     assert snap["commands"][0]["exit_code"] == 0
 
 
-@pytest.mark.parametrize(
-    "listed",
-    [  # (Linux's, then macOS's)
-        "  PID  PPID     TIME\n    1     0 09:00:00\n   10     1 00:00:02\n   11    10 1-00:01:05\n"
-        "   12    11 00:00:03\n   20     1 05:00:00\n",
-        "  PID  PPID      TIME\n    1     0 540:00.00\n   10     1   0:02.00\n   11    10 1441:05.00\n"
-        "   12    11   0:03.00\n   20     1 300:00.00\n",
-    ],
-)
-def test_the_processor_time_counted_is_the_clis_and_all_it_started(listed):
-    assert tree_seconds(10, listed) == 2 + (86400 + 65) + 3
-    assert tree_seconds(99, listed) == tree_seconds(10, "") == 0
+# Its children end one after another, each after a short burst; then it waits.
+SHORT_CHILDREN = """import subprocess, sys
+burst = "import time\\nwhile time.process_time() < 0.4: pass"
+for _ in range(4):
+    subprocess.run([sys.executable, "-c", burst], stdin=subprocess.DEVNULL)
+print("done", flush=True)
+sys.stdin.read()"""
+
+
+def test_what_short_children_used_before_they_ended_is_counted():
+    with subprocess.Popen(
+        [sys.executable, "-c", SHORT_CHILDREN],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        **SUSPENDED,
+    ) as parent:
+        job = None
+        if sys.platform == "win32":
+            job = Job.for_process(int(parent._handle))
+            resume(int(parent._handle))
+        assert parent.stdout.readline() == "done\n"
+        used = job.seconds() if job else tree_seconds(parent.pid, processes())
+        parent.stdin.close()
+    assert used is not None and used >= 1.5
+
+
+def test_the_processor_time_counted_is_the_clis_and_all_it_started():
+    linux = {
+        1: "1 (init) S 0 1 1 0 -1 0 0 0 0 0 900 900 0 0 20 0",
+        10: "10 (node) S 1 10 10 0 -1 0 0 0 0 0 100 50 30 20 20 0",
+        11: "11 (a) S (b 2) R 10 10 10 0 -1 0 0 0 0 0 300 0 0 0 20 0",
+        20: "20 (other) R 1 20 20 0 -1 0 0 0 0 0 5000 0 0 0 20 0",
+    }
+    assert tree_seconds(10, from_proc(linux, 100)) == 2 + 3
+    macos = "  PID  PPID      TIME\n    1     0 540:00.00\n   10     1   0:02.00\n   11    10 1441:05.50\n"
+    macos += "what is this\n   20     1 300:00.00\n"
+    assert tree_seconds(10, from_ps(macos)) == 2 + 1441 * 60 + 5.5
+    assert tree_seconds(10, {10: (11, 1.0), 11: (10, 2.0)}) == 3  # (an id used again: no end)
+    assert tree_seconds(99, from_ps(macos)) is None
+
+
+def test_a_reading_that_failed_is_none(monkeypatch):
+    said = iter([{}, {7: (1, 50.0)}, {}, {7: (1, 50.0)}, {7: (1, 90.0)}])
+    monkeypatch.setattr(at_work, "processes", lambda: next(said))
+    look = at_work.AtWork(7, None, 0)
+    assert [look({}) for _ in range(5)] == [False, False, False, False, True]
+
+
+def test_the_id_its_start_gave_a_command_stays(printed):
+    use, shells = {"name": "Bash", "id": "toolu_bg", "input": {"command": "npm test"}}, {}
+    in_shells(in_background(task="first")[1]["system"], use, set(), shells)
+    in_shells(launched(printed), use, set(), shells)
+    assert shells == {"toolu_bg": {"command": "npm test", "task": "first"}}
 
 
 @pytest.mark.parametrize("names", ["its task", "its file"])

@@ -224,9 +224,9 @@ Code itself moved a command there because it ran past its time limit. The comman
 says how each ended, and Claude Code goes on with that in the same answer. You can write to it meanwhile with **Send now**,
 or press **Stop**. The open answer keeps its place among the agents at work.
 
-KOLONİ ends the answer and the command after 15 minutes in which nothing was printed and nothing was at work. At work
-means that Claude Code and all it started used a tenth of one processor core or more over a minute. So a training that
-writes only to a file goes on, and a server nobody calls is ended. So is a command that only waits, or whose work is done
+KOLONİ ends the answer and the command after 15 minutes in which nothing was printed and next to no processor time was
+used here: in no minute a tenth of one processor core, by Claude Code and all it started. So a training that writes only
+to a file goes on, and a server nobody calls is ended. So is a command that only waits, or whose work is done
 elsewhere, such as in a container. The chat says so in one line, and the command's row says that KOLONİ ended it. A
 command that goes on printing or working keeps the answer open until you press **Stop**. For a server that is to stay on,
 ask for just that: the Orchestrator then has KOLONİ start it ([Preview](chat-and-canvas.md#preview)).

@@ -4216,14 +4216,14 @@ class CopilotNativeClient(CodexNativeClient):
         self,
         asked: set[str] | frozenset[str] = frozenset(),
         ours: dict[str, str] | None = None,
+        moved: dict[str, str] | None = None,
     ) -> Callable[[dict], list[dict]]:
         """Its events as `-p` printed them, as the events read by `_heard`.
         `asked`: the tool calls it asked KOLONİ about; one of the rest that ran is `unasked`.
         `ours`: its calls of KOLONİ's own tools, by id, under the name their start said
-        (`_kolonis`)."""
+        (`_kolonis`). `moved`: its shell id -> the call of a command it has in the background."""
         using: dict[str, dict] = {}  # tool call id -> what was started
-        moved: dict[str, str] = {}  # its shell id -> the call of the command moved aside (MOVED)
-        ours = {} if ours is None else ours
+        ours, moved = {} if ours is None else ours, {} if moved is None else moved
 
         def translate(event: dict) -> list[dict]:
             kind, data = event.get("type"), _dict(event.get("data"))
@@ -4343,7 +4343,8 @@ class CopilotNativeClient(CodexNativeClient):
         own = OwnAgents(asked)  # (its own sub-agents, KOLONİ's roles)
         answered: set[tuple[str, str]] = set()  # (tool call, kind) already answered
         ours: dict[str, str] = {}  # its calls of KOLONİ's own tools, by id (`_kolonis`)
-        translate = own.translator(self._translator(asked, ours), ours)
+        aside: dict[str, str] = {}  # its commands in the background, not yet said to have ended
+        translate = own.translator(self._translator(asked, ours, aside), ours)
         names: dict[str, str] = {}  # its tool calls' names, by id
         rooted: set[str] = set()  # its commands KOLONİ's hook put in the project
         session: str | None = None
@@ -4751,8 +4752,8 @@ class CopilotNativeClient(CodexNativeClient):
             at_work = AtWork(process.pid, job, self._timeout / 15)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
-                if started and not busy and await asyncio.to_thread(at_work, {}):
-                    heard = time.monotonic()  # (a command it has in the background works)
+                if aside and not busy and await asyncio.to_thread(at_work, {}):
+                    heard = time.monotonic()  # (what works in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
