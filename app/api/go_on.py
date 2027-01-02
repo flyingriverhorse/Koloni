@@ -154,8 +154,8 @@ def after(
         raise HTTPException(404, "merge not found")
     left = request.app.state.runner.steps_after(session, conversation_id, merge)
     if left is None or left.why or left.thrown:
-        return {"steps": 0, "others": 0}
-    return {"steps": left.steps, "others": left.others}
+        return {"goes_on": None, "others": 0}
+    return {"goes_on": "rest" if left.listed else "if_left", "others": left.others}
 
 
 @router.post("", status_code=204, dependencies=OWN)

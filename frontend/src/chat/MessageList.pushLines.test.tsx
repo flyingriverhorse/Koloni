@@ -34,7 +34,7 @@ test.each([
   'Best way: round 1, two ways tried. "Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".',
   'Best way: round 2 of 3 opened by the Orchestrator - why.',
   'Best way ended after round 1 of 3.',
-  "You threw Coder 2's work away, so nothing goes on by itself. 3 steps are left: write “go on” for the rest.",
+  "You threw Coder 2's work away, so nothing goes on by itself. Write “go on” if something is left.",
   'The work did not go on by itself: it is over its monthly budget.',
   'The Orchestrator stopped Coder 2 (at work for 6 minutes): what it had done so far is kept.',
   'Best way did not begin: the Orchestrator answered without opening any.',

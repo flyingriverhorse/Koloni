@@ -5,7 +5,7 @@ One wait a chat, in memory alone: closed, KOLONİ forgets it, and nothing starts
 The wall clock is looked at every `LOOK_SECONDS`, not one long timer: this computer may sleep. What
 it starts is a woken answer (`Run.woken`, of the cut one's chain), within the bounds of one a report
 wakes (`LivingMixin._wake_bound`); so is the one the user's "Go on" starts (`app.api.go_on`), or
-their putting in finished work that the steps left wait for (`card_decided`): a press, no words of
+their putting in finished work that the rest waits for (`card_decided`): a press, no words of
 theirs, so no leave for anything."""
 
 import asyncio
@@ -26,7 +26,7 @@ from app.llm.providers import per_token
 from app.teams.roles import LEAD, shown_name, title_of
 from app.teams.team import Would, would_run
 from app.todo import backlog
-from app.told.orchestrator import LIMIT_OVER, WORK_PUT_IN
+from app.told.orchestrator import LIMIT_OVER, WORK_PUT_IN, WORK_PUT_IN_ALONE
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -40,12 +40,13 @@ MOST = timedelta(hours=24)  # a plan back later than this is not waited for
 IS_BACK = "{name}'s plan is back, so the work goes on."
 NOT_GONE_ON = "The work did not go on by itself: it is over {why}."
 # ...and over one that their putting work in started (`card_decided`; frontend `woken.PLAN_OVER`).
-PUT_IN = "You put {whose} work in, so the {left} on."
-# ...and where they threw some of it away, so that none was started (frontend, both as
+PUT_IN = "You put {whose} work in, so the rest goes on."
+# ...with no list of steps, where nobody but the Orchestrator knows whether something is left.
+PUT_IN_ALONE = "You put {whose} work in, so the Orchestrator looks whether something is left."
+# ...and where they threw it away, or some of it, so that none was started (frontend, both as
 # `NOT_GONE_ON`: `MessageList.UNFOLDED`).
 THROWN_AWAY = (
-    "You threw {whose} work away, so nothing goes on by itself. {left} left: write “go on” for "
-    "the rest."
+    "You threw {whose} work away, so nothing goes on by itself. Write “go on” if something is left."
 )
 
 
@@ -63,12 +64,13 @@ class Wait:
 @dataclass(frozen=True)
 class StepsAfter:
     """What goes on once a card's work is put in (`PlanWaitMixin.steps_after`): `run`, the answer it
-    goes on from; `steps`, how many are left; `others`, the request's other cards, which wait too;
+    goes on from; `listed`, whether steps of its list are left (False: it has no list, and whether
+    something is left is its to judge); `others`, the request's other cards, which wait too;
     `put` and `thrown`, whose work of it they put in and threw away since; `why`, what it would be
     over ("": nothing holds it)."""
 
     run: Run
-    steps: int
+    listed: bool
     others: int
     put: list[str]
     thrown: list[str]
@@ -88,6 +90,13 @@ def _wrote_since(session: Session, cid: str, decided: set[str]) -> bool:
         Message.conversation_id == cid, Message.role == "user", Message.created_at > at
     )
     return session.scalar(wrote.limit(1)) is not None
+
+
+def _waited(merge: Merge, run: Run) -> bool:
+    """Whether the card stood there as the answer `run` ended - and did not come back by Undo, after
+    it had been put in once."""
+    there = run.ended_at is not None and merge.created_at <= run.ended_at
+    return there and not (merge.branch or {}).get("taken_out")
 
 
 def _listed(whose: list[str]) -> str:
@@ -360,25 +369,19 @@ class PlanWaitMixin:
         self: "AgentRunner", session: Session, cid: str, card: Merge | None = None
     ) -> StepsAfter | None:
         """What goes on once the user puts `card`'s work in, a waiting one of its request - or, with
-        none, now that they decided on cards: the request whose list of steps is the chat's newest,
-        where steps of it are left. None: nothing does - something of the chat is at work or a plan
-        waits for the user's word, the chat is put away or Stop everything holds; the request's
-        last answer did not end well, or the user stopped some of its work that waited."""
+        none, now that they decided on cards (`_decided`): the request whose list of steps is the
+        chat's newest, where steps of it are left; or one with no list, where no later request
+        showed one or left a card, and work stood on its card as its last answer ended (`_waited`).
+        None: nothing does - something of the chat is at work or a plan waits for the user's word,
+        the chat is put away or Stop everything holds; the request's last answer did not end well,
+        or the user stopped some of its work that waited."""
         conversation = session.get_one(Conversation, cid)
         held = self._closing or conversation.archived_at is not None or backlog.held(session)
         if held or _at_work(session, cid) or plan_waits(session, cid):
             return None
-        shown = select(ToolCall.run_id).join(Run, Run.id == ToolCall.run_id)
-        shown = shown.join(Agent, Agent.id == ToolCall.agent_id).where(
-            Run.conversation_id == cid,
-            Agent.depth == 0,
-            ToolCall.name == "update_plan",
-            ToolCall.status == "succeeded",
-        )
-        last = session.scalar(shown.order_by(literal_column("tool_calls.rowid").desc()).limit(1))
-        if last is None:
+        answers, steps = self._request_decided(session, cid, card)
+        if not answers:
             return None
-        answers = request_of(session, last)
         head = session.get_one(Run, answers[0])
         ended = select(Run).where(Run.id.in_(answers), Run.started_at.is_not(None))
         ended = ended.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
@@ -387,12 +390,12 @@ class PlanWaitMixin:
             return None
         if not (head.by_user or head.users_click):
             return None
-        if card is not None and card.run_id not in answers:
+        if steps and all(one["status"] in plan_list.OVER for one in steps):
             return None
-        steps, _points, _approved = self._list_so_far(session, answers)
-        left = sum(one["status"] not in plan_list.OVER for one in steps)
-        decided = self._decided_since(session, cid, answers, run)
-        if len(steps) < 2 or not left or decided is None:
+        if not steps and card is not None and not _waited(card, run):
+            return None
+        decided = self._decided_since(session, cid, answers, run, bool(steps))
+        if decided is None:
             return None
         if (why := self._lead_wakes(session, conversation)) is None:
             return None
@@ -405,14 +408,45 @@ class PlanWaitMixin:
             )
         )
         why = why or self._wake_bound(session, conversation, run.id)
-        return StepsAfter(run, left, others or 0, *decided, why)
+        return StepsAfter(run, bool(steps), others or 0, *decided, why)
+
+    def _request_decided(
+        self: "AgentRunner", session: Session, cid: str, card: Merge | None
+    ) -> tuple[list[str], list[dict]]:
+        """The answers of the request of `card`, or of those decided on (`_decided`), and its list
+        of steps (one is none, as on the page): the chat's newest list, or [] - then only of the
+        chat's newest request that showed one or left a card. ([], []): neither."""
+        of = select(Merge.run_id).where(Merge.id.in_(self._decided.get(cid, ())))
+        cards = {card.run_id} if card is not None else set(session.scalars(of))
+        shown = select(ToolCall.run_id).join(Agent, Agent.id == ToolCall.agent_id)
+        shown = shown.where(
+            Agent.depth == 0, ToolCall.name == "update_plan", ToolCall.status == "succeeded"
+        )
+        runs = select(Run.id).where(Run.conversation_id == cid)
+        runs = runs.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc()).limit(1)
+        left = or_(Run.id.in_(shown), Run.id.in_(select(Merge.run_id)))
+        for newest, listed in ((Run.id.in_(shown), True), (left, False)):
+            last = session.scalar(runs.where(newest))
+            answers = request_of(session, last) if last else []
+            if cards.isdisjoint(answers):
+                continue
+            steps, _points, _approved = self._list_so_far(session, answers)
+            if (len(steps) > 1) is listed:
+                return answers, steps if listed else []
+        return [], []
 
     def _decided_since(
-        self: "AgentRunner", session: Session, cid: str, answers: list[str], run: Run
+        self: "AgentRunner",
+        session: Session,
+        cid: str,
+        answers: list[str],
+        run: Run,
+        listed: bool,
     ) -> tuple[list[str], list[str]] | None:
         """Whose work of that request the user put in, and whose they threw away, oldest first:
-        since its last answer `run` ended, or while the chat was at work (`_decided`). None: with
-        none thrown away, where they stopped an agent of it since, or one whose card this is."""
+        since its last answer `run` ended, or while the chat was at work (`_decided`); with no
+        list (`listed`) only what `_waited`. None: with none thrown away, where they stopped an
+        agent of it since, or one whose card this is."""
         rows = session.execute(
             select(Merge, Agent)
             .join(Agent, Agent.id == Merge.agent_id)
@@ -428,6 +462,8 @@ class PlanWaitMixin:
         ).all()
         put, thrown, by_user = [], [], False
         for merge, agent in rows:
+            if not listed and not _waited(merge, run):
+                continue
             whose = f"{title_of(agent.name or agent.role_name)}'s"
             if merge.status == "rejected":
                 thrown.append(whose)
@@ -459,10 +495,10 @@ class PlanWaitMixin:
             self._decided.setdefault(cid, set()).add(merge_id)
             self.look_at_decided(cid)
         except Exception:
-            log.exception("merge %s: the steps left did not go on", merge_id)
+            log.exception("merge %s: the rest did not go on", merge_id)
 
     def look_at_decided(self: "AgentRunner", cid: str) -> None:
-        """The steps that waited for work the user put in go on in a new answer (`steps_after`):
+        """What waited for work the user put in goes on in a new answer (`steps_after`):
         once nothing of the chat is at work - looked at again as each answer ends, and the last
         agent that outlived one - and no other card of the request waits, so that several in a row
         start one. Not where they wrote after it: that answer had their newest word. Where they
@@ -476,18 +512,21 @@ class PlanWaitMixin:
             if after is not None and after.others:
                 return  # (till the last of them is decided)
             decided = self._decided.pop(cid)
-            if after is None or not after.put or _wrote_since(session, cid, decided):
+            if after is None or _wrote_since(session, cid, decided):
                 return
-            last, one = after.run.id, after.steps == 1
+            if not (after.put or after.thrown):
+                return
+            last = after.run.id
             stays = after.thrown or after.why
             started, payload = (None, None) if stays else self._woken_run(session, after.run)
         if started is None:
-            left = "1 step is" if one else f"{after.steps} steps are"
-            thrown = THROWN_AWAY.format(whose=_listed(after.thrown), left=left)
+            thrown = THROWN_AWAY.format(whose=_listed(after.thrown))
             said = thrown if after.thrown else NOT_GONE_ON.format(why=after.why)
             self._koloni_line(cid, last, said)
             return
         whose = _listed(after.put)
-        left = "step left goes" if one else f"{after.steps} steps left go"
-        self._after_limit[started] = WORK_PUT_IN.format(whose=whose)
-        self._begin_woken(cid, started, payload, PUT_IN.format(whose=whose, left=left))
+        told, said = WORK_PUT_IN, PUT_IN
+        if not after.listed:
+            told, said = WORK_PUT_IN_ALONE, PUT_IN_ALONE
+        self._after_limit[started] = told.format(whose=whose)
+        self._begin_woken(cid, started, payload, said.format(whose=whose))

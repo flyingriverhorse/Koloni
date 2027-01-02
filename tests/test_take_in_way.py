@@ -1382,8 +1382,8 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     way_out = (
         "Else the user can push them first, or press Open pull request on its card, which shows "
         "its files. Nothing was done with it: it waits on its card, where the user's click starts "
-        "you again only if your list has steps left - say why and what can be done next: by you "
-        "where its reason says so, else by the user, who with no such list writes to you after it."
+        "you again, unless every step of your list is done - say why and what can be done next: by "
+        "you where its reason says so, else by the user."
     )
     assert answer.endswith(way_out), answer
 

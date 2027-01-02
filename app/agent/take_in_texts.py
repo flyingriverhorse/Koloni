@@ -146,13 +146,12 @@ MAY = (
 # Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
 # its branch): take_in never puts it in. (1 Jan 2027, live: "the checks start once it is in the
 # project" - the user clicked, and nothing did. {why}: the card's reason - the answer only said that
-# it waits for their approval. Their click starts the Orchestrator again now, where its list has
-# steps left: `PlanWaitMixin.card_decided`.)
+# it waits for their approval. Their click starts the Orchestrator again now, but where its list
+# has no step left: `PlanWaitMixin.card_decided`.)
 WAITS_FOR_USER = (
     "It waits for the user on its card, for this reason: {why}. take_in cannot put it in this "
     "turn. Ask for their yes in your answer, with the reason in plain words, and say what goes on "
-    "after it: their click starts you again where your list has steps left; with no list, ask them "
-    "to write to you once it is in."
+    "after it: their click starts you again, unless every step of your list is done."
 )
 # Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github
 # (`waiting.steering`): a fact before `MAY`, nothing more - taking it in is the Orchestrator's
@@ -233,8 +232,8 @@ NOT_THEIRS = "(The words in `said` were not recorded: the user wrote no such wor
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
     "WAITS: {why}. Nothing was done with it: it waits on its card, where the user's click starts "
-    "you again only if your list has steps left - say why and what can be done next: by you where "
-    "its reason says so, else by the user, who with no such list writes to you after it."
+    "you again, unless every step of your list is done - say why and what can be done next: by you "
+    "where its reason says so, else by the user."
 )
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (

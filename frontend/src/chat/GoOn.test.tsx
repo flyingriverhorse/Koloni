@@ -124,9 +124,11 @@ test('an answer that went on by itself says why over it', () => {
   expect(on(back)).toMatchObject({ who: "Claude Code's plan", did: 'is back' })
   expect(on('You went on with Copilot · astra.')).toMatchObject({ who: 'You', did: 'went on' })
   expect(on('You pressed Go on.')).toMatchObject({ who: 'You', did: 'went on' })
-  const put = "You put Coder's and Tester's work in, so the 3 steps left go on."
+  const put = "You put Coder's and Tester's work in, so the rest goes on."
   expect(on(put)).toMatchObject({ who: 'You', did: "put Coder's and Tester's work in" })
-  expect(on("You put Coder's work in, so the step left goes on.")).toMatchObject({ did: "put Coder's work in" })
+  expect(on("You put Coder's work in, so the Orchestrator looks whether something is left.")).toMatchObject({
+    did: "put Coder's work in",
+  })
   const report = { ...assistantMessage('n', 'w', 'x'), role: 'agent' as const, from_agent_id: 'c' }
   expect(on(back, [report])).toMatchObject({ did: 'reported' })
 })

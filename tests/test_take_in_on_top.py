@@ -39,6 +39,7 @@ from tests.test_take_in_scenarios import (
 )
 from tests.test_take_in_tool import CODER, LONG, model_of, result_of
 from tests.test_take_in_way import said_later, take
+from tests.test_wake_scenarios import settled
 
 pytestmark = needs_git
 MAY = TOP_MAY[:60]
@@ -85,7 +86,8 @@ UNCOMMITTED = {"way": "uncommitted"}
 
 
 def test_the_button_puts_it_in_with_no_commit_and_undo_takes_it_out(make_client, wait_run, mine):
-    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    then = [text("it waits"), text("nothing is left"), text("never")]
+    client, cid, snap = finished(make_client, wait_run, mine, then)
     (merge,) = merges(snap)
     assert merge["branch"]["on_top"] == "" and "lines.txt" in merge["branch"]["dirty"]
     assert MAY not in result_of(model_of(client), "s")  # (told where a merge is refused)
@@ -96,7 +98,8 @@ def test_the_button_puts_it_in_with_no_commit_and_undo_takes_it_out(make_client,
     assert done.json()["status"] == "applied" and done.json()["commit"]["state"] == "put_in"
     assert lines(mine)[1] == "TWO-agent" and state(mine) == was
     assert name in branches(mine) and worktrees(mine) == 1
-    snap = snap_of(client, cid)
+    snap = settled(client, cid, LONG)
+    assert [one["woken"] for one in snap["runs"]] == [False, True]
     assert changes(snap) == ["merged"]
     assert any("In the project: lines.txt" in str(m["content"]) for m in snap["messages"])
     # (not offered again as waiting, and undone once)
@@ -114,6 +117,10 @@ def test_the_button_puts_it_in_with_no_commit_and_undo_takes_it_out(make_client,
     assert press(client, merge, body=UNCOMMITTED).status_code == 200
     assert press(client, merge, "undo").status_code == 200
     assert press(client, merge, "reject").status_code == 200
+    # (...which the Orchestrator was told of once: no Undo, nor what follows it, starts it again)
+    snap = settled(client, cid, LONG)
+    assert [one["status"] for one in snap["runs"]] == ["completed"] * 2
+    assert not [one for one in snap["messages"] if one["content"].startswith("You threw")]
     assert name not in branches(mine) and (mine / "lines.txt").read_bytes() == held
 
 

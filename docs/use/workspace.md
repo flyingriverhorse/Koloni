@@ -243,20 +243,27 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 The Orchestrator takes finished work in and goes on with its next steps by itself. So a card mostly stands at the end of
 the work. In the middle it comes only where the work needs you, such as when you said you want to look first. Then the
-card says it: "Put it in, and the remaining 3 steps go on."
+card says it: "Put it in, and the rest goes on."
 
 Press **Put it in** and the Orchestrator goes on by itself. You need not write. The chat says "You put Coder's work in"
 over its answer. Where several cards of that work wait, it starts once, after you put in the last one. The card counts
-them: "Put this and the other card in, and the remaining 3 steps go on." A card left from an older request holds nothing
+them: "Put this and the other card in, and the rest goes on."
+
+For a small job the Orchestrator makes no list of steps, and only it can tell whether something is left. Then the card says
+"Put it in, and the Orchestrator goes on if something is left." It looks at what you asked for: it does the rest, such as the
+link you wanted once the page is in, or says in one line that the work is in.
+
+A card left from an older request holds nothing
 back. If an answer or an agent is still at work as you press, the steps go on once the chat is quiet. If the
 Orchestrator is just asking you about that work, such as "May I put it in?", the card answers too: it is told at once what
 you did, put in or thrown away, and decides itself how to go on.
 
 Nothing starts by itself where:
 
-- no step is left, or the Orchestrator showed no list of steps,
+- every step of the Orchestrator's list is done,
 - you stopped the work, or wrote something else after your press,
-- you threw another card of it away. The chat says so, and how many steps are left,
+- you threw a card of it away. The chat says so,
+- you put work in again after **Undo**, and the Orchestrator had made no list,
 - you pressed **Open pull request**: that work is not in your folder yet,
 - the chat is archived, or **Stop everything** holds,
 - the token limit, the month's budget or the model's plan is used up. The chat says which.

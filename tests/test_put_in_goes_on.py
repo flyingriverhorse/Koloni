@@ -1,5 +1,5 @@
-"""The user puts finished work in while steps of the Orchestrator's list are left: the steps go on in
-one new answer, no message needed (`PlanWaitMixin.card_decided`). No CLI, no network."""
+"""The user puts finished work in while steps of the Orchestrator's list are left, or it made no list:
+it goes on in one new answer, no message needed (`PlanWaitMixin.card_decided`). No CLI, no network."""
 
 from datetime import timedelta
 
@@ -7,7 +7,7 @@ import pytest
 
 from app.agent.push_words import read
 from app.db.models import Agent, Merge, Run
-from app.told.orchestrator import DECIDED_ON_CARD, WORK_PUT_IN
+from app.told.orchestrator import DECIDED_ON_CARD, WORK_PUT_IN, WORK_PUT_IN_ALONE
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
@@ -29,6 +29,7 @@ def listed(*marks, id="p"):
 
 
 OPEN = listed("completed", "pending", "pending", "pending")
+REST, IF_LEFT, NOTHING = "rest", "if_left", (None, 0)
 
 
 class Work:
@@ -68,7 +69,7 @@ class Work:
         url = f"/api/conversations/{self.cid}/go-on/after/{self.cards[card]}"
         said = self.client.get(url).json()
         self.client.headers["Origin"] = origin
-        return said["steps"], said["others"]
+        return said["goes_on"], said["others"]
 
     def woken(self):
         """What the presses started, once the chat is at rest (an answer is on record before the
@@ -95,7 +96,7 @@ def work(make_client, wait_run, project_dir):
 
 def test_put_in_with_steps_left_they_go_on_by_themselves(work):
     one = work(more=[text("Steps 2 to 4 are done.")])
-    assert one.after() == (3, 0)
+    assert one.after() == (REST, 0)
     one.press()
     (woken,) = one.woken()
     assert (woken["status"], woken["woken_by"]) == ("completed", one.run_id)
@@ -103,18 +104,18 @@ def test_put_in_with_steps_left_they_go_on_by_themselves(work):
     told = one.model.calls_of["Lead"][-1][0]["content"]
     assert WORK_PUT_IN.format(whose="Coder's") in told
     assert "- Step 2 (pending)" in told and "have sent their reports" not in told
-    assert "You put Coder's work in, so the 3 steps left go on." in one.lines()
+    assert "You put Coder's work in, so the rest goes on." in one.lines()
 
 
 def test_three_cards_start_one_answer_after_the_last(work):
     one = work(many=3, more=[text("all in"), text("never")])
-    assert [one.after(n) for n in range(3)] == [(3, 2)] * 3
+    assert [one.after(n) for n in range(3)] == [(REST, 2)] * 3
     one.press(1)
     one.press(0)
-    assert one.woken() == [] and one.after(2) == (3, 0)
+    assert one.woken() == [] and one.after(2) == (REST, 0)
     one.press(2)
     assert len(one.woken()) == 1
-    said = "You put Coder 2's, Coder's and Coder 3's work in, so the 3 steps left go on."
+    said = "You put Coder 2's, Coder's and Coder 3's work in, so the rest goes on."
     assert said in one.lines()
 
 
@@ -122,7 +123,7 @@ def test_a_question_between_does_not_end_the_work(work):
     """They ask what is in it before they say yes: that answer has no list of its own."""
     one = work(more=[text("one line"), text("gone on")])
     again(one.client, one.cid, "what does it change?", one.wait_run)
-    assert one.after() == (3, 0)
+    assert one.after() == (REST, 0)
     one.press()
     (woken,) = one.woken()
     assert woken["woken_by"] == one.run_id
@@ -136,25 +137,25 @@ def test_an_older_requests_card_holds_nothing_back_and_starts_nothing(work, olde
     one.model.by_agent["Coder"] += [step(edit("a", "A", path="b.txt")), text("done")]
     snap = again(one.client, one.cid, "now b.txt", one.wait_run)
     one.cards += [card["id"] for card in snap["merges"] if card["id"] not in one.cards]
-    assert (one.after(0), one.after(1)) == ((0, 0), (1, 0))
+    assert (one.after(0), one.after(1)) == (NOTHING, (REST, 0))
     if older:
         one.press(0, older)
-        assert one.woken() == [] and one.after(1) == (1, 0)
+        assert one.woken() == [] and one.after(1) == (REST, 0)
     one.press(1)
     (woken,) = one.woken()
     assert woken["woken_by"] == snap["runs"][-1]["id"]
-    assert "You put Coder's work in, so the step left goes on." in one.lines()
+    assert "You put Coder's work in, so the rest goes on." in one.lines()
     if older is None:
         one.press(0, "reject")  # (after it: the chat says nothing of it)
         assert len(one.woken()) == 1 and not [o for o in one.lines() if "threw" in o]
 
 
 @pytest.mark.parametrize(
-    "shown", [None, listed("completed", "completed"), listed("completed", "left_out"), "one"]
+    "shown", [listed("completed", "completed"), listed("completed", "left_out")]
 )
 def test_with_no_step_left_nothing_starts(work, shown):
-    one = work(shown=listed("pending") if shown == "one" else shown)
-    assert one.after() == (0, 0)
+    one = work(shown=shown)
+    assert one.after() == NOTHING
     one.press()
     assert one.woken() == []
 
@@ -162,7 +163,7 @@ def test_with_no_step_left_nothing_starts(work, shown):
 def test_a_later_requests_list_is_the_chats_now(work):
     one = work(more=[step(listed("pending", "pending", id="p2")), text("something else")])
     again(one.client, one.cid, "leave that, do something else", one.wait_run)
-    assert one.after() == (0, 0)
+    assert one.after() == NOTHING
     one.press()
     assert one.woken() == []
 
@@ -193,37 +194,94 @@ def test_what_the_user_stopped_or_refused_does_not_go_on(work, how):
         one.change(Merge, one.cards[0], status="applied", commit=commit)
         one.client.app.state.runner.card_decided(one.cards[0])
     else:
-        assert one.after() == (0, 0)
+        assert one.after() == NOTHING
         one.press()
     assert one.woken() == []
 
 
-def test_thrown_away_it_starts_nothing(work):
-    one = work()
+def threw(whose):
+    return (
+        f"You threw {whose} work away, so nothing goes on by itself. "
+        "Write “go on” if something is left."
+    )
+
+
+@pytest.mark.parametrize("shown", [OPEN, None])
+def test_thrown_away_it_starts_nothing_and_the_chat_says_so(work, shown):
+    one = work(shown=shown)
     one.press(decision="reject")
-    assert one.woken() == [] and not [said for said in one.lines() if "threw" in said]
+    assert one.woken() == []
+    assert one.lines().count(threw("Coder's")) == 1
+
+
+@pytest.mark.parametrize("shown", [None, listed("pending")])
+def test_with_no_list_what_is_left_is_the_orchestrators_to_judge(work, shown):
+    """A list of one step is none, as on the page."""
+    one = work(shown=shown, more=[text("the link is in"), text("never")])
+    assert one.after() == (IF_LEFT, 0)
+    one.press()
+    (woken,) = one.woken()
+    assert (woken["status"], woken["woken_by"]) == ("completed", one.run_id)
+    assert woken["by_user"] is False  # (leave for nothing)
+    told = one.model.calls_of["Lead"][-1][0]["content"]
+    assert WORK_PUT_IN_ALONE.format(whose="Coder's") in told and "list of steps" not in told
+    line = "You put Coder's work in, so the Orchestrator looks whether something is left."
+    assert one.lines().count(line) == 1
+
+
+def test_with_no_list_two_cards_start_one_answer_after_the_last(work):
+    one = work(shown=None, many=2, more=[text("both in"), text("never")])
+    assert one.after(0) == one.after(1) == (IF_LEFT, 1)
+    one.press(0)
+    assert one.woken() == [] and one.after(1) == (IF_LEFT, 0)
+    one.press(1)
+    assert len(one.woken()) == 1
+
+
+def test_with_no_list_a_question_between_does_not_end_the_work(work):
+    one = work(shown=None, more=[text("one line"), text("gone on")])
+    again(one.client, one.cid, "what does it change?", one.wait_run)
+    assert one.after() == (IF_LEFT, 0)
+    one.press()
+    assert len(one.woken()) == 1
+
+
+def test_with_no_list_a_card_of_an_older_request_starts_nothing(work):
+    opens = call("spawn_agent", {"role": "Coder", "task": "more"}, "s9")
+    one = work(shown=None, more=[step(opens), text("It waits."), text("never")])
+    one.model.by_agent["Coder"] += [step(edit("a", "A", path="b.txt")), text("done")]
+    again(one.client, one.cid, "now b.txt", one.wait_run)
+    assert one.after() == NOTHING
+    one.press()
+    assert one.woken() == []
+
+
+@pytest.mark.parametrize("how", ["came_later", "undone"])
+def test_with_no_list_only_a_card_that_waited_as_the_answer_ended_counts(work, how):
+    one = work(shown=None)
+    with one.client.app.state.session_factory() as session:
+        branch = dict(session.get_one(Merge, one.cards[0]).branch)
+        ended = session.get_one(Run, one.run_id).ended_at
+    if how == "undone":
+        one.change(Merge, one.cards[0], branch={**branch, "taken_out": "you took it back out"})
+    else:
+        one.change(Merge, one.cards[0], created_at=ended + timedelta(seconds=1))
+    assert one.after() == NOTHING
+    one.press()
+    assert one.woken() == []
 
 
 @pytest.mark.parametrize(
-    "first, shown, left",
-    [
-        ("approve", OPEN, "3 steps are"),
-        ("reject", OPEN, "3 steps are"),
-        ("approve", listed("completed", "pending"), "1 step is"),
-    ],
+    "first, shown", [("approve", OPEN), ("reject", OPEN), ("approve", None), ("reject", None)]
 )
-def test_part_of_the_work_thrown_away_the_chat_says_what_is_left(work, first, shown, left):
+def test_part_of_the_work_thrown_away_the_chat_says_that_nothing_goes_on(work, first, shown):
     one = work(many=2, shown=shown)
     one.press(0, first)
     assert not [said for said in one.lines() if "threw" in said]
     one.press(1, "reject" if first == "approve" else "approve")
     assert one.woken() == []
     whose = "Coder 2's" if first == "approve" else "Coder's"
-    said = (
-        f"You threw {whose} work away, so nothing goes on by itself. {left} left: "
-        "write “go on” for the rest."
-    )
-    assert one.lines().count(said) == 1
+    assert one.lines().count(threw(whose)) == 1
 
 
 def test_over_the_budget_nothing_starts_and_the_chat_says_why(work, monkeypatch):
@@ -231,7 +289,7 @@ def test_over_the_budget_nothing_starts_and_the_chat_says_why(work, monkeypatch)
 
     one = work()
     monkeypatch.setattr(usage, "over_budget", lambda session, conversation: "its monthly budget")
-    assert one.after() == (0, 0)
+    assert one.after() == NOTHING
     one.press()
     assert one.woken() == []
     assert "The work did not go on by itself: it is over its monthly budget." in one.lines()
@@ -251,7 +309,7 @@ def busy(work, *more, lists=()):
     sent = one.client.post(url, json={"content": "what does it change?"})
     assert sent.status_code == 201, sent.text
     started(held)
-    assert one.after() == (0, 0)
+    assert one.after() == NOTHING
     one.press()
     return one, held
 
@@ -261,7 +319,7 @@ def test_put_in_while_an_answer_is_at_work_they_go_on_once_it_ends(work):
     held.release()
     (woken,) = one.woken()
     assert woken["status"] == "completed"
-    assert one.lines().count("You put Coder's work in, so the 3 steps left go on.") == 1
+    assert one.lines().count("You put Coder's work in, so the rest goes on.") == 1
 
 
 def test_put_in_before_the_answer_that_did_the_work_ends(make_client, wait_run, project_dir):
@@ -316,7 +374,7 @@ def test_put_in_while_another_agent_is_at_work_it_counts_once_that_ones_is_put_i
     press(2)
     said = [one["content"] for one in settled(client, cid, LONG)["messages"]]
     assert [one for one in said if one.startswith("You put")] == [
-        "You put Coder's and Coder 2's work in, so the 3 steps left go on."
+        "You put Coder's and Coder 2's work in, so the rest goes on."
     ]
 
 
@@ -408,4 +466,4 @@ def test_a_sub_agents_question_is_not_ended_by_a_card(make_client, wait_run, pro
 
 
 def test_what_is_told_stays_short():
-    assert len(WORK_PUT_IN) <= 370
+    assert len(WORK_PUT_IN) <= 370 and len(WORK_PUT_IN_ALONE) <= 480

@@ -34,9 +34,9 @@ export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: bo
 }
 
 /** KOLONİ's line over an answer that goes on after a plan's limit (`plan_wait.IS_BACK`, `go_on.WENT_ON`, `PRESSED`), or as
- *  you put in the work its steps waited for (`plan_wait.PUT_IN`). */
+ *  you put in the work the rest waited for (`plan_wait.PUT_IN`, `PUT_IN_ALONE`). */
 export const PLAN_OVER =
-  /^(?:(.+'s plan) is back, so the work goes on|You (?:went on with .+|pressed Go on|(put .+ work in), so the .+ on))\.$/s
+  /^(?:(.+'s plan) is back, so the work goes on|You (?:went on with .+|pressed Go on|(put .+ work in), so the .+))\.$/s
 
 /** ...where it alone says why the answer started: no report or end was read first. */
 export function planOver(conv: ConvState, run: Run | undefined): Message | undefined {

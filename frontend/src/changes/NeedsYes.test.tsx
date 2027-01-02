@@ -49,11 +49,14 @@ function shown(said: StepsAfter, merge = card(), status: 'completed' | 'running'
 }
 const note = () => screen.queryByRole('note', { name: 'What goes on' })
 
-test.each([
-  [{ steps: 3, others: 0 }, 'Put it in, and the remaining 3 steps go on.'],
-  [{ steps: 1, others: 0 }, 'Put it in, and the remaining step goes on.'],
-  [{ steps: 3, others: 1 }, 'Put this and the other card in, and the remaining 3 steps go on.'],
-  [{ steps: 1, others: 2 }, 'Put this and the other 2 cards in, and the remaining step goes on.'],
+test.each<[StepsAfter, string]>([
+  [{ goes_on: 'rest', others: 0 }, 'Put it in, and the rest goes on.'],
+  [{ goes_on: 'if_left', others: 0 }, 'Put it in, and the Orchestrator goes on if something is left.'],
+  [{ goes_on: 'rest', others: 1 }, 'Put this and the other card in, and the rest goes on.'],
+  [
+    { goes_on: 'if_left', others: 2 },
+    'Put this and the other 2 cards in, and the Orchestrator goes on if something is left.',
+  ],
 ])('a card steps wait for says what goes on: %o', async (said, words) => {
   const { get } = shown(said)
   await waitFor(() => expect(note()).toHaveTextContent(words))
@@ -65,30 +68,30 @@ test('on Work too, of a chat that is not open', async () => {
   const merge = card()
   const chat = { ...convState(), runs: [run('r', 'completed')], merges: [merge] }
   useApp.setState({ conv: null, readyChats: { c: chat } })
-  vi.spyOn(api, 'get').mockResolvedValue({ steps: 2, others: 0 })
+  vi.spyOn(api, 'get').mockResolvedValue({ goes_on: 'rest', others: 0 })
   render(<MergeCard merge={merge} name="Coder" onDecide={vi.fn()} />)
-  await waitFor(() => expect(note()).toHaveTextContent('Put it in, and the remaining 2 steps go on.'))
+  await waitFor(() => expect(note()).toHaveTextContent('Put it in, and the rest goes on.'))
 })
 
 test('at the end of the work the card says nothing more', async () => {
-  const { get } = shown({ steps: 0, others: 0 })
+  const { get } = shown({ goes_on: null, others: 0 })
   await waitFor(() => expect(get).toHaveBeenCalled())
   await act(async () => {})
   expect(note()).toBeNull()
 })
 
 test('nothing is asked while the work goes on, and it is once it rests', async () => {
-  const { get, conv } = shown({ steps: 2, others: 0 }, card(), 'running')
+  const { get, conv } = shown({ goes_on: 'rest', others: 0 }, card(), 'running')
   expect(get).not.toHaveBeenCalled()
   act(() => useApp.setState({ conv: { ...conv, runs: [run('r', 'completed')] } }))
-  await waitFor(() => expect(note()).toHaveTextContent('the remaining 2 steps go on'))
+  await waitFor(() => expect(note()).toHaveTextContent('the rest goes on'))
   // An agent of it goes on: no promise stands.
   act(() => useApp.setState({ conv: { ...conv, runs: [run('r', 'completed')], agents: [agent('coder')] } }))
   expect(note()).toBeNull()
 })
 
 test('a card that cannot go in yet does not say it', () => {
-  const { get } = shown({ steps: 2, others: 0 }, card({ branch: { ...BRANCH, dirty: ['a.txt'] } }))
+  const { get } = shown({ goes_on: 'rest', others: 0 }, card({ branch: { ...BRANCH, dirty: ['a.txt'] } }))
   expect(get).not.toHaveBeenCalled()
   expect(note()).toBeNull()
 })

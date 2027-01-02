@@ -11799,14 +11799,15 @@ export interface components {
         /**
          * StepsAfterOut
          * @description What goes on by itself once the user puts a waiting card's work in
-         *     (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
-         *     does), and how many other cards of that work have to be put in too.
+         *     (`PlanWaitMixin.steps_after`): "rest", what is left of the Orchestrator's list of steps;
+         *     "if_left", what it finds left, as it made no list; None: nothing does. And how many other cards
+         *     of that work have to be put in too.
          */
         StepsAfterOut: {
+            /** Goes On */
+            goes_on: ("rest" | "if_left") | null;
             /** Others */
             others: number;
-            /** Steps */
-            steps: number;
         };
         /**
          * StorageOut

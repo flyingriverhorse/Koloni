@@ -1,7 +1,7 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
 what is asked of its spoken answer), a word to one agent (`TellIn`) and "Go on" (`GoOnIn`)."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -115,10 +115,11 @@ class GoOnOut(BaseModel):
 
 class StepsAfterOut(BaseModel):
     """What goes on by itself once the user puts a waiting card's work in
-    (`PlanWaitMixin.steps_after`): how many steps of the Orchestrator's list are left (0: nothing
-    does), and how many other cards of that work have to be put in too."""
+    (`PlanWaitMixin.steps_after`): "rest", what is left of the Orchestrator's list of steps;
+    "if_left", what it finds left, as it made no list; None: nothing does. And how many other cards
+    of that work have to be put in too."""
 
-    steps: int
+    goes_on: Literal["rest", "if_left"] | None
     others: int
 
 
