@@ -143,6 +143,7 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
+  /^KOLONİ ended the command .+ had left in the background, /, // (`observe_mixin.CUT_LINE`)
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
   /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
