@@ -312,6 +312,16 @@ test('a report that is a heading alone is told by it', () => {
   ])
 })
 
+test('an agent whose plan is full is not drawn as one that broke', () => {
+  const full = worker('Coder', 1, 1, 7, { status: 'failed', failure: 'rate_limited', error: 'limit' })
+  const broke = worker('Tester', 1, 1, 7, { status: 'failed', error: 'boom' })
+  const { box } = mapOf(planWork([shows([row(1, 'inProgress'), row(2, 'pending')])], [full, broke], {}))
+  expect(box(1).team.map(({ id, look }) => [id, look])).toEqual([
+    ['Coder', 'limit'],
+    ['Tester', 'lost'],
+  ])
+})
+
 test('done: its files, else its findings, else the first words of its report, else that the Orchestrator did it', () => {
   const idea = { what: 'x', kind: 'code' as const, role: 'Coder', blocking: false }
   const done = [1, 2, 3, 5, 6, 7, 8].map(n => row(n, 'completed'))
