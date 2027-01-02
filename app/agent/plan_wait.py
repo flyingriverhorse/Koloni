@@ -92,7 +92,7 @@ def _wrote_since(session: Session, cid: str, decided: set[str]) -> bool:
 
 def _listed(whose: list[str]) -> str:
     """As a sentence has them: Coder's, Coder 2's and Tester's."""
-    return " and ".join(filter(None, [", ".join(whose[:-1]), *whose[-1:]]))
+    return " and ".join(part for part in (", ".join(whose[:-1]), *whose[-1:]) if part)
 
 
 def back_at(reading: dict, model: str | None) -> datetime | None:
