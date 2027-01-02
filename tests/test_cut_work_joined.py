@@ -114,9 +114,10 @@ def test_an_answer_cut_with_no_agent_and_a_message_not_sent(make_client, wait_ru
 def test_work_the_user_stopped_is_gone_on_with(make_client, wait_run, project_dir, unread):
     """By a word the stopped answer had not read, which goes on by itself, or by the next message."""
     held = Gate()
-    lead = [text(STEPS), held.step(text("never")), text("read")]
-    client, model, cid, work = at_work(make_client, project_dir, lead)
-    held.wait_partial()
+    lead = [text(STEPS), step(call("spawn_agent", {"role": "Coder", "task": "A"}, "s1")), text("r")]
+    coder = [held.step(text("never"))]
+    client, model, cid, work = at_work(make_client, project_dir, lead, Coder=coder)
+    held.wait_partial()  # (the answer waits for its Coder)
     if unread:
         assert now(client, cid, "and D").json()["run"]["id"] == work
     assert client.post(f"/api/runs/{work}/cancel").status_code == 202
