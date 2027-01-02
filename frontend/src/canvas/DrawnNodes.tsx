@@ -67,11 +67,12 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
         else data.drop()
         // Back to the thing itself, for the next key - gone, or about to be: to the button that adds one.
         const stays = !keeps || event.currentTarget.value.trim()
-        requestAnimationFrame(() =>
-          (stays && node?.isConnected ? node : document.querySelector<HTMLElement>(`.${ADD}`))?.focus({
-            preventScroll: true,
-          }),
-        )
+        requestAnimationFrame(() => {
+          // (Not from another one opened meanwhile: left without words it would be gone.)
+          if (document.activeElement?.closest('.drawn-edit')) return
+          const back = stays && node?.isConnected ? node : document.querySelector<HTMLElement>(`.${ADD}`)
+          back?.focus({ preventScroll: true })
+        })
       }}
     />
   )

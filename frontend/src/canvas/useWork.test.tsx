@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CanvasThing } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, convState, run, userMessage } from '../test-fixtures'
+import { agent, convState, run, translated, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { canvasServer } from './drawn.fixtures'
 import { NODE_W } from './layout'
@@ -26,10 +26,7 @@ afterEach(() => {
 })
 
 const node = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)
-const at = (id: string) =>
-  node(id)!
-    .style.transform.match(/-?[\d.]+/g)!
-    .map(Number)
+const at = (id: string) => translated(node(id)!)
 /** Whether a box stands on a drawn group. */
 const isIn = (id: string, group: string) => {
   const [[x, y], [left, top]] = [at(id), at(`drawn:${group}`)]
