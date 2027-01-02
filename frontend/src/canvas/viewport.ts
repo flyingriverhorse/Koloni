@@ -139,6 +139,17 @@ export function keepInView(
   return inSight(view, stage, node, covers) ? view : middleIn(node, free, view.zoom)
 }
 
+/** Whether one sees that a rectangle is there: the beginning of it, as a long text may be larger than the stage. */
+export const headSeen = (view: View, stage: Size, { x, y, width, height }: Rect, covers: Rect[]) =>
+  inSight(view, stage, { x, y, width: Math.min(width, 160), height: Math.min(height, 40) }, covers)
+
+/** `zoom`, or as far out as a node larger than `part` needs to be seen whole. */
+export const noBigger = (node: Rect, part: Rect, zoom: number) =>
+  Math.min(
+    zoom,
+    Math.max(MIN_ZOOM, Math.min((part.width - 2 * EDGE) / node.width, (part.height - 2 * EDGE) / node.height)),
+  )
+
 /** Whether a rectangle of the turn is wholly to be seen: on the stage, with nothing over it. */
 function inSight(view: View, stage: Size, rect: Rect, covers: Rect[]): boolean {
   const drawn = drawnAt(view, rect)

@@ -1,6 +1,7 @@
 """What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator,
 GitHub's checks it watches, and its measure of a way; and what agents write to each other, KOLONİ's
-part of it apart. An agent's skills and the plan it left are here too, out of `AgentOut`'s file."""
+part of it apart. An agent's skills and the plan it left are here too, out of `AgentOut`'s file,
+and what the board says of a chat beside its agents."""
 
 from datetime import datetime
 from typing import Literal
@@ -50,6 +51,44 @@ class CiWatchOut(BaseModel):
     done: int | None
     total: int | None
     created_at: datetime
+
+
+class PlanWaitOut(BaseModel):
+    """What of a chat waits for its Orchestrator's plan and starts by itself `at` a minute past its
+    reset: the answer `run_id` its limit cut short (`cut`), else reports for it."""
+
+    run_id: str
+    plan: str
+    at: datetime
+    cut: bool
+
+
+class BoardAsked(BaseModel):
+    """A question an Orchestrator wrote in a message: its words on one line, cut short."""
+
+    message_id: str
+    words: str
+
+
+class BoardLimit(BaseModel):
+    """The plan whose limit holds a chat's work up, and when that goes on by itself; None: it waits
+    for the user's word."""
+
+    plan: str
+    at: datetime | None
+
+
+class BoardWho(BaseModel):
+    conversation_id: str
+    agent_name: str
+
+
+class BoardConflict(BaseModel):
+    """A file an agent of one conversation holds and agents of another wait for."""
+
+    path: str
+    holder: BoardWho
+    waiting: list[BoardWho]
 
 
 class MeasuredOut(BaseModel):

@@ -154,9 +154,15 @@ export type Decision = Schemas['Decision']
 /** Text from outside that read like orders to an agent (93-A4): the rule and where, never the text. */
 export type InjectionWarning = Schemas['WarningOut']
 export type CiWatch = Schemas['CiWatchOut']
-/** What is drawn on a chat's Canvas, and one thing of it: a text, a group or an arrow. */
+export type PlanWait = Schemas['PlanWaitOut']
+export type GoOnModel = Schemas['GoOnModel']
+export type GoOnOffer = Schemas['GoOnOut']
+/** What is drawn on a chat's Canvas, and one thing of it: a text, a chart, a group or an arrow. */
 export type CanvasDrawn = Schemas['CanvasOut']
 export type CanvasThing = Schemas['CanvasThing']
+/** What a chart on it is of - a file and its columns -, and what that file held when it was last read. */
+export type CanvasChart = Schemas['CanvasChart']
+export type CanvasReading = Schemas['CanvasReadingOut']
 /** A skill KOLONİ keeps (a SKILL.md and files beside it), and one as it is read from a folder before it is kept. */
 export type Skill = Schemas['SkillOut']
 export type SkillFound = Omit<Skill, 'id' | 'folder' | 'scripts_run_unasked' | 'enabled' | 'needs' | 'version'>

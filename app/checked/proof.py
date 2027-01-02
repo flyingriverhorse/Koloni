@@ -21,6 +21,8 @@ LISTED_CALL = "koloni_listed_"
 UNSAID_CALLS = (PROOF_CALL, LISTED_CALL)
 # How the id of a tell_user message begins (no hex digit first): the model has it in its call.
 TOLD_USER = "told"
+# ...and of one that asks the user something (its `question`): q is no hex digit either.
+ASKED_USER = TOLD_USER + "q"
 
 # By the file's name, casefolded (a name wins over an extension).
 KIND_BY_NAME: dict[str, str] = {

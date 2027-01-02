@@ -1,13 +1,14 @@
 """The routes of what is drawn on a chat's Canvas (`app.canvas`): the page reads it, and changes it
 as the user does."""
 
+from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import canvas
+from app import canvas, canvas_chart
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Conversation
 
@@ -15,13 +16,24 @@ router = APIRouter(prefix="/api/conversations/{conversation_id}/canvas", tags=["
 By = Literal["model", "user"]
 
 
+class CanvasChart(BaseModel):
+    """What a chart is of: a file of the project, and its columns; `x` None: the row's number."""
+
+    file: str
+    as_: Literal["line", "bars", "numbers", "table"] = Field(alias="as")
+    x: str | None = None
+    y: list[str]
+    title: str | None = None
+
+
 class CanvasThing(BaseModel):
-    """A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-    from its corner; None where nobody gave it a place. Or where a box of the work stands - its
-    node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`."""
+    """A text, a chart, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in
+    a group from its corner; None where nobody gave it a place. Or where a box of the work stands -
+    its node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`."""
 
     id: str
     text: str | None = None
+    chart: CanvasChart | None = None
     title: str | None = None
     from_: str | None = Field(None, alias="from")
     to: str | None = None
@@ -43,6 +55,25 @@ class CanvasOut(BaseModel):
     things: list[CanvasThing]
     undo: bool
     redo: bool
+
+
+class CanvasReadingOut(BaseModel):
+    """What a chart's file held when it was last read (`canvas_chart.look`): `rows`, each x and
+    every y, None where there is no number; `total`, how many the file has; `passed`, how
+    many more were passed over, with more cells than the header. `missing`: columns
+    asked for that are not there, and then `columns`, those that are. `open`: its last line has no
+    line break yet, and is left out. `whose`: the agent in whose
+    working copy it was read. `why`: what keeps the file from being read now."""
+
+    rows: list[list[float | str | None]]
+    total: int
+    passed: int
+    missing: list[str]
+    columns: list[str]
+    open: bool
+    whose: str | None
+    read_at: datetime | None
+    why: str | None
 
 
 class CanvasPatch(BaseModel):
@@ -73,6 +104,19 @@ def _as_it_stands(session: Session, cid: str) -> dict:
 def read(conversation_id: str, session: Session = Depends(_chat)):
     """What is drawn on the chat's Canvas."""
     return _as_it_stands(session, conversation_id)
+
+
+@router.get("/{thing}/reading", response_model=CanvasReadingOut)
+def reading(conversation_id: str, thing: str, request: Request, session: Session = Depends(_chat)):
+    """What a chart on the chat's Canvas shows now; its file is read where it has changed."""
+    row = canvas.standing(session, conversation_id)
+    chart = row.things.get(thing, {}).get("chart") if row else None
+    if chart is None:
+        raise HTTPException(404, "no such chart on the Canvas")
+    runner = request.app.state.runner
+    among = canvas_chart.places(runner, session, conversation_id)
+    read = canvas_chart.look(session, conversation_id, thing, chart, among)
+    return read | {"whose": runner._name_of(read["owner"]) if read["owner"] else None}
 
 
 @router.patch(

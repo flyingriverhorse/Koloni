@@ -285,7 +285,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **tell_user** | Answers you, or writes you a question, while it works on: you read it at once, word for word ([Talk while agents work](../use/talk-while-agents-work.md#send-now-and-after-this-turn)) |
-| **canvas** | Draws on your Canvas what is clearer seen than told, such as a comparison or a flow, and reads what you put there ([Drawings and notes](../use/chat-and-canvas.md#drawings)) |
+| **canvas** | Draws on your Canvas what is clearer seen than told, such as a comparison, a flow or a [chart that follows a file](../use/chat-and-canvas.md#charts), and reads what you put there ([Drawings and notes](../use/chat-and-canvas.md#drawings)) |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 

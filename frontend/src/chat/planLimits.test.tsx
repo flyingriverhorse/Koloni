@@ -88,7 +88,7 @@ test('a limit is not drawn as a failure; a real failure is', () => {
   expect(woke(fell('Coder', { failure: 'other' }))).toMatchObject({ did: 'failed', failed: true })
 })
 
-test("the Orchestrator's own limit: a plain line, how to go on, the raw words folded; an older answer says no more how", () => {
+test("the Orchestrator's own limit: a plain line, how to go on, the raw words folded; an older answer says no more how", async () => {
   const error = "Codex reported an error: You've hit your usage limit."
   const soon = new Date(Date.now() + 90 * 60000).toISOString()
   const lead = (id: string) =>
@@ -120,6 +120,7 @@ test("the Orchestrator's own limit: a plain line, how to go on, the raw words fo
   })
   const note = screen.getByRole('status')
   expect(note).toHaveTextContent(/^Codex's plan is used up; it is back .+\. The Orchestrator stopped there\./)
+  await screen.findByText(/Then write “go on”/) // (no model can take it up: `GoOn`)
   expect(note).toHaveTextContent(
     'Wait until it is back, or pick another model. Then write “go on”: the work carries on where it stopped.',
   )

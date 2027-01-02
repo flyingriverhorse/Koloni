@@ -68,6 +68,7 @@ from app.api import (
     file_changes,
     first_run,
     folders,
+    go_on,
     health,
     hold,
     judge,
@@ -458,13 +459,15 @@ def create_app(
             else None
         )
         keeping = asyncio.create_task(app.state.awake.keep(), name="awake")
+        plans = asyncio.create_task(app.state.runner.watch_plans(), name="plans")
         try:
             yield
         finally:
             # (Also when the server is made to quit - a second Ctrl+C: this is cancelled at
             # the yield, and what follows must still run.)
             keeping.cancel()  # (first: this computer may sleep again)
-            await asyncio.gather(keeping, return_exceptions=True)
+            plans.cancel()
+            await asyncio.gather(keeping, plans, return_exceptions=True)
             indexing.cancel()
             await asyncio.gather(indexing, return_exceptions=True)
             if refreshing is not None:
@@ -611,6 +614,7 @@ def create_app(
         usage,
         record,
         folders,
+        go_on,
         board,
         backlog,
         stories,

@@ -1053,6 +1053,26 @@ export interface paths {
         patch: operations["change_api_conversations__conversation_id__canvas_patch"];
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/canvas/{thing}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reading
+         * @description What a chart on the chat's Canvas shows now; its file is read where it has changed.
+         */
+        get: operations["reading_api_conversations__conversation_id__canvas__thing__reading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/canvas/{way}": {
         parameters: {
             query?: never;
@@ -1093,6 +1113,36 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/go-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Offered
+         * @description What can take up the chat's newest answer, which its Orchestrator's plan cut short.
+         */
+        get: operations["offered_api_conversations__conversation_id__go_on_get"];
+        put?: never;
+        /**
+         * Go On
+         * @description The user's press: the work goes on now, on `provider_id`'s `model` - the chat's from then
+         *     on - or on the chat's own; where that one's plan is still full, the work waits for it again. No
+         *     words of theirs: it gives leave for nothing (`Run.woken`).
+         */
+        post: operations["go_on_api_conversations__conversation_id__go_on_post"];
+        /**
+         * Cancel
+         * @description The user's Cancel: nothing of the chat starts by itself when the plan is back.
+         */
+        delete: operations["cancel_api_conversations__conversation_id__go_on_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6072,6 +6122,16 @@ export interface components {
             waiting_for: components["schemas"]["WaitingForOut"] | null;
         };
         /**
+         * BoardAsked
+         * @description A question an Orchestrator wrote in a message: its words on one line, cut short.
+         */
+        BoardAsked: {
+            /** Message Id */
+            message_id: string;
+            /** Words */
+            words: string;
+        };
+        /**
          * BoardConflict
          * @description A file an agent of one conversation holds and agents of another wait for.
          */
@@ -6086,6 +6146,8 @@ export interface components {
         BoardConversation: {
             /** Agents */
             agents: components["schemas"]["BoardAgent"][];
+            asked?: components["schemas"]["BoardAsked"] | null;
+            at_limit?: components["schemas"]["BoardLimit"] | null;
             /** Conversation Id */
             conversation_id: string;
             /** Merges Pending */
@@ -6100,6 +6162,17 @@ export interface components {
              * @default false
              */
             unseen: boolean;
+        };
+        /**
+         * BoardLimit
+         * @description The plan whose limit holds a chat's work up, and when that goes on by itself; None: it waits
+         *     for the user's word.
+         */
+        BoardLimit: {
+            /** At */
+            at: string | null;
+            /** Plan */
+            plan: string;
         };
         /**
          * BoardOut
@@ -6216,6 +6289,25 @@ export interface components {
             on: boolean;
         };
         /**
+         * CanvasChart
+         * @description What a chart is of: a file of the project, and its columns; `x` None: the row's number.
+         */
+        CanvasChart: {
+            /**
+             * As
+             * @enum {string}
+             */
+            as: "line" | "bars" | "numbers" | "table";
+            /** File */
+            file: string;
+            /** Title */
+            title?: string | null;
+            /** X */
+            x?: string | null;
+            /** Y */
+            y: string[];
+        };
+        /**
          * CanvasOut
          * @description What is drawn, as change `seq` left it, and whether there is one to undo or redo.
          */
@@ -6255,10 +6347,39 @@ export interface components {
             remove: string[];
         };
         /**
+         * CanvasReadingOut
+         * @description What a chart's file held when it was last read (`canvas_chart.look`): `rows`, each x and
+         *     every y, None where there is no number; `total`, how many the file has; `passed`, how
+         *     many more were passed over, with more cells than the header. `missing`: columns
+         *     asked for that are not there, and then `columns`, those that are. `open`: its last line has no
+         *     line break yet, and is left out. `whose`: the agent in whose
+         *     working copy it was read. `why`: what keeps the file from being read now.
+         */
+        CanvasReadingOut: {
+            /** Columns */
+            columns: string[];
+            /** Missing */
+            missing: string[];
+            /** Open */
+            open: boolean;
+            /** Passed */
+            passed: number;
+            /** Read At */
+            read_at: string | null;
+            /** Rows */
+            rows: (number | string | null)[][];
+            /** Total */
+            total: number;
+            /** Whose */
+            whose: string | null;
+            /** Why */
+            why: string | null;
+        };
+        /**
          * CanvasThing
-         * @description A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-         *     from its corner; None where nobody gave it a place. Or where a box of the work stands - its
-         *     node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
+         * @description A text, a chart, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in
+         *     a group from its corner; None where nobody gave it a place. Or where a box of the work stands -
+         *     its node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
          */
         CanvasThing: {
             /** At */
@@ -6268,6 +6389,7 @@ export interface components {
             ] | null;
             /** By */
             by?: ("model" | "user") | null;
+            chart?: components["schemas"]["CanvasChart"] | null;
             /** Fold */
             fold?: boolean | null;
             /** From */
@@ -7947,6 +8069,44 @@ export interface components {
             here: boolean;
             /** Path */
             path: string;
+        };
+        /**
+         * GoOnIn
+         * @description The user's "Go on": on that model, or with none named on the one the chat has.
+         */
+        GoOnIn: {
+            /** Model */
+            model?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
+            /** Shown Level */
+            shown_level?: ("full_auto" | "full_access") | null;
+        };
+        /**
+         * GoOnModel
+         * @description A model that can take up work a plan's limit cut short; `model` None: the CLI's default.
+         */
+        GoOnModel: {
+            /** Model */
+            model: string | null;
+            /** Provider */
+            provider: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * GoOnOut
+         * @description What can take up the chat's newest answer, which its Orchestrator's plan cut short: the model
+         *     it has (`same`; still full, it is waited for), and others with room that cost nothing by what
+         *     they write - the `first` of the user's "Strongest", or where none is ranked a CLI's default -,
+         *     and `more`.
+         */
+        GoOnOut: {
+            first: components["schemas"]["GoOnModel"] | null;
+            /** More */
+            more: components["schemas"]["GoOnModel"][];
+            /** Same */
+            same: boolean;
         };
         /** GoalIn */
         GoalIn: {
@@ -10038,6 +10198,24 @@ export interface components {
             why?: string | null;
         };
         /**
+         * PlanWaitOut
+         * @description What of a chat waits for its Orchestrator's plan and starts by itself `at` a minute past its
+         *     reset: the answer `run_id` its limit cut short (`cut`), else reports for it.
+         */
+        PlanWaitOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Cut */
+            cut: boolean;
+            /** Plan */
+            plan: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
          * PostMessageOut
          * @description What posting a message gives back: the stored `message` and the `run` it started or joined -
          *     `message` None where the words answered the Orchestrator's question of that run -, and
@@ -11515,6 +11693,7 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
+            plan_wait?: components["schemas"]["PlanWaitOut"] | null;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
             /** Runs */
@@ -14145,6 +14324,38 @@ export interface operations {
             };
         };
     };
+    reading_api_conversations__conversation_id__canvas__thing__reading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                thing: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasReadingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     go_api_conversations__conversation_id__canvas__way__post: {
         parameters: {
             query?: never;
@@ -14201,6 +14412,99 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offered_api_conversations__conversation_id__go_on_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoOnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_on_api_conversations__conversation_id__go_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_conversations__conversation_id__go_on_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

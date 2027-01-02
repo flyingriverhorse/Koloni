@@ -33,15 +33,41 @@ export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: bo
   return { ids: [...new Set(ids)], asked, over: null }
 }
 
+/** KOLONİ's line over an answer that goes on after a plan's limit (`plan_wait.IS_BACK`, `go_on.WENT_ON`, `PRESSED`). */
+export const PLAN_OVER = /^(?:(.+'s plan) is back, so the work goes on|You (?:went on with .+|pressed Go on))\.$/s
+
+/** ...where it alone says why the answer started: no report or end was read first. */
+export function planOver(conv: ConvState, run: Run | undefined): Message | undefined {
+  if (!run?.woken) return undefined
+  const { ids, over } = wokenFrom(conv, run)
+  return ids.length || over
+    ? undefined
+    : conv.messages.find(m => m.run_id === run.id && m.role === 'koloni' && PLAN_OVER.test(m.content))
+}
+
 /** What started an answer nobody wrote to (0.2.0, `Run.woken`), as its small line says it: "Tester reported", "Coder and
  *  Tester reported", "Tester failed", "Coder asked", "GitHub's checks of #12 ended", "“pytest -q” ended" - null for any other turn. It is what the answer read
  *  first (`wokenFrom`), and the others of that kind, by name, in the order they came; `at`: when that came; `failed`: an
  *  agent of them did, not only for its plan's limit. */
-export function wokeBy(
-  conv: ConvState,
-  run: Run | undefined,
-): { who: string; did: string; at: string; failed: boolean } | null {
-  if (!run?.woken) return null
+export function wokeBy(conv: ConvState, run: Run | undefined): Woke | null {
+  return run?.woken ? (planWoke(conv, run) ?? noteWoke(conv, run)) : null
+}
+
+interface Woke {
+  who: string
+  did: string
+  at: string
+  failed: boolean
+}
+
+/** "Claude Code's plan is back", "You went on". */
+function planWoke(conv: ConvState, run: Run): Woke | null {
+  const line = planOver(conv, run)
+  const plan = line && PLAN_OVER.exec(line.content)![1]
+  return line ? { who: plan ?? 'You', did: plan ? 'is back' : 'went on', at: line.created_at, failed: false } : null
+}
+
+function noteWoke(conv: ConvState, run: Run): Woke {
   const { ids, asked, over } = wokenFrom(conv, run)
   const at = conv.messages.find(m => m.run_id === run.id && m.role === 'agent')?.created_at ?? run.created_at
   if (over) return { who: over, did: 'ended', at, failed: false }

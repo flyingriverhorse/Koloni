@@ -16,6 +16,8 @@ import { ADD, type Shown, type useDrawn } from './useDrawn'
 
 export interface DrawnData extends Record<string, unknown> {
   thing: CanvasThing
+  /** Where what a chart's file holds is read. */
+  reading: string
   /** Its words are being written. */
   open: boolean
   /** As big as it was made: longer words scroll in it. */
@@ -65,11 +67,12 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
         else data.drop()
         // Back to the thing itself, for the next key - gone, or about to be: to the button that adds one.
         const stays = !keeps || event.currentTarget.value.trim()
-        requestAnimationFrame(() =>
-          (stays && node?.isConnected ? node : document.querySelector<HTMLElement>(`.${ADD}`))?.focus({
-            preventScroll: true,
-          }),
-        )
+        requestAnimationFrame(() => {
+          // (Not from another one opened meanwhile: left without words it would be gone.)
+          if (document.activeElement?.closest('.drawn-edit')) return
+          const back = stays && node?.isConnected ? node : document.querySelector<HTMLElement>(`.${ADD}`)
+          back?.focus({ preventScroll: true })
+        })
       }}
     />
   )
@@ -78,7 +81,7 @@ function Words({ data, label }: { data: DrawnData; label: string }) {
 const SIDES = [Position.Left, Position.Right, Position.Top, Position.Bottom]
 
 /** What every drawn thing has: where arrows meet it, and, picked, its buttons and the corner that resizes it. */
-function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
+export function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
   const isGroup = data.thing.title != null
   return (
     <>
@@ -96,9 +99,11 @@ function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
       >
         {/* (Drawn apart from its node, yet a click in it would count as one on the node.) */}
         <span role="presentation" onClick={event => event.stopPropagation()}>
-          <button type="button" className="ag-pill" onClick={data.edit}>
-            Edit
-          </button>
+          {!data.thing.chart && (
+            <button type="button" className="ag-pill" onClick={data.edit}>
+              Edit
+            </button>
+          )}
           {isGroup && (
             <button type="button" className="ag-pill" aria-pressed={!!data.thing.fold} onClick={data.fold}>
               Fold
@@ -110,7 +115,14 @@ function Around({ data, selected }: { data: DrawnData; selected?: boolean }) {
         </span>
       </NodeToolbar>
       {selected && !data.open && !data.thing.fold && (
-        <NodeResizeControl minWidth={80} minHeight={80} maxWidth={4000} maxHeight={4000} className="drawn-corner" />
+        <NodeResizeControl
+          // (Smaller, a chart's numbers lie over each other.)
+          minWidth={data.thing.chart ? 240 : 80}
+          minHeight={data.thing.chart ? 180 : 80}
+          maxWidth={4000}
+          maxHeight={4000}
+          className="drawn-corner"
+        />
       )}
     </>
   )

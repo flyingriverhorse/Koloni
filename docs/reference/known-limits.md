@@ -500,7 +500,8 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 ## The page and your system
 
-- The canvas is drawn from the record each time: positions you moved are not saved.
+- A chart on the Canvas reads a CSV, TSV or JSONL file of at most 5 MB. Of more than 400 rows a line draws some at even steps, so a
+  short peak between two of them is not seen ([charts](../use/chat-and-canvas.md#charts)).
 - Desktop notifications on macOS and Linux were tried with stand-ins only.
 - The agents' browser made narrow is a narrow window on a computer, not a phone: a page that only a phone shows wrong, such as
   one with no viewport tag, looks right there. It takes its picture four tenths of a second after a change of width or theme: a

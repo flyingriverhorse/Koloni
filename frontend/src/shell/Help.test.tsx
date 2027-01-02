@@ -24,7 +24,7 @@ test('`?` lists the keyboard shortcuts - not while something is typed - and Esc 
   const keys = within(help()!)
     .getAllByRole('term')
     .map(term => term.textContent)
-  expect(keys).toEqual(['Ctrl+K', '?', '/', '/ in the box', 'C', 'Enter', 'Esc'])
+  expect(keys).toEqual(['Ctrl+K', '?', '/', '/ in the box', 'C', 'F6', 'Enter', 'Esc'])
   expect(within(help()!).getByText(/^Commands, at the start of the message box/)).toHaveTextContent(
     'or one of your own (Settings › How agents work, under Rarely needed)',
   )

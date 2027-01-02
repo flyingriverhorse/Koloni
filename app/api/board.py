@@ -3,28 +3,34 @@ waits and for what, which files each holds, and where two conversations want one
 Read from the agents' records and from who holds what now; it changes nothing."""
 
 import asyncio
+from datetime import UTC, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, literal_column, or_, select, true
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.agent import AGENT_TERMINAL, TERMINAL, _line_on_record
+from app.agent.plan_wait import cut_at_limit
 from app.api.deps import get_session
+from app.checked.proof import ASKED_USER
 from app.db.models import (
     Agent,
     BacklogTask,
     Conversation,
     FileChange,
     Merge,
+    Message,
     Project,
     Question,
     Run,
     ToolCall,
+    now,
 )
 from app.db.settings_models import app_settings
 from app.nights import decisions
 from app.shapes.schemas import BoardOut
-from app.todo import backlog
+from app.teams.roles import shown_name
+from app.todo import backlog, topics
 from app.workspace.changes import in_copy, made_by
 
 router = APIRouter(prefix="/api", tags=["board"])
@@ -33,6 +39,10 @@ router = APIRouter(prefix="/api", tags=["board"])
 # them: the board is read every few seconds, and a copy is diffed again only once it changed.
 _COUNTED: dict[str, tuple[tuple, dict]] = {}
 MOST_COUNTED = 200
+MOST_ASKED = 100  # a question's words as the bell and the chat list have them
+# What is older - a question, work a plan's limit cut short - no longer waits for the user: the
+# longest window a plan has.
+STANDS = timedelta(days=7)
 
 
 def _counted(session: Session, agent: Agent) -> dict:
@@ -102,6 +112,62 @@ def unseen(talk: Conversation, turn: dict | None) -> bool:
     ended = turn and turn["status"] in ("completed", "failed", "cancelled", "interrupted")
     end = turn["ended_at"] if turn else None
     return bool(ended and end and (talk.seen_at is None or end > talk.seen_at))
+
+
+def _in_short(said: str) -> str:
+    """A question's message on one line, cut: without the user's words it quotes (`> `)."""
+    own = [line for line in said.splitlines() if not line.lstrip().startswith(">")]
+    words = topics.one_line(" ".join(own) or said).replace("**", "").replace("`", "")
+    return words if len(words) <= MOST_ASKED else words[: MOST_ASKED - 1].rstrip() + "…"
+
+
+def _asked(session: Session, mine) -> dict[str, dict]:
+    """By chat, the newest question its Orchestrator wrote in a message (tell_user) that the user
+    has not answered: they wrote nothing there since, nor answered a card, nor stopped that answer.
+    Not of a chat put away, nor an older one than `STANDS`."""
+    later, its_run = aliased(Message), aliased(Run)
+    wrote = select(later.id).where(
+        later.conversation_id == Message.conversation_id,
+        later.role == "user",
+        later.created_at > Message.created_at,
+    )
+    answered = (
+        select(Question.id)
+        .join(its_run, its_run.id == Question.run_id)
+        .where(
+            its_run.conversation_id == Message.conversation_id,
+            Question.status == "answered",
+            Question.answered_at > Message.created_at,
+        )
+    )
+    rows = session.execute(
+        select(Message.conversation_id, Message.id, Message.content)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .join(Run, Run.id == Message.run_id)
+        .where(
+            mine,
+            Message.id.between(ASKED_USER, ASKED_USER + "~"),  # (by the key: no LIKE, no scan)
+            Message.created_at > now() - STANDS,
+            Conversation.archived_at.is_(None),
+            Run.status != "cancelled",
+            ~wrote.exists(),
+            ~answered.exists(),
+        )
+        .order_by(Message.created_at)
+    )
+    return {cid: {"message_id": id, "words": _in_short(said)} for cid, id, said in rows}
+
+
+def _at_limit(session: Session, runner, talk: Conversation, turn: dict | None) -> dict | None:
+    """The plan whose limit holds the chat's work up (`BoardLimit`); None: none does."""
+    if wait := runner.plan_wait(talk.id):
+        return wait
+    if talk.archived_at is not None or not turn or turn["status"] != "failed":
+        return None
+    if not (ended := turn["ended_at"]) or now() - ended.replace(tzinfo=UTC) > STANDS:
+        return None
+    cut = cut_at_limit(session, talk.id)
+    return {"plan": shown_name(cut[1].provider_name or "The model"), "at": None} if cut else None
 
 
 def waiting_in(conversation: dict) -> int:
@@ -322,6 +388,7 @@ def board_of(
             },
         )
         conflict["waiting"].append({"conversation_id": cid, "agent_name": agent.name})
+    asked = _asked(session, mine)
     return {
         # (The limit is KOLONİ's, every board's; at work: the project's, or in every project.)
         "limit": app_settings(session).max_agents,
@@ -337,6 +404,8 @@ def board_of(
                 "turn": turns.get(talk.id),
                 "project_id": talk.project_id,
                 "unseen": unseen(talk, turns.get(talk.id)),
+                "asked": asked.get(talk.id),
+                "at_limit": _at_limit(session, runner, talk, turns.get(talk.id)),
             }
             for talk in talks
         ],

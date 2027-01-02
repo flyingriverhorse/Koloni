@@ -1,0 +1,196 @@
+/* A chart on the Canvas (DrawnChart.tsx), in the box of a drawn thing (theme/canvas.css). */
+.drawn-text.drawn-chart:not(.drawn-sized) {
+  width: 322px;
+  max-width: none;
+}
+
+.chart-in {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  overflow: auto;
+}
+
+.drawn-sized > .chart-in {
+  height: 100%;
+}
+
+.chart-in p {
+  margin: 0;
+}
+
+.chart-title {
+  color: var(--text);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+  overflow-wrap: anywhere;
+}
+
+.chart-1 {
+  --line: var(--line-1);
+}
+
+.chart-2 {
+  --line: var(--line-2);
+}
+
+.chart-3 {
+  --line: var(--line-3);
+}
+
+.chart-4 {
+  --line: var(--line-4);
+}
+
+/* (As high whatever row is read: the chart would jump under the pointer.) */
+.chart-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 14px;
+  white-space: nowrap;
+}
+
+.chart-key > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.chart-key :is(svg, b) {
+  flex: none;
+}
+
+.chart-name,
+.chart-key > .chart-row {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-key > .chart-row {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.chart-key b,
+.chart-in td {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-series :is(line, path) {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-series circle {
+  fill: var(--line);
+}
+
+.chart-series .chart-spot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* (Its drawing takes no room of its own, so that the box can be made smaller again.) */
+.chart-plot {
+  position: relative;
+  flex: 1 0 160px;
+  border-radius: var(--radius);
+}
+
+.chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.chart-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.chart-plot text {
+  fill: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.chart-grid {
+  stroke: var(--border);
+}
+
+.chart-cross {
+  stroke: var(--muted);
+}
+
+.chart-in table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.chart-in :is(th, td) {
+  padding: 3px 8px 3px 0;
+  text-align: left;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.chart-table :is(th, td) {
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-table thead {
+  color: var(--muted);
+}
+
+.chart-bars th {
+  width: 34%;
+}
+
+.chart-bar {
+  width: 46%;
+}
+
+.chart-bar + td {
+  white-space: nowrap;
+}
+
+.chart-bar span {
+  display: block;
+  height: 12px;
+  border-radius: 0 3px 3px 0;
+  background: var(--line-1);
+}
+
+.chart-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+
+.chart-numbers dt {
+  color: var(--muted);
+}
+
+.chart-numbers dd {
+  margin: 0;
+}
+
+.chart-numbers dt + dd {
+  font-size: 24px;
+  font-weight: var(--weight-title);
+}
+
+.chart-from {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.chart-wrong {
+  color: var(--warn);
+}

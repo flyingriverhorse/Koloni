@@ -14,9 +14,9 @@ WISH_TOLD = (
     "(one that only looks, as a Tester or a Reviewer, is no way) and open {count} of it at once "
     "with spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
     "looks at each as it ends. Open only the ways now: other work of the message comes after this "
-    "round, or you do it yourself. When all have reported, KOLONİ tells you its facts on them side "
-    "by side and how to go on: up to {rounds} in all. Say in your first words how many of which "
-    "role you open"
+    "round, or you do it yourself. As each ends, KOLONİ tells you its facts on it and you decide "
+    "whether to wait for the rest; once none is at work, its facts on all side by side and how to "
+    "go on: up to {rounds} in all. Say in your first words how many of which role you open"
 )
 
 # ...and before that, while it has not said what it looks for (`Wish.looks_for`).
@@ -86,6 +86,21 @@ WAY_PLANS = (
     "and the risks. The Orchestrator reads each plan and proposes one to the user."
 )
 
+# --- To the Orchestrator: as a way ends while others work -----------------------------------------
+
+# In the answer its report wakes (`told`). Measured on real work (Jan 2027): the way that was taken
+# was ready at 5 to 19 minutes, and the others, then thrown away, were waited for 13 to 23 more.
+ONE_ENDED = (
+    "{change}. Of the ways of the user's best way (/best) these ended: {ended}; still at work: "
+    "{working}. Open no more now, and take one in only once the round is over. Decide now whether "
+    "to wait for the rest, and say in one sentence which and why. Where it is a matter of taste, "
+    "or the user asked to wait for all (a number only says how many to open), wait: end your "
+    "answer, and the next that ends starts you again. Where what you look for can be checked and "
+    "one that ended meets it, more ways add little: stop each of the rest with stop_agent - what "
+    "it did is kept, and the last stop's answer brings KOLONİ's facts on the round and how to go "
+    "on"
+)
+
 # --- To the Orchestrator: after a round -----------------------------------------------------------
 
 # ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides. With
@@ -109,11 +124,11 @@ NEXT_ROUND = (
 TAKE_ONE = (
     "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
     "each way - or none, where none is better than the project as it is. None taken: the ways wait "
-    "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
-    "(way discard), and tell the user which, and that git keeps their branches: where they ask for "
-    "one back, take_in with way back. Leave on its card one the user wants to see or compare, one "
-    "another round needs, and one that was cut short, changes files that steer agents or holds "
-    "something for the user to decide."
+    "on their cards. Once one is in, discard each other one, of earlier rounds too and one you "
+    "stopped too, with take_in (way discard), and tell the user which, and that git keeps their "
+    "branches: where they ask for one back, take_in with way back. Leave on its card one the user "
+    "wants to see or compare, one another round needs, and one that a limit, an error or the user "
+    "cut short, changes files that steer agents or holds something for the user to decide."
 )
 
 # ... of ways whose result is what they say, not a file.

@@ -109,7 +109,18 @@ said at every width, and **Stop** or **Resume** keeps its place: at the narrowes
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
 queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. The bell
 shows from the first note on, holds the last 50, and is gone again after a reload. Nothing is said of the chat you have
-on screen. Desktop notices are switched on in Settings › When you're asked.
+on screen.
+
+Two things are told there, and on [Chats](chats.md#now), though no card waits:
+
+- **A question in a message.** The Orchestrator may ask you something in its message and go on with the rest. The bell says
+  "Orchestrator asks you", with the first words. **Open** brings you to that message. Once you have written in that chat
+  the note is gone; unanswered, it goes after a week.
+- **Work that a plan's limit cut short.** The bell says when [it goes on by itself](talk-while-agents-work.md#when-the-plan-is-back),
+  or "Waits for you to go on" where nothing starts by itself. Only the second counts among the chats that wait for you, and
+  for a week at most.
+
+Desktop notices are switched on in Settings › When you're asked.
 
 ### What the chat shows
 
@@ -477,8 +488,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 Orchestrator may put it on the Canvas. A short answer stays in the chat. You can put things there too. Every
 Orchestrator can do it, in Session and Native, also in a chat with no folder and while you plan.
 
-There are three things: a **text** (Markdown as in the chat, so tables, lists and mermaid diagrams too), a **group** with a title
-around several, and an **arrow** between two. They stand right of the work, in an area of their own (under it, where groups take in all the work), and stay for the
+There are four things: a **text** (Markdown as in the chat, so tables, lists and mermaid diagrams too), a
+[**chart** of a file](#charts), which only the Orchestrator makes, a **group** with a title around several, and an **arrow** between two. They stand right of the work, in an area of their own (under it, where groups take in all the work), and stay for the
 whole chat, whichever request is drawn.
 
 ![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, Both, Work and Drawings at the top right](../images/canvas-drawings.png)
@@ -490,9 +501,53 @@ whole chat, whichever request is drawn.
 - **With the keyboard**: Tab goes to a thing, Enter picks it, the arrow keys move it (with Shift in larger steps), Enter again or F2
   opens its words, Delete takes it off. An arrow is taken off the same way: click it, then press Delete.
 - **Both**, **Work** and **Drawings**, at the top right once something was drawn, choose what you see. In a long request the
-  view stays at the newest work, so a new drawing may be out of sight: press **Drawings**.
+  view stays at the newest work. A new drawing that is out of sight is said in a line over the page, and **Show me** goes to it;
+  **Drawings** shows them all.
 - **Undo** and **Redo** beside them go through every change on the Canvas, yours and the Orchestrator's, also after a restart. They
   change no file and no work.
+
+#### Being shown around { #tour }
+
+Say "show me what you did", "open the plan", "show me the Coder" or "open what changed", and the Orchestrator takes your view there: to a
+drawing, a chart or a group on the Canvas, to the box of a step or an agent, to a file of the project on its tab, or to **What changed**
+in the Workspace. A strip over the page says in one sentence what to see there, and on the Canvas the place has a ring round
+it. Where there are several places, **Back** and **Next** walk through them. Ask for one more thing while it still answers, and it goes
+there too; what came before is behind **Back**. A file opens to be read, on its **Preview** where it has one; what is new in it is under **Changes**.
+
+![A strip over the page: "1 / 3 The night ferry costs less, and you sleep on board.", with Back, Next and a cross at the right. Under it three drawings on the Canvas; the first, a table of two ferries, has a ring round it](../images/canvas-tour.png)
+
+- **Your hands come first.** If you have moved the view since you asked, read a file you opened yourself, look at an agent, write or have words marked, nothing moves. The strip
+  says what there is to see, and **Show me** goes there. On a phone it always waits for that press while you are in the chat.
+- **With the keyboard**: F6 goes to the strip, the left and right arrow keys walk, Escape leaves it, and the focus goes back where it was.
+- Nothing opens again by itself: after a reload, or in another chat, the strip is gone. Ask to be shown again.
+- It goes to places of this chat only: never to an address on the web, a program, a secret, or a file outside the project.
+
+#### Charts that follow a file { #charts }
+
+Ask for numbers you want to watch while work goes on, in your own words:
+
+- "Read these 1,200 customer comments, and show me as you go what they say most."
+- "Train a model that tells the leaf diseases apart. Show the error going down while it learns."
+- "Measure how long the search takes after each change, and keep the numbers in front of me."
+
+The job's own program writes a line into a file as it goes, and the Orchestrator says once which file, which columns and how to
+draw them. From then on KOLONİ reads the file by itself, every two seconds while the Canvas is open, and draws it. No model is asked
+again, so a long job costs nothing more for it, and no model writes the numbers.
+
+![Two charts on the Canvas: at the left two lines, the error on the training pictures and on others, with a gap where a number is missing; at the right bars for what the comments say most. Under each stands the file, its columns and when it was last read](../images/canvas-charts.png)
+
+- **Four ways**: **lines** (up to four), **bars** (the last 24 rows), **single numbers** (the newest of each column) and a **table** of
+  the last 12 rows. The file is a CSV, a TSV or a JSONL (one JSON object a line), at most 5 MB, in the project.
+- **Under the chart** stand the file, the columns, and when the file was last read. So you see it when a wrong column was taken; a column that
+  is not in the file is named, with those that are. To have another one drawn, say so in the chat.
+- **Read a point**: move the pointer over the lines, or go to the chart with Tab and use the left and right arrow keys.
+- **First numbers far from all the rest**, as a training's first errors, run out of the picture, so that you still see the fall after them.
+  The chart says how far they go, and each is still read with the pointer or the keys.
+- **A missing number is a gap**, never 0. A last line that is only half written waits. A row with more cells than the
+  header, such as `0,45` under one column, is left out, and the chart says how many were. Before the file is there, the chart says "Not there yet".
+- **A file in an agent's working copy** is found too, and the chart names the agent. The last numbers stay when the work is done and the copy is
+  gone, also where git ignores the file.
+- Of more than 400 rows, a line draws some at even steps and always the last, and says how many: a short peak between two of them is not seen.
 
 #### The work's own boxes { #arrange-the-work }
 

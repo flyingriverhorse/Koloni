@@ -12,6 +12,9 @@ export function writerOf(state: ConvState, post: BoardPost): string {
 /** A note's element in Talk, by its id: where the canvas's notebook row leads. */
 export const noteId = (id: string) => `note-${id}`
 
+/** A message that asks you something (`ASKED_USER`, app/checked/proof.py), by its id: where the bell and the chat list lead. */
+export const askedId = (id: string) => `asked-${id}`
+
 /** What Talk holds, oldest first: what one agent said to another, and the notes left for all of them. */
 export function talkOf(state: ConvState): ({ message: ChannelMessage } | { note: BoardPost })[] {
   const at = (row: { message: ChannelMessage } | { note: BoardPost }) =>

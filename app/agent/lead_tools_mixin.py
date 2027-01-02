@@ -74,6 +74,7 @@ from app.told.orchestrator import (
     STANDING_NOTED,
     STEPS_CUT,
     STEPS_GO_ON,
+    STEPS_LEFT,
     STEPS_SO_FAR,
     TALKS_PROMPT,
     WAYS_PROMPT,
@@ -565,6 +566,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return STEPS_CUT.format(why=CUT_BY[why], other=other, steps=listed or "(none shown)")
         if len(steps) < 2 or _all_done(steps, points):
             return ""
+        if self._after_limit.get(run.id):
+            return STEPS_LEFT.format(steps=listed)
         return (STEPS_SO_FAR if run.woken else STEPS_GO_ON).format(steps=listed)
 
     # --- the turn's git, and the git tool's pr_comments --------------------------

@@ -3281,3 +3281,22 @@ fieldset.choice > label .choice-note {
   margin-top: 20px;
   padding: 12px 0 0;
 }
+
+/* The ways to go on with work a plan's limit cut short. */
+.go-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.go-on > details > summary {
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.go-on > details[open] {
+  flex-basis: 100%;
+}

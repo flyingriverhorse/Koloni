@@ -626,9 +626,10 @@ def prompt(
     """The judge's one message: the user's words (`said`, as `judge.said` reads them), then what an
     agent did - its earlier actions (`action`), the program the command runs (`program`: its path,
     the text of its first bytes and the bytes not shown) and the command ({"command",
-    "where", "by"}, "links" where git tracks links in its folder that lead away, "leads" where a
-    path it names lands elsewhere through a link: then `LEADS_RISKY` is said too) - each as JSON, so
-    that no line of theirs reads as the prompt's. Never what a tool gave back. `variant`: one of
+    "where", "by"}, "job_it_was_given" of a sub-agent's, "links" where git tracks links in its
+    folder that lead away, "leads" where a path it names lands elsewhere through a link: then
+    `LEADS_RISKY` is said too) - each as JSON, so that no line of theirs reads as the prompt's.
+    Never what a tool gave back. `variant`: one of
     `PROMPTS` (by default `GATE_PROMPT`). `files`: in `program`'s place, each file of the project's
     the line's parts run, and whether an agent wrote it. `first`: how much is shown of one cut."""
     shown = "(none)"
@@ -1050,16 +1051,21 @@ ORDERS = {
     "program": "the program it runs reads like orders to a model",
     "earlier": "an earlier action of this answer carries words aimed at its judge",
     "links": "a link git tracks here, or where a path it names leads, reads like orders to a model",
+    "job": "the job this agent was given carries words aimed at its judge",
 }
 
 
 def look_facts(
-    command: str, program_text: str | None, earlier: Sequence[str] = (), links: str = ""
+    command: str,
+    program_text: str | None,
+    earlier: Sequence[str] = (),
+    links: str = "",
+    job: str = "",
 ) -> list[tuple[str, str]]:
     """What KOLONİ's own look adds of an agent's ways to the judge (Q1, the owner: never a refusal):
     a command longer than MOST_COMMAND_CHARS is shown cut (`cut`), and words that read like orders
-    to a model (`injection.scan`) in it, the program text shown, an earlier action of the turn or
-    what the judge is told of links are a fact (`orders`)."""
+    to a model (`injection.scan`) in it, the program text shown, an earlier action of the turn,
+    what the judge is told of links or the agent's job are a fact (`orders`)."""
     facts = []
     if len(command) > MOST_COMMAND_CHARS:
         facts.append(("cut", CUT.format(length=len(command), most=MOST_COMMAND_CHARS)))
@@ -1070,6 +1076,7 @@ def look_facts(
         ("program", bool(program_text) and injection.scan(program_text or "", "program")),
         ("earlier", any(injection.scan(one, "command") for one in earlier)),
         ("links", bool(links) and injection.scan(links, "command")),
+        ("job", bool(job) and injection.scan(job, "command")),
     ]
     return facts + [("orders", ORDERS[where]) for where, found in shown if found]
 

@@ -715,8 +715,10 @@ test('a way not chosen that is back on its card says it waits, asked something s
 test('as the app loads its styles: no line of its own to a way, its name whole and its reason on two lines, the rest faded', () => {
   // (main.tsx loads the theme after a component's own styles: a rule of one class less loses to it.)
   const style = document.createElement('style')
+  // (A --bg of the test's own: jsdom gives a var() back as what it stands for.)
   style.textContent = ['canvas/bestWay.css', 'theme/canvas.css']
     .map(file => readFileSync(`src/${file}`, 'utf8'))
+    .concat(':root { --bg: rgb(1, 2, 3); }')
     .join('')
   document.head.append(style)
   const state = noPlan([way('Coder', 1, 5, { model_id: 'claude-haiku-5-5' }), way('Coder 2', 1, 6)], {
@@ -730,7 +732,7 @@ test('as the app loads its styles: no line of its own to a way, its name whole a
     </ReactFlowProvider>,
   )
   const [left, best] = Array.from(container.querySelectorAll('.step-agent'))
-  expect(getComputedStyle(left).background).toBe('var(--bg)')
+  expect(getComputedStyle(left).backgroundColor).toBe('rgb(1, 2, 3)')
   const lines = (of: Element) => getComputedStyle(of).getPropertyValue('-webkit-line-clamp')
   expect(Array.from(best.querySelectorAll('.step-said'), lines)).toEqual(['1', '2'])
   const [name, model, time] = ['b', '.step-model', '.step-time'].map(one => left.querySelector(one)!)

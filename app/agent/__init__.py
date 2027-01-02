@@ -245,8 +245,8 @@ from app.shell.command_facts import (
     IN_COPY,
     KOLONI_WRITE,
     MEASURE,
-    SEARCHED,
     context_fact,
+    searched,
 )
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
@@ -258,7 +258,6 @@ from app.shell.commands import (
     hide_keys,
     installs,
     plain,
-    search_reason,
     sends_canary,
     spellings_of,
 )
@@ -1144,6 +1143,7 @@ class AgentRunner(
         try:
             ctx, cid = self._lead_turn(run_id, t)
             self._starts_kept(cid)
+            self._set_wait(cid, None)  # (whatever starts one: the wait for the plan is over)
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
@@ -1789,8 +1789,7 @@ class AgentRunner(
                 self._given_back.discard(owner)
                 return
         self._given_back.discard(owner)
-        copy = self._copies.pop(owner)
-        self._copying.pop(owner, None)
+        copy = self._let_go(owner)
         known = self._ctxs.get(owner)
         if copy is None or known is None:
             return
@@ -1851,8 +1850,7 @@ class AgentRunner(
         that nothing in it leads into the project - on record with where it is (as after
         a restart: `kept_on_record`), and its files are free. `why`: what broke it off.
         `fresh`: what it holds, looked at already (`_kept_files`)."""
-        copy = self._copies.pop(owner, None)
-        self._copying.pop(owner, None)
+        copy = self._let_go(owner)
         known = self._ctxs.get(owner)
         if copy is None or known is None:
             return
@@ -2991,9 +2989,8 @@ class AgentRunner(
 
     @staticmethod
     async def _searched(command: str, root: Path, cwd: str | None) -> list[tuple[str, str]]:
-        """A search of the whole folder that holds a secret file (`search_reason`), as a fact."""
-        said = await asyncio.to_thread(search_reason, command, root, cwd or ".")
-        return [context_fact("secret", SEARCHED, said)] if said else []
+        """A search of the whole folder that holds a secret file, as a fact (`searched`)."""
+        return await asyncio.to_thread(searched, command, root, cwd or ".")
 
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
         """Why an agent's command in a copy with the project's dependency folders linked in

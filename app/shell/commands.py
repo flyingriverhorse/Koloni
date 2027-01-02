@@ -4576,11 +4576,15 @@ _ENTERS = re.compile(
 )
 
 
+SEARCHES = "it searches the whole folder, and "
+PROFILE_HELD = "KOLONİ's own browser profile is in it ({held}: cookies and saved logins)"
+
+
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     """What Full auto's judge is told of a command that searches the whole folder where `root` holds
-    a secret file - "" when not. `cwd`: where in
-    `root` it runs (a part's folder), which its paths are read from; one that leads out of `root`
-    reads no scope, and asks. A search of a folder outside it is judged by that folder's own rules.
+    a secret file (one of the user's before KOLONİ's own) - "" when not. `cwd`: where in `root` it
+    runs, which its paths are read from; one out of `root` reads no scope, and asks.
+    A search of a folder outside it is judged by that folder's own rules.
     A search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
     `rg x src -g '*.py'`) asks only where one of the folder's secret files is in its reach
     (`_reaches`); one whose scope is not read off the line reaches every one. A line that begins by
@@ -4593,19 +4597,13 @@ def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     )
     if not scopes or not (secrets := secret_files(root)):
         return ""
-    held = next(
-        (
-            secret
-            for secret in secrets
-            if any(scope is None or _reaches(scope, secret, root) for scope in scopes)
-        ),
-        None,
-    )
-    return (
-        ""
-        if held is None
-        else f"it searches the whole folder, and the folder holds a secret file ({held})"
-    )
+    for own, said in ((False, "the folder holds a secret file ({held})"), (True, PROFILE_HELD)):
+        for one in secrets:
+            if browser_own(one.casefold().split("/")) is own and any(
+                scope is None or _reaches(scope, one, root) for scope in scopes
+            ):
+                return SEARCHES + said.format(held=one)
+    return ""
 
 
 def _reaches(scope: tuple[list[str], list[str]], secret: str, root: Path) -> bool:

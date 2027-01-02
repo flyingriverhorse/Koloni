@@ -31,6 +31,7 @@ export type Shown = 'both' | 'work' | 'drawings'
 const NOTHING: CanvasDrawn = { seq: 0, things: [], undo: false, redo: false }
 /** About a note's size, until it is measured. */
 const ABOUT: Size = { width: 240, height: 88 }
+const CHART: Size = { width: 322, height: 280 }
 /** Arrow keys move a thing a little each: kept once they rest. */
 export const REST_MS = 300
 /** A group lies under the work's lines and boxes: those in it are drawn on it. Picked, React Flow lifts it by 1,000. */
@@ -38,7 +39,7 @@ const UNDER = -2000
 
 /** What a screen reader calls it. */
 function calledOf(thing: CanvasThing): string {
-  const kind = isGroupOf(thing) ? 'Group' : thing.by === 'user' ? 'Your note' : 'Drawing'
+  const kind = isGroupOf(thing) ? 'Group' : thing.chart ? 'Chart' : thing.by === 'user' ? 'Your note' : 'Drawing'
   return `${kind}: ${firstWords(thing)}${thing.fold ? ', folded' : ''}`
 }
 const wordsOf = (thing: CanvasThing) => (isGroupOf(thing) ? 'title' : 'text')
@@ -82,6 +83,8 @@ interface Work {
   sizes: Record<string, Size>
   down: boolean
   picked: string | null
+  /** The place the user is taken to (tour.ts): a box of the work among the drawings is unfolded, as one picked. */
+  taken: string | null
 }
 
 /**
@@ -153,14 +156,15 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
   const records = useMemo(() => held.things.filter(isOfWork), [held.things])
   const { nodes: own } = work
   const at = work.picked && agentOf(state, work.picked)
+  const { taken } = work
   const agents = state?.agents
   const asking = useMemo(
     () => new Set(state?.agents.filter(one => asksNow(state, one)).map(one => `agent:${one.id}`)),
     [state],
   )
   const boxes = useMemo(
-    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, at) : []),
-    [own, held.things, agents, asking, at, shown],
+    () => (shown === 'both' ? boxesIn(own, held.things, agents ?? [], asking, [at, taken]) : []),
+    [own, held.things, agents, asking, at, taken, shown],
   )
   // (Another box of the work is picked: the thing drawn that was is let go of.)
   const [other, setOther] = useState(work.picked)
@@ -177,10 +181,10 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     one.id === resized?.id ? { ...one, size: [resized.size.width, resized.size.height] } : one
   const places = arrange(
     seen.map(sized),
-    ({ id, size }) => {
+    ({ id, size, chart }) => {
       const node = nodeBy.get(id)
       if (node) return boxSize(node, work.sizes, work.down)
-      return size ? { width: size[0], height: size[1] } : (measured[id] ?? ABOUT)
+      return size ? { width: size[0], height: size[1] } : (measured[id] ?? (chart ? CHART : ABOUT))
     },
     inWay,
   )
@@ -230,7 +234,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
 
   const edit = (id: string) => {
     const thing = thingOf(id)
-    if (!thing || isArrow(thing)) return
+    // (A chart has no words of its own: what it is of is the Orchestrator's to change.)
+    if (!thing || isArrow(thing) || thing.chart) return
     touched()
     // (Words that were refused, or are on their way, go on from there.)
     setDrafts(all => ({ ...all, [id]: { thing, ...all[id], open: true } }))
@@ -293,7 +298,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     const size = madeBig(thing)
     return {
       id: DRAWN + id,
-      type: isGroupOf(thing) ? 'drawnGroup' : 'drawnText',
+      type: isGroupOf(thing) ? 'drawnGroup' : thing.chart ? 'drawnChart' : 'drawnText',
       position: parent ? { x: at.x, y: at.y } : { x: corner.x + at.x, y: corner.y + at.y },
       parentId: parent,
       ...size,
@@ -304,6 +309,7 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
       ...(isGroupOf(thing) && { zIndex: UNDER }),
       data: {
         thing,
+        reading: `${path}/${id}/reading`,
         open,
         sized: !!size,
         edit: () => edit(id),
@@ -429,8 +435,15 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     keep: (id: string, one: Omit<CanvasPut, 'id'>, moved: string[] = []) =>
       save({ put: [{ ...one, id }], laid: laid(moved) }),
     add,
-    /** Whether a node of these was measured: only then is its place the one it stays at. */
-    hasSize: (node: string) => node.slice(DRAWN.length) in measured,
+    /** Whether a node of these, and each beside it, is as big as it will be: only then is its place the one it stays at. */
+    hasSize: (node: string) =>
+      places.has(node.slice(DRAWN.length)) &&
+      things.every(one => !places.has(one.id) || one.id in measured || !!madeBig(one)),
+    /** The node a thing is seen as: its own, or the group's it is folded away in; null: it is not there. */
+    standsAs: (node: string | null): string | null => {
+      const one = node && isDrawn(node) && thingOf(node.slice(DRAWN.length))
+      return one ? DRAWN + (isAway(one) ? one.in : one.id) : null
+    },
     from,
     changed,
     key,

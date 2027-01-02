@@ -1,10 +1,14 @@
 """tell_user: the Orchestrator's words to the user while it works - in the chat at once and word for
 word, never its report (`app.agent.tell_user`)."""
 
+from datetime import timedelta
+
 import pytest
 
 from app.agent.questions_mixin import ANSWER_NOW
 from app.agent.tell_user import SHOWN
+from app.api import board
+from app.db.models import now
 from app.told.orchestrator import asked_in_words
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate
@@ -67,6 +71,59 @@ def test_it_is_in_the_chat_at_once_and_is_no_report(make_client, wait_run, proje
         assert runner.last_answer(session, run_id, lead, between).content == "All done."
 
 
+def asked_in(client, cid):
+    (row,) = [c for c in client.get("/api/board").json()["conversations"]]
+    assert row["conversation_id"] == cid
+    return row["asked"]
+
+
+def test_the_board_has_its_question_till_the_user_writes(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """What the bell and the chat list say of it in another chat (K398)."""
+    asks = {"words": f"> how is it?\n\nOn time. **Which colour?** {'Say it. ' * 20}"}
+    last = Gate()
+    steps = [
+        step(tell("Is it blue?"), call("tell_user", asks | {"question": True}, "t2")),
+        last.step(text("All done.")),
+        text("Red it is."),
+    ]
+    client, _model = make_client(steps)
+    cid, run_id = begun(client, project_dir, "Build it")
+    snap = until(client, cid, lambda s: len(told(s)) == 2)
+    asked = asked_in(client, cid)  # (the work goes on meanwhile; a "?" alone is no question)
+    assert asked["message_id"] == next(
+        m["id"] for m in snap["messages"] if "On time" in m["content"]
+    )
+    assert asked["words"].startswith("On time. Which colour? Say it.")
+    assert len(asked["words"]) <= 100 and asked["words"].endswith("…")
+    last.release()
+    wait_run(client, cid, run_id)
+    assert asked_in(client, cid) == asked
+    for away in (True, False):
+        client.patch(f"/api/conversations/{cid}", json={"archived": away}, headers=OWN)
+        assert asked_in(client, cid) == (None if away else asked)
+    for days in (6, 8):  # (a week at most, as work cut short by a limit)
+        monkeypatch.setattr(board, "now", lambda days=days: now() + timedelta(days=days))
+        assert asked_in(client, cid) == (None if days == 8 else asked)
+    monkeypatch.undo()
+    wait_run(client, cid, said_to(client, cid, "red"))
+    assert asked_in(client, cid) is None
+
+
+def test_a_card_answered_after_it_answers_its_question(make_client, wait_run, project_dir):
+    asks = call("tell_user", {"words": "Which colour?", "question": True}, "t1")
+    card = call("ask_user", {"question": "Which colour?"}, "q1")
+    client, _model = make_client([step(asks), step(card), text("Red it is.")])
+    cid, run_id = begun(client, project_dir, "Build it")
+    snap = until(client, cid, lambda s: s["questions"])
+    assert asked_in(client, cid)
+    url = f"/api/questions/{snap['questions'][0]['id']}/answer"
+    assert client.post(url, json={"answer": "red"}, headers=OWN).status_code < 300
+    wait_run(client, cid, run_id)
+    assert asked_in(client, cid) is None
+
+
 def test_a_sub_agent_is_not_offered_it_and_is_refused(make_client, wait_run, project_dir):
     client, model = make_client(
         [spawn("Reviewer", "look"), step(tell("hello")), text("Looked."), text("done")]
@@ -94,9 +151,13 @@ def test_the_told_words_name_the_tool(words):
 
 def test_a_native_cli_tells_the_user_too(claude_app, wait_run, project_dir):  # noqa: F811
     client, provider, _model = claude_app(
-        [{"koloni": "tell_user", "args": {"words": "Half done."}}, {"say": "All done."}]
+        [
+            {"koloni": "tell_user", "args": {"words": "Which colour?", "question": True}},
+            {"say": "All done."},
+        ]
     )
     cid, run_id = claude_start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert told(snap) == ["Half done.", "All done."] and not snap["questions"]
+    assert told(snap) == ["Which colour?", "All done."] and not snap["questions"]
+    assert asked_in(client, cid)["words"] == "Which colour?"

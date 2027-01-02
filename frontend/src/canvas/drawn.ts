@@ -1,5 +1,5 @@
 import { Position } from '@xyflow/react'
-import type { CanvasThing } from '../api/types'
+import type { CanvasChart, CanvasThing } from '../api/types'
 import type { GraphNode } from './deriveGraph'
 import { type Layout, NODE_H, NODE_W, farthest } from './layout'
 import { STEP_W, isMap } from './planLayout'
@@ -155,9 +155,12 @@ export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<str
   return { x: Math.max(lines.x, ...boxes.map(b => b.x + b.width)) + AREA_GAP, y: top }
 }
 
+/** What stands over a chart. */
+export const calledChart = ({ title, y, file }: CanvasChart) => title ?? `${y.join(', ')} in ${file}`
+
 /** What a thing is called where it is not seen: its first words, without the signs of Markdown. */
 export const firstWords = (thing: CanvasThing | undefined) =>
-  (thing?.title ?? thing?.text ?? '')
+  (thing?.title ?? thing?.text ?? (thing?.chart ? calledChart(thing.chart) : ''))
     .replace(/[|#*`>-]+/g, ' ')
     .trim()
     .split(/\s+/)

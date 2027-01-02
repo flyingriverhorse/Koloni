@@ -362,6 +362,7 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     attachments: [],
     warnings: [],
     ciWatches: [],
+    planWait: null,
     canvasSeq: 0,
     lastEventId: 0,
     thinkingRunId: null,
@@ -369,6 +370,7 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     thinkingAgents: [],
     summarisingAgents: [],
     live: {},
+    show: null,
     shown: 0,
     older: 0,
     olderFrom: null,
@@ -514,3 +516,10 @@ export const view = (id: string, path: string, over: Partial<View> = {}): View =
   at: '2026-10-15T10:00:00Z',
   ...over,
 })
+
+/** Where an element's last px `translate` puts it. (jsdom leaves a y of 0 out of what it gives back.) */
+export function translated(element: Element): [number, number] {
+  const all = (element as HTMLElement).style.transform.matchAll(/translate\((-?[\d.]+)px(?:, ?(-?[\d.]+)px)?\)/g)
+  const [, x, y = '0'] = [...all].at(-1)!
+  return [Number(x), Number(y)]
+}

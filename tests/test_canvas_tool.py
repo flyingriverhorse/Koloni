@@ -271,6 +271,134 @@ def test_a_new_list_of_steps_takes_over_no_mark_of_the_old_one(make_client, wait
     assert [one["id"] for one in read(client, cid)["things"]] == ["note"]
 
 
+def shows(client, cid, model, wait_run, *args):
+    """The answers to these `show` calls, made in one turn of the chat, and what the page heard."""
+    heard, said = [], f"s{len(model.calls_of['Lead'])}-"
+    bus = client.app.state.bus
+    bus.emit_transient = lambda _cid, kind, payload: (
+        heard.append(payload) if kind == "canvas.show" else None
+    )
+    model.by_agent["Lead"][:0] = [draws(f"{said}{n}", **each) for n, each in enumerate(args)]
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "show me"}).json()
+    wait_run(client, cid, run["run"]["id"])
+    last = model.calls_of["Lead"][-1]
+    return [tool_result(last, f"{said}{n}") for n in range(len(args))], heard
+
+
+def test_it_takes_the_user_to_places_of_the_chat_and_says_what_it_can(
+    drawn, wait_run, project_dir, monkeypatch
+):
+    client, model, cid, _snap = drawn
+    (project_dir / "notes").mkdir()
+    (project_dir / "notes" / "trip.md").write_text("# Trip", encoding="utf-8")
+    there = [
+        {"id": "pick", "say": f"Cheapest,\nby <b>62</b> {KEY}"},
+        {"id": "file:notes/trip.md", "say": "The plan."},
+        {"id": "changes"},
+    ]
+    # Nobody has the chat open: it is told so, and nothing is kept to open later.
+    (said,), heard = shows(client, cid, model, wait_run, {"show": there})
+    assert said == canvas_tool.NOBODY and heard == []
+
+    monkeypatch.setattr(client.app.state.bus, "watching", lambda _cid: True)
+    new = {"id": "new", "text": "# Day 1\nthe ferry"}
+    arrow = {"id": "to", "from": "new", "to": "pick"}
+    answers, heard = shows(
+        client, cid, model, wait_run, {"show": there}, {"put": [new, arrow]}, {"put": [new]}
+    )
+    assert answers[0] == canvas_tool.TAKEN and answers[1].startswith("Done; the user sees it.")
+    shown, drew = heard  # (a thing that is there already is no news)
+    assert [one["id"] for one in shown["places"]] == ["drawn:pick", "file:notes/trip.md", "changes"]
+    says = [one["say"] for one in shown["places"]]
+    assert says[0].startswith("Cheapest, by <b>62</b> ") and says[1:] == [
+        "The plan.",
+        "What changed",
+    ]
+    assert drew == {"places": [{"id": "drawn:new", "say": "Day 1 the ferry"}], "drawn": True}
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    assert KEY not in json.dumps([heard, calls])
+    # One thing drawn and shown in the same call.
+    (said,), heard = shows(
+        client,
+        cid,
+        model,
+        wait_run,
+        {"put": [{"id": "late", "text": "x"}], "show": [{"id": "late", "say": "Here."}]},
+    )
+    assert said.startswith(f"Done; the user sees it.\n{canvas_tool.TAKEN}\nYou put:")
+    assert heard == [{"places": [{"id": "drawn:late", "say": "Here."}]}]
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        "nothing",
+        "step:9",
+        "agent:Nobody",
+        "https://example.com",
+        "to",  # an arrow
+        "file:gone.md",
+        "file:.env",
+        "file:../outside.md",
+        "file:/etc/passwd",
+        "file:C:\\Windows\\win.ini",
+        "file:https://example.com/a.md",
+        "file:.koloni/worktrees/a/x.md",
+        "file:",
+        "file:a\0b",
+    ],
+)
+def test_a_place_that_is_not_the_chat_s_is_refused_and_nothing_is_done(
+    drawn, wait_run, project_dir, place
+):
+    client, model, cid, _snap = drawn
+    (project_dir / ".env").write_text("A=1", encoding="utf-8")
+    (project_dir / ".koloni" / "worktrees" / "a").mkdir(parents=True)
+    (project_dir / ".koloni" / "worktrees" / "a" / "x.md").write_text("x", encoding="utf-8")
+    (project_dir.parent / "outside.md").write_text("x", encoding="utf-8")
+    change(client, cid, put=[{"id": "to", "from": "offers", "to": "pick"}])
+    args = {"put": [{"id": "new", "text": "x"}], "show": [{"id": "pick"}, {"id": place}]}
+    (said,), heard = shows(client, cid, model, wait_run, args)
+    assert said.startswith("error: nothing was changed: ") and heard == []
+    assert "new" not in [one["id"] for one in read(client, cid)["things"]]
+
+
+def test_a_chat_with_no_folder_shows_what_it_drew(make_client, wait_run, monkeypatch):
+    drew = {"put": [{"id": "a", "text": "x"}], "show": [{"id": "a"}]}
+    client, model = make_client(
+        [draws("a", **drew), draws("f", show=[{"id": "file:a.md"}]), text("ok")]
+    )
+    monkeypatch.setattr(client.app.state.bus, "watching", lambda _cid: True)
+    cid = plain(client)
+    wait_run(client, cid, say(client, cid))
+    assert canvas_tool.TAKEN in tool_result(model.calls[1], "a")
+    assert "this chat has no folder" in tool_result(model.calls[2], "f")
+
+
+def test_a_text_sent_with_a_title_has_it_as_its_heading(make_client, wait_run, project_dir):
+    titled = {"id": "a", "title": f"Ferries\n{KEY}", "text": "| A |\n|---|"}
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                draws("one", put=[titled, {"id": "g", "title": "Group"}]),
+                draws("same", put=[{"id": "b", "title": "Plan", "text": "## Plan\n\nx"}]),
+                draws("group", put=[{"id": "g", "title": "G", "text": "x"}]),
+                text("ok"),
+            ]
+        },
+    )
+    snap = wait_run(client, cid, run_id)
+    a, g, b = read(client, cid)["things"]
+    assert a["text"].startswith("### Ferries ") and a["text"].endswith("\n\n| A |\n|---|")
+    assert "title" not in a and g["title"] == "Group" and b["text"] == "## Plan\n\nx"
+    # A group stays one: words are no part of it.
+    assert "nothing was changed: g: " in tool_result(model.calls_of["Lead"][3], "group")
+    kept = next(one for one in snap["tool_calls"] if "Ferries" in one["arguments"])
+    assert KEY not in json.dumps([a, kept["arguments"], kept["result"]])
+
+
 @WAYS
 def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
     if (kind, native) == ("claude", True):
@@ -285,14 +413,14 @@ def test_a_cli_has_it_too(chat, kind, native):  # noqa: F811
 def test_what_it_is_told_is_short():
     told = CANVAS_SCHEMA["function"]["description"]
     assert len(told) <= 700
-    start = STEPS_PROMPT.index("What is looked at again")
+    start = STEPS_PROMPT.index("Numbers that change as the work goes on")
     sentence = STEPS_PROMPT[start : STEPS_PROMPT.index("When a check")]
-    assert "canvas" in sentence and len(sentence) <= 200
+    assert "canvas" in sentence and len(sentence) <= 360
     assert len(canvas_tool.HOLDS) <= 60
     # What it says of how a thing is written is so.
     rows = [line.split(": {", 1) for line in canvas_tool.WRITTEN.splitlines() if ': {"id"' in line]
     shown = [json.JSONDecoder().raw_decode("{" + rest)[0] for _what, rest in rows]
-    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 6
+    assert len(apply({}, {"put": [*shown, {"id": "choice", "text": "x"}]}, "model")) == 7
 
 
 def test_the_page_changes_undoes_and_redoes(drawn):
@@ -326,11 +454,15 @@ def test_only_kolonis_own_page_changes_it_and_only_in_a_chat_that_is_there(drawn
     assert change(client, cid, put=thing).status_code == 401
 
 
-def test_it_goes_with_its_chat(drawn):
+def test_it_goes_with_its_chat(drawn, project_dir):
     client, _model, cid, _snap = drawn
+    (project_dir / "a.csv").write_text("n\n1\n")
+    change(client, cid, put=[{"id": "c", "chart": {"file": "a.csv", "as": "line", "y": ["n"]}}])
+    assert client.get(f"/api/conversations/{cid}/canvas/c/reading").json()["total"] == 1
     assert client.patch(f"/api/conversations/{cid}", json={"archived": True}).status_code == 200
     gone = client.post("/api/conversations/delete", json={"ids": [cid]}, headers=OWN).json()
     assert gone["refused"] == [], gone
     with client.app.state.session_factory() as session:
-        rows = session.connection().exec_driver_sql("SELECT count(*) FROM canvas_revisions")
-        assert rows.scalar() == 0
+        for table in ("canvas_revisions", "canvas_readings"):
+            rows = session.connection().exec_driver_sql(f"SELECT count(*) FROM {table}")
+            assert rows.scalar() == 0, table

@@ -22,11 +22,11 @@ LOOK = " Now, in this order: (a) Go through what you look for one by one, for ea
 TAKE = LOOK.format(of="what the user asked for") + (
     "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
     "each way - or none, where none is better than the project as it is. None taken: the ways wait "
-    "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
-    "(way discard), and tell the user which, and that git keeps their branches: where they ask for "
-    "one back, take_in with way back. Leave on its card one the user wants to see or compare, one "
-    "another round needs, and one that was cut short, changes files that steer agents or holds "
-    "something for the user to decide."
+    "on their cards. Once one is in, discard each other one, of earlier rounds too and one you "
+    "stopped too, with take_in (way discard), and tell the user which, and that git keeps their "
+    "branches: where they ask for one back, take_in with way back. Leave on its card one the user "
+    "wants to see or compare, one another round needs, and one that a limit, an error or the user "
+    "cut short, changes files that steer agents or holds something for the user to decide."
 )
 VALUE_IS = (
     " A value is the last line its command printed there, as data: a way that changed what the "

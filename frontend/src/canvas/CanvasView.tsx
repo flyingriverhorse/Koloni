@@ -28,7 +28,9 @@ import type { ConvState } from '../state/applyEvent'
 import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
+import { EmptyBee } from './EmptyBee'
 import { isDrawn } from './drawn'
+import { DrawnChart } from './DrawnChart'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
 import { underBar, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
@@ -58,6 +60,8 @@ import { useOutputs } from './outputs'
 import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
 import { isMap } from './planLayout'
+import { onCanvas, onShow, useTour, viewMoved } from './tour'
+import { useTaken } from './useTaken'
 import { WorkTools } from './WorkTools'
 import { useWork } from './useWork'
 import { asPut, isLine, onMap } from './work'
@@ -85,6 +89,8 @@ import {
   type View,
   allIn,
   centredOn,
+  headSeen,
+  noBigger,
   fitNarrowed,
   freePart,
   HoverGate,
@@ -111,6 +117,7 @@ const nodeTypes = {
   files: FilesNode,
   shared: SharedNode,
   drawnText: DrawnText,
+  drawnChart: DrawnChart,
   drawnGroup: DrawnGroup,
 }
 
@@ -269,6 +276,9 @@ const standing = (n: GraphNode) =>
     : (isStep(n) || n.kind === 'crew') && { selectable: false, focusable: false }
 const classOf = (faded: boolean, marked: boolean) =>
   `${faded ? 'canvas-faded' : ''}${marked ? ' work-marked' : ''}`.trim()
+/** The place the user is taken to, by a ring round it. */
+const ringed = (nodes: Node[], id: string | null) =>
+  nodes.map(node => (node.id === id ? { ...node, className: `${node.className ?? ''} canvas-taken`.trim() } : node))
 const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
 
 /** The graph with its steps as big as they were measured to be. */
@@ -402,33 +412,6 @@ function saidOn(
     .slice(-SAID_LINES)
 }
 
-/** The bee over the empty canvas (K-logo), once the conversation is read: played once, muted, then still on its last
- * frame (no `loop`); only the picture where motion is reduced. Decorative. Mounted with the empty state alone, so
- * nothing loads before it. */
-function EmptyBee() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? (
-    <img
-      className="canvas-empty-bee"
-      src="/brand/koloni_ari_vektor.png"
-      width={120}
-      height={120}
-      alt=""
-      aria-hidden="true"
-    />
-  ) : (
-    <video
-      className="canvas-empty-bee"
-      src="/brand/koloni-ari.webm"
-      width={120}
-      height={120}
-      autoPlay
-      muted
-      playsInline
-      aria-hidden="true"
-    />
-  )
-}
-
 /**
  * The canvas draws one message's work at a time: the one picked - in Recent (in the top bar),
  * or in the chat, by a click or its ⋯ - and otherwise the newest that waits, is at work or did
@@ -469,7 +452,8 @@ export function CanvasView({
   // every render, and a node handed back without its size is hidden until measured again.
   const [sizes, setSizes] = useState<Sizes>({})
   // What the Orchestrator and the user drew, beside the work - or alone.
-  const drawings = useDrawn(state, () => hold(), { nodes: own.nodes, sizes, down, picked: selectedId })
+  const taken = useTour(onCanvas) // where the Orchestrator takes the user (tour.ts)
+  const drawings = useDrawn(state, () => hold(), { nodes: own.nodes, sizes, down, picked: selectedId, taken })
   const { shown: parts, show: showDrawn, writes, records, boxes, asking } = drawings
   const alone = parts === 'drawings'
   // The turn as it is drawn.
@@ -732,7 +716,8 @@ export function CanvasView({
       const [instance, node, stage] = [flow.current, rectOf(id), stageSize()]
       if (!instance || !node || !stage?.width) return false
       // (In the middle of what the chat leaves free.)
-      const view = centredOn(node, roomIn(stage), Math.max(instance.getZoom(), CENTRE_ZOOM))
+      const part = roomIn(stage)
+      const view = centredOn(node, part, noBigger(node, part, Math.max(instance.getZoom(), CENTRE_ZOOM)))
       void instance.setViewport(selectedNode.current === id ? kept(view, stage, null) : view, { duration: fitTime() })
       return true
     },
@@ -780,6 +765,7 @@ export function CanvasView({
 
   /** The view is the user's own now: nothing moves it until they give it back. */
   const theirs = () => {
+    viewMoved(state)
     userMoved.current = true
     sent.current = null
     setFollow(false)
@@ -841,14 +827,15 @@ export function CanvasView({
       // (Whoever watches the stage hears of it within this frame; after that it is a panel again.)
       requestAnimationFrame(() => requestAnimationFrame(() => (windowResized.current = false)))
     }
-    let left: number | null = null
-    /** The stage's left edge moved (it reaches under the chat, or ends beside it): in a view of the user's own the boxes stay. */
+    let was: DOMRect | null = null
+    /** The stage's corner moved (it reaches under the chat, or ends beside it; a line came over it): in a view of the user's own the boxes stay. */
     const holdPlace = () => {
-      const was = left
-      left = el.getBoundingClientRect().left
+      const now = el.getBoundingClientRect()
+      const by = was && { x: was.left - now.left, y: was.top - now.top }
+      was = now
       const view = flow.current?.getViewport()
-      if (view && was !== null && was !== left && userMoved.current)
-        void flow.current?.setViewport({ ...view, x: view.x + was - left })
+      if (view && by && (by.x || by.y) && userMoved.current)
+        void flow.current?.setViewport({ ...view, x: view.x + by.x, y: view.y + by.y })
     }
     let still = 0
     const widthSettled = () => {
@@ -933,6 +920,15 @@ export function CanvasView({
   useEffect(() => {
     selectedNode.current = shown && shown.runId === current ? shown.id : null
   })
+  /** A node drawn: its turn, and what it is folded in. */
+  const bring = useCallback(
+    (node: GraphNode) => {
+      if (alone) showDrawn('both')
+      if (node.runId !== current) onTurn?.(node.runId)
+      remember(prev => unfold(oneTurn(whole, node.runId), prev, node.id))
+    },
+    [alone, showDrawn, whole, current, onTurn, remember],
+  )
   const revealed = useRef<string | null>(null)
   useEffect(() => {
     if (!selectedId) {
@@ -947,14 +943,31 @@ export function CanvasView({
     // (Not a node yet, perhaps: its records may still be on their way.)
     if (!selectedId || !shown || revealed.current === selectedId) return
     revealed.current = selectedId
-    if (alone) showDrawn('both')
-    if (shown.runId !== current) onTurn?.(shown.runId)
-    remember(prev => unfold(oneTurn(whole, shown.runId), prev, shown.id))
+    bring(shown)
     if (clicked.current !== selectedId) centre.current = shown.id
     // (The view was sent to another: it is this one's now.)
     else if (sent.current) sent.current = shown.id
     clicked.current = null
-  }, [selectedId, shown, whole, current, onTurn, remember, fit, alone, showDrawn])
+  }, [selectedId, shown, bring, fit])
+
+  // Where the Orchestrator takes the user, and whether what it drew is in their sight (useTaken.ts).
+  const placeOf = (id: string | null) => drawings.standsAs(id) ?? nodeOf(whole, id ?? '')?.id ?? null
+  useTaken(
+    centre,
+    id => {
+      const node = nodeOf(whole, id)
+      if (node) bring(node)
+      else if (parts === 'work') showDrawn('both')
+      return placeOf(id)
+    },
+    id => {
+      const [stage, view, node] = [stageSize(), flow.current?.getViewport(), placeOf(id)]
+      if (!node || !stage || performance.now() < fitting.current) return null
+      if (!stage.width || parts === 'work' || !onShow(state)) return false
+      const rect = rectOf(node)
+      return rect && view ? headSeen(view, stage, rect, lyingOver(container.current)) : null
+    },
+  )
 
   useEffect(() => {
     // A box picked is kept in sight where the stage did not change for it: in a narrow window the inspector slides over it.
@@ -1303,7 +1316,7 @@ export function CanvasView({
         <ToggleGroup.Provider value={toggle}>
           <NodeActions.Provider value={actions}>
             <ReactFlow
-              nodes={[...nodes, ...beside.nodes]}
+              nodes={ringed([...nodes, ...beside.nodes], placeOf(taken))}
               edges={[...edges, ...beside.edges]}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}

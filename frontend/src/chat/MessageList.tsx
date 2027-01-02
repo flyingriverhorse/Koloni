@@ -1,6 +1,6 @@
 import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
 import { AT_WORK, endedShort, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
-import { goesOnFrom, wokeBy } from './woken'
+import { goesOnFrom, PLAN_OVER, planOver, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { foundUnder } from './foundUnder'
 import { HeapRows } from './HeapRows'
+import { GoOn, ReportsWait } from './GoOn'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -68,6 +69,7 @@ import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { COMMAND_ENDED, answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
+import { askedId } from './talk'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
 import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
@@ -146,12 +148,14 @@ const UNFOLDED = [
   COMMAND_ENDED,
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
+  /^The Orchestrator stopped .+ \((at work for|not begun yet)/, // (`best_way.LEAD_STOPPED`)
   /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
 // Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
 // stands under "Approved the plan", before the turn's steps and never folded with them, while the work runs and after it.
 const TAKEN_AS_YES = /^The Orchestrator took your message .+ as your yes to the (plan|design), so its work starts/s
+const LEADS = [TAKEN_AS_YES, PLAN_OVER] // (...as why an answer started by itself, over it)
 const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -236,23 +240,32 @@ function endNotes(
   onSetup: Props['onSetup'],
 ): [string, ReactNode][] {
   const limits = planLimits(state, run, providers)
-  const notes = limits.map(({ plan, said, lead, back }): [string, ReactNode] => {
+  const notes = limits.map(({ plan, said, subs, lead, back }): [string, ReactNode] => {
     if (!lead) return [`limit:${plan}`, <LimitNote key={plan} said={said} who={plan} />]
     const provider = providers.find(p => p.name === plan)
     const failed = { ...lead, error: run.error }
     const write = back ? 'Write' : `${nextStep(failed, provider)} Then write`
+    const waits = [`${plan}'s limit is reached.`, subs].filter(Boolean).join(' ')
     return [
       `limit:${plan}`,
       <LimitNote
         key={plan}
-        said={said}
-        step={latest ? `${write} “go on”: the work carries on where it stopped.` : null}
+        said={latest ? undefined : said}
         planLink={planConsole(failed, provider)}
         raw={run.error}
         who={plan}
-      />,
+      >
+        {latest && (
+          <GoOn
+            state={state}
+            said={state.planWait?.cut ? waits : said}
+            step={`${write} “go on”: the work carries on where it stopped.`}
+          />
+        )}
+      </LimitNote>,
     ]
   })
+  if (latest && state.planWait && !state.planWait.cut) notes.push(['waits', <ReportsWait key="waits" state={state} />])
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
   const notice = limits.some(one => one.lead) ? null : runNotice(run, lead, providers)
   return notice ? [...notes, ['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />]] : notes
@@ -703,6 +716,9 @@ function turnsOf(
   return out
 }
 
+/** A question of its lead's in a message is a place the bell and the chat list lead to (`ASKED_USER`, app/checked/proof.py). */
+const placeOf = ({ id }: Message) => (id.startsWith('toldq') ? { id: askedId(id), tabIndex: -1 } : {})
+
 /** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
 const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
   state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
@@ -1078,7 +1094,10 @@ export function MessageList({
     waitsForRest(message, ordered) ? (
       <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
     ) : run?.plan_turn && !planWords(message, run) ? null : (
-      <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
+      <div
+        {...placeOf(message)}
+        className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}
+      >
         {run?.plan_turn ? (
           <PlanText written={message.status === 'complete'} waits={run.plan?.status === 'proposed'}>
             {planWords(message, run)}
@@ -1091,6 +1110,7 @@ export function MessageList({
 
   /** What the message says, as its kind is drawn; `folds`: a step of its turn, not a line that stays in sight. */
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
+    if (planOver(state, run) === message) return null // (said by `WokeLine`)
     switch (message.role) {
       case 'user':
         return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
@@ -1114,7 +1134,7 @@ export function MessageList({
         }
     }
     if (KOLONI_LINES.has(message.role)) {
-      const leads = TAKEN_AS_YES.test(message.content)
+      const leads = LEADS.some(line => line.test(message.content))
       return {
         folds: !leads && !staysInSight(message),
         leads,

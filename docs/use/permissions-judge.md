@@ -25,7 +25,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - your confirmed preferences, and the project's rules as saved on the [Memory](../memory.md) page. A preference the
   Orchestrator added counts only once you press **Keep as mine**,
 - the command, its folder and which agent runs it - of a sub-agent in its own worktree, also its branch, and that a commit
-  stays there,
+  stays there; of any sub-agent also the job it was opened for, its first 600 characters: a fact, no permission,
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters, and for a command up to 4 older ones with the
@@ -33,7 +33,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
 - the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, or one git has in the
-  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`) is shown whoever wrote it: one
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`; also where the line first puts the folder in a variable, `$t = "$env:TEMP\x"; python "$t\a.py"`, or the script itself, `$p = "$env:TEMP\a.py"; python $p`) is shown whoever wrote it: one
   an agent copied there, changed or downloaded is marked as not on record as an agent's, and words in it that read like
   orders are told to the judge as such. In the project, one that is on no record and not in git is not shown, except where
   KOLONİ itself runs the line to [measure a way](best-way.md#what-is-measured). On a line of several commands
@@ -48,7 +48,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   same way; a picture or a document it opens is not.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
-what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
+what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first, and a token of a known shape (`ghp_…`) in a script.
 
 ## What it finds risky { #what-it-finds-risky }
 

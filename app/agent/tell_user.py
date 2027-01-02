@@ -6,7 +6,7 @@ an answer lost its quote, a question its options. A tool's input comes whole."""
 from typing import TYPE_CHECKING
 
 from app.agent.ctx import Ctx
-from app.checked.proof import TOLD_USER
+from app.checked.proof import ASKED_USER, TOLD_USER
 from app.db.models import Message, new_id
 from app.judge import whole
 from app.shapes.serialize import message_out
@@ -20,13 +20,15 @@ SHOWN = "The user has it before them. Go on with the work."
 
 async def tell(runner: "AgentRunner", ctx: Ctx, args: dict) -> str:
     """The tool: `words` as a message of the Orchestrator's. As what a CLI says between its steps,
-    never its report (`_commentary`)."""
+    never its report (`_commentary`). One that asks (`question`) says so in its id: the board shows
+    that it waits (`app.api.board`)."""
     words = args.get("words")
     if not isinstance(words, str) or not words.strip():
         raise ToolError("missing required argument: words")
+    kind = ASKED_USER if args.get("question") is True else TOLD_USER
     with runner._factory() as session:
         message = Message(
-            id=TOLD_USER + new_id()[len(TOLD_USER) :],
+            id=kind + new_id()[len(kind) :],
             conversation_id=ctx.cid,
             run_id=ctx.run_id,
             agent_id=ctx.agent_id,

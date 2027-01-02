@@ -5,10 +5,12 @@ them, and their release when the agent or its turn stops.
 
 import asyncio
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import select
 
+from app import canvas_chart
 from app.agent.ctx import Ctx
 from app.agent.merge import _digest_now
 from app.db.models import Agent, Conversation, Run
@@ -20,6 +22,7 @@ from app.workspace.claims import place
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+    from app.workspace import copies
 
 # A wait that would never end is not begun. {chain}: "you", or the agents in between.
 NEVER_ENDS = (
@@ -217,6 +220,22 @@ class ClaimsMixin:
         None once it was taken in, turned down or stopped."""
         copy = self._copies.get(owner)
         return copy.workspace() if copy is not None else None
+
+    def copies_in(self: "AgentRunner", cid: str) -> list[tuple[str, Path]]:
+        """The working copies of a chat's agents, each by its owner and where it lies."""
+        return [
+            (owner, copy.root)
+            for owner, copy in [*self._copies.items()]
+            if copy is not None and owner in self._ctxs and self._ctxs[owner].cid == cid
+        ]
+
+    def _let_go(self: "AgentRunner", owner: str) -> "copies.Copy | None":
+        """A working copy taken off the running ones, its charts read once more; None: there was
+        none."""
+        if owner in self._ctxs and self._copies.get(owner) is not None:
+            canvas_chart.last_look(self, self._ctxs[owner].cid, owner)
+        self._copying.pop(owner, None)
+        return self._copies.pop(owner, None)
 
     def holds(self: "AgentRunner", root: str, path: str) -> tuple[str, str] | None:
         """The agent that holds a file of a project now, as (id, name); None where none does."""

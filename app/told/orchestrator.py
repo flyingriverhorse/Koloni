@@ -107,9 +107,11 @@ STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin: "
     "they watch it while you work. Mark each completed as soon as it is done, before you start the "
     "next, and the last one too, before your closing words. Say with the first list, in done_when, "
-    "how one will see that the job is done, and at its end what showed each point. What is "
-    "looked at again as the work goes on, or is easier seen than read, you may put on the user's "
-    "Canvas with canvas; an answer that a small table settles stays in the chat. When a check "
+    "how one will see that the job is done, and at its end what showed each point. Numbers that "
+    "change as the work goes on, as a training's error or how many there are of each kind, go on "
+    "the user's Canvas as a live chart of their file, with canvas, before that work starts; so "
+    "may what is looked at again, or is easier seen than read. It also takes them to an "
+    "agent they ask to see. An answer that a small table settles stays in the chat. When a check "
     "finds a fault in a completed step, that step is inProgress again, with why - no new step - "
     "and a step that has to check it again is pending. A small job or a question needs no steps."
 )
@@ -120,6 +122,11 @@ STEPS_SO_FAR = (
     "Your own list of steps for this request, as it stood when you were started:\n{steps}\n"
     "First bring it up to date with update_plan, by what the reports show: the same list, the done "
     "ones marked completed. Keep it so while you go on."
+)
+# ...and in one that goes on after a plan's limit, beside `LIMIT_OVER`.
+STEPS_LEFT = (
+    "Your own list of steps for this request, as it stood:\n{steps}\n"
+    "Keep to it: send the same list with update_plan, the done ones marked completed."
 )
 # ...and in an answer to what the user wrote while that request's agents work on (`work_joined`).
 STEPS_GO_ON = (
@@ -226,9 +233,10 @@ AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     "that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
     "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
-    "obvious result. Where the work matters, take one of another maker than wrote it, if one is "
-    "open to you with plan left: each sees what the other misses. If it will not do the check "
-    "(some refuse security work), or none is open, take a strong one of the same maker."
+    "obvious result, or a small job where a miss is easily mended. Where the work matters, take "
+    "one of another maker than wrote it, if one is open to you with plan left: each sees what the "
+    "other misses. If it will not do the check (some refuse security work), or none is open, take "
+    "a strong one of the same maker."
 )
 
 # --- Agreeing on the work first, and going by what was agreed -------------------------------------
@@ -412,6 +420,19 @@ WOKEN = (
     "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
     "Say plainly what came back and what waits for the user."
 )
+
+# ...and where no report did: a plan's limit had cut the last answer short (`PlanWaitMixin`), and it
+# is back or the user pressed "Go on", maybe with another model. At most 350 characters each.
+_TAKE_UP = (
+    " First look at what is already there, so that nothing is done twice, then take the work up "
+    "where it stopped. What the user asked for is earlier in this chat: write in their language."
+)
+LIMIT_OVER = {
+    "back": "Nobody wrote to you now: your plan's limit cut your last answer short, and there is "
+    "room again." + _TAKE_UP,
+    "pressed": "The user wrote nothing new: they pressed Go on, as a plan's limit had cut the last "
+    "answer short. It may have been another model's." + _TAKE_UP,
+}
 
 # ...and where they turned down a plan of its request, or of the message after it.
 PLAN_REFUSED = (
