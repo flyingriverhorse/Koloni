@@ -526,6 +526,7 @@ async def snapshot(
             )
         ],
         "warnings": injection.listed(session, conversation_id),
+        "plan_wait": request.app.state.runner.plan_wait(conversation_id),
         "ci_watches": [
             ci_watch_out(one)
             for one in session.scalars(
@@ -895,6 +896,7 @@ async def patch_conversation(
     if body.model_fields_set - {"archived"}:
         conversation.updated_at = now()
     session.commit()
+    request.app.state.runner.check_waits()  # (put away, or on another model: none waits)
     payload = conversation_out(conversation)
     request.app.state.bus.emit(conversation_id, None, "conversation.updated", payload)
     return payload

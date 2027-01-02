@@ -734,6 +734,43 @@ async def read_offers(request: Request, session: Session, provider: Provider) ->
         session.refresh(provider)
 
 
+def _worth(provider: Provider, listed: list[str], copy: dict) -> tuple[list[str], list[str]]:
+    """The model names worth offering - the user's own list first, then the catalogue's, then those
+    the provider `listed` -, and the catalogue's of them."""
+    own = [model["name"] for model in provider.models or []]
+    known = [
+        row["name"]
+        for row in catalog.models_for(
+            catalog.catalogue_of(provider.kind, provider.base_url, copy), copy, provider.name
+        )
+    ]
+    listed = [name for name in listed if not dashed(name)]
+    # (Only what its account, or agy itself where it listed any, offers: not the catalogue's.)
+    if _offers(provider) is not None or provider.kind == "agy_cli" and listed:
+        known = [name for name in known if name in listed]
+    # (Not one the user switched off: nobody may pick it.)
+    off = {m["name"] for m in provider.models or [] if m.get("enabled") is False}
+    return [name for name in dict.fromkeys([*own, *known, *listed]) if name not in off], known
+
+
+def _kept_list(provider: Provider) -> list[str]:
+    """`_own_list`'s part that asks nobody: what was read of the provider's own list before."""
+    if listed := own_models.names(provider):  # (Codex's and Claude Code's, as last read)
+        return listed
+    if provider.kind == "claude_cli" and not provider.base_url:
+        return list(CLAUDE_MODELS)
+    # What its account offered when last asked (`read_offers`), fusion among them.
+    return offered_names(offers) if (offers := _offers(provider)) is not None else []
+
+
+def known_models(provider: Provider, copy: dict) -> list[str]:
+    """The names `provider_models` gives, by what is known without asking anyone. None of a Copilot
+    account never asked: GitHub's catalogue is not its own."""
+    if provider.kind == "copilot_cli" and provider.offers is None:
+        return []
+    return _worth(provider, _kept_list(provider), copy)[0]
+
+
 @router.get("/{provider_id}/models", response_model=ProviderModelsOut)
 async def provider_models(
     provider_id: str, request: Request, session: Session = Depends(get_session)
@@ -743,26 +780,13 @@ async def provider_models(
     their refusal), then what the provider lists itself. Nothing is made
     up: where there is no list at all, the answer is empty and says what to type instead."""
     provider = _provider(session, provider_id)
-    own = [model["name"] for model in provider.models or []]
-    copy = _copy(request)
-    known = [
-        row["name"]
-        for row in catalog.models_for(
-            catalog.catalogue_of(provider.kind, provider.base_url, copy), copy, provider.name
-        )
-    ]
     listed, note, advice = await _own_list(provider, request.app.state.providers)
-    listed = [name for name in listed if not dashed(name)]
-    # (Only what its account, or agy itself where it listed any, offers: not the catalogue's.)
-    if _offers(provider) is not None or provider.kind == "agy_cli" and listed:
-        known = [name for name in known if name in listed]
-    # (Not one the user switched off: nobody may pick it.)
-    off = {m["name"] for m in provider.models or [] if m.get("enabled") is False}
+    models, known = _worth(provider, listed, _copy(request))
     return ProviderModelsOut(
-        models=[name for name in dict.fromkeys([*own, *known, *listed]) if name not in off],
+        models=models,
         # "Type the name" is for a provider with nothing to choose from (a CLI's catalogue
         # is something; Anthropic's note also says what a key would list).
-        note=None if advice and (own or known and provider.kind in CLI_NAMES) else note,
+        note=None if advice and (provider.models or known and provider.kind in CLI_NAMES) else note,
     )
 
 
@@ -1120,10 +1144,10 @@ async def _served_list(provider: Provider, address: str) -> tuple[list[str], str
 async def _own_list(provider: Provider, providers) -> tuple[list[str], str | None, bool]:
     """What the provider itself lists, a note, and whether that note is only advice on
     what to type (rather than why a list could not be had)."""
-    if listed := own_models.names(provider):  # (Codex's and Claude Code's, as last read)
-        return listed, None, False
-    if provider.kind == "claude_cli" and not provider.base_url:
-        return list(CLAUDE_MODELS), None, False
+    offers = _offers(provider)
+    if (listed := _kept_list(provider)) or offers is not None:
+        none = offers is not None and not offers["models"]
+        return listed, NONE_LISTED if none else None, False
     if provider.kind == "agy_cli":
         # The CLI lists its models itself (`agy models`), and uses no model to do it.
         try:
@@ -1146,9 +1170,6 @@ async def _own_list(provider: Provider, providers) -> tuple[list[str], str | Non
         return await _anthropic_list(provider, providers)
     if provider.kind in ("openai_compat", "copilot_cli", *SERVER_CLIS) and provider.base_url:
         return await _served_list(provider, provider.base_url)
-    if (offers := _offers(provider)) is not None:
-        # What its account offered when last asked (`read_offers`), fusion among them.
-        return offered_names(offers), None if offers["models"] else NONE_LISTED, False
     if provider.kind == "copilot_cli":
         return (
             [],

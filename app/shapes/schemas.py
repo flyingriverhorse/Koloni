@@ -31,6 +31,7 @@ from app.shapes.schemas_notes import (
     FindingOut,
     LearningOut,
     LeftFull,
+    PlanWaitOut,
     QuestionNoteOut,
     TriedOut,
 )
@@ -1757,6 +1758,7 @@ class SnapshotOut(BaseModel):
     attachments: list[AttachmentOut] = []  # its messages' files, and the next one's not sent yet
     warnings: list[WarningOut] = []
     ci_watches: list[CiWatchOut] = []  # GitHub's checks KOLONİ watches for it now
+    plan_wait: PlanWaitOut | None = None  # what goes on by itself once its plan is back
     canvas_seq: int = 0  # its Canvas's newest change (`app.canvas.last_seq`)
     last_event_id: int
     # Of `?turns=N` (a long chat's page): how many turns before these were not sent, and the run to

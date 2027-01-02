@@ -26,6 +26,7 @@ from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work, request_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents, work_of
+from app.agent.plan_wait import PlanWaitMixin
 from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -149,7 +150,7 @@ NOT_REOPENED_HERE = (
 NAMED_REFUSED_TOLD = "{name} could not work on {branch} ({why}): it worked on {new}."
 
 
-class LivingMixin:
+class LivingMixin(PlanWaitMixin):
     """`AgentRunner`'s part for agents that outlive their Orchestrator's answer."""
 
     def _living_init(self: "AgentRunner") -> None:
@@ -179,6 +180,7 @@ class LivingMixin:
         # chat ends (`_wake`); and the chains whose held wake was said in the chat, once each.
         self._wake_due: set[tuple[str, str]] = set()
         self._wake_said: set[str] = set()
+        self._plan_wait_init()
         # A chain's head -> the secrets given in it, kept past its turns' end for a wake still
         # to come (`_keep_chain_secrets`).
         self._chain_secrets: dict[str, dict[str, str]] = {}
@@ -581,7 +583,8 @@ class LivingMixin:
 
     def _keep_chain_secrets(self: "AgentRunner", run_id: str, cid: str) -> None:
         """The turn's end is no end of the secrets given in its chain while a report of the chain
-        still waits to wake an answer (`_wake`: held, or behind an answer at work), or KOLONİ
+        still waits to wake an answer (`_wake`: held, or behind an answer at work), or it waits for
+        its plan (`PlanWaitMixin`), or KOLONİ
         watches GitHub's checks for it (`CiWatch`): they are kept for that answer, by the chain's
         head, and go with it - or once nothing of the chain is to come (`_let_go_secrets`)."""
         with self._factory() as session:
@@ -594,8 +597,10 @@ class LivingMixin:
 
     def _chain_goes_on(self: "AgentRunner", session, cid: str, chain: list[str]) -> bool:
         """Whether something of a chain may still wake an answer: a waiting report, a watch, a
-        command at work (`LongCommandMixin`) or a learning (`LearnMixin`)."""
+        command at work (`LongCommandMixin`), a learning (`LearnMixin`) or a plan's reset."""
         at_work = [run_id for run_id, _task in self._long_commands.values()]
+        if (wait := self._limit_waits.get(cid)) is not None and wait.resets is not None:
+            at_work.append(wait.run_id)
         if any(one in chain for one in (*at_work, *(x.run_id for x in self._learnings.values()))):
             return True
         return any(one.run_id in chain for one in self._waiting_notes(session, cid, None)) or (
@@ -918,38 +923,57 @@ class LivingMixin:
             planned = plan_waits(session, cid)
             why = "" if planned else plan or self._wake_bound(session, conversation, woke.id)
             if not (planned or why):
-                run = Run(
-                    conversation_id=cid,
-                    topic_id=woke.topic_id,
-                    status="running",
-                    started_at=now(),
-                    woken=True,
-                    woken_by=woke.id,
-                )
-                session.add(run)
-                session.flush()
-                payload = run_out(run)
-                # (the secrets given in its chain: masked and held back in it, gone with it)
-                given = [self._secrets_given.get(one, {}) for one in chain_of(session, woke.id)]
-                session.commit()  # (nothing after it may fail before the answer starts)
-                started = run.id
-                given.append(self._chain_secrets.pop(chain[0], {}))
-                if kept := {name: value for one in given for name, value in one.items()}:
-                    self._secrets_given[started] = kept
+                started, payload = self._woken_run(session, woke)
+            # (full, its time known: looked at again then, as at the next answer's end)
+            waits = bool(plan and not planned) and self._reports_wait(
+                session, conversation, woke.id
+            )
         if planned:
             self._wake_due.add((cid, run_id))
             self._koloni_line(cid, planned, WAKE_PLANNED)
             return WAKE_PLAN
         if why or started is None:
-            if chain[0] not in self._wake_said:  # (once a chain)
+            if waits:  # (the page says when, with Cancel: `plan_wait`)
+                self._wake_due.add((cid, run_id))
+            elif chain[0] not in self._wake_said:  # (once a chain)
                 self._wake_said.add(chain[0])
                 self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
             return f"it is over {why}" if why else WAKE_NONE
-        try:
-            self.bus.emit(cid, started, "run.started", payload)
-        finally:  # (its row is on record: it starts, though the page was not told of it)
-            self.start(started)
+        self._begin_woken(cid, started, payload)
         return None
+
+    def _woken_run(self: "AgentRunner", session, woke: Run) -> tuple[str, dict]:
+        """A woken answer on record, of the chain of `woke`, whose secrets it is given: its id, and
+        as the page has it. `_begin_woken` starts it."""
+        run = Run(
+            conversation_id=woke.conversation_id,
+            topic_id=woke.topic_id,
+            status="running",
+            started_at=now(),
+            woken=True,
+            woken_by=woke.id,
+        )
+        session.add(run)
+        session.flush()
+        started, payload, chain = run.id, run_out(run), chain_of(session, woke.id)
+        # (the secrets given in its chain: masked and held back in it, gone with it)
+        given = [self._secrets_given.get(one, {}) for one in chain]
+        session.commit()  # (nothing after it may fail before the answer starts)
+        given.append(self._chain_secrets.pop(chain[0], {}))
+        if kept := {name: value for one in given for name, value in one.items()}:
+            self._secrets_given[started] = kept
+        return started, payload
+
+    def _begin_woken(
+        self: "AgentRunner", cid: str, run_id: str, payload: dict | None, said: str | None = None
+    ) -> None:
+        """A woken answer starts; `said`: KOLONİ's line over it, why."""
+        try:
+            self.bus.emit(cid, run_id, "run.started", payload)
+            if said:
+                self._koloni_line(cid, run_id, said)
+        finally:  # (its row is on record: it starts, though the page was not told of it)
+            self.start(run_id)
 
     def _wake_bound(self: "AgentRunner", session, conversation: Conversation, run_id: str) -> str:
         """What a user's answer in this chat would be held by, for a wake of `run_id`'s chain:
@@ -991,6 +1015,7 @@ class LivingMixin:
         except Exception:
             return None  # (none it could run on: the user's next message says why)
         reached = plan_holds(self.providers.limits.last(would.provider), would.model_id)
+        reached = reached or self._met_limit(conversation.id, would.provider)
         return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:
@@ -1061,7 +1086,8 @@ class LivingMixin:
         asked = {*chain_of(session, run.id), session.scalar(newest.limit(1))}
         plans = [one.plan for one in session.scalars(select(Run).where(Run.id.in_(asked)))]
         refused = any(plan and plan["status"] == "rejected" for plan in plans)
-        told = [WOKEN, PLAN_REFUSED if refused else "", self._steps_told(session, ctx)]
+        why = self._after_limit.get(run.id) or WOKEN  # (no report: its plan's limit is over)
+        told = [why, PLAN_REFUSED if refused else "", self._steps_told(session, ctx)]
         if "spawn_agent" in ctx.tools:  # (no message of the user's to say it after)
             told.append(self._plans_told(session, ctx).strip())
         return "\n\n".join(filter(None, told))
@@ -1159,6 +1185,7 @@ class LivingMixin:
         self._measured.pop(run_id, None)
         self._plans_left.pop(run_id, None)
         self._checks_said.pop(run_id, None)
+        self._after_limit.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._there.pop(run_id, None)
         self._git_late.pop(run_id, None)

@@ -154,6 +154,9 @@ export type Decision = Schemas['Decision']
 /** Text from outside that read like orders to an agent (93-A4): the rule and where, never the text. */
 export type InjectionWarning = Schemas['WarningOut']
 export type CiWatch = Schemas['CiWatchOut']
+export type PlanWait = Schemas['PlanWaitOut']
+export type GoOnModel = Schemas['GoOnModel']
+export type GoOnOffer = Schemas['GoOnOut']
 /** What is drawn on a chat's Canvas, and one thing of it: a text, a chart, a group or an arrow. */
 export type CanvasDrawn = Schemas['CanvasOut']
 export type CanvasThing = Schemas['CanvasThing']
