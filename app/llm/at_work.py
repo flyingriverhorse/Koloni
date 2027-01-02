@@ -1,6 +1,7 @@
 """Whether what a CLI left running in the background is at work, as measured here."""
 
 import contextlib
+import ctypes
 import math
 import os
 import subprocess
@@ -43,6 +44,24 @@ def from_ps(listed: str) -> Table:
     return table
 
 
+class _MachTicks(ctypes.Structure):
+    _fields_ = (("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32))
+
+
+def _with_ended(table: Table) -> Table:
+    """macOS's table with what each process's own ended children used: its `ps` has no way to say it
+    (-S adds nothing, measured). Of a process of another user it is not told."""
+    system, tick = ctypes.CDLL(None), _MachTicks()
+    system.mach_timebase_info(ctypes.byref(tick))
+    used = (ctypes.c_uint64 * 18)()  # (rusage_info_v1: 12 and 13 are its children's, in ticks)
+    whole: Table = {}
+    for pid, (above, seconds) in table.items():
+        known = system.proc_pid_rusage(pid, 1, ctypes.byref(used)) == 0
+        ended = (used[12] + used[13]) * tick.numer / tick.denom / 1e9 if known else 0.0
+        whole[pid] = above, seconds + ended
+    return whole
+
+
 def tree_seconds(pid: int, table: Table) -> float | None:
     """The processor time of a process and all it started; None where it is not in the table."""
     if pid not in table:
@@ -67,9 +86,8 @@ def processes() -> Table:
     if sys.platform != "darwin":
         return {}
     try:
-        # (S: with what a process's own ended children used)
         listed = subprocess.run(
-            ["ps", "axSo", "pid,ppid,time"],
+            ["ps", "axo", "pid,ppid,time"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -77,7 +95,7 @@ def processes() -> Table:
         )
     except (OSError, subprocess.SubprocessError):
         return {}
-    return from_ps(listed.stdout)
+    return _with_ended(from_ps(listed.stdout))
 
 
 class AtWork:
