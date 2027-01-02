@@ -494,7 +494,7 @@ whole chat, whichever request is drawn.
 
 ![The Canvas with Drawings pressed: at the left the way of an order as a flow chart, beside it a table of who does what; Undo, Redo, Both, Work and Drawings at the top right](../images/canvas-drawings.png)
 
-- **Add a note**, among the canvas's buttons, opens an empty note. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
+- **Add a note**, among the canvas's buttons, opens an empty note where you are looking. Click elsewhere or press **Ctrl+Enter** to keep it, **Escape** to
   drop it. An empty one is not kept.
 - **Change one**: double-click it, or click it and press **Edit**. **Delete** takes it off, and the arrows at it with it;
   so does emptying a note or a group's title. What was in a group stays where it stood. Drag a thing anywhere; drop it on a group to put it in. Its lower right corner makes it larger or smaller.
@@ -512,8 +512,9 @@ Sketch what you want by hand, then press **Do this**: the Orchestrator makes the
 places of a page, a flow, a table, folders, the outline of a letter or the plan of a day; the Orchestrator judges which, and may
 ask first.
 
-- **Add a box**, among the canvas's buttons, opens a box for a word or two. It is a note with a size: drag it, and make it larger or
-  smaller at its lower right corner.
+- **Add a box**, among the canvas's buttons and in the middle of an empty Canvas, opens a box for a word or two. It comes where you
+  are looking, on free space, and your view does not move. It is a note with a size: drag it, and make it larger or smaller at its
+  lower right corner.
 - **Connect two**: point at a box and drag from one of the dots on its sides onto another box. Or click it, press **Connect**, then
   click the other one.
 - **With the keyboard**: with a box picked, **C** begins an arrow, and the next box you pick with Tab and Enter gets it; Escape leaves

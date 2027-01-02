@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { usePastedBox } from '../chat/pastedMarks'
 import { activeRun } from '../state/applyEvent'
@@ -19,6 +19,7 @@ export function DoThis({ drawn }: { drawn: ReturnType<typeof useDrawn> }) {
   const box = usePastedBox()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const line = useRef<HTMLInputElement>(null)
   const sketches = { picked: drawn.sketch('picked'), all: drawn.sketch('all') }
   const which = WHICH.filter(([one]) => sketches[one].boxes.length > 0)
   // (What was picked is let go of, or taken off: all of it is what is left.)
@@ -36,7 +37,8 @@ export function DoThis({ drawn }: { drawn: ReturnType<typeof useDrawn> }) {
         pasted: box.sent(),
         ...(conv && activeRun(conv) && { now: true }),
       })
-      drawn.make(null)
+      // (Put away meanwhile, and perhaps opened again: that one stays.)
+      if (line.current) drawn.make(null)
     } catch (err) {
       setError(errorText(err))
       setSending(false)
@@ -57,7 +59,11 @@ export function DoThis({ drawn }: { drawn: ReturnType<typeof useDrawn> }) {
               type="button"
               className="ag-pill"
               aria-pressed={going === one}
-              onClick={() => drawn.make(one)}
+              onClick={() => {
+                drawn.make(one)
+                // (What they type next is for the line.)
+                line.current?.focus()
+              }}
             >
               {label}
             </button>
@@ -66,9 +72,11 @@ export function DoThis({ drawn }: { drawn: ReturnType<typeof useDrawn> }) {
       )}
       <label>
         <span className="muted">
-          {saysOf(sketch)} go to the Orchestrator, which makes the real thing. {leftOut(sketch)} Anything to add?
+          {saysOf(sketch)} {sketch.boxes.length + sketch.arrows === 1 ? 'goes' : 'go'} to the Orchestrator, which makes
+          the real thing. {leftOut(sketch)} Anything to add?
         </span>
         <input
+          ref={line}
           // (Opened by a press of theirs: the line is where the keys go on.)
           autoFocus
           className="input"

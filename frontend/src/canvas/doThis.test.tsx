@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CanvasThing } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { agent, convState, run, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
@@ -26,6 +27,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -47,8 +49,10 @@ async function opened(things: CanvasThing[], status: 'completed' | 'running' = '
     canvasSeq: 1,
   })
   useApp.setState({ conv, send })
-  render(<CanvasView state={conv} selectedId={null} onSelect={() => {}} />)
+  const page = (state: ConvState) => <CanvasView state={state} selectedId={null} onSelect={() => {}} />
+  const { rerender } = render(page(conv))
   await waitFor(() => expect(node(things[0].id)).not.toBeNull())
+  return { conv, now: (next: ConvState) => rerender(page(next)) }
 }
 const page = () => [mine('head', [0, 0]), mine('menu', [0, 200]), mine('body', [300, 200])]
 
@@ -59,6 +63,30 @@ test('a box is a note made big enough to draw with', async () => {
   await userEvent.type(words, 'Foot{Control>}{Enter}{/Control}')
   await waitFor(() => expect(held.put).toHaveLength(1))
   expect(held.put[0]).toEqual({ id: expect.stringMatching(/^note-/), text: 'Foot', size: [200, 120] })
+})
+
+test('boxes added one after another go where the user looks, none on another, and the view stays', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
+  await opened([mine('head', [5000, 0])])
+  const view = () => document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform
+  const was = view()
+  for (const text of ['One', 'Two', 'Three', 'Four', 'Five']) {
+    await userEvent.click(pill('Add a box'))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), `${text}{Control>}{Enter}{/Control}`)
+    await waitFor(() => expect(held.put.at(-1)).toMatchObject({ text }))
+    expect(view()).toBe(was)
+  }
+  const at = held.put.map(one => one.at as [number, number])
+  for (const [i, [x, y]] of at.entries()) {
+    expect(at.slice(i + 1).filter(([a, b]) => Math.abs(a - x) < 232 && Math.abs(b - y) < 152)).toEqual([])
+    const shown = node(held.put[i].id as string)
+      .style.transform.match(/-?[\d.]+/g)!
+      .map(Number)
+    const [, left, top, zoom] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(was)!.map(Number)
+    const [px, py] = [shown[0] * zoom + left, shown[1] * zoom + top]
+    expect([px >= 0, py >= 0, px + 200 * zoom <= 1200, py + 120 * zoom <= 800]).toEqual([true, true, true, true])
+  }
 })
 
 test('by the keys an arrow is drawn from one box to the next one picked, and Esc leaves it', async () => {
@@ -130,8 +158,45 @@ test('several picked go alone - or all, if the user says so - and into the answe
   await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
   await userEvent.click(pill('Do this'))
   await userEvent.click(pill('All I drew'))
-  await userEvent.click(pill('Send'))
+  // (The line has the keys again.)
+  await userEvent.keyboard('a page{Enter}')
   expect(ids()).toEqual(['head', 'menu', 'body'])
+  expect(send.mock.lastCall![0]).toBe('a page')
+})
+
+test('one box goes, and what arrives meanwhile neither closes the form nor takes its words', async () => {
+  const { conv, now } = await opened([mine('head', [0, 0])], 'running')
+  await userEvent.click(pill('Do this'))
+  const form = screen.getByRole('form', { name: 'Do this' })
+  expect(form).toHaveTextContent('1 box goes to the Orchestrator')
+  await userEvent.type(screen.getByRole('textbox'), 'as a')
+  // An agent, another answer with a topic of its own, the Canvas changed.
+  held.things = [...held.things, { ...mine('theirs', [900, 0]), by: 'model' } as CanvasThing]
+  held.seq = 2
+  const next = {
+    ...conv,
+    agents: [...conv.agents, agent('a', 'running', { id: 'coder', parent_agent_id: 'a' })],
+    runs: [...conv.runs, run('b', 'running', { topic_id: 't' })],
+    messages: [...conv.messages, userMessage('b', 'And this')],
+    canvasSeq: 2,
+  }
+  act(() => now(next))
+  await waitFor(() => expect(node('theirs')).not.toBeNull())
+  expect(screen.getByRole('form', { name: 'Do this' })).toBe(form)
+  await userEvent.keyboard(' page')
+  expect(screen.getByRole('textbox')).toHaveValue('as a page')
+})
+
+test('put away while it is sent and opened again, it stays open', async () => {
+  let sent = () => {}
+  send.mockReturnValueOnce(new Promise<void>(resolve => (sent = resolve)))
+  await opened(page())
+  await userEvent.click(pill('Do this'))
+  await userEvent.click(pill('Send'))
+  await userEvent.click(pill('Cancel'))
+  await userEvent.click(pill('Do this'))
+  await act(async () => sent())
+  expect(screen.getByRole('form', { name: 'Do this' })).toBeInTheDocument()
 })
 
 test('refused, it says why and keeps the line; Esc puts it away', async () => {

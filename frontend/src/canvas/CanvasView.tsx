@@ -41,10 +41,10 @@ import {
   roundLine,
   talkOf,
 } from './canvasLines'
-import { idOf, isDrawn, underPointer } from './drawn'
+import { NOWHERE, freeIn, idOf, isDrawn, underPointer } from './drawn'
 import { DrawnChart } from './DrawnChart'
 import { AddNote, DrawnBar, DrawnGroup, DrawnText } from './DrawnNodes'
-import { underBar, useDrawn } from './useDrawn'
+import { newSize, underBar, useDrawn } from './useDrawn'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -220,6 +220,10 @@ const CHAT = '.chat, .react-flow__controls'
 
 /** Half of a talk's count, which sits on its line, and a little room. */
 const COUNT = 26
+/** All that lies over what the user sees. (On a phone the first steps are in the chat's own tab.) */
+const LAID_OVER = `${OVER}, .stage > .first-steps, .react-flow__controls, .drawn-bar`
+/** What is added by the user stands this far from the edges of what they see. */
+const SEEN_PAD = 12 // px
 /** How long the canvas's width stands still before the rows are worked out for it. */
 const STILL_MS = 250
 
@@ -391,7 +395,8 @@ export function CanvasView({
   })
   // Only nodes the user or the Orchestrator put somewhere have a place of their own, kept with the chat; the rest follow the
   // layout - or the box they belong to (`withPut`) -, and make way for those.
-  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, state })
+  const [origin, setOrigin] = useState(NOWHERE)
+  const work = useWork({ drawings, nodes: graph.nodes, base, auto, sizes, state, origin })
   const { corner } = work
   // The layout as it is drawn: what belongs to a box that was dragged goes with it, live.
   const laid = withPut(base.nodes, base.edges, auto, work.puts)
@@ -567,7 +572,8 @@ export function CanvasView({
     }
     let tries = 0
     const narrowed = () => {
-      if (flow.current !== instance) return
+      // (Or the user took the view while nothing was there to fit: their first box does not move it.)
+      if (flow.current !== instance || (tries && userMoved.current)) return
       const [around, bounds] = [stageSize(), turnBounds()]
       if (!around?.width) return
       // Not laid out yet: it was drawn a moment ago.
@@ -692,6 +698,26 @@ export function CanvasView({
 
   const beside = drawings.from(corner)
   const nodeCount = graph.nodes.length + beside.nodes.length
+  /** A note or a box of the user's: in the middle of what they see, or on free space near it. The view stays where it is. */
+  const add = (box?: 'box') => {
+    const [stage, view] = [stageSize(), flow.current?.getViewport()]
+    if (!stage?.width || !view) return drawings.add(box)
+    const room = freePart(stage, lyingOver(container.current, LAID_OVER))
+    const seen = {
+      x: (room.x + SEEN_PAD - view.x) / view.zoom,
+      y: (room.y + SEEN_PAD - view.y) / view.zoom,
+      width: (room.width - 2 * SEEN_PAD) / view.zoom,
+      height: (room.height - 2 * SEEN_PAD) / view.zoom,
+    }
+    const noWork = graph.nodes.length === 0
+    // (Nothing at all: the area begins where this first one goes.)
+    const from = noWork && drawings.none ? freeIn(seen, [], newSize(box)) : corner
+    if (from !== corner) setOrigin(from)
+    const inArea = (rect: Rect) => ({ ...rect, x: rect.x - from.x, y: rect.y - from.y })
+    const work = graph.nodes.flatMap(node => (node.parent ? [] : (rectOf(node.id) ?? [])))
+    // (Left of where the area begins the work comes to stand.)
+    drawings.add(box, { part: inArea(seen), work: work.map(inArea), ...(noWork && { left: 0 }) })
+  }
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
   const reach = useMemo(() => {
     const inside = new Set(graph.nodes.filter(n => n.parent).map(n => n.id))
@@ -1166,6 +1192,14 @@ export function CanvasView({
             : alone
               ? 'Nothing is drawn here now.'
               : 'Nothing of this message’s work is on record yet.')}
+        {!noneOpen && state && rows.length === 0 && (
+          <span className="canvas-empty-ways canvas-empty-draw">
+            or draw what you want:
+            <button type="button" className="btn btn-small" onClick={() => add('box')}>
+              Add a box
+            </button>
+          </span>
+        )}
       </div>
     )
   /** The turn's timeline, under the canvas, while it is open. */
@@ -1312,7 +1346,7 @@ export function CanvasView({
                   <CornersOut />
                 </ControlButton>
                 <DirectionButton down={down} onTurn={turnIt} />
-                <AddNote chat={state} onAdd={box => void (centre.current = drawings.add(box))} />
+                <AddNote chat={state} onAdd={add} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"

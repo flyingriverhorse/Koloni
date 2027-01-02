@@ -65,6 +65,38 @@ export function past(taken: Rect[], at: Point, size: Size): { at: Rect; low: num
   return { at: here, low }
 }
 
+/** Where a new thing of this size goes in `seen`: as near its middle as nothing of `taken` is in the way, else where it
+ *  covers the least. None left of `left`, while `seen` goes on right of it. (The nearest free place has each side at the middle, at the
+ *  edge of `seen` or beside something.) */
+export function freeIn(seen: Rect, taken: Rect[], size: Size, left = -Infinity): Point {
+  // (A pixel more than `touch` asks: on whole pixels it still pushes nothing aside.)
+  const gap = GAP + 1
+  const near = taken.filter(one => overlap(one, seen))
+  const middle = { x: seen.x + (seen.width - size.width) / 2, y: seen.y + (seen.height - size.height) / 2 }
+  const along = (at: 'x' | 'y', by: 'width' | 'height') => {
+    const last = seen[at] + seen[by] - size[by]
+    const first = at === 'x' ? Math.max(seen.x, Math.min(left, last)) : seen.y
+    const sides = near.flatMap(one => [one[at] + one[by] + gap, one[at] - size[by] - gap])
+    // (Larger than what is seen: in its middle.)
+    if (last < first) return [middle[at]]
+    return [Math.max(middle[at], first), ...[...sides, first, last].filter(one => one >= first && one <= last)]
+  }
+  const shared = (from: number, far: number, other: number, its: number) =>
+    Math.max(0, Math.min(from + far, other + its + gap) - Math.max(from, other - gap))
+  const covered = (at: Point) =>
+    near.reduce(
+      (sum, one) => sum + shared(at.x, size.width, one.x, one.width) * shared(at.y, size.height, one.y, one.height),
+      0,
+    )
+  const far = (at: Point) => Math.hypot(at.x - middle.x, at.y - middle.y)
+  const ys = along('y', 'height')
+  const [best] = along('x', 'width')
+    .flatMap(x => ys.map(y => ({ x, y })))
+    .map(at => ({ at, covers: Math.round(covered(at)), far: far(at) }))
+    .sort((a, b) => a.covers - b.covers || a.far - b.far)
+  return best.at
+}
+
 /** Somebody put it where it is - not only the page, which keeps the place of what was let stand (`laidNow`). */
 const isPut = (thing: CanvasThing) => !!thing.placed_by && !thing.near
 
@@ -154,6 +186,8 @@ export function arrange(
 export const takesAll = (things: CanvasThing[]) =>
   (['waiting', 'working', 'done'] as const).every(how => things.some(thing => thing.holds === how))
 
+/** Where that area begins with no work drawn. */
+export const NOWHERE: Point = { x: 0, y: 0 }
 /** Where the area of what is drawn begins: right of the turn's work as it is laid out, level with its top; `under`: below
  *  it, from its left - groups that hold all the work are then seen with what is left of the map. */
 export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<string, Size>, under = false): Point {
@@ -161,7 +195,7 @@ export function besideWork(nodes: GraphNode[], layout: Layout, sizes: Record<str
     const at = parent ? undefined : layout.positions[id]
     return at ? [{ ...at, ...(layout.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }) }] : []
   })
-  if (boxes.length === 0) return { x: 0, y: 0 }
+  if (boxes.length === 0) return NOWHERE
   const lines = isMap(nodes) ? farthest(nodes, layout) : { x: 0, y: 0 }
   const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))]
   if (under) return { x: left, y: Math.max(lines.y, ...boxes.map(b => b.y + b.height)) + UNDER_GAP }

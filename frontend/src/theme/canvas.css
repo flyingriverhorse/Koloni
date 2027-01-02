@@ -38,6 +38,15 @@
   pointer-events: auto;
 }
 
+/* (A line more goes up, not down: the first steps stand right below.) */
+.canvas-empty:has(> .canvas-empty-draw) {
+  margin-top: -40px;
+}
+
+.canvas-empty-draw {
+  align-items: center;
+}
+
 /* With the chat open, in the middle of what its column leaves (0.1.4); the first steps under it too. */
 .stage:has(> .chat:not(.chat-closed)) .canvas-empty,
 .stage:has(> .chat:not(.chat-closed)) > .first-steps {

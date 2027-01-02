@@ -12,6 +12,7 @@ import {
   across,
   arrange,
   firstWords,
+  freeIn,
   groupAt,
   isArrow,
   isDrawn,
@@ -38,6 +39,8 @@ const ABOUT: Size = { width: 240, height: 88 }
 const CHART: Size = { width: 322, height: 280 }
 /** A box to draw with: a note made this big, which the user resizes. */
 const BOX: [number, number] = [200, 120]
+/** How big a new one is while its words are written: the box, or a note's field (canvas.css). */
+export const newSize = (box?: 'box'): Size => (box ? { width: BOX[0], height: BOX[1] } : { width: 360, height: 156 })
 /** Arrow keys move a thing a little each: kept once they rest. */
 export const REST_MS = 300
 /** With Alt they make it wider, narrower, higher, lower. */
@@ -317,20 +320,22 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     }
     const kept = { thing, said, open: false }
     redraft(id, kept)
-    const size = !stands(id) && thing.size // (a box, new)
-    const taken = await save({ put: [{ id, [key]: said, ...(size && { size }) }] })
+    const { at, size } = stands(id) ? {} : thing // (new: where it was opened, and a box's size)
+    const taken = await save({ put: [{ id, [key]: said, ...(size && { size }), ...(at && { at }) }] })
     redraft(id, taken ? null : { ...kept, open: true }, kept)
   }
 
-  /** A note of the user's own, or a box to draw with, its words open to be written; its node's id. It is kept once it has
-   *  some. */
-  const add = (box?: 'box') => {
+  /** A note of the user's own, or a box to draw with, its words open to be written. It is kept once it has some.
+   *  `seen`: what the user sees, and the work there, from the area's corner: it goes where that is free (`freeIn`). */
+  const add = (box?: 'box', seen?: { part: Rect; work: Rect[]; left?: number }) => {
     const id = newId('note')
     setShown(was => (was === 'work' ? 'both' : was))
     setPicked(new Set([id]))
     touched()
-    redraft(id, { thing: { id, text: '', by: 'user', ...(box && { size: BOX }) }, open: true })
-    return DRAWN + id
+    const drawn = [...places].flatMap(([own, at]) => (places.has(thingOf(own)?.in ?? '') ? [] : [at]))
+    const at = seen && freeIn(seen.part, [...seen.work, ...drawn], newSize(box), seen.left)
+    const put = at && { at: whole([at.x, at.y]), placed_by: 'user' as const }
+    redraft(id, { thing: { id, text: '', by: 'user', ...(box && { size: BOX }), ...put }, open: true })
   }
 
   /** The next thing picked gets an arrow from this one; asked again, none does. */
@@ -498,6 +503,8 @@ export function useDrawn(state: ConvState | null, touched: () => void, work: Wor
     show: setShown,
     /** Something was drawn here once: there is a switch, and an Undo. */
     used: held.seq > 0,
+    /** Nothing is drawn now. */
+    none: places.size === 0,
     undo: held.undo ? () => go('undo') : null,
     redo: held.redo ? () => go('redo') : null,
     error,
