@@ -42,6 +42,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: a file that Copilot's cheapest model wanted to read was refused ("cannot read which file it names"), though it gave the whole path: it called it `file`, not `path`.
 - **CLIs**: a long command that Claude Code or GitHub Copilot, run **Native**, has in the background is no longer cut off after 15 minutes without a word while it works, such as a training that writes only to a file of its own. KOLONİ looks at the processor time it uses. A server left idle is still ended ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
 - **CLIs**: a command that Claude Code run **Native** moves to the background by itself, because it ran past its time limit, keeps the answer open until it ends, as one it was told to put there. The answer ended while it ran, and the command died with it, unsaid ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+- **Chat**: a file that an answer changed and a command then deleted is said "(deleted)" in the line **In the project**, not as changed.
 
 ## [0.2.5] - 2027-01-02
 

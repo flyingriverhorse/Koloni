@@ -299,6 +299,24 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     assert landed(snap) == ["Nothing of this answer is in the project now: hello.py changed back."]
 
 
+def test_a_changed_file_that_is_gone_since_is_said_deleted(make_client, wait_run, project_dir):
+    """Live (2 Jan 2027): "In the project: … and gecici-word.js: +3 −2", which a command deleted."""
+    steps = [
+        step(call("read_file", {"path": "hello.py"}, "r")),
+        step(write("hello.py", "print('yo')\n")),
+        step(write("new.py", "x = 1\n", id="w2")),
+        text("all done"),
+    ]
+    client, _model = make_client({"Lead": steps})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    for name in ("hello.py", "new.py"):
+        (project_dir / name).unlink()
+    with client.app.state.session_factory() as session:
+        said = merging.landed(session, run_id)
+    assert said == "In the project: hello.py (deleted)."  # (made and gone: as never there)
+
+
 @pytest.mark.parametrize(
     ("touched", "command", "expected"),
     [
@@ -462,6 +480,7 @@ def test_merges_and_own_changes_of_a_file_are_one_net_change_or_added_up(client,
                 over |= {"before_content": was, "after_content": after, "kind": "modify"}
                 session.add(wrote(agent, "a.py", created_at=at, after_sha=str(n), **over))
             session.commit()
+            (tmp_path / "shop" / "a.py").write_text(events[-1][1], encoding="utf-8", newline="")
             return said_of(session, turn.run)
 
     line = "In the project: a.py (+{} −0)."
