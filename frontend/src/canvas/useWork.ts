@@ -78,7 +78,8 @@ export function useWork({ drawings, nodes, base, auto, sizes, state }: Props) {
     move: (id: string, at: Point, dragging?: boolean) => {
       // (Another taken hold of before the one let go of was kept.)
       if (moved && moved.id !== id) void putDown(moved)
-      setMoved({ id, at, rests: !dragging })
+      // (Let go of, it stands on a whole pixel, as it is kept: it does not stir as the record comes.)
+      setMoved({ id, at: dragging ? at : { x: Math.round(at.x), y: Math.round(at.y) }, rests: !dragging })
     },
     /** How big one in a group is made; a step is as big as its words. */
     sizeOf: ({ id, kind }: GraphNode): Size | undefined => {

@@ -841,6 +841,7 @@ export function CanvasView({
       // (Whoever watches the stage hears of it within this frame; after that it is a panel again.)
       requestAnimationFrame(() => requestAnimationFrame(() => (windowResized.current = false)))
     }
+    let left: number | null = null
     let still = 0
     const widthSettled = () => {
       window.clearTimeout(still)
@@ -861,6 +862,15 @@ export function CanvasView({
         if (missed && !userMoved.current) fit()
         else settle()
         return
+      }
+      // The stage's left edge moved (it reaches under the chat, or ends beside it): in a view of the user's own the boxes stay.
+      const now = el.getBoundingClientRect().left
+      const slid = left === null ? 0 : left - now
+      left = now
+      const instance = flow.current
+      if (slid && userMoved.current && instance) {
+        const view = instance.getViewport()
+        void instance.setViewport({ ...view, x: view.x + slid })
       }
       const anew = windowResized.current || stage.width > full.current
       full.current = windowResized.current ? stage.width : Math.max(full.current, stage.width)

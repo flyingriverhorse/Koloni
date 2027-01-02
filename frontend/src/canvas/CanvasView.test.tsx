@@ -1202,6 +1202,22 @@ test('so does one picked elsewhere; a view the user moved stays theirs', async (
   expect(view()).toEqual(own)
 })
 
+test("in a view of the user's own the boxes stay where they are as the stage reaches under the chat again", async () => {
+  const { view, moved, stage } = await besideTheChat()
+  const edge = (left: number, width: number) => {
+    lyingAt('.canvas-flow, .react-flow', { left, top: 0, width, height: 600 })
+    stage(width)
+  }
+  edge(420, 750)
+  await moved()
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -40, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  edge(0, 1170)
+  await moved()
+  expect(view()).toEqual({ ...own, x: own.x + 420 })
+})
+
 /** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */
 async function longOne(conv: ConvState = chainOf(7)) {
   const canvas = laidOut()
