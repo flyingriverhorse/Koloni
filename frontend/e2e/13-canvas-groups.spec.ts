@@ -119,7 +119,7 @@ test('a note of yours opens where you see it, whatever is drawn already', async 
     const note = page.locator('.react-flow__node textarea')
     await expect(note).toBeFocused()
     await settled(page)
-    await expect(note).toBeInViewport({ ratio: 1 })
+    await expect(note).toBeInViewport({ ratio: 0.99 }) // (1 is missed by rounding: 0.99999994)
     await note.fill(words)
     await note.press('Control+Enter')
     await expect(note).toHaveCount(0)
