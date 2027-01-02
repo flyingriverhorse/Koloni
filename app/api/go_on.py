@@ -4,15 +4,21 @@ same model or another - and their Cancel of the wait for the plan (`app.agent.pl
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.agent.plan_wait import back_at, cut_at_limit, in_time, lead_now, provider_of
+from app.agent.plan_wait import (
+    back_at,
+    cut_at_limit,
+    in_time,
+    lead_now,
+    paid_by_use,
+    provider_of,
+)
 from app.api.conversations import _conversation, refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit
-from app.config import is_local
 from app.db.models import Conversation, Provider
 from app.llm import plan_fresh
-from app.llm.limits import Limits, account, another_account, at_limit, has_room, on_server
-from app.llm.providers import TIERS, dashed, down_now, list_providers, mode_of, per_token
+from app.llm.limits import Limits, account, another_account, at_limit, has_room
+from app.llm.providers import TIERS, dashed, down_now, list_providers, mode_of
 from app.shapes.schemas_at_work import GoOnIn, GoOnOut
 from app.shapes.serialize import conversation_out
 from app.teams.roles import shown_name
@@ -34,8 +40,7 @@ def _can_take(session: Session, left: Provider, to: Provider) -> bool:
     none paid for by what it writes, none the user's own limits or its state stand against."""
     return not (
         to.enabled is False
-        or per_token(to)
-        or (on_server(to) and not is_local(to.base_url))  # (whether it is paid for is not known)
+        or paid_by_use(to)
         or account(to) == account(left)
         or another_account(left, to, "rate_limited")
         or mode_of(to) == "reads"  # (agy so has no hook: `_lead_wakes`)
@@ -111,7 +116,7 @@ async def go_on(
         await plan_fresh.met(limits, would.provider)
         session.refresh(conversation)
     can, cut = _offered(session, limits, conversation), cut_at_limit(session, conversation_id)
-    if cut is None or would is None:
+    if cut is None or would is None or conversation.archived_at is not None:
         raise HTTPException(409, NOTHING)
     said, told = PRESSED, LIMIT_OVER["pressed"]
     if body.provider_id is not None:

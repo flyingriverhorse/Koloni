@@ -17,8 +17,10 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.chain import chain_of
+from app.config import is_local
 from app.db.models import Agent, Conversation, Provider, Role, Run, ToolCall, now
-from app.llm.limits import ACCOUNT_LIMITS, account, at_limit
+from app.llm.limits import ACCOUNT_LIMITS, account, at_limit, on_server
+from app.llm.providers import per_token
 from app.teams.roles import LEAD, shown_name
 from app.teams.team import Would, would_run
 from app.todo import backlog
@@ -80,6 +82,12 @@ def cut_at_limit(session: Session, cid: str) -> tuple[Run, Agent] | None:
         )
     )
     return (run, lead) if lead is not None else None
+
+
+def paid_by_use(provider: Provider) -> bool:
+    """Whether what it writes is, or may be, paid for one by one: an API key that is no plan, or a
+    CLI on a model server elsewhere (how that one is paid for is not known)."""
+    return per_token(provider) or (on_server(provider) and not is_local(provider.base_url))
 
 
 def provider_of(session: Session, agent: Agent) -> Provider | None:
@@ -193,13 +201,13 @@ class PlanWaitMixin:
 
     def _stands(self: "AgentRunner", session: Session, cid: str, wait: Wait) -> bool:
         """Whether a wait still has something to start: the chat there and not put away, Stop
-        everything not holding, and its Orchestrator on that same plan."""
+        everything not holding, and its Orchestrator on that same plan, not one paid for by use."""
         conversation, plan = session.get(Conversation, cid), session.get(Provider, wait.provider_id)
         if self._closing or conversation is None or plan is None or backlog.held(session):
             return False
         would = lead_now(session, conversation)
         same = would is not None and account(would.provider) == account(plan)
-        return same and conversation.archived_at is None
+        return same and not paid_by_use(plan) and conversation.archived_at is None
 
     def check_waits(self: "AgentRunner") -> None:
         """The waits that no longer stand end (a chat put away, its model changed, Stop

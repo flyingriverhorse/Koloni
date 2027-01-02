@@ -331,6 +331,21 @@ def test_another_failure_waits_for_nothing(plan):
     assert one.go_on().status_code == 409
 
 
+def test_one_paid_for_by_use_is_never_gone_on_with_by_itself(team, wait_run, project_dir):  # noqa: F811
+    met = ModelUnavailable("model server returned 429")
+    met.failure = ("rate_limited", datetime.now(UTC) + timedelta(hours=1))
+    client, _local, _fast = team([], [met])
+    fast = team.providers["Fast"]["id"]
+    cid, run_id = begin(client, project_dir, provider_id=fast, model_id="quick")
+    snap = wait_run(client, cid, run_id)
+    (lead,) = snap["agents"]
+    assert lead["failure"] == "rate_limited" and lead["failure_resets_at"]
+    settled(client, cid)
+    assert client.get(f"/api/conversations/{cid}").json()["plan_wait"] is None
+    # (yours to press: the chat's own model is your choice)
+    assert client.get(f"/api/conversations/{cid}/go-on").json()["same"] is True
+
+
 def test_over_the_token_limit_it_does_not_go_on_and_says_so(plan, monkeypatch):
     one = plan(WORKED)
     one.used = 3
