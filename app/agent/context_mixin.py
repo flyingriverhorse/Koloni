@@ -15,6 +15,7 @@ from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
+from app.agent import canvas_tool
 from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx
 from app.agent.git_words import git_prompt
@@ -1156,8 +1157,7 @@ class ContextMixin:
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)
             self._opened_told(session, ctx, has),  # (roles that are off, open in this chat: K43)
             self._woken_told(session, ctx),  # (no message woke it: a report)
-            self._bring_told(ctx, has),  # (files git ignores, for an agent's branch)
-            others,
+            *(self._bring_told(ctx, has), canvas_tool.told(session, ctx, has), others),
         ):
             system += f"\n\n{told}" if told else ""
         system += self._knowledge_told(session, ctx, has)

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import levels
+from app import canvas, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, best_way, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
@@ -531,6 +531,7 @@ async def snapshot(
                 .order_by(CiWatch.created_at)
             )
         ],
+        "canvas_seq": canvas.last_seq(session, conversation_id),
         "last_event_id": last_event_id,
         "older": older,
         "older_from": older_from,

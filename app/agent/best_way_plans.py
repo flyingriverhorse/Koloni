@@ -41,6 +41,7 @@ OWN_READS = ("show", "recall_output", "read_attachment", "use_skill")
 # Besides, for the Orchestrator: opening its ways, seeing, answering and stopping them, its plan's
 # steps for the map, and saying what it looks for in their plans (`best_way.looks`).
 OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "update_plan", "try_ways")
+OPENS += ("canvas",)  # (what is drawn changes nothing of the project)
 # And for a way whose role has them: the web tools that only read (never http_request: it
 # can POST). Each keeps its own cards and rules, as for any agent.
 WEB_READS = ("web_search", "read_page")

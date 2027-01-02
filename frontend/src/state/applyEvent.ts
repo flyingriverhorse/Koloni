@@ -62,6 +62,8 @@ export interface ConvState {
   warnings: InjectionWarning[]
   /** GitHub's checks KOLONİ watches for it now (watch_ci), oldest first. */
   ciWatches: CiWatch[]
+  /** The newest change of what is drawn on its Canvas (canvas/useDrawn.ts reads it); 0: nothing ever was. */
+  canvasSeq: number
   lastEventId: number
   thinkingRunId: string | null
   thinkingAgentId: string | null
@@ -167,6 +169,7 @@ function keptOf(s: Snapshot) {
     attachments: s.attachments ?? [],
     warnings: s.warnings ?? [],
     ciWatches: s.ci_watches ?? [],
+    canvasSeq: s.canvas_seq ?? 0,
   }
 }
 
@@ -417,6 +420,8 @@ function keptEvent(state: ConvState, type: string, payload: unknown): ConvState 
       const ciWatches = upsert(state.ciWatches, payload as CiWatch).filter(one => one.status === 'watching')
       return { ...state, ciWatches }
     }
+    case 'canvas.changed':
+      return { ...state, canvasSeq: (payload as { seq: number }).seq }
     case 'agent.live': {
       // The latest, whole; nothing in it: its CLI has ended.
       const { agent_id, ...shown } = payload as AgentLive & { agent_id: string }
