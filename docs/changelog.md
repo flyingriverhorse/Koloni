@@ -25,9 +25,6 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Source control**: a folder that held a `.koloni/` before KOLONİ made it a git repository had that folder shut out of git for good, in `.git/info/exclude`, and was told that it was a repository of its own.
 - **Permissions**: on a new install where KOLONİ added Claude Code or Codex by itself, Full auto's judge had no model to ask, and commands ran on the agent's own reading. With no model in the Fast tier it now asks the CLI's fast model, one request on your plan for each command it looks at ([docs](use/permissions-judge.md#which-model)).
 - **CLIs**: a file that Copilot's cheapest model wanted to read was refused ("cannot read which file it names"), though it gave the whole path: it called it `file`, not `path`.
-
-### Fixed
-
 - **CLIs**: a long command that Claude Code or GitHub Copilot, run **Native**, has in the background is no longer cut off after 15 minutes without a word while it works, such as a training that writes only to a file of its own. KOLONİ looks at the processor time it uses. A server left idle is still ended ([docs](use/talk-while-agents-work.md#commands-in-the-background)).
 - **CLIs**: a command that Claude Code run **Native** moves to the background by itself, because it ran past its time limit, keeps the answer open until it ends, as one it was told to put there. The answer ended while it ran, and the command died with it, unsaid ([docs](use/talk-while-agents-work.md#commands-in-the-background)).
 
