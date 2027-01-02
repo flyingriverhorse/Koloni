@@ -97,6 +97,13 @@ test('what it did before: the last two things that went, several alike counted',
   expect(
     did([done('0', 'web_search', { query: 'x' }), done('1', 'read_file', { path: 'notlar.md' }), ran('2'), ran('3')]),
   ).toBe('before: read notlar.md, ran 2 commands')
+  // (A search leaves the line to what stands beside it; alone, and as it runs, it says what for.)
+  const query = 'night ferry timetable Thessaloniki winter 2027'
+  expect(did([done('1', 'web_search', { query }), done('2', 'write_file', { path: 'b.py' })])).toBe(
+    'before: searched the web, wrote b.py',
+  )
+  expect(did([done('1', 'web_search', { query })])).toBe(`before: searched the web: ${query}`)
+  expect(toolNow(me, of([call('web_search', { query })]))).toBe(`Searches the web: ${query}`)
   // One file edited twice is one file; what failed or is its own affair is not told.
   expect(
     did([

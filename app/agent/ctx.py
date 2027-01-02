@@ -308,6 +308,9 @@ class _Watch:
         self.shared = False
         self.unasked: set[str] = set()  # its commands that ran unasked, by their row's id
         self.straight: set[str] = set()  # the project's files it was found to have changed
+        # What looks found in `.koloni/` and left out (`koloni.scratch`), by path: its CLI may
+        # say only after the look that its own write tool wrote it (`_look`).
+        self.scratch: dict[str, tuple[str, str | None, str | None]] = {}
         # Files it made that are on no record, past the most one look writes down (`_record_found`).
         self.unwritten: set[str] = set()
         # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).

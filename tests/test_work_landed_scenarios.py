@@ -357,19 +357,18 @@ def test_the_orchestrators_own_files_under_koloni_taken_back_are_not_named(
     assert landed(snap) == expected
 
 
-def test_an_undone_file_under_koloni_is_still_said_under_its_answer(
+def test_a_document_under_koloni_is_said_under_its_answer_and_a_scratch_file_is_not(
     make_client, wait_run, project_dir
 ):
-    client, _model = make_client(
-        {"Lead": [step(write(".koloni/k1/c.py", "c = 1\n")), text("written")]}
-    )
+    made = step(write(".koloni/k1/c.py", "c = 1\n"), write(".koloni/specs/c.md", "c\n", id="d"))
+    client, _model = make_client({"Lead": [made, text("written")]})
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    assert landed(snap) == ["In the project: .koloni/k1/c.py (+1 −0)."]
-    ((change),) = snap["file_changes"]
+    assert landed(snap) == ["In the project: .koloni/specs/c.md (+1 −0)."]
+    change = next(c for c in snap["file_changes"] if c["path"].endswith("c.md"))
     assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
     assert landed(client.get(f"/api/conversations/{cid}").json()) == [
-        "Nothing of this answer is in the project now: .koloni/k1/c.py changed back."
+        "Nothing of this answer is in the project now: .koloni/specs/c.md changed back."
     ]
 
 
