@@ -26,6 +26,9 @@ from app.shapes.schemas_git import MergeBranchOut
 from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_notes import (
     AgentSkills,
+    BoardAsked,
+    BoardConflict,
+    BoardLimit,
     ChannelMessageOut,
     CiWatchOut,
     FindingOut,
@@ -1409,19 +1412,8 @@ class BoardConversation(BaseModel):
     unseen: bool = False  # herdr's: its last turn ended after its page last had it on screen
     # The folder it is in (None: a chat with none): every chat's board tags another's.
     project_id: str | None = None
-
-
-class BoardWho(BaseModel):
-    conversation_id: str
-    agent_name: str
-
-
-class BoardConflict(BaseModel):
-    """A file an agent of one conversation holds and agents of another wait for."""
-
-    path: str
-    holder: BoardWho
-    waiting: list[BoardWho]
+    asked: BoardAsked | None = None  # a question in a message of its Orchestrator's, unanswered
+    at_limit: BoardLimit | None = None  # its Orchestrator's plan is full, so its work stands
 
 
 class BoardOut(BaseModel):

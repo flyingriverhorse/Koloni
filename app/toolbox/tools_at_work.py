@@ -392,6 +392,11 @@ TELL_USER_SCHEMA = _fn(
             "last wrote, each answer under a quote (`> `) of the words of theirs it is to: a "
             "few of them, copied as they typed them.",
         },
+        "question": {
+            "type": "boolean",
+            "description": "Optional, true: it asks them something they have yet to answer. "
+            "Their other chats say so too, till they write here. You work on.",
+        },
     },
     ["words"],
 )

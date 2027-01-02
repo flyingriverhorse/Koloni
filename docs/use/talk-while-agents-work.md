@@ -351,7 +351,7 @@ data, with secrets masked.
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
-| **tell_user** | Writes to you while it works on, word for word: one answer to all you asked meanwhile, or a question |
+| **tell_user** | Writes to you while it works on, word for word: one answer to all you asked meanwhile, or a question, which [the bell](chat-and-canvas.md#the-bell) tells you of in another chat |
 | **canvas** | Draws on your Canvas, and reads what you put there ([Drawings and notes](chat-and-canvas.md#drawings)) |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |

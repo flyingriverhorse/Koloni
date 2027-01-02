@@ -190,6 +190,17 @@ test('where several chats wait, work or are queued, the panel says how many and 
   expect(screen.getByRole('dialog')).toHaveTextContent('It asks in the chat, and on Work.')
 })
 
+test('a question in another chat’s message is said, and no card of it on Work', async () => {
+  const asked = { message_id: 'toldq1', words: 'Formal letters?' }
+  const mail = { ...works('b', 'Mail'), project_id: 'shop', asked }
+  render(bar(null, { projectId: 'shop', board: boardOf(mail) }))
+  await read()
+  expect(said()).toBe('Orchestrator asks you, in “Mail”')
+  await userEvent.click(state())
+  expect(screen.getByRole('button', { name: 'Go to it' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('on Work')
+})
+
 test('while the open chat itself waits or works, the panel says how many others wait too, and leads to Chats', async () => {
   const onChats = vi.fn()
   const own = convState({

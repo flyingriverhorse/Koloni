@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { CompactNow } from '../agents/AgentDetails'
 import { AT_WORK, titleOf } from '../agents/agentStatus'
 import type { Agent, Board, Hold, Run } from '../api/types'
+import { waitingIn } from '../board/waiting'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
 import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
@@ -147,10 +148,11 @@ function Several({ now: { elsewhere, others }, onChats }: { now: Now; onChats: (
   )
 }
 
-/** Whether Work has all of what waits: it shows the open project's chats alone. */
-const onWorkToo = (now: Now, conv: ConvState | null, projectId: string | null) =>
+/** Whether Work has all of what waits: it shows the open project's chats alone, and of them what has a card. */
+const onWorkToo = (now: Now, conv: ConvState | null, projectId: string | null, board: Board | null) =>
   projectId !== null &&
-  (now.elsewhere?.every(chat => chat.project_id === projectId) ?? conv?.conversation.project_id === projectId)
+  (now.elsewhere?.every(chat => chat.project_id === projectId && !!waitingIn(board, chat.id)) ??
+    conv?.conversation.project_id === projectId)
 
 /** That this computer does not fall asleep by itself now (Settings has the switch). */
 const KeptAwake = ({ now }: { now: boolean }) => now && <p className="muted">Keeping this computer awake</p>
@@ -273,10 +275,10 @@ function StateButton({
   place,
   onOpen,
   onChats,
-  projectId,
-}: { at: Panel; now: Now; lost: boolean; stops: boolean; holding: Holding } & Pick<
+  onWork,
+}: { at: Panel; now: Now; lost: boolean; stops: boolean; holding: Holding; onWork: boolean } & Pick<
   Props,
-  'conv' | 'place' | 'onOpen' | 'onChats' | 'projectId'
+  'conv' | 'place' | 'onOpen' | 'onChats'
 >) {
   // Stop everything pressed in the panel: its question stands there in its place.
   const [asking, setAsking] = useState(false)
@@ -337,7 +339,7 @@ function StateButton({
               stop={hold && !stops ? ask : undefined}
               onGo={go}
               onChats={toChats}
-              onWork={onWorkToo(now, conv, projectId)}
+              onWork={onWork}
             />
           )}
         </div>
@@ -406,7 +408,7 @@ export function RunStatus({ conv, connection, board, boardFailed, every, place, 
         place={place}
         onOpen={onOpen}
         onChats={onChats}
-        projectId={projectId}
+        onWork={onWorkToo(now, conv, projectId, board)}
       />
       {stops && <StopButton at={stop} held={hold.held} onFocused={on => (focused.current = on)} />}
       {stop.open && hold && (

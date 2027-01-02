@@ -188,6 +188,39 @@ test('what starts waiting elsewhere is said once, counted on the bell, says who 
   expect(screen.queryByRole('dialog', { name: 'Recent notifications' })).toBeNull()
 })
 
+test('a question in a message elsewhere is told with its words, and its note goes once you answered', async () => {
+  const bellIn = slot()
+  const at = (asked: BoardConversation['asked']) =>
+    boardOf(talk('a', 'Mail', { agents: [worker()], asked }), talk('b', 'Docs', { agents: [worker()] }))
+  const bell = (board: Board) => <NotificationBell board={board} shownId={null} onOpen={() => {}} bellIn={bellIn} />
+  const { rerender, container } = render(bell(at(null)))
+  const asks = at({ message_id: 'toldq1', words: 'Formal letters?' })
+  rerender(bell(asks))
+  const said = 'Orchestrator asks you: “Formal letters?” · Mail'
+  expect(liveOf(container)).toHaveTextContent(said)
+  // (Work has no card of it: its badge counts none.)
+  expect(waitingTotal(asks)).toBe(0)
+  rerender(bell({ ...asks }))
+  await userEvent.click(screen.getByRole('button', { name: 'Notifications, 1 new' }))
+  expect(listed()).toEqual([said])
+  rerender(bell(at(null)))
+  expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
+})
+
+test('work at its plan’s limit elsewhere says when it goes on, or that it waits for you, not that it failed', () => {
+  const going = boardOf(talk('a', 'Mail', { turn: boardTurn('r1', 'running', null) }))
+  const full = (at: string | null) =>
+    boardOf(talk('a', 'Mail', { turn: boardTurn('r1', 'failed', 't'), at_limit: { plan: 'Claude Code', at } }))
+  const bell = (board: Board) => <NotificationBell board={board} shownId={null} onOpen={() => {}} bellIn={slot()} />
+  const { rerender, container } = render(bell(going))
+  const time = new Date()
+  time.setHours(11, 4)
+  rerender(bell(full(time.toISOString())))
+  expect(liveOf(container)).toHaveTextContent(/^Claude Code’s limit is reached\. Goes on at 11.04.* · Mail$/)
+  rerender(bell(full(null)))
+  expect(liveOf(container)).toHaveTextContent(/^Claude Code’s limit is reached\. Waits for you to go on · Mail$/)
+})
+
 test('a turn that ends elsewhere says so; nothing is said of the conversation on screen', () => {
   const going = boardOf(
     talk('a', 'Docs', { turn: boardTurn('r1', 'running', null) }),

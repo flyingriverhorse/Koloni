@@ -12,6 +12,7 @@ import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { errorText } from '../api/client'
 import type { Board, FolderBrowse, ListedConversation, Project } from '../api/types'
 import { standingOf } from '../board/waiting'
+import { when } from '../chat/planLimits'
 import { Cell } from './Cell'
 import { FolderBrowser } from './FolderBrowser'
 import { alsoCount, FolderChoices, ProjectPanel } from './FolderButton'
@@ -110,8 +111,10 @@ function ChatName({
   const [refused, setRefused] = useState<string | null>(null)
   if (refused && !open) setRefused(null)
   const said = (id: string) => {
-    const standing = standingOf(board?.conversations.find(c => c.conversation_id === id))
+    const on = board?.conversations.find(c => c.conversation_id === id)
+    const standing = standingOf(on)
     if (standing === 'waits') return WAITS
+    if (on?.at_limit?.at) return `goes on ${when(on.at_limit.at)}`
     return standing === 'working' ? 'at work' : standing && AGENT_STATUS[standing][0]
   }
   return (

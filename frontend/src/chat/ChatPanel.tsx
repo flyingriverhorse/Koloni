@@ -286,6 +286,8 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
     const frame = requestAnimationFrame(() => {
       const place = document.getElementById(at)
       place?.scrollIntoView({ block: 'center' })
+      // (The list hears of it at once, not a frame on: drawn again in between, it went back to its end - `MessageList`'s pin.)
+      place?.closest('.msg-list')?.dispatchEvent(new Event('scroll'))
       if (place?.getAttribute('tabindex') === '-1') place.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)

@@ -18,7 +18,7 @@ A chat has a cell while it needs you or you have not seen how it ended. What nee
 
 | Cell | The chat | Its cell goes when |
 |---|---|---|
-| Honey rim | waits for you: a question, a plan, finished work… | you answer |
+| Honey rim | waits for you: a question, on a card or in a message, a plan, finished work, work at its plan's limit that only you can start again… | you answer |
 | Honey, full | is at work, with who works | its answer ends |
 | Red-orange rim | is stuck, and its last answer ended since you last opened it: the answer failed or was interrupted, or the chat's To-do task is blocked | you open it |
 | Green rim | finished and you have not opened it since | you open it |
@@ -30,7 +30,8 @@ While the mouse or the keyboard is in the comb, no cell moves: what a chat does 
 order come when you leave it.
 
 - The sentence over the comb counts it: "2 chats wait for you. 1 is at work." With nothing in it, it says "All quiet."
-- **Go to Work** is there while a chat waits for you.
+- **Go to Work** is there while a card of a chat waits for you. A question in a message is answered in its chat: a click on the cell
+  opens the chat at it.
 - Point at a cell for the chat's whole name and state. **open now** marks the chat you are in.
 - With more chats than the comb has room for, a cell says how many more there are. They are in the list, those that wait for
   you first, under **Waiting for you**. Click the cell to go there; it also clears the search and the filter.
