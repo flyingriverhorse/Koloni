@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Attachment, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, convState, note, run, userMessage } from '../test-fixtures'
+import { agent, convState, note, run, translated, userMessage } from '../test-fixtures'
 import { finding, handed, mended, planWork, row, sentBack, shows, worker } from './planMap.fixtures'
 import { along, type Drawn, drawScene, underCards } from './scenes.fixtures'
 
@@ -209,12 +209,7 @@ test('talk and findings past the same rows run beside each other, their two labe
   )
   const column = (id: string) => Math.min(...along(drawn.edges.find(e => e.id === id)!.d).map(([x]) => x))
   expect(column('findings:s1>s4')).toBeLessThan(column('talk:agent:s5>agent:s0'))
-  const [count, findings] = ['.edge-talk', '.edge-arc'].map(one =>
-    /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/
-      .exec(document.querySelector<HTMLElement>(one)!.style.transform)!
-      .slice(1)
-      .map(Number),
-  )
+  const [count, findings] = ['.edge-talk', '.edge-arc'].map(one => translated(document.querySelector(one)!))
   // (A label is about 60 by 24.)
   expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
 })
@@ -224,9 +219,7 @@ test('findings of one agent for two others: what each line says stands on it, cl
     ...scene(7, { w: ['s0'] }),
     channelMessages: [said('s3', 's5', 'findings'), said('s3', 's6', 'findings'), said('s4', 's6', 'findings')],
   })
-  const labels = Array.from(document.querySelectorAll<HTMLElement>('.edge-arc')).map(one =>
-    /translate\(([\d.-]+)px, ([\d.-]+)px\)$/.exec(one.style.transform)!.slice(1).map(Number),
-  )
+  const labels = Array.from(document.querySelectorAll<HTMLElement>('.edge-arc')).map(one => translated(one))
   expect(labels).toHaveLength(3)
   for (const [i, a] of labels.entries())
     for (const b of labels.slice(i + 1))
@@ -251,9 +244,7 @@ test('on a map going right, what one found for two others: the words of each sta
   )
   const lines = edges.filter(e => e.id.startsWith('findings:'))
   expect(lines.map(e => e.id)).toHaveLength(2)
-  const words = Array.from(document.querySelectorAll<HTMLElement>('.edge-arc')).map(one =>
-    Number(/translate\(([\d.-]+)px, ([\d.-]+)px\)$/.exec(one.style.transform)![1]),
-  )
+  const words = Array.from(document.querySelectorAll<HTMLElement>('.edge-arc')).map(one => translated(one)[0])
   const ends = lines.map(e => along(e.d).at(-1)![0])
   expect(words.sort((a, b) => a - b)).toEqual(ends.sort((a, b) => a - b))
 })

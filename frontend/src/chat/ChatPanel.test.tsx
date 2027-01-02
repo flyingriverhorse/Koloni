@@ -418,8 +418,9 @@ test('the open chat is as tall as the stage and starts at its left edge; closed,
   try {
     useApp.setState({ conv: state, projectId: 'p' })
     render(<ChatPanel />)
+    chatBox().parentElement!.style.setProperty('--timeline-h', '40px') // (a timeline under the stage)
     const open = getComputedStyle(chatBox())
-    expect([open.top, open.left, open.bottom]).toEqual(['0px', '0px', 'var(--timeline-h, 0px)'])
+    expect([open.top, open.left, open.bottom]).toEqual(['0px', '0px', '40px'])
     // Nothing moves it: no grip, no handle.
     expect(chatBox().querySelector('.move-grip')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Move chat' })).not.toBeInTheDocument()

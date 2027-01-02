@@ -33,14 +33,15 @@ beforeAll(() => {
   resetSavesForTests()
 })
 
-// React Flow reads a node's zoom from DOMMatrixReadOnly as its handles are measured again (the recipe board's
-// useUpdateNodeInternals, B-85); jsdom has none. Stubbed as xyflow's own testing guide does: no zoom.
-// (A test in the node environment, as contrast.test.ts, has no window.)
-if (typeof window !== 'undefined')
-  window.DOMMatrixReadOnly ??= class {
-    m22 = 1
-  } as unknown as typeof DOMMatrixReadOnly
-// (jsdom has none either: nothing ever comes into view.)
+// jsdom 31 has these two, the page's tests are written for a page without them: they stub their own matchMedia (a
+// window of 1024 px would close Source control's small window as over the page), and a pointer they make up is not
+// one jsdom knows, so capturing it throws.
+if (typeof window !== 'undefined') {
+  Reflect.deleteProperty(window, 'matchMedia')
+  for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'])
+    Reflect.deleteProperty(window.Element.prototype, name)
+}
+// (jsdom has no IntersectionObserver: nothing ever comes into view.)
 if (typeof window !== 'undefined')
   window.IntersectionObserver ??= class {
     observe() {}

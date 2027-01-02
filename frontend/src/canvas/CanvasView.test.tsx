@@ -5,7 +5,7 @@ import { type ComponentProps, type ProviderProps, StrictMode, createElement, use
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, command, convState, fileChange, note, run, toolCall, translated, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { chainOf, topicOf } from './thread.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
@@ -320,9 +320,9 @@ function laidOut() {
     }
   }
   const view = () => {
-    const [, x, y, zoom] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\) scale\((-?[\d.]+)\)/
-      .exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)!
-      .map(Number)
+    const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')!
+    const [x, y] = translated(viewport)
+    const zoom = Number(/scale\((-?[\d.]+)\)/.exec(viewport.style.transform)![1])
     return { x, y, zoom }
   }
   const moved = () => new Promise(resolve => setTimeout(resolve, 500))
@@ -891,8 +891,8 @@ test('the box of what was said is titled by the talk line’s two, or by the age
 
 /** Where a node is drawn along the way the work goes, on a stage 600 high and as wide as `stage` made it. */
 const drawnAt = (id: string, { x, y, zoom }: { x: number; y: number; zoom: number }, down: boolean) => {
-  const { transform, width, height } = (node(id) as HTMLElement).style
-  const [, left, top] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(transform)!.map(Number)
+  const { width, height } = (node(id) as HTMLElement).style
+  const [left, top] = translated(node(id)!)
   const [at, size, from] = down ? [top, height, y] : [left, width, x]
   return { from: at * zoom + from, to: (at + parseFloat(size)) * zoom + from }
 }
@@ -953,13 +953,7 @@ test('the work goes down; one button turns it to the right and back, kept in thi
   measure()
   await moved()
   /** From the message to its Orchestrator, as the page has them. */
-  const step = () =>
-    ['request:r0', 'agent:r0'].map(id =>
-      /translate\((-?[\d.]+)px, ?(-?[\d.]+)px/
-        .exec((node(id) as HTMLElement).style.transform)!
-        .slice(1)
-        .map(Number),
-    )
+  const step = () => ['request:r0', 'agent:r0'].map(id => translated(node(id)!))
   const [message, lead] = step()
   expect([lead[0] - message[0], lead[1] > message[1]]).toEqual([0, true])
   const side = () => node('agent:r0')!.querySelector('.react-flow__handle.source')!.getAttribute('data-handlepos')

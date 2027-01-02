@@ -149,7 +149,7 @@ test('nothing learned yet: the comb says so, with no cell and nothing beside it,
   expect(screen.getByText('Nothing learned yet')).toBeInTheDocument()
   expect(within(comb()).queryByRole('button')).toBeNull()
   expect(screen.queryByRole('article')).toBeNull()
-  expect(where()).toBe('translate(0px, 0px) scale(1)')
+  expect(where()).toBe('translate(0px) scale(1)') // (jsdom's way of writing 0px, 0px)
   await userEvent.type(box(), '.')
   expect(box()).toHaveAccessibleDescription('A file or folder of this project, it is only read')
   await press('Learn')
@@ -347,7 +347,7 @@ test('the wheel over the comb zooms it and holds the page still; + and − do to
   const real = window.getComputedStyle.bind(window)
   const css = vi
     .spyOn(window, 'getComputedStyle')
-    .mockImplementation((...of) => Object.assign(real(...of), { touchAction: 'pan-y' }))
+    .mockImplementation((...of) => Object.defineProperty(real(...of), 'touchAction', { value: 'pan-y' }))
   expect(turn({ deltaY: -120 })).toBe(false)
   css.mockRestore()
   expect(size()).toBe(was)

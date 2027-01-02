@@ -1,6 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { expect, vi } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
+import { translated } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph, writeFolds } from './foldGraph'
@@ -81,13 +82,13 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
   await waitFor(() => expect(document.querySelectorAll('.react-flow__edge path').length).toBeGreaterThan(0))
   const ends = new Map(g.edges.map(e => [e.id, e]))
   const nodes = Array.from(document.querySelectorAll<HTMLElement>('.react-flow__node')).map(el => {
-    const [, x, y] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(el.style.transform) ?? ['', '0', '0']
+    const [x, y] = translated(el)
     const id = el.getAttribute('data-id') ?? ''
     const kind =
       Array.from(el.classList)
         .find(c => c.startsWith('react-flow__node-'))
         ?.slice(17) ?? ''
-    return { id, kind, x: Number(x), y: Number(y), ...sizeOf(id), parent: g.nodes.find(n => n.id === id)?.parent }
+    return { id, kind, x, y, ...sizeOf(id), parent: g.nodes.find(n => n.id === id)?.parent }
   })
   const edges = Array.from(document.querySelectorAll('.react-flow__edge')).map(el => {
     const id = el.getAttribute('data-id') ?? ''
