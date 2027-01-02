@@ -47,3 +47,24 @@ if (typeof window !== 'undefined')
     observe() {}
     disconnect() {}
   } as unknown as typeof IntersectionObserver
+
+// jsdom 31 draws on one timer, which any change of the page sets while something has the focus. Set under a test's fake
+// timers it never ran, nor did any later frame of the worker (its files share the window): the focus given in a frame
+// (requestAnimationFrame) was lost in whatever test came next. That timer is a real one always.
+const drawing = (globalThis as { jsdom?: { window: { _renderingScheduler: Record<string, (of?: unknown) => void> } } })
+  .jsdom?.window._renderingScheduler
+if (drawing && !Object.hasOwn(drawing, 'requestFrame')) {
+  const real = globalThis.setTimeout // (the worker's first file: no test has faked it yet)
+  for (const name of ['requestFrame', 'requestStyleUpdate']) {
+    const ask = drawing[name].bind(drawing)
+    drawing[name] = of => {
+      const now = globalThis.setTimeout
+      globalThis.setTimeout = real
+      try {
+        ask(of)
+      } finally {
+        globalThis.setTimeout = now
+      }
+    }
+  }
+}

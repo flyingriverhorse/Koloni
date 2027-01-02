@@ -1209,7 +1209,8 @@ test("in a view of the user's own the boxes stay where they are as the stage rea
   const own = view()
   edge(0, 1170)
   await moved()
-  expect(view()).toEqual({ ...own, x: own.x + 420 })
+  // (jsdom gives a length back in six digits.)
+  expect(view()).toEqual({ ...own, x: expect.closeTo(own.x + 420, 2) })
 })
 
 /** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */
