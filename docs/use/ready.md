@@ -198,7 +198,8 @@ beside the colour.
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A finished branch keeps waiting on its card
   ([When an agent stops](workspace.md#when-an-agent-stops)).
 - **KOLONİ restarts.** Open work is marked interrupted, and no agent starts again by itself. What an agent had written waits on its
-  branch's card, with a note that it may be half done: **Put it in**, **Throw it away**, or tell the Orchestrator to go on.
+  branch's card, with a note that it may be half done: **Put it in**, **Throw it away**, or tell the Orchestrator to go on:
+  the work goes on [at the step where it stopped](talk-while-agents-work.md#go-on).
 - **A message was still queued.** It says "Not sent: KOLONİ restarted". It goes only when you press its **Send**.
 - **A report was waiting.** It wakes no answer. The line over the message box says how many wait for your next message.
 - **GitHub's checks were being watched.** The watch goes on after a restart, and its end can wake a new answer

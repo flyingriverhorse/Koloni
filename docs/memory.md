@@ -170,7 +170,8 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
 kept while you read something else; **Go on** at the top of the right side takes you back to it. If an agent replaces the sentence meanwhile, the form says so and keeps your words.
 
 **You alone write the project's rules.** A line goes in when you type it, click **This project** on a card, or press **Keep as mine** on a wish kept for this project. KOLONİ also
-writes them to `.koloni/rules.md` in the folder, so they go into git. When that file says something else, for example after
+writes them to `.koloni/rules.md` in the folder. They go into git with it, unless your `.gitignore` leaves `.koloni/` out, as it does where
+[KOLONİ made the folder a git repository](use/source-control.md#a-folder-with-no-git). When that file says something else, for example after
 a pull, the page tells you and offers **Use the folder's rules here**. [Full auto's
 judge](use/permissions.md#full-autos-judge) goes by the rules saved on this page, not by the file.
 

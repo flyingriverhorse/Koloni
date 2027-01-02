@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.usage import over_limit
 from app.config import is_local
-from app.db.models import Conversation, Provider, Role, UserPreferences
+from app.db.models import Conversation, Flag, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
 from app.llm.limits import account, on_server
 from app.llm.plan_left import plan_known, plan_used, used_up
@@ -140,9 +140,12 @@ def _runs(provider: Provider) -> str:
     return RUNS[mode]
 
 
-def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry]:
+def guide(
+    providers: Iterable[Provider], copy: dict | None = None, closed_too: bool = False
+) -> list[Entry]:
     """The providers the user lets agents choose, in the user's order. `copy`: the
-    models.dev copy the catalogue's notes are read from (the shipped one if none)."""
+    models.dev copy the catalogue's notes are read from (the shipped one if none).
+    `closed_too`: those closed to agents and their models too (`judge_listed`; no agent's guide)."""
     entries = []
     for provider in providers:
         # Only the models agents may use and the user left on; a list of none of
@@ -150,9 +153,12 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
         mine = [
             m
             for m in provider.models or []
-            if m.get("agents", True) and m.get("enabled", True) and not dashed(m["name"])
+            if (closed_too or m.get("agents", True))
+            and m.get("enabled", True)
+            and not dashed(m["name"])
         ]
-        if not provider.for_agents or provider.enabled is False or (provider.models and not mine):
+        open_to = provider.for_agents or closed_too
+        if not open_to or provider.enabled is False or (provider.models and not mine):
             continue
         models = tuple((m["name"], m.get("note")) for m in mine)
         known = {
@@ -783,6 +789,23 @@ def judge_choices(
     ]
 
 
+# The user's switch beside the Judge model (Settings): a Flag row while it is on.
+JUDGE_CLOSED = "judge_closed"
+
+
+def judge_listed(
+    session: Session, would: Would, clients: Providers
+) -> list[tuple[Entry, str, str]]:
+    """What the user may choose as the Judge model: `judge_choices`, and with their switch on
+    (`JUDGE_CLOSED`) those closed to agents too. For that one choice alone: what is asked in its
+    place, the Advisor and every agent go by `judge_choices` and the guide."""
+    if session.get(Flag, JUDGE_CLOSED) is not None:
+        whole, looked = guide(list_providers(session), closed_too=True), down_now(session)
+        down = {e.name: looked[e.provider_id] for e in whole if e.provider_id in looked}
+        would = replace(would, pick_from=whole, down={**would.down, **down})
+    return judge_choices(session, would, clients)
+
+
 def judge_chosen(session: Session) -> tuple[str, str] | None:
     """The user's Judge model (Settings): its provider's id and the model; None: none chosen."""
     row = session.get(UserPreferences, 1)
@@ -795,14 +818,32 @@ def judge_pick(
     session: Session, would: Would, clients: Providers, chosen: tuple[str, str] | None
 ) -> tuple[Entry, str] | None:
     """Whom the judges ask: the user's Judge model (`chosen`: its provider's id and the model)
-    where it is among `judge_choices` now - not where its provider is gone, closed to agents,
-    down or past what may be picked -, else the Fast tier's first that answers with no tools
-    (`asked_how_hard`). None: nobody can be asked."""
+    where it is among `judge_listed` now - not where its provider is gone, down or, their switch
+    off, closed to agents -, else the Fast tier's first that answers with no tools
+    (`asked_how_hard`), else `_unlisted_fast`'s. None: nobody can be asked."""
     if chosen is not None:
-        for one, name, _tier in judge_choices(session, would, clients):
+        for one, name, _tier in judge_listed(session, would, clients):
             if (one.provider_id, name) == chosen:
                 return one, name
-    return asked_how_hard(session, _judges(would), clients, "fast")
+    would = _judges(would)
+    fast = asked_how_hard(session, would, clients, "fast")
+    return fast or _unlisted_fast(session, would, clients)
+
+
+def _unlisted_fast(session: Session, would: Would, clients: Providers) -> tuple[Entry, str] | None:
+    """The catalogue's fast model of the first Claude Code or Codex with no list of models, as
+    KOLONİ adds them by itself on a new install: nothing has a tier there, and the judge had nobody
+    to ask. For the judges alone: no agent is given a tier the user did not give.
+    shortcut: not Copilot (each look a premium request, and its account may not have the model)."""
+    found = []
+    for entry in would.pick_from:
+        one = session.get_one(Provider, entry.provider_id)
+        if one.kind in own_models.KINDS and not one.models:
+            key = catalog.catalogue_of(one.kind, one.base_url)
+            known = catalog.models_for(key, None, one.name)
+            fast = tuple((m["name"], "fast") for m in known if m["tier"] == "fast")
+            found.append(replace(entry, tiers=fast))
+    return asked_how_hard(session, replace(would, pick_from=found), clients, "fast")
 
 
 def _judges(would: Would) -> Would:

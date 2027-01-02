@@ -188,8 +188,8 @@ folder: two KOLONİs on one project never clear away each other's.
 
 - **Not copied**: `.git` and caches. `node_modules`, `.venv` and `venv` are linked. On Linux and macOS a file keeps whether it
   is runnable.
-- **Your git stays clean.** KOLONİ adds `/.koloni/worktrees/` and `/.koloni/copies/` to the repository's own
-  `.git/info/exclude`. It does not touch your `.gitignore`.
+- **Your git stays clean.** KOLONİ adds `/.koloni/worktrees/`, `/.koloni/copies/` and `/.koloni/tries/` to the repository's own
+  `.git/info/exclude`. It does not touch the `.gitignore` of a repository that was there before.
 - **Each is one agent's.** Any other agent, or a command at the project's root, may look in but not write, delete or run
   anything there ([permissions](permissions.md#the-folders-koloni)). They are not shown in the Workspace or searched.
 - **When you delete the project from KOLONİ**, they go with it. Your branches stay.

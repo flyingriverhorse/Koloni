@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, select
 
 from app import git
-from app.agent import best_way, branch_rows, card_closed, on_top, waiting
+from app.agent import best_way, branch_rows, card_closed, on_top, tries, waiting
 from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
@@ -434,7 +434,8 @@ class TakeInMixin(TakeInWaysMixin):
         config says - no gh, no network: the click asks, `_pr_now`) and git's config as its work
         first began (`Copy.config_at`: a pull request's push asks where it changed); and why
         take_in leaves it to the user. None: no start on record; `NOTHING_TO_MERGE` where it holds
-        nothing."""
+        nothing. What it tried goes to the project first (`tries.bring`)."""
+        await asyncio.to_thread(tries.bring, copy)
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             project_id = conversation.project_id

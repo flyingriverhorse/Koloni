@@ -55,7 +55,8 @@ test('an agent’s write into another’s copy in .koloni/copies never runs at F
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   // (no card: a code limit no word lifts)
   await expect(page.getByText('The copy was not changed.')).toBeVisible({ timeout: 20_000 })
-  expect(existsSync(KOLONI)).toBe(false)
+  // (.koloni/ itself holds its .gitignore from an answer's start in a repository)
+  expect(existsSync(path.join(KOLONI, 'copies'))).toBe(false)
 })
 
 for (const theme of ['light', 'dark'] as const) {

@@ -404,8 +404,9 @@ CANVAS_SCHEMA = _fn(
     "of them. They stay for the whole chat, and the user writes, moves and deletes there too. "
     "`put` adds a thing, or changes only what you send of the one with that id; `remove` takes "
     "things off. Called with neither it reads: what is there, which of it is the user's, and how "
-    "each kind is written - call it so first. Send what belongs together in one call. Agents, "
-    "steps and how far they are KOLONİ draws itself: never draw those. It changes no file.",
+    "each kind is written - call it so first. Send what belongs together in one call. Steps and "
+    "agents KOLONİ draws itself: never draw those, but their boxes can be put in groups, which can "
+    "fill by how each stands. It changes no file.",
     {
         "put": {
             "type": "array",
@@ -420,6 +421,9 @@ CANVAS_SCHEMA = _fn(
                         key: {"type": "array", "items": {"type": "number"}}
                         for key in ("at", "size")
                     },
+                    "holds": {"type": "string", "enum": ["waiting", "working", "done"]},
+                    "fold": {"type": "boolean"},
+                    "mark": {"type": "boolean"},
                 },
                 "required": ["id"],
             },

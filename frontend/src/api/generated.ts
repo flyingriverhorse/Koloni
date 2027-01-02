@@ -1544,7 +1544,8 @@ export interface paths {
         get: operations["get_judge_api_judge_get"];
         /**
          * Put Judge
-         * @description The user's Judge model: one of `choices` now, or none (both null: the Fast tier's first).
+         * @description The user's Judge model: one of `choices` now, or none (both null: the Fast tier's first);
+         *     and, where `closed_too` is sent, their switch: one closed to agents is asked too.
          */
         put: operations["put_judge_api_judge_put"];
         post?: never;
@@ -6231,7 +6232,8 @@ export interface components {
         /**
          * CanvasThing
          * @description A text, a group (`title`) or an arrow (`from`, `to`), and where it stands: `at`, in a group
-         *     from its corner; None where nobody gave it a place.
+         *     from its corner; None where nobody gave it a place. Or where a box of the work stands - its
+         *     node's id, `at` from the Orchestrator's box -: that has none of those, and no `by`.
          */
         CanvasThing: {
             /** At */
@@ -6239,17 +6241,20 @@ export interface components {
                 number,
                 number
             ] | null;
-            /**
-             * By
-             * @enum {string}
-             */
-            by: "model" | "user";
+            /** By */
+            by?: ("model" | "user") | null;
+            /** Fold */
+            fold?: boolean | null;
             /** From */
             from?: string | null;
+            /** Holds */
+            holds?: ("waiting" | "working" | "done") | null;
             /** Id */
             id: string;
             /** In */
             in?: string | null;
+            /** Mark */
+            mark?: boolean | null;
             /** Near */
             near?: string | null;
             /** Placed By */
@@ -8117,6 +8122,18 @@ export interface components {
             title: string;
         };
         /**
+         * JudgeChange
+         * @description The Judge model, its switch, or both: what is not sent stays.
+         */
+        JudgeChange: {
+            /** Closed Too */
+            closed_too?: boolean | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
+        };
+        /**
          * JudgeChoice
          * @description A model that may be chosen, with the tier it is of.
          */
@@ -8164,6 +8181,9 @@ export interface components {
         JudgeOut: {
             /** Choices */
             choices: components["schemas"]["JudgeChoice"][];
+            /** Closed Too */
+            closed_too: boolean;
+            first: components["schemas"]["JudgeModel"] | null;
             /** Model Id */
             model_id: string | null;
             now: components["schemas"]["JudgeModel"] | null;
@@ -14813,7 +14833,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["JudgeIn"];
+                "application/json": components["schemas"]["JudgeChange"];
             };
         };
         responses: {

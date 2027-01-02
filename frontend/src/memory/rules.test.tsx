@@ -71,7 +71,7 @@ test('the first save that puts the rules into the folder’s .koloni/ says so, o
   await userEvent.type(within(section('This project’s rules')).getByLabelText('Rules'), 'Sign off commits.')
   await userEvent.click(within(section('This project’s rules')).getByRole('button', { name: 'Save rules' }))
   expect(within(section('This project’s rules')).getByRole('status')).toHaveTextContent(
-    /^Saved in \.koloni\/ in this folder \(kept in git\)$/,
+    /^Saved in \.koloni\/ in this folder$/,
   )
   await userEvent.type(within(section('This project’s rules')).getByLabelText('Rules'), ' No force-push.')
   await userEvent.click(within(section('This project’s rules')).getByRole('button', { name: 'Save rules' }))

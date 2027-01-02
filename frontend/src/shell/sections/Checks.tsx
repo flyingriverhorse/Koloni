@@ -38,8 +38,8 @@ function GitStart({ project }: { project: Project }) {
           </button>
           <span className="choice-note">
             This folder is not a git repository yet: KOLONİ runs git init and commits its files as the first commit, by
-            its own name, with no hook. Secrets, links, dependency folders and .koloni/ are left untracked, and said.
-            Until then its agents work in the project itself, with no branch of their own.
+            its own name, with no hook. Secrets, links and dependency folders are left untracked, and said; .koloni/
+            goes into .gitignore. Until then its agents work in the project itself, with no branch of their own.
           </span>
         </>
       )}

@@ -8,10 +8,12 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import delete
 
 from app.agent.tiers_mixin import TiersMixin
 from app.db.models import Conversation, Project, Provider
 from app.judge import risk_judge
+from app.llm.providers import list_providers, seed_providers
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_pick, would_run
 from tests.keyed import OWN
@@ -86,6 +88,36 @@ def test_a_chosen_model_its_provider_down_closed_or_gone_is_the_fast_tiers_first
 
 def test_nobody_to_ask_with_no_tier(client):
     assert pick(client, None) is None
+
+
+@pytest.mark.parametrize("mode", ["native", "session"])
+def test_providers_found_by_themselves_have_no_tier_and_the_judge_asks_the_first_ones_fast_model(
+    client, mode
+):
+    """A new install's Claude Code, Codex and Copilot: no list of models, so nothing of a tier,
+    however they run. The judge alone asks the catalogue's fast model; agents are given none."""
+    settings = replace(client.app.state.settings, detect_cli=True)
+    with client.app.state.session_factory() as session:
+        session.execute(delete(Provider))
+        seed_providers(session, settings, lambda name: name)
+        rows = {one.name: one for one in list_providers(session)}
+        assert {one.models for one in rows.values()} == {None}
+        for one in rows.values():
+            one.mode = one.mode and mode
+        session.commit()
+        ids = {name: one.id for name, one in rows.items()}
+        would = would_run(session, find_role(session, LEAD), None)
+        assert [one.tiers for one in would.pick_from] == [()] * 4
+        assert judge_choices(session, would, client.app.state.providers) == []
+    assert pick(client, None) == ("Claude Code", "haiku")
+    fast = pick(client, None, down={"Claude Code": "signed out"})
+    assert fast and fast[0] == "Codex" and "luna" in fast[1]
+    # (its own list, once the user gives one, is the user's word: nothing of no tier is asked)
+    told = {"models": [{"name": "haiku"}]}
+    for name in ("Claude Code", "Codex"):
+        done = client.patch(f"/api/providers/{ids[name]}", json=told, headers=OWN)
+        assert done.status_code == 200, done.text
+    assert pick(client, None) is None  # (Copilot is left: a premium request for each look)
 
 
 def test_settings_offer_the_judge_full_auto_asks(client, project_dir, monkeypatch):
